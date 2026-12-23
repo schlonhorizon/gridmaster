@@ -38,6 +38,7 @@ Alle rund 890 Texte in `daten/texte.json` nach den Regeln in `docs/DESIGN.md` du
 - **Neue Bauwerke** aus der Absprache ins Baumenü, neue Kategorie Rohstoffe. Der Entwurf muss mit 25 Bauwerken übersichtlich bleiben.
 - **Kartenansichten** für Kohle, Gas, Öl und Erdwärme.
 - **Import und Export verständlich:** Leon wusste nicht, wie das geht. Die Grenzleitung liegt im Kesselrevier und braucht 110 kV. Zeig das beim Überfahren des gesperrten Feldes, an der Grenzleitung selbst und auf der Seite Strom, solange sie nicht angeschlossen ist.
+- **Handel sichtbar:** Seite Rohstoffe zeigt je Rohstoff Förderung, Verbrauch, Vorrat, Einkauf und Verkauf, dazu die Verkaufsregel zum Umschalten. Auf der Seite Strom steht, wie viel über die Grenzleitung gekauft und verkauft wurde und was das gebracht hat. Beides auch als eigene Posten auf der Seite Geld.
 - **Entwicklung:** neuen Baum einbauen. Meilensteine zeigen Belohnung und Fortschritt.
 - Die drei Ideen von Antigravity (Wetterbericht, Verträge, Wünsche) sichtbar machen, falls Leon sie nicht abwählt.
 

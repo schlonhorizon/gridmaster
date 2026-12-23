@@ -13,7 +13,7 @@ Damit alle drei gleichzeitig arbeiten können, sind Namen und Felder hier festge
 | `bergwerk` | Bergwerk | Rohstoffe | Vorkommen `steinkohle` | fördert Steinkohle |
 | `gasfeld` | Gasförderung | Rohstoffe | Vorkommen `gas` | fördert Erdgas |
 | `bohrinsel` | Bohrinsel | Rohstoffe | Meer, Vorkommen `gas` oder `oel` | fördert Gas oder Öl |
-| `kohlehafen` | Kohlehafen | Rohstoffe | Küste | Kohle günstiger einkaufen |
+| `kohlehafen` | Kohlehafen | Rohstoffe | Küste | Kohle günstiger einkaufen und ins Ausland verkaufen |
 | `lager_k` | Kohlelager | Rohstoffe | überall | Vorrat für teure Monate |
 | `lager_g` | Gasspeicher | Rohstoffe | überall | Vorrat, schützt in der Gaskrise |
 
@@ -25,7 +25,9 @@ Größen wie bisher mit `_m` und `_g`. Modellschlüssel gleich Bauwerkschlüssel
 - `Regeln.lage_jetzt(s, h)`: `{bedarf, geliefert, fehlt, quellen}`
 - `Regeln.lage_schlimmste(s)`: `{monat, stunde, gesichert, bedarf, uebrig, quellen}`
 - `Regeln.umwelt(s)`: `{co2_monat, co2_je_mwh, anteil_erneuerbar, luft, grenzwert, ziel}` samt Verlauf in `s.hist`
-- `Regeln.rohstoffe(s)`: je Rohstoff `{foerderung, verbrauch, vorrat, reicht_monate, preis, einkauf}`
+- `Regeln.rohstoffe(s)`: je Rohstoff `{foerderung, verbrauch, vorrat, reicht_monate, preis, einkauf, verkauf, verkaufspreis, regel}`
+- `Regeln.setze_rohstoffhandel(s, rohstoff, regel)` mit `regel` = `"nichts"`, `"ueberschuss"` oder `"alles"`
+- `Regeln.stromhandel(s)`: `{angeschlossen, grenze_mw, import_mwh, export_mwh, kosten, erloes}` für den letzten Monat
 - `Regeln.baufirmen(s)`: Angebote mit `id, name, preisfaktor, tempo, risiko, laufzeit, text`; dazu `schliesse_bauvertrag(s, id)`, `kuendige_bauvertrag(s)`
 - `darf_reparieren` und `repariere` gelten auch für Leitungen in `s.hit`
 

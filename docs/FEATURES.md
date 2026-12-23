@@ -26,6 +26,8 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 🔵 | Entwicklung deutlich langsamer | Regeln |
 | 🔵 | Mehr Bauwerke zur Auswahl | Regeln, Modelle, Welt |
 | 🔵 | Rohstoffe: Bergwerk, Tagebau, Gas- und Ölförderung, Bohrinsel, Kohlehafen, Lager | Regeln, Modelle, Welt |
+| 🔵 | Handel mit Rohstoffen: Überschuss verkaufen, Kohle über den Hafen ein- und ausführen | Regeln, Welt |
+| 🔵 | Neue Bauwerke und Rohstoffe werden in der Entwicklung freigeschaltet | Regeln, Welt |
 | 🔵 | Umwelt, Anteil Erneuerbare und Strommix als Werte mit Grenzen, strenger auf Hart | Regeln, Welt |
 | 🔵 | Verträge mit Baufirmen, die sich im Charakter unterscheiden | Regeln, Welt |
 

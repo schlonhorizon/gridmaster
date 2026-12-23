@@ -26,6 +26,18 @@ Alles aus der Absprache. Einfach halten, keine Lastwagen verwalten:
 - Vorkommen je Karte fest, in einer eigenen Datei `spiel/regeln/vorkommen_buchtal.json` (`spiel/daten/karten/` bleibt unberührt), auf `buchtal` so, dass der klassische Weg sich anders anfühlt als der erneuerbare. Braunkohle liegt im Kesselrevier.
 - Neue Kraftwerke `bio`, `geo`, `oel`, `psw` brauchen je eine Lage, in der sie die beste Wahl sind.
 
+### Handel mit Rohstoffen
+Wer selbst fördert, soll damit auch Geld verdienen können. Wenige Regeln statt Handsteuerung, wie bei Speicher und Import.
+- Je Rohstoff eine Regel: nichts verkaufen, Überschuss verkaufen (Standard), alles verkaufen.
+- Verkauf im Inland geht immer, zu einem etwas schlechteren Preis. Über den Kohlehafen kauft man Kohle günstiger ein und verkauft sie besser ins Ausland, je Hafen begrenzte Menge im Monat.
+- Der Verkaufspreis liegt immer unter dem Einkaufspreis und folgt den vorhandenen Brennstoffpreisen. Kaufen und sofort wieder verkaufen darf nie Gewinn bringen, dafür eine Prüfung.
+- Reiner Rohstoffverkauf darf nicht besser sein als Strom zu liefern. Im Balancing beide Wege prüfen.
+- Vorhandene Brennstoffverträge gelten weiter, sie betreffen nur den Einkauf.
+- Erlöse stehen in der Monatsrechnung als eigener Posten.
+
+### In der Entwicklung
+Rohstoffe und neue Kraftwerke werden im Baum freigeschaltet, nicht alles von Anfang an. Kohle, Gas und Öl gehören zum klassischen Pfad, Biogas und Geothermie zum erneuerbaren, Baufirmen zum Zweig Bau, Hafenhandel zum Zweig Handel. Alles im Tempo aus Abschnitt 2.
+
 ## 5. Umwelt und Ziele
 `umwelt(s)`: CO₂, Strommix, Luft. Grenzwert je Schwierigkeit: Entspannt keiner, Normal großzügig und langsam sinkend, Hart streng. Wer darüber liegt, zahlt und verliert Ansehen. Vorbereiten, aber noch nicht zeigen: Szenarien als Daten (`spiel/regeln/szenarien.json`) mit Zielen wie „nur Erneuerbare“ oder „unter 200 g je kWh bis Jahr 8“.
 
