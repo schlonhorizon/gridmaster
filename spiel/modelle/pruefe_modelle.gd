@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"solar_m": 5.4, "solar_g": 7.0,
 	"wind_m": 5.2, "wind_g": 6.8, "off_g": 10.0,
 }
 const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}

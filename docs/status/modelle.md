@@ -7,7 +7,8 @@
 ### Fertig
 
 - Beide freigegebenen Merges in der vorgegebenen Reihenfolge übernommen. `origin/main` auf `7de3ae2` und der Spielstand aus `origin/agent/regeln` auf `2ca4058` sind enthalten. Godot 4.8 importiert und startet das Spiel mit fünf Frames ohne Fehler. 60 Modelle, 135 Varianten, sechs Seilsätze und 38 Symbole bestanden die bisherige Prüfung.
-- **1a · Wind an Land und auf See** (dieser Commit) · bereit `wind_m`, `wind_g`, `off_g`. Drei und fünf Rotoren mit Schalthof sowie fünf Seewindräder mit Umspannplattform. Abstände und Anfangswinkel in Buchtal und bei 76 Pixeln überprüft. Die hintere Turbine des mittleren Parks wurde für die Vorschau versetzt. [wind](../bilder/modelle/r3/wind.png) · [off](../bilder/modelle/r3/off.png)
+- **1a · Wind an Land und auf See** (`b666bea`) · bereit `wind_m`, `wind_g`, `off_g`. Drei und fünf Rotoren mit Schalthof sowie fünf Seewindräder mit Umspannplattform. Abstände und Anfangswinkel in Buchtal und bei 76 Pixeln überprüft. Die hintere Turbine des mittleren Parks wurde für die Vorschau versetzt. [wind](../bilder/modelle/r3/wind.png) · [off](../bilder/modelle/r3/off.png)
+- **1b · Solar** (dieser Commit) · bereit `solar_m`, `solar_g`. Zwei getrennte Felder mit Wechselrichtern, dann ein gestaffelter Park mit eigenem Trafo. Die Modulreihen bleiben auch von schräg oben einzeln lesbar. [solar](../bilder/modelle/r3/solar.png)
 
 ### Offen
 
