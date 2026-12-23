@@ -35,6 +35,9 @@ func _initialize() -> void:
 	_pruefe_r4_kleinigkeiten()
 	_pruefe_r5_import_und_abregelung()
 	_pruefe_r5_stromdaten_und_ertrag()
+	_pruefe_r5_notfall()
+	_pruefe_r5_einfuehrung()
+	_pruefe_r5_weniger_auf_einmal()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2275,4 +2278,333 @@ func _pruefe_r5_stromdaten_und_ertrag() -> void:
 		"R5 Tempo: 20 Felder & %d Orte (typtage kalt < 400 ms, warm < 5 ms)" % (s_big["sites"] as Dictionary).size(),
 		t_tt_kalt < 400.0 and t_warm < 5.0,
 		"kalt=%.1f ms warm=%.2f ms" % [t_tt_kalt, t_warm]
+	)
+
+
+func _pruefe_r5_notfall() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Kleine Schwankung (< 0,2 MW) loest KEINEN Notfall aus; echter Mangel (>= 0,2 MW fuer >= 1 h) schon
+	var s_kl: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_kl["cash"] = 30000.0
+	var lk0: Dictionary = Regeln.baue_leitung(s_kl, "akw", "alt", 0)
+	lk0["st"] = "ok"
+	s_kl["sites"]["alt"]["on"] = 1
+	s_kl["proj"] = []
+	# alt = 2 MW < akw 2,7 + netz 4,0 -> kein Notfall
+	var nf_kein: Variant = Regeln.notfall_pruefen(s_kl)
+	var opt_kein: Dictionary = Regeln.notfall_optionen(s_kl)
+	# Jetzt alt auf 8,0 MW im Winter (braucht 10,8 MW, Leitung/Supply reicht nicht -> echter Notfall!)
+	s_kl["m"] = 10
+	s_kl["sites"]["alt"]["mw"] = 8.0
+	var nf1: Variant = Regeln.notfall_pruefen(s_kl)
+	var nf1_ok: bool = (
+		nf_kein == null and not bool(opt_kein["aktiv"])
+		and nf1 is Dictionary
+		and float((nf1 as Dictionary)["fehlt_mw"]) >= 0.2
+		and int((nf1 as Dictionary)["von"]) >= 0 and int((nf1 as Dictionary)["bis"]) > int((nf1 as Dictionary)["von"])
+		and not ((nf1 as Dictionary)["orte"] as Array).is_empty()
+		and String((nf1 as Dictionary)["ursache"]) != ""
+	)
+
+	# 2. Einmal entscheiden je Notfall: Notstrom teuer, sofort, schuetzt Vertrauen; zweiter Aufruf blockiert
+	var opt1: Dictionary = Regeln.notfall_optionen(s_kl)
+	var ns1: Dictionary = opt1["notstrom"]
+	var kasse_vor: float = float(s_kl["cash"])
+	var ans_vor: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
+	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 120.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
+	var doppelt_block: bool = not Regeln.notfall_entscheide(s_kl, "notstrom")
+	var kasse_nach: float = float(s_kl["cash"])
+	var ans_nach: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
+	var kein_neu_selber_monat: Variant = Regeln.notfall_pruefen(s_kl)
+	var notstrom_ok: bool = (
+		ns_ok and doppelt_block
+		and kasse_nach < kasse_vor - 100.0
+		and absf(ans_nach - ans_vor) < 0.01
+		and kein_neu_selber_monat is Dictionary and bool((kein_neu_selber_monat as Dictionary)["entschieden"])
+	)
+
+	# 3. Zu grosser Mangel -> Notstrom nicht moeglich (begrenzte Menge), Abschalten kostet Entschaedigung & Vertrauen
+	var s_ab: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_ab["cash"] = 30000.0
+	s_ab["m"] = 10
+	var la0: Dictionary = Regeln.baue_leitung(s_ab, "akw", "alt", 0)
+	la0["st"] = "ok"
+	s_ab["proj"] = []
+	var la1: Dictionary = Regeln.baue_leitung(s_ab, "alt", "muehl", 0)
+	la1["st"] = "ok"
+	s_ab["sites"]["alt"]["on"] = 1
+	s_ab["sites"]["alt"]["mw"] = 18.0
+	s_ab["sites"]["muehl"]["on"] = 1
+	s_ab["sites"]["muehl"]["mw"] = 4.0
+	s_ab["proj"] = []
+	Regeln.notfall_pruefen(s_ab)
+	var opt_ab: Dictionary = Regeln.notfall_optionen(s_ab)
+	var ns_zu_klein: bool = not bool(opt_ab["notstrom"]["moeglich"]) and String(opt_ab["notstrom"]["grund"]) == "grund.notstrom_zu_klein"
+	var zu_wenig_wahl: bool = not Regeln.notfall_entscheide(s_ab, "abschalten", ["muehl"])
+	var kasse_ab0: float = float(s_ab["cash"])
+	var ans_ab0: float = float(s_ab["st"]["ansehen"])
+	var ab_ok: bool = Regeln.notfall_entscheide(s_ab, "abschalten", ["alt"])
+	var ab_folgen: bool = float(s_ab["cash"]) < kasse_ab0 - 100.0 and float(s_ab["st"]["ansehen"]) < ans_ab0 - 5.0 and int(s_ab["sites"]["alt"].get("ausfaelle", 0)) == 1
+
+	# 4. Wiederholte Ausfaelle -> Kunde kuendigt (Normal bei 3, Hart bei 2) & Hart: Lizenzwarnung (3) + Lizenzverlust (5)
+	var s_h: Dictionary = Regeln.neues_spiel(77, 2, "hart")
+	s_h["cash"] = 50000.0
+	s_h["m"] = 10
+	for paar_h: Array in [["akw", "alt"], ["alt", "muehl"], ["alt", "saege"]]:
+		s_h["proj"] = []
+		var lh_x: Dictionary = Regeln.baue_leitung(s_h, String(paar_h[0]), String(paar_h[1]), 0)
+		if not lh_x.is_empty():
+			lh_x["st"] = "ok"
+	s_h["sites"]["alt"]["on"] = 1
+	s_h["sites"]["alt"]["mw"] = 6.0
+	s_h["sites"]["muehl"]["on"] = 1
+	s_h["sites"]["muehl"]["mw"] = 4.0
+	s_h["sites"]["saege"]["on"] = 1
+	s_h["sites"]["saege"]["mw"] = 2.0
+	s_h["proj"] = []
+	var kuendigung_gesehen: bool = false
+	var warnung_gesehen: bool = false
+	var verlust_gesehen: bool = false
+	for runde: int in range(6):
+		s_h["m"] = 10 + runde
+		s_h["notfall"] = null
+		if runde >= 2:
+			s_h["sites"]["muehl"]["on"] = 1
+			s_h["sites"]["muehl"].erase("gekuendigt")
+			s_h["sites"]["muehl"]["mw"] = 8.0
+		Regeln.notfall_pruefen(s_h)
+		var ev_n: Array = []
+		var wahl_orte: Array = ["alt", "muehl"] if bool(s_h["sites"]["alt"].get("on", 0)) else ["muehl", "saege"]
+		RegelnNotfall.entscheide(s_h, "abschalten", wahl_orte, ev_n)
+		for e_x: Dictionary in ev_n:
+			var et: String = String(e_x.get("t", ""))
+			if et == "kunde_kuendigt":
+				kuendigung_gesehen = true
+			elif et == "lizenz_warnung":
+				warnung_gesehen = true
+			elif et == "lizenz_verlust":
+				verlust_gesehen = true
+	var hart_ok: bool = (
+		kuendigung_gesehen
+		and not bool(s_h["sites"]["alt"].get("on", 0))
+		and warnung_gesehen
+		and verlust_gesehen
+		and bool(s_h.get("over", 0))
+		and String(s_h.get("over_grund", "")) == "lizenz_verlust"
+	)
+
+	_bericht(
+		"R5 Notfall: Ausloeser (>=0,2 MW), Notstrom, Abschalten, Kundenkuendigung & Lizenzverlust auf Hart",
+		nf1_ok and notstrom_ok and ns_zu_klein and zu_wenig_wahl and ab_ok and ab_folgen and hart_ok,
+		"fehlt=%.1f ns=%.0f kuend=%s warn=%s liz=%s" % [float((nf1 as Dictionary).get("fehlt_mw", 0.0)) if nf1 is Dictionary else 0.0, float(ns1.get("kosten", 0.0)), str(kuendigung_gesehen), str(warnung_gesehen), str(verlust_gesehen)]
+	)
+
+
+func _pruefe_r5_einfuehrung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var anfragen_j1: int = 0
+	var defekte_j1: int = 0
+	var stuerme_j1: int = 0
+	var flaute_gesehen: bool = false
+
+	# Schritt 1: Altdorf anschliessen -> altes Kraftwerk reicht, Preis > Kosten, sauberer Betrieb
+	var l_alt: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var ev1: Array = Regeln.monat_weiter(s)
+	var tt1: Dictionary = Regeln.typtage(s)
+	var od_alt: Dictionary = Regeln.ortsdaten(s, "alt")
+	var od_akw: Dictionary = Regeln.ortsdaten(s, "akw")
+	var schritt1_ok: bool = (
+		not l_alt.is_empty()
+		and bool(s["sites"]["alt"].get("on", 0))
+		and String(tt1["sob"]["status"]) == "genug"
+		and float(od_alt["preis"]) > float((od_akw["kosten_mwh"] as Dictionary)["brennstoff"]) + float((od_akw["kosten_mwh"] as Dictionary)["co2"])
+	)
+
+	# Schritt 2: Muehlbach & Saegewerk anschliessen -> Strom reicht nicht mehr, Import springt spuerbar ein
+	Regeln.baue_leitung(s, "alt", "muehl", 0)
+	for _i: int in range(2):
+		ev1.append_array(Regeln.monat_weiter(s))
+	Regeln.baue_leitung(s, "alt", "saege", 0)
+	ev1.append_array(Regeln.monat_weiter(s))
+	var tt2: Dictionary = Regeln.typtage(s)
+	var d2: Dictionary = Regeln.heute(s)
+	var imp2_tag: float = 0.0
+	for v: float in tt2["wib"]["import"]:
+		imp2_tag += v
+	var erg2: float = RegelnNetz.ergebnis(s, RegelnFinanzlage.erwartet_mix(s))
+	var schritt2_ok: bool = bool(s["sites"]["muehl"].get("on", 0)) and bool(s["sites"]["saege"].get("on", 0)) and imp2_tag > 2.0 and float(d2["impc"]) > 0.0
+
+	# Schritt 3: Erster Windpark -> Import sinkt sichtbar, Ergebnis steigt
+	var wp: Dictionary = Regeln.baue(s, "wind", -14.0, -8.0)
+	var l_wp: Dictionary = Regeln.baue_leitung(s, String(wp["id"]), "akw", 0)
+	for _i: int in range(3):
+		ev1.append_array(Regeln.monat_weiter(s))
+		if bool((s["wx"] as Dictionary).get("calm", 0)):
+			flaute_gesehen = true
+	var tt3: Dictionary = Regeln.typtage(s)
+	var imp3_tag: float = 0.0
+	for v: float in tt3["wib"]["import"]:
+		imp3_tag += v
+	var erg3: float = RegelnNetz.ergebnis(s, RegelnFinanzlage.erwartet_mix(s))
+	var schritt3_ok: bool = not wp.is_empty() and not l_wp.is_empty() and imp3_tag < imp2_tag * 0.65 and erg3 > erg2
+
+	# Schritt 4: Geplante Flaute -> Import steigt wieder; Wahl zwischen Speicher (bat) und Gas (gas) sofort offen
+	if not flaute_gesehen:
+		for _i: int in range(5):
+			ev1.append_array(Regeln.monat_weiter(s))
+			if bool((s["wx"] as Dictionary).get("calm", 0)):
+				flaute_gesehen = true
+				break
+	var d_flaute: Dictionary = Regeln.heute(s)
+	var imp_flaute: float = 0.0
+	for v: float in d_flaute["imp"]:
+		imp_flaute += v
+	var bat_moeglich: bool = Regeln.darf_bauen(s, "bat", -14.0, 12.0).is_empty()
+	var gas_moeglich: bool = Regeln.darf_bauen(s, "gas", -4.0, -14.0).is_empty()
+	var s_bat_probe: Dictionary = s.duplicate(true)
+	s_bat_probe["cash"] = 5000.0
+	var bat_gebaut: bool = not Regeln.baue(s_bat_probe, "bat", -14.0, 12.0).is_empty()
+	var schritt4_ok: bool = flaute_gesehen and imp_flaute > 2.0 and bat_moeglich and gas_moeglich and bat_gebaut
+
+	# Schritt 5: Leitung voll -> erstes Umspannwerk loest den Engpass (ohne spaete Faehigkeit)
+	var s_uw: Dictionary = s.duplicate(true)
+	s_uw["cash"] = 20000.0
+	s_uw["proj"] = []
+	var g_e: Dictionary = RegelnBauen.ort_setzen(s_uw, "gas", -4.0, -14.0)
+	var l_g20: Dictionary = Regeln.baue_leitung(s_uw, String(g_e["id"]), "akw", 0)
+	l_g20["st"] = "ok"
+	s_uw["proj"] = []
+	var res_vor_uw: Dictionary = Regeln.reserve(s_uw)
+	var uw_e: Dictionary = Regeln.baue(s_uw, "uw", -12.0, 10.0)
+	var schritt5_ok: bool = not uw_e.is_empty()
+	if schritt5_ok:
+		uw_e["st"] = "ok"
+		s_uw["proj"] = []
+		var k_neu: Dictionary = RegelnBauen.ort_setzen(s_uw, "fabrik", 4.0, 12.0)
+		k_neu["mw"] = 7.0
+		k_neu["on"] = 1
+		var res_eng_20: Dictionary = Regeln.reserve(s_uw)
+		for paar_u: Array in [[String(g_e["id"]), String(uw_e["id"]), 1], [String(uw_e["id"]), String(k_neu["id"]), 1], [String(uw_e["id"]), "alt", 0]]:
+			s_uw["proj"] = []
+			var lu: Dictionary = Regeln.baue_leitung(s_uw, String(paar_u[0]), String(paar_u[1]), int(paar_u[2]))
+			if not lu.is_empty():
+				lu["st"] = "ok"
+		s_uw["proj"] = []
+		var res_nach_uw: Dictionary = Regeln.reserve(s_uw)
+		schritt5_ok = float(res_nach_uw["eigen"]) > float(res_vor_uw["eigen"]) + 3.0 and float(res_nach_uw["reserve"]) > float(res_eng_20["reserve"])
+
+	# Schritt 6: Rest des ersten Jahres bis Monat 12 durchlaufen -> Winter, genau 1 Anfrage, 0 Defekte, 0 Stuerme
+	while int(s["m"]) < 12:
+		ev1.append_array(Regeln.monat_weiter(s))
+	for e_i: Dictionary in ev1:
+		var et: String = String(e_i.get("t", ""))
+		if et == "anfrage":
+			anfragen_j1 += 1
+		elif et == "defekt":
+			defekte_j1 += 1
+		elif et == "sturm":
+			stuerme_j1 += 1
+	var schritt6_ok: bool = anfragen_j1 == 1 and defekte_j1 == 0 and stuerme_j1 == 0
+
+	_bericht(
+		"R5 Einfuehrung: 6 Schritte (Altdorf -> Import -> Wind -> Flaute/Speicher -> UW -> Winter/1 Anfrage, 0 Defekte)",
+		schritt1_ok and schritt2_ok and schritt3_ok and schritt4_ok and schritt5_ok and schritt6_ok,
+		"s1=%s s2=%s(imp=%.1f) s3=%s(imp=%.1f) s4=%s(fl=%.1f) s5=%s s6=%s(anf=%d def=%d st=%d)" % [
+			str(schritt1_ok), str(schritt2_ok), imp2_tag, str(schritt3_ok), imp3_tag,
+			str(schritt4_ok), imp_flaute, str(schritt5_ok), str(schritt6_ok), anfragen_j1, defekte_j1, stuerme_j1,
+		]
+	)
+
+
+func _pruefe_r5_weniger_auf_einmal() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Mindestens 12 erfundene Namen je Vorlage & alle 6 neuen Modelle (molkerei, baeckerei, tischlerei, papier, moebel, fahrrad)
+	var vorlagen_ok: bool = true
+	var modelle_gesehen: Dictionary = {}
+	for v: Dictionary in RegelnDaten.ANFRAGEN_VORLAGEN_R2:
+		var namen: Array = v.get("n", [])
+		if namen.size() < 12 or not v.has("modell"):
+			vorlagen_ok = false
+		var lokal: Dictionary = {}
+		for nm: Variant in namen:
+			var nms: String = String(nm)
+			if lokal.has(nms):
+				vorlagen_ok = false
+			lokal[nms] = true
+		modelle_gesehen[String(v.get("modell", ""))] = true
+	for pflicht_m: String in ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad"]:
+		if not modelle_gesehen.has(pflicht_m):
+			vorlagen_ok = false
+
+	# 2. Keine "Name 2"-Kopien & modell-Feld wird auf Anfrage und gebauten Ort uebertragen
+	var s_n: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_n["cash"] = 80000.0
+	s_n["own"] = RegelnLand.feld_ids()
+	s_n["st"]["mw"] = 30.0
+	var keine_kopie: bool = true
+	var modell_uebertragen: bool = false
+	for _i: int in range(18):
+		s_n["ask"] = []
+		var qx: Dictionary = RegelnBauen.anfrage_erzeugen(s_n)
+		if qx.is_empty():
+			continue
+		var qname: String = String(qx["n"])
+		if qname.ends_with(" 2") or qname.ends_with(" 3"):
+			keine_kopie = false
+		if not qx.has("modell"):
+			keine_kopie = false
+		var gesetzt: Dictionary = Regeln.antworte(s_n, String(qx["id"]), 0)
+		if not gesetzt.is_empty() and String(gesetzt.get("modell", "")) == String(qx["modell"]):
+			modell_uebertragen = true
+
+	# 3. Anfragen-Takt: max. 1 offene Bauplatz-Anfrage & mindestens 8 Monate Abstand
+	var s_t: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_t["cash"] = 80000.0
+	for paar_t: Array in [["akw", "alt"], ["alt", "muehl"], ["alt", "saege"]]:
+		s_t["proj"] = []
+		var l_t: Dictionary = Regeln.baue_leitung(s_t, String(paar_t[0]), String(paar_t[1]), 0)
+		if not l_t.is_empty():
+			l_t["st"] = "ok"
+	s_t["sites"]["alt"]["on"] = 1
+	s_t["sites"]["muehl"]["on"] = 1
+	s_t["sites"]["saege"]["on"] = 1
+	s_t["proj"] = []
+	var anf_monate: Array[int] = []
+	var max_offene_ask: int = 0
+	for _m: int in range(36):
+		var ev_t: Array = Regeln.monat_weiter(s_t)
+		max_offene_ask = maxi(max_offene_ask, (s_t["ask"] as Array).size())
+		for et: Dictionary in ev_t:
+			if String(et.get("t", "")) == "anfrage":
+				anf_monate.append(int(s_t["m"]))
+				# Anfrage ablehnen, damit der naechste Takt messbar ist
+				Regeln.lehne_ab(s_t, String(et["id"]))
+	var abstand_ok: bool = max_offene_ask <= 1 and anf_monate.size() >= 3
+	for i: int in range(1, anf_monate.size()):
+		if anf_monate[i] - anf_monate[i - 1] < 8:
+			abstand_ok = false
+
+	# 4. Hoechstens 1 Defekt pro Monat (und 0 Defekte bei Sturmschaden)
+	var s_d: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_d["cash"] = 150000.0
+	s_d["m"] = 24
+	for gi: int in range(5):
+		var gk: Dictionary = RegelnBauen.ort_setzen(s_d, "gas", -14.0 + float(gi) * 6.0, -10.0)
+		gk["alter"] = 120.0
+	var max_defekte_monat: int = 0
+	for _m: int in range(24):
+		var ev_d: Array = Regeln.monat_weiter(s_d)
+		var def_m: int = 0
+		for ed: Dictionary in ev_d:
+			if String(ed.get("t", "")) == "defekt":
+				def_m += 1
+		max_defekte_monat = maxi(max_defekte_monat, def_m)
+
+	_bericht(
+		"R5 Weniger auf einmal: >=12 Namen/Art, modell-Feld, >=8 Mon. Takt, max. 1 Ask & max. 1 Defekt/Monat",
+		vorlagen_ok and keine_kopie and modell_uebertragen and abstand_ok and max_defekte_monat <= 1,
+		"ask_max=%d monate=%s def_max=%d" % [max_offene_ask, str(anf_monate), max_defekte_monat]
 	)

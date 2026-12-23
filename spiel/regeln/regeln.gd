@@ -186,6 +186,18 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 	return RegelnR2.firmenkosten_netto(s, d)
 
 
+static func notfall_pruefen(s: Dictionary) -> Variant:
+	return RegelnNotfall.pruefe(s)
+
+
+static func notfall_optionen(s: Dictionary) -> Dictionary:
+	return RegelnNotfall.optionen(s)
+
+
+static func notfall_entscheide(s: Dictionary, wahl: String, orte: Array = []) -> bool:
+	return RegelnNotfall.entscheide(s, wahl, orte)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 

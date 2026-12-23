@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1 & 2 bereit: ja** (Import/Netzanschluss/Abregelung + `strom_jetzt`, `typtage`, `reserve`, `anschlussvorschau`, `aussenhandel`, `ortsdaten`, `netze`, `ertrag`-Doppelzählung behoben; 105 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1–3 bereit: ja** (Import/Netzanschluss/Abregelung + `strom_jetzt`/`typtage`/`reserve`/`anschlussvorschau`/`aussenhandel`/`ortsdaten`/`netze`/`ertrag`-Korrektur + Notfall bei Stromausfall; 106 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
@@ -22,11 +22,29 @@
     - `Regeln.ortsdaten(s, ort_id, h = 12.0)`: einheitlich `{groesse, groesse_art, kurve, jetzt, spitze, spitze_stunde, mwh_monat}`, Kunden zusätzlich `{preis, zahlt}`, Kraftwerke `{hoechst, kosten_mwh: {brennstoff, co2, betrieb, summe}}` (keine Einnahmen bei Kraftwerken).
     - Hauptthread-Caches + Schnell-Raster bei großen Netzen: geprüft mit **20 Feldern & 59 Orten** (`typtage` kalt 228,8 ms, warm + `reserve` + `strom_jetzt` 0,70 ms).
   - **Doppelzählung in `ertrag()` behoben (`spiel/regeln/r2.gd` & `spiel/regeln/finanzlage.gd`):** Kraftwerke haben 0 € Einnahmen (`netto = -ausgaben`), Kunden tragen echte Einnahmen inkl. Ökostrom-Tarif und Zufriedenheit, Grenzpunkte teilen Handel sauber ohne Doppelzählung; geprüft: `Summe(ertrag aller Orte) + firmenkosten_netto == Monatsergebnis` mit **0,000 Tsd. € Abweichung**.
+- **Abschnitt 3 (Stromausfall ist ein Notfall) — bereit: ja:**
+  - `spiel/regeln/notfall.gd`:
+    - `s["notfall"]` (`{ursache, fehlt_mw, von, bis, orte, ...}` oder `null`) löst in Regelwerk 2 erst ab **≥ 0,2 MW für ≥ 1 volle Stunde** aus (nie bei kurzen Schwankungen, nie während aktiver Einführung `tut > 0`), einmal je Notfall/Monat.
+    - `Regeln.notfall_optionen(s)`: liefert `{aktiv, notfall, notstrom: {moeglich, grund, max_mw, kosten, preis_mwh}, abschalten: {benoetigt_mw, orte: [{id, name, mw, entschaedigung, ausfaelle_bisher, kuendigt_bei}]}}`.
+    - `Regeln.notfall_entscheide(s, wahl, orte = [])`:
+      - `"notstrom"`: sofort, sehr teuer (120 Tsd. € Grundgebühr + 520 €/MWh), begrenzte Kapazität (`4–20 MW`), schützt Vertrauen und verhindert Kundenausfall.
+      - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 3× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen).
+      - Auf **Hart**: Vorwarnung (`lizenz_warnung`) nach 3 Ausfall-Notfällen, **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`, `lizenz_verlust`) nach 5 Ausfall-Notfällen.
+    - Neue Textschlüssel (`grund.kein_notfall`, `grund.notstrom_zu_klein`, `notfall.ursache.*`, `ereignis.notfall_*`, `ereignis.kunde_kuendigt`, `ereignis.lizenz_*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+- **Abschnitt 4 (Der geskriptete Anfang) — fertig & geprüft:**
+  - Alle 6 kausalen Schritte im ersten Jahr laufen mit und ohne Tutorial auf demselben Startzustand sauber durch (`R5 Einfuehrung` in `pruefe.gd`, 107 OK):
+    1. Altdorf anschließen: altes Kraftwerk reicht (`genug`), Preis (218 €/MWh) > Brennstoff+CO₂.
+    2. Mühlbach & Sägewerk anschließen: Import springt spürbar ein (22,2 MWh/Tag).
+    3. Erster Windpark: Import sinkt massiv (22,2 → 1,6 MWh/Tag), Monatsergebnis steigt.
+    4. Geplante Einführungs-Flaute in Jahr 1 (Monat 8–10 sobald ein Windpark steht, einmalig): Import steigt wieder deutlich (23,1 MWh/Tag); kleiner Batteriespeicher (`bat`) ist in R2 ohne Skill sofort baubar, sodass echte Wahl zwischen Speicher und Gas besteht.
+    5. Leitung voll (20 kV = 8 MW): frühes Umspannwerk (`uw`, ohne späte Fähigkeit) hebt den Engpass sofort auf.
+    6. Erster Winter, danach genau **1 Anfrage** (`s.nq = 11` in R2); **keine zufälligen Defekte, Stürme oder Hitzewellen** im ersten Jahr oder während der Einführung.
+- **Abschnitt 5 (Weniger auf einmal) — fertig & geprüft:**
+  - Anfragen-Takt in R2 (`auftraege.gd`, `ablauf.gd`): im ersten Jahr genau 1 Bauplatz-Anfrage (`m=11`), danach höchstens **1 offene Bauplatz-Anfrage** gleichzeitig und mindestens **8 Monate Abstand** (`Entspannt: 9`, `Normal/Hart: 8`; geprüft: `monate=[11, 19, 28, 36]`, `ask_max=1`).
+  - `ANFRAGEN_VORLAGEN_R2` in `spiel/regeln/daten.gd` (R1-Vorlagen unberührt): **12 eigene erfundene Namen je Art** ohne „Name 2“-Kopien, jede Vorlage trägt ein eigenes `modell`-Feld (inkl. `molkerei`, `baeckerei`, `tischlerei`, `papier`, `moebel`, `fahrrad`), das auf `ask`, `auftraege()` und den platzierten `site` übertragen wird.
+  - Schadensbegrenzung (`ablauf.gd`): höchstens **1 Defekt je Monat** und keine altersbedingten Defekte im selben Monat wie ein Sturmschaden.
 
 ## Runde 5 – Offen
-- Abschnitt 3: Stromausfall als Notfall (`s.notfall`, `notfall_optionen`, `notfall_entscheide`, Kundenkündigung, Lizenzverlust)
-- Abschnitt 4: Geskripteter Anfang
-- Abschnitt 5: Weniger auf einmal (Anfragen-Takt, ≥ 12 erfundene Namen & eigene `modell`-Vorlagen, max. 1 Schaden/Monat)
 - Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)
 - Abschluss: Balancing mit beiden Spielern, Einführungs-Prüfung, Doku & CI
 

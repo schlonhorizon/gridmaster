@@ -35,11 +35,11 @@ static func anfrage_abstand(s: Dictionary) -> int:
 		return 3
 	match String(s.get("schwierigkeit", "normal")):
 		"entspannt":
-			return 7
+			return 9
 		"hart":
-			return 5
+			return 8
 		_:
-			return 6
+			return 8
 
 
 static func _archiv_anhaengen(s: Dictionary, eintrag: Dictionary) -> void:
@@ -113,6 +113,7 @@ static func auftraege(s: Dictionary) -> Array[Dictionary]:
 			"art": "bauplatz",
 			"ort": "",
 			"k": String(q["k"]),
+			"modell": String(q.get("modell", q["k"])),
 			"name": String(q.get("n", q["id"])),
 			"status": "neu",
 			"fortschritt": 0.0,
@@ -136,6 +137,7 @@ static func auftraege(s: Dictionary) -> Array[Dictionary]:
 				"art": "anschluss",
 				"ort": id,
 				"k": String(o["k"]),
+				"modell": String(o.get("modell", RegelnDaten.ARTEN[o["k"]].get("modell", o["k"]))),
 				"name": String(o.get("n", id)),
 				"status": "laeuft",
 				"fortschritt": 0.0,
@@ -150,6 +152,7 @@ static func auftraege(s: Dictionary) -> Array[Dictionary]:
 				"art": "anschluss",
 				"ort": id,
 				"k": String(o["k"]),
+				"modell": String(o.get("modell", RegelnDaten.ARTEN[o["k"]].get("modell", o["k"]))),
 				"name": String(o.get("n", id)),
 				"status": "neu",
 				"fortschritt": 0.0,
