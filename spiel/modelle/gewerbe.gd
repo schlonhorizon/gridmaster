@@ -5,6 +5,7 @@ const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Hafen := preload("res://modelle/hafen.gd")
+const Stahlwerk := preload("res://modelle/stahlwerk.gd")
 const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 
 
@@ -45,12 +46,7 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 				for i: int in 4:
 					b.quader(-2.7 + i * 1.8, 2.97, z, 1.1, 0.65, 1.25, P.SILBER)
 		"stahl":
-			b.quader(0, 0, 0, 13.6, 0.15, 11, P.KIES)
-			_halle(b, -2, -2.4, 7.8, 3.7, 4.4, P.SILBER, akzent)
-			_halle(b, 4.2, -2, 4, 5.4, 4, P.STAHL, P.SCHIEFER)
-			for i: int in 2:
-				Kraftwerke.kamin(b, plan, -5 + i * 1.84, 1.8, 10 - i, 0.71)
-				b.zylinder(0.5 + 3.3 * i, 0.15, 3, 1.4, 1.4, 2.8, P.ROT if i == 0 else P.GELB, 12)
+			Stahlwerk.baue(b, plan, akzent)
 		"chemie":
 			b.quader(0, 0, 0, 15.3, 0.15, 12.6, P.KIES)
 			for x: float in [-5, -1.6]:

@@ -48,6 +48,7 @@ var _ausstellung := Node3D.new()
 var _reihe: String = "alle"
 var _nacht: bool = false
 var _strom: bool = true
+var _ladung: int = 3
 var _saat: int = 0
 var _winkel: float = 28.0
 var _bild: String = ""
@@ -63,6 +64,7 @@ func _ready() -> void:
 			"--ordner": _ordner = wert
 			"--nacht": _nacht = true
 			"--aus": _strom = false
+			"--ladung": _ladung = clampi(wert.to_int(), 0, 3)
 			"--saat": _saat = wert.to_int()
 			"--winkel": _winkel = wert.to_float()
 	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten():
@@ -144,6 +146,8 @@ func _beleuchten() -> void:
 	for licht: MeshInstance3D in _lichter:
 		var material: StandardMaterial3D = licht.material_override
 		var ladung: bool = String(licht.name).begins_with("Ladung")
+		if ladung:
+			licht.visible = String(licht.name).right(1).to_int() <= _ladung
 		material.emission_enabled = _nacht and _strom
 		material.emission = P.MINT if ladung else P.LAMPE
 		material.albedo_color = Color.WHITE if _strom else P.EISEN
@@ -271,6 +275,9 @@ func _unhandled_key_input(ereignis: InputEvent) -> void:
 			_beleuchten()
 		KEY_S:
 			_strom = not _strom
+			_beleuchten()
+		KEY_0, KEY_1, KEY_2, KEY_3:
+			_ladung = ereignis.keycode - KEY_0
 			_beleuchten()
 		KEY_LEFT, KEY_RIGHT:
 			var schritt: int = 1 if ereignis.keycode == KEY_RIGHT else -1

@@ -91,7 +91,7 @@ func rohr(a: Vector3, b: Vector3, radius: float, farbe: Color, ecken: int = 6, d
 	rund(a, b, radius, radius, farbe, ecken, deckel)
 
 
-func rund(a: Vector3, b: Vector3, unten: float, oben: float, farbe: Color, ecken: int, deckel: bool) -> void:
+func rund(a: Vector3, b: Vector3, unten: float, oben: float, farbe: Color, ecken: int, deckel: bool, innen: bool = false) -> void:
 	var achse: Vector3 = (b - a).normalized()
 	var start: Vector3 = achse.cross(Vector3.BACK if absf(achse.z) < 0.9 else Vector3.UP).normalized()
 	var alt: Vector3 = start
@@ -104,7 +104,10 @@ func rund(a: Vector3, b: Vector3, unten: float, oben: float, farbe: Color, ecken
 		if oben == 0.0:
 			dreieck(u, v, b, farbe)
 		else:
-			flaeche(u, v, w, t, farbe)
+			if innen:
+				flaeche(t, w, v, u, farbe)
+			else:
+				flaeche(u, v, w, t, farbe)
 			if deckel:
 				dreieck(b, t, w, farbe)
 		if deckel:
@@ -113,9 +116,36 @@ func rund(a: Vector3, b: Vector3, unten: float, oben: float, farbe: Color, ecken
 
 
 func kuehlturm(x: float, y: float, z: float, s: float) -> void:
-	zylinder(x, y, z, 2.0 * s, 1.28 * s, 3.9 * s, P.BETON, 14)
-	zylinder(x, y + 3.9 * s, z, 1.28 * s, 1.55 * s, 1.8 * s, P.KALK, 14)
-	zylinder(x, y + 5.7 * s, z, 1.4 * s, 1.4 * s, 0.02 * s, P.EISEN, 14)
+	var basis := Vector3(x, y, z)
+	var n: int = 14
+	zylinder(x, y, z, 2.01 * s, 2.01 * s, 0.19 * s, P.ASPHALT, n)
+	for i: int in n:
+		var winkel: float = TAU * i / n
+		var unten: Vector3 = basis + Vector3.RIGHT.rotated(Vector3.UP, winkel) * 1.86 * s + Vector3.UP * 0.16 * s
+		var oben: Vector3 = basis + Vector3.UP * 0.78 * s
+		for seite: int in [-1, 1]:
+			var ende: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, winkel + seite * PI / n)
+			rohr(unten, oben + ende * 1.82 * s, 0.09 * s, P.STEIN, 3, false)
+	# Die Schalung folgt dem Profil vom breiten Sockel zur Taille.
+	var profil := PackedVector2Array([
+		Vector2(0.72, 1.9), Vector2(0.91, 1.9), Vector2(1.81, 1.53),
+		Vector2(2.94, 1.28), Vector2(3.84, 1.21), Vector2(4.72, 1.25),
+		Vector2(5.58, 1.44), Vector2(5.7, 1.49),
+	])
+	for i: int in range(1, profil.size()):
+		var a: Vector2 = profil[i - 1] * s
+		var b: Vector2 = profil[i] * s
+		var farbe: Color = P.SCHOTTER if i in [1, 7] else P.BETON
+		rund(basis + Vector3.UP * a.x, basis + Vector3.UP * b.x, a.y, b.y, farbe, n, false)
+	# Innenwand, dunkle Tiefe und breite, nach oben gerichtete Laibung.
+	var rand: Vector3 = basis + Vector3.UP * 5.7 * s
+	var innen: Vector3 = basis + Vector3.UP * 3.84 * s
+	rund(rand, innen, 1.33 * s, 1.06 * s, P.ASPHALT, n, false, true)
+	for i: int in n:
+		var links: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / n) * s
+		var rechts: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + 1) / n) * s
+		flaeche(rand + links * 1.49, rand + rechts * 1.49, rand + rechts * 1.33, rand + links * 1.33, P.KALK)
+		dreieck(innen, innen + links * 1.06, innen + rechts * 1.06, P.EISEN)
 
 
 func gittermast(hoehe: float, fuss: float, kopf: float) -> void:
