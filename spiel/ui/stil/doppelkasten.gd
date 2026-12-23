@@ -6,6 +6,7 @@ extends StyleBox
 var ecken := Vector4.ONE * Werte.RUND_AUSSEN
 ## Welche Seiten einen Umriss haben: links, oben, rechts, unten
 var seiten: Array[bool] = [true, true, true, true]
+var umriss := Werte.KONTUR
 var _grund := StyleBoxFlat.new()
 
 
@@ -39,7 +40,7 @@ func _draw(ziel: RID, r: Rect2) -> void:
 	var e := Vector4(maxf(0.0, ecken.x - v), maxf(0.0, ecken.y - v), maxf(0.0, ecken.z - v), maxf(0.0, ecken.w - v))
 	var p := Form.rechteck(i, e)
 	p.append(p[0])
-	var farbe := PackedColorArray([Werte.KONTUR])
+	var farbe := PackedColorArray([umriss])
 	if not seiten.has(false):
 		RenderingServer.canvas_item_add_polyline(ziel, p, farbe, Werte.STRICH, true)
 		return

@@ -106,7 +106,7 @@ func _aussichten() -> void:
 		z.add_child(Symbolbild.neu({sturm = "sturm", hitze = "sonne", flaute = "wolke"}.get(w.hinweis, "wind" if w.wind == "stark" else "sonne" if w.sonne == "viel" else "wolke"), 34))
 		var v := Stil.stapel(0)
 		v.add_child(Stil.text(Texte.monat(int(w.m)), "Fett"))
-		v.add_child(Stil.text(Ecken.wetterfolge(w), "", Werte.WARN if schlecht else Werte.LEISE))
+		v.add_child(Stil.text(Kopfleiste.wetterfolge(w), "", Werte.WARN if schlecht else Werte.LEISE))
 		z.add_child(v)
 		h.add_child(z)
 	if Spiel.wetter.is_empty():

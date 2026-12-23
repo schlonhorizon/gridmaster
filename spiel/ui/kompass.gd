@@ -24,7 +24,7 @@ func _process(dt: float) -> void:
 	modulate.a = _da
 	mouse_filter = Control.MOUSE_FILTER_STOP if soll > 0.0 else Control.MOUSE_FILTER_IGNORE
 	if visible:
-		position = Vector2(get_parent_area_size().x - GROSS - 12.0, Ecken.HOCH + 12.0)
+		position = Vector2(get_parent_area_size().x - GROSS - 12.0, Kopfleiste.HOCH + 12.0)
 		queue_redraw()
 
 

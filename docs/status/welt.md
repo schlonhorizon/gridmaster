@@ -1,8 +1,27 @@
 # Status: welt
 
-**Runde 4 ist fertig.** Runde 3 bis 1 stehen unten.
+**Runde 5 läuft.** Runde 4 ist fertig, 4 bis 1 stehen unten.
 
 **Bereit zum Einbauen:** ja, Runde 4 komplett (Commit `073e354`, enthält `agent/regeln` bis `73810e3` und `agent/modelle` bis `ffb8eb6`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 5
+
+**Bereit zum Einbauen:** nein, noch in Arbeit. Bis dahin gilt Runde 4.
+
+### Fertig
+- **1. Fehler**
+  - Der Auftrag „Leitung verstärken“ nennt die gemeinten Leitungen mit Preis. Klick führt zur Leitung, dort wird verstärkt. Vorher sprang er zur nächstbilligsten.
+  - Um 0 Uhr springt nichts mehr: Strom, Wind und Leitungen gehen über zwei Stunden davor und danach ineinander über.
+- **2. Leiste oben** über die ganze Breite mit festen Feldern: Geld, Quellen und Abnehmer, Import oder Export, Reserve, Speicher, Datum mit Tempo. Warnungen haben ihren Platz darunter. Die Bautrupps stehen jetzt bei den Baustellen.
+- **4. Erklärungen** mit Ring: nach 0,3 s offen, nach 1 s fest, Begriffe darin lassen sich weiter überfahren. Ein Baustein (`Tipp`), alle Begriffe in `ui/begriffe.gd`.
+
+### Selbst entschieden
+- Solange die Regeln die Funktionen aus der Absprache nicht liefern, rechnet `welt/strombild.gd` sie aus den vorhandenen Regeln. Gibt es eine Funktion in `Regeln`, wird automatisch die benutzt.
+- „Fehlt“ steht rot im Balken der Quellen, damit beide Balken gleich lang bleiben.
+- Speicher zeigt den mittleren Füllstand aller Batterien und Lager, je Art ein Abschnitt im Balken.
+
+### Nicht getestet
+- Echte Runde-5-Funktionen der Regeln, sie sind noch nicht da.
 
 ## Runde 4
 

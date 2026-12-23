@@ -85,8 +85,7 @@ func _niederschlag(anzahl: int, dauer: float, form: Vector3, farbe: Color, tempo
 
 func stelle(dt: float, kamera: Spielkamera) -> void:
 	var wind := Spiel.wind_jetzt()
-	var t := Spiel.zeit
-	var soll := 1.0 if Spiel.s.wx.get("storm") and t > 11.0 and t < 22.5 else 0.0
+	var soll := 1.0 if Spiel.wetterart() == "sturm" else 0.0
 	sturm = lerpf(sturm, soll, 1.0 - exp(-dt * 1.2))
 	RenderingServer.global_shader_parameter_set("wind_staerke", wind + sturm * 0.8)
 	var breit := land.nx * Land.SCHRITT
@@ -104,7 +103,7 @@ func stelle(dt: float, kamera: Spielkamera) -> void:
 		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fern * _sicht[i] > 0.3 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var offen := kamera.plan < 0.4 and kamera.weite < 150.0
 	_stelle_fall(_regen, sturm > 0.25 and offen, kamera, 34.0)
-	_stelle_fall(_schnee, Spiel.jahreszeit() == 3 and offen and _es_schneit(), kamera, 32.0)
+	_stelle_fall(_schnee, offen and _es_schneit(), kamera, 32.0)
 	(_regen.process_material as ParticleProcessMaterial).direction = Vector3(0.3 + wind * 0.35, -1, 0).normalized()
 	(_schnee.process_material as ParticleProcessMaterial).direction = Vector3(wind * 0.9, -1, 0.1).normalized()
 
@@ -122,9 +121,9 @@ func _frei(p: Vector3, kamera: Spielkamera) -> float:
 	return smoothstep(NAH, WEG, sqrt(weit))
 
 
-## Schnee faellt nur an manchen Wintertagen, sonst liegt er einfach.
+## Schnee faellt nur an trueben Wintertagen, sonst liegt er einfach.
 func _es_schneit() -> bool:
-	return int(Spiel.s.m) % 12 != 10 or not Spiel.s.wx.get("calm")
+	return Spiel.wetterart() == "schnee"
 
 
 func _stelle_fall(p: GPUParticles3D, an: bool, kamera: Spielkamera, hoch: float) -> void:

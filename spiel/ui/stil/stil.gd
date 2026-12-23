@@ -112,7 +112,8 @@ static func thema() -> Theme:
 			["EckeRechts", Doppelkasten.neu(Vector4(0, 0, 0, Werte.RUND_AUSSEN), [true, false, false, true], Vector4(26, 0, 8, 0))],
 			["ListeLinks", Doppelkasten.neu(Vector4(0, Werte.RUND_AUSSEN, Werte.RUND_AUSSEN, 0), [false, true, true, true], Vector4(0, 4, 0, 0))],
 			["Lasche", Doppelkasten.neu(Vector4(Werte.RUND_AUSSEN, 0, 0, Werte.RUND_AUSSEN), [true, true, false, true], Vector4(12, 0, 14, 0))],
-			["Tipp", _tipp()], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
+			["Kopf", Doppelkasten.neu(Vector4.ZERO, [false, false, false, true], Vector4.ZERO)],
+			["Tipp", _tipp()], ["Erklaerung", _erklaerung(Werte.KONTUR)], ["TippFest", _erklaerung(Werte.TEXT)], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
 		t.set_type_variation(e[0], "PanelContainer")
 		t.set_stylebox("panel", e[0], e[1])
 
@@ -166,6 +167,12 @@ static func thema() -> Theme:
 
 static func _tipp() -> StyleBox:
 	return Doppelkasten.neu(Vector4.ONE * 10.0, [true, true, true, true], Vector4(8, 3, 8, 4))
+
+
+static func _erklaerung(rand: Color) -> StyleBox:
+	var d := Doppelkasten.neu(Vector4.ONE * Werte.RUND_INNEN, [true, true, true, true], Vector4(9, 7, 9, 8))
+	d.umriss = rand
+	return d
 
 
 static func _knopf(t: Theme, art: String, ruhig: Color, ueber: Color, text_: Color) -> void:

@@ -182,7 +182,7 @@ func reiter_an() -> void:
 
 
 # ---------- Bewegung ----------
-## Groesse des grossen Bereichs: laesst oben die Ecken und Fristen frei.
+## Groesse des grossen Bereichs: laesst oben die Leiste frei.
 func _gross_ziel() -> Dictionary:
 	var a := minf(860.0, size.x * 0.5 - 24.0)
 	return {links = a, rechts = a, hoch = minf(1120.0, size.y - 128.0), mitte = 76.0, hl = 0.0, hr = 0.0}

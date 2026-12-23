@@ -78,6 +78,8 @@ var _antworten: Dictionary = {}
 var _antworten_nr := -1
 var _frage: Array = []
 var _fragt := false
+var _handel: Array = []
+var _handel_m := -1
 
 
 # ---------- Anfangen, laden, speichern ----------
@@ -814,13 +816,20 @@ func strom_orte() -> Dictionary:
 	for id: String in d.gen:
 		var w := ort(id)
 		if not w.is_empty() and art(w).t == "g":
-			q.append({id = id, mw = jetzt("gen", id), hoechst = float(w.get("mw", art(w).mw)) if float(w.get("mw", 0.0)) > 0.0 else float(art(w).mw)})
+			q.append({id = id, mw = jetzt("gen", id), hoechst = hoechstleistung(w)})
 	for id: String in d.cust:
 		if not ort(id).is_empty():
 			a.append({id = id, mw = jetzt("last", id), da = jetzt("kommt", id)})
 	for l: Array in [q, a]:
 		l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.mw > y.mw)
 	return {quellen = q, abnehmer = a}
+
+
+## So viel liefert ein Kraftwerk hier hoechstens. Ein guter Standort bringt mehr als das Typenschild.
+func hoechstleistung(w: Dictionary) -> float:
+	var t := art(w)
+	var mw := float(w.get("mw", 0.0)) if float(w.get("mw", 0.0)) > 0.0 else float(t.get("mw", 0.0))
+	return maxf(mw, (d.gen.get(w.id, [0.0]) as Array).max()) if str(t.get("src", "")) in Werte.GESTREIFT else mw
 
 
 ## Was ein Anschluss oder ein Kraftwerk ausloest, siehe Strombild.auskunft. Leer, solange gerechnet wird, danach kommt auskunft_neu.
@@ -857,6 +866,51 @@ func _antwort(nr: int, k: String, e: Dictionary) -> void:
 		_antworten[k] = e
 		auskunft_neu.emit()
 	_frage_weiter()
+
+
+## Batterien, Pumpspeicher und Brennstofflager: [{art, farbe, anteil, menge, kap}], Mengen in MWh
+func speicher() -> Array:
+	var kap := {bat = 0.0, psw = 0.0}
+	for id: String in s.sites:
+		var w := ort(id)
+		var src := str(art(w).get("src", ""))
+		if kap.has(src) and w.st == "ok":
+			kap[src] += float(art(w).get("mwh", 0.0))
+	var aus: Array = []
+	var voll := clampf(jetzt("soc"), 0.0, 1.0)
+	for k: String in kap:
+		if kap[k] > 0.0:
+			aus.append({art = k, farbe = k, anteil = voll, menge = voll * kap[k], kap = kap[k]})
+	for r: String in ["braunkohle", "steinkohle", "gas", "oel"]:
+		var platz := RegelnRohstoffe.lager_kapazitaet(s, r)
+		var menge := float((s.get("vorrat", {}) as Dictionary).get(r, 0.0))
+		if platz > 0.0 and menge > 0.0:
+			aus.append({art = r, farbe = {braunkohle = "braun", steinkohle = "kohle", gas = "gas", oel = "oel"}[r], anteil = clampf(menge / platz, 0.0, 1.0), menge = menge, kap = platz})
+	return aus
+
+
+## Mittlerer Wind des Tages, damit das Wetterzeichen nicht stuendlich wechselt
+func wind_mittel() -> float:
+	return Strombild.summe(s.wx.wind) / 24.0
+
+
+## Was am Himmel los ist, fuer Leiste und Welt dasselbe: sturm, schnee, wind, sonne oder wolke
+func wetterart() -> String:
+	if s.wx.get("storm") and zeit > 11.0 and zeit < 22.5:
+		return "sturm"
+	if float(s.wx.sun) <= 0.62 and jahreszeit() == 3:
+		return "schnee"
+	if wind_mittel() > 0.72:
+		return "wind"
+	return "sonne" if float(s.wx.sun) > 0.62 else "wolke"
+
+
+## Import und Export je Jahr, siehe Strombild.aussenhandel
+func aussenhandel() -> Array:
+	if _handel_m != int(s.m) or _handel.is_empty():
+		_handel_m = int(s.m)
+		_handel = Strombild.aussenhandel(s)
+	return _handel
 
 
 func reihe_linie(id: int) -> Array:

@@ -1,8 +1,8 @@
 class_name Oberflaeche
 extends CanvasLayer
 ## Setzt den Spielbildschirm zusammen. Jeder Platz hat eine Aufgabe:
-## oben links Geld, Strom, Trupps, darunter die Liste mit Schritt, Auftraegen und Problemen.
-## Oben Mitte Warnungen. Oben rechts die Zeit. Unten Mitte die Leiste. Unten rechts Nachrichten. In der Bildmitte nur Entscheidungen.
+## oben ueber die ganze Breite, was gerade passiert, darunter links die Liste mit Schritt, Auftraegen und Problemen.
+## Unter der Leiste in der Mitte Warnungen. Unten Mitte die Leiste. Unten rechts Nachrichten. In der Bildmitte nur Entscheidungen.
 
 var bed: Bedienung
 var fahnen: Fahnen
@@ -11,7 +11,7 @@ var flaeche := Control.new()
 var schilder := Schilder.new()
 var karte := Ortskarte.new()
 var lehre := Einfuehrung.new()
-var ecken := Ecken.new()
+var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
 var probleme := Problemliste.new()
 var aufgaben := Aufgaben.new()
@@ -64,7 +64,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -94,9 +94,9 @@ func _ready() -> void:
 	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
-	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
-	ecken.strom_auf.connect(func() -> void: leitwarte("strom"))
-	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
+	kopf.geld_auf.connect(func() -> void: leitwarte("geld"))
+	kopf.strom_auf.connect(func() -> void: leitwarte("strom"))
+	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
 	leiste.kartenart.connect(bed.bauen.zeige_karte)
@@ -175,7 +175,7 @@ func leitwarte(seite: String) -> void:
 func _stelle_von(schritt: String) -> Rect2:
 	match schritt:
 		"zeit":
-			return ecken.tempo_stelle()
+			return kopf.tempo_stelle()
 		"punkt":
 			return leiste.symbolstelle("entwicklung")
 		"wind", "projekt":
@@ -183,7 +183,7 @@ func _stelle_von(schritt: String) -> Rect2:
 		"rohstoffe":
 			return leiste.symbolstelle("karten")
 		"winter":
-			return ecken.reserve_stelle()
+			return kopf.reserve_stelle()
 		"auftrag":
 			return aufgaben.stelle("auftrag")
 		"sturm":
@@ -238,11 +238,10 @@ func _process(dt: float) -> void:
 	meldungen.schmal = gross
 	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
 	var belegt: Array[Rect2] = []
-	belegt.append_array(ecken.flaechen())
-	aufgaben.oben = Ecken.HOCH_LINKS + 24.0
+	belegt.append_array(kopf.flaechen())
+	aufgaben.oben = Kopfleiste.HOCH + 14.0
 	aufgaben.eng = gross and leiste.flaeche().position.x < Aufgaben.BREIT + 12.0
 	belegt.append_array(aufgaben.flaechen())
-	fristen.links = ecken.flaechen()[0].end.x
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())
@@ -297,8 +296,8 @@ func _ereignisse(liste: Array) -> void:
 	if Ideen.an("zeitung"):
 		zeitung.sammle(liste)
 		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
-			var kopf := zeitung.drucke()
-			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), kopf, "brief")
+			var schlagzeile := zeitung.drucke()
+			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
 	for e: Dictionary in liste:
 		match str(e.t):
 			"done":

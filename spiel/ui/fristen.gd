@@ -1,13 +1,11 @@
 class_name Fristen
 extends Control
-## Oben in der Mitte: nur Warnungen vor dem Wetter und dem Markt. Auftraege stehen in der Liste links.
+## Fester Platz unter der Leiste in der Mitte: nur Warnungen vor dem Wetter und dem Markt. Auftraege stehen in der Liste links.
 
 const ABSTAND := 20.0
 const KRISE_MONATE := 5.0
 
 var bed: Bedienung
-## Bis hierhin reicht die Leiste oben links
-var links := 0.0
 var _muster := ""
 var _da: Array[Fristsymbol] = []
 var _sturm := Sturmkarte.new()
@@ -79,13 +77,13 @@ func _stelle() -> void:
 	var b := n * Fristsymbol.GROSS.x + (n - 1) * ABSTAND
 	for i in n:
 		_da[i].size = Fristsymbol.GROSS
-		_da[i].position = Vector2(roundf(maxf(size.x * 0.5 - b * 0.5, links + 36.0) + i * (Fristsymbol.GROSS.x + ABSTAND)), 16.0)
+		_da[i].position = Vector2(roundf(size.x * 0.5 - b * 0.5 + i * (Fristsymbol.GROSS.x + ABSTAND)), Kopfleiste.HOCH + 12.0)
 
 
 func _process(_dt: float) -> void:
 	_stelle()
 	if _sturm.visible and _sturm_bei:
-		_sturm.stelle(_sturm_bei.position + Vector2(39, 40), 54.0, [Rect2(0, 0, size.x, 96)])
+		_sturm.stelle(_sturm_bei.position + Vector2(39, 40), 54.0, [Rect2(0, 0, size.x, Kopfleiste.HOCH + 80.0)])
 
 
 func _notification(was: int) -> void:
