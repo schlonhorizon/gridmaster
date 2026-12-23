@@ -1,6 +1,35 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Alle Abschnitte (1–9) fertig & bereit: ja** (88 OK, 0 Fehler; 0 Stil-Verstöße) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–5 bereit: ja** (94 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+
+## Runde 4 – Fertig
+- **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
+  - `spiel/regeln/finanzlage.gd`: Mehr-Tages-Mix (Flau / Normal / Windig + gezeigter Tag) und weicher saisonaler Jahresverlauf in Regelwerk 2 (`daten.gd`); Sturm-Ausfall zählt exakt 1 Tag (`1/30`) statt 30 Tage. Geprüft über kleines, mittleres und großes Netz (max. Abweichung vom 6-Monats-Umfeld: 19,3 % / 15,6 % / 11,3 %, alle ≤ 20 %).
+  - `Regeln.geld_lage(s)` (`{erwartet, schnitt_12, letzter, gruende: [{schluessel, betrag}]}` — garantiert mindestens einen Grund bei jeder >10-%-Abweichung), `Regeln.guv(s, monate)` (`{einnahmen, ausgaben, ergebnis}` für 1 oder 12 Monate) und `Regeln.vermoegen(s)` (`{anlagen, kasse, schulden, eigenkapital}`) exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Neue Schlüssel (`geld.grund.*`, `guv.*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+
+- **Abschnitt 2 (Weniger Anfragen, mehr Zeit, `auftraege`):**
+  - `spiel/regeln/auftraege.gd`: `Regeln.auftraege(s) -> Array[Dictionary]` (`{id, art, ort, k, name, status, fortschritt, ziel, bis, belohnung, folge}`), `Regeln.nimm_an(s, id)` und `Regeln.lehne_ab(s, id)` exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Ruhigeres Tempo in Regelwerk 2: höchstens eine neue Anfrage alle 6 Monate (Normal), nie mehr als 3 offene Aufträge; Bauplatz-Frist 12 Monate, Anschluss-Frist 24 Monate, Bürgermeister-Wünsche 3–5 Jahre (36–48 Monate) mit guten Belohnungen (600–850 Tsd. €) und erreichbaren Zielen; Kunden neu gekaufter Felder melden sich nacheinander im 4-Monats-Takt; Ablehnen ist kostenlos, Folgen entstehen erst nach Annahme.
+
+- **Abschnitt 3 (Ökostrom zuteilen):**
+  - `spiel/regeln/oekostrom.gd`: `Regeln.setze_tarif(s, ort_id, tarif)` (`"normal"` / `"gruen"`, Feld `o.tarif`) und `Regeln.gruenstrom(s)` (`{erzeugt, vergeben, uebrig, orte: {id: {anteil, bekommt, braucht, tarif}}}` in MWh/Monat) exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Herkunftsnachweise ohne Doppelzählung: erst `"gruen"`-Orte aus dem erneuerbaren Monatstopf, Rest anteilig an `"normal"`-Orte. +8 % Tarifaufschlag bei voller Deckung (≥ 95 %), bei Unterdeckung entfällt der Aufschlag, −5 % Zufriedenheitsabzug und −2 Ansehen/Monat. Rollierendes 12-Monats-Mittel je Ort (`o.gruen_hist`) steuert Bürgermeister-Wünsche „55 % Ökostrom“.
+
+- **Abschnitt 4 (Leitungen aufräumen: Abzweigen, Umwandeln, kompakter Abstand, immer Abreißen):**
+  - `spiel/regeln/abzweig.gd`: `Regeln.plane_abzweig(s, leitung_id, x, z, nach)`, `Regeln.baue_abzweig(s, leitung_id, x, z, nach)` (teilt bestehende Leitung sauber und setzt Bauwerksart `abzw`), `Regeln.darf_umwandeln(s, ort_id, ziel)` und `Regeln.wandle_um(s, ort_id, ziel)` (`abzw` → `sp`/`uw`/`uw3`, `sp` → `uw`/`uw3`, `uw` → `uw3`, alle Leitungen bleiben dran).
+  - Kompakterer Abstand für Umspannwerke und Schaltpunkte in R2 (0,70× statt 0,94×), damit sie auch bei wenig Platz passen.
+  - Abreißen (`reisse_ab`, `nimm_zurueck`) geht in R2 immer (auch im Bau/Umbau und mit Leitungen dran): im selben Monat 100 % Erstattung, danach anteilig nach verbleibender Bauzeit.
+
+- **Abschnitt 5 (Ruhigerer Anfang):**
+  - Erstes Jahr (`m < 12`) in Regelwerk 2 spielt auf dem Startfeld (`alt` mit Altdorf, Mühlbach, Sägewerk, eigenem Windpark und erster Anfrage); `Regeln.darf_feld` sperrt das zweite Feld sichtbar mit `grund.feld_erstes_jahr|<monate>`.
+  - Nach jedem weiteren Feldkauf gilt ein Feldkauf-Abstand (`letzter_feldkauf`: 8 Mon. Entspannt, 10 Mon. Normal, 12 Mon. Hart), sichtbar über `grund.feld_abstand|<monate>`. Alte Spielstände ohne `letzter_feldkauf` und Regelwerk 1 bleiben unverändert.
+
+## Runde 4 – Offen
+- Abschnitt 6 (Echter Projektkredit beim Bauen)
+- Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
+- Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
+- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**
