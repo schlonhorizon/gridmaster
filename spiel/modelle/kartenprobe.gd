@@ -147,13 +147,19 @@ func _setze(art: String, i: int) -> float:
 	if Probe.parameter().has("felder"):
 		var draht := preload("res://modelle/baukasten.gd").new()
 		var felder: Array[Dictionary] = Modelle.felder(art)
-		for j: int in [0, 1, 3, 4, 6, 7]:
+		var auswahl: Array = [0, 1, 3, 4, 6, 7]
+		if art.begins_with("netz"):
+			felder.append(Modelle.aussenanschluss(art))
+			auswahl = range(felder.size())
+		for j: int in auswahl:
 			var f: Dictionary = felder[j]
 			for a: Vector3 in f.seile:
 				var vorher: Vector3 = a
 				for l: int in range(1, 7):
 					var t: float = l / 6.0
 					var q: Vector3 = a + Vector3(f.richtung.x * 5, 2 * t - 0.6, f.ort.z * 0.81) * t
+					if f.richtung.y != 0:
+						q = a + Vector3(f.ort.x * 0.72, 2 * t - 0.6, f.richtung.y * 5) * t
 					draht.rohr(vorher, q, 0.043, preload("res://modelle/palette.gd").EISEN, 5, false)
 					vorher = q
 		var kabel := MeshInstance3D.new()
