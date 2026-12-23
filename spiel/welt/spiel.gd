@@ -32,6 +32,8 @@ var ergebnis := 0.0
 var netz_bilanz: Dictionary = {}
 ## Haerteste Stunde des Jahres, siehe Regeln.lage_schlimmste
 var schlimmste: Dictionary = {}
+## Kauf und Verkauf ueber die Grenzleitung, siehe Regeln.stromhandel
+var stromhandel: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -147,7 +149,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), probleme = _suche_probleme(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -214,7 +216,11 @@ func _uebernimm(e: Dictionary) -> void:
 	ergebnis = e.ergebnis
 	probleme = e.probleme
 	netz_bilanz = e.netz
+	stromhandel = e.handel
 	schlimmste = e.schlimm
+	## Was nicht durchs Netz passt, hilft auch im schlimmsten Fall nicht.
+	if netz_bilanz.get("netz_bremst", false) and not schlimmste.is_empty():
+		schlimmste.uebrig = minf(schlimmste.uebrig, float(netz_bilanz.kommt_an) - float(schlimmste.bedarf))
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
 		_linie_nr[e.linien[i]] = i
@@ -454,6 +460,12 @@ func setze_regel(k: String, wert: int) -> void:
 	_geaendert()
 
 
+## regel: nichts, ueberschuss oder alles
+func setze_rohstoffhandel(rohstoff: String, regel: String) -> void:
+	if R.setze_rohstoffhandel(s, rohstoff, regel):
+		_geaendert()
+
+
 ## Einen Auftrag eins nach vorn.
 func zieh_vor(i: int) -> void:
 	var p: Dictionary = s.proj[i]
@@ -591,11 +603,9 @@ func kosten_schnitt() -> float:
 
 ## Gesichert minus gebraucht in der haertesten Stunde des Jahres. Zaehlt, was das Netz durchlaesst.
 func reserve(b: Dictionary = {}) -> float:
-	var x := bilanz() if b.is_empty() else b
-	var r := float(x.sicher) - float(x.bedarf_max)
-	if b.is_empty() and netz_bilanz.get("netz_bremst", false):
-		r = minf(r, float(netz_bilanz.kommt_an) - float(x.bedarf_max))
-	return r
+	if b.is_empty():
+		return float(schlimmste.get("uebrig", 0.0))
+	return float(b.sicher) - float(b.bedarf_max)
 
 
 ## Was gerade gebraucht wird und was ankommt: {bedarf, geliefert, fehlt, quellen}

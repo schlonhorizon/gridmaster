@@ -4,43 +4,68 @@ extends Seite
 
 
 func baue() -> void:
-	var gruppen: Dictionary = {}
+	var alle: Array = []
 	var dran := 0
-	var warten := 0
 	var netto := 0.0
-	var erster := ""
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
 		if not Spiel.meins(w) or Spiel.art(w).t != "c":
 			continue
-		if not gruppen.has(Spiel.art(w).g):
-			gruppen[Spiel.art(w).g] = []
-		gruppen[Spiel.art(w).g].append(w)
-		if erster.is_empty():
-			erster = id
+		alle.append(w)
 		if w.get("on", 0):
 			dran += 1
 			netto += float(Spiel.ertrag(w).get("netto", 0.0))
-		elif Spiel.wartet(w):
-			warten += 1
-	kopf(Texte.t("lw.kunden"), (Texte.t("lw.kunden_satz", [dran, Texte.geld_vz(netto)]) if dran > 0 else Texte.t("ecke.kein_kunde") + ".") + (" " + Texte.t("lw.kunden_warten_1" if warten == 1 else "lw.kunden_warten_n", [warten]) if warten > 0 else ""))
-	if erster.is_empty():
+	kopf(Texte.t("lw.kunden"))
+	if alle.is_empty():
+		add_child(Stil.text(Texte.t("ecke.kein_kunde"), "Leise"))
 		return
+	var n := {knapp = 0, wartet = 0}
+	for w: Dictionary in alle:
+		var x := _stand(w)
+		if n.has(x):
+			n[x] += 1
+	var h := Stil.reihe(8)
+	add_child(h)
+	for e: Array in [["kunden", "am_netz", func(v: float) -> String: return str(roundi(v)), float(dran), Werte.TEXT], ["kurve", "ergebnis", func(v: float) -> String: return Texte.geld_vz(v), netto, geldton(netto)],
+		["achtung", "knapp", func(v: float) -> String: return str(roundi(v)), float(n.knapp), Werte.ROT if n.knapp else Werte.TEXT], ["stecker", "wartet", func(v: float) -> String: return str(roundi(v)), float(n.wartet), Werte.WARN if n.wartet else Werte.TEXT]]:
+		var k := Kennzahl.neu(e[0], Texte.t("lw.kunde_" + e[1]), e[2])
+		k.setze(e[3], e[4])
+		h.add_child(k)
 	if Spiel.ort(str(merk.get("wahl", ""))).is_empty():
-		merk.wahl = erster
+		merk.wahl = alle[0].id
 	var sp := spalten()
-	var z: Array = []
-	for g: String in ["Wohnen", "Gewerbe", "Industrie"]:
-		if not gruppen.has(g):
-			continue
-		var summe_ := 0.0
-		for w: Dictionary in gruppen[g]:
-			summe_ += float(Spiel.ertrag(w).get("netto", 0.0)) if w.get("on", 0) else 0.0
-		z.append({kopf = Texte.t("gruppe." + g), rechts = Texte.t("ecke.geld_monat", [Texte.geld_vz(summe_)])})
-		for w: Dictionary in gruppen[g]:
-			z.append(_zeile_kunde(w))
-	sp[0].add_child(Tabelle.neu([[Texte.t("brett.kunde_kopf"), 2.7], [Texte.t("brett.max"), 1.1, true], [Texte.t("lw.preis_kopf"), 1.0, true], [Texte.t("lw.im_monat"), 1.4, true], [Texte.t("brett.versorgt"), 1.9]], z, 3, merk))
+	liste(sp[0], ["art", "feld", "stand"], [[Texte.t("brett.kunde_kopf"), 2.7], [Texte.t("brett.max"), 1.1, true], [Texte.t("lw.preis_kopf"), 1.0, true], [Texte.t("lw.im_monat"), 1.4, true], [Texte.t("brett.versorgt"), 1.9]], _gruppen(alle), 3)
 	_kunde(sp[1], Spiel.ort(merk.wahl))
+
+
+static func _stand(w: Dictionary) -> String:
+	if not w.get("on", 0):
+		return "wartet" if Spiel.wartet(w) else "spaeter"
+	return "gut" if not Spiel.d.cust.has(w.id) or float(Spiel.ertrag(w).get("auslastung", 0.0)) > 0.998 else "knapp"
+
+
+func _gruppen(alle: Array) -> Array:
+	var art: String = merk.get("gruppe", "art")
+	var g := {}
+	for x: String in {art = ["Wohnen", "Gewerbe", "Industrie"], feld = Spiel.felder().keys(), stand = ["knapp", "wartet", "gut", "spaeter"]}[art]:
+		g[x] = []
+	for w: Dictionary in alle:
+		(g.get_or_add(Spiel.art(w).g if art == "art" else w.f if art == "feld" else _stand(w), []) as Array).append(w)
+	var z: Array = []
+	for x: String in g:
+		if g[x].is_empty():
+			continue
+		var geld := 0.0
+		var knapp := 0
+		for w: Dictionary in g[x]:
+			geld += float(Spiel.ertrag(w).get("netto", 0.0)) if w.get("on", 0) else 0.0
+			knapp += 1 if _stand(w) == "knapp" else 0
+		z.append({kopf = Texte.t("gruppe." + x) if art == "art" else str(Spiel.felder()[x].n) if art == "feld" else Texte.t("lw.kunde_" + x), gruppe = x, zu = x == "spaeter",
+			dazu = Texte.t("lw.n_kunde_1" if g[x].size() == 1 else "lw.n_kunde_n", [g[x].size()]) + (", " + Texte.t("lw.sum_knapp", [knapp]) if knapp and x != "knapp" else ""),
+			rechts = Texte.t("ecke.geld_monat", [Texte.geld_vz(geld)]) if geld != 0.0 else "", ton = Werte.LEISE})
+		for w: Dictionary in g[x]:
+			z.append(_zeile_kunde(w))
+	return z
 
 
 func _zeile_kunde(w: Dictionary) -> Dictionary:

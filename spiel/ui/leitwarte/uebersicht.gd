@@ -90,8 +90,8 @@ func _naechstes() -> Array:
 			hin.call()
 		l.append(e)
 	var r := Spiel.reserve()
-	var b := Spiel.bilanz()
-	if r < -0.05 and float(b.bedarf_max) > 0.0:
+	var b := Spiel.schlimmste
+	if r < -0.05 and float(b.bedarf) > 0.0:
 		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.monat(b.monat), Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_text", [int(b.stunde)]), hin = func() -> void: lw.gehe("strom")})
 	var warten: Array = []
 	for id: String in Spiel.s.sites:

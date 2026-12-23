@@ -23,8 +23,16 @@
   - Bauen-Knopf mit Schaufel.
   - [Größenwahl mit Bildern](../bilder/godot/r3/groessen.jpg), darunter MW und Preis. Leitungen als Bild mit Masten und Seilen. Kommt `leitung_20/110/380` von Codex, gilt das.
   - [Mögliche Bauplätze](../bilder/godot/r3/bauplaetze.jpg) zeigen das Gebäude, das kommt, hell in einem ruhigen Ring. Ausgewählt wird er gelb. Rot gibt es dort nicht mehr.
+- **4. Leitwarte** (Umwelt und Baufirmen fehlen noch, die Regeln liefern sie noch nicht)
+  - Reiter unten mit Namen neben dem Symbol.
+  - [Strom](../bilder/godot/r3/lw-strom.jpg): Rechts steht je Quelle eine Zeile, günstig zuerst, mit Leistung, Auslastung und Preis. Was im Tagesbild fehlt, ist eine gestreifte Fläche „Fehlt“. Dazu Import und Verkauf über die Grenzleitung.
+  - [Netz](../bilder/godot/r3/lw-netz.jpg): oben Leitungen, voll, umgestürzt, ohne zweiten Weg (Klick zeigt die Gruppe). Gruppiert nach Problem, Feld oder Spannung, Gruppen klappen zu und zeigen eine Summe, dazu Suche und Sortierung. Kunden genauso, nach Art, Feld oder Versorgung.
+  - [Geld](../bilder/godot/r3/lw-geld.jpg): Geldfluss als Bild, links Einnahmen, rechts Ausgaben, für den Monat oder die letzten zwölf.
+  - [Finanzierung](../bilder/godot/r3/lw-finanzierung.jpg): Bewertung oben, vier Angebote nebeneinander mit gleichen Zeilen, der niedrigste Zins ist grün. Laufende Kredite mit Restschuld, Rate und Restlaufzeit.
+  - [Rohstoffe](../bilder/godot/r3/lw-rohstoffe.jpg): Förderung, Einkauf, Verbrauch, Verkauf, Vorrat und Preise je Rohstoff, Verkaufsregel und Festpreis.
 
 ### Selbst entschieden (Runde 3)
+- Ausgaben sind grau statt rot, denn Rot steht nur noch für Probleme. Rot sind Entschädigungen und ein Verlust. Brennstoffe haben ihre Quellenfarbe.
 - Im Netzplan gibt es kein Bau-Rad auf freier Fläche, weil der Plan die Orte verschoben zeigt.
 - Kurze Leitungen haben keinen Mast. Fallen sie um, liegt trotzdem einer da, sonst sieht man zu wenig.
 

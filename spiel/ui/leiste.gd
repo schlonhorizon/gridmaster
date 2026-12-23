@@ -164,13 +164,12 @@ func _baue_reiter() -> void:
 	var c: Control = grosse[bereich]
 	var liste: Array = c.reiter()
 	var links := ceili(liste.size() / 2.0)
+	var breit := minf(152.0, (float(_gross_ziel().links) - 96.0) / links)
 	for i in liste.size():
-		var b := Symbolknopf.neu(liste[i][0], liste[i][1], func() -> void:
+		var b := Reiterknopf.neu(liste[i][0], liste[i][1], func() -> void:
 			c.waehle(i)
-			reiter_an(), Vector2(76, 62))
-		var j := i - links if i >= links else i - links + 1
-		var x := 146.0 + 86.0 * absi(j) if i >= links else -146.0 - 86.0 * absi(j)
-		b.position = Vector2(x - 38.0, -107.0)
+			reiter_an(), Vector2(breit, 60))
+		b.position = Vector2(86.0 + breit * (i - links) if i >= links else -86.0 - breit * (links - i), -106.0)
 		_reiter.add_child(b)
 	reiter_an()
 
@@ -179,7 +178,7 @@ func reiter_an() -> void:
 	var c: Control = grosse.get(bereich)
 	if c:
 		for i in _reiter.get_child_count():
-			(_reiter.get_child(i) as Symbolknopf).gewaehlt = c.gewaehlt() == i
+			(_reiter.get_child(i) as Reiterknopf).gewaehlt = c.gewaehlt() == i
 
 
 # ---------- Bewegung ----------

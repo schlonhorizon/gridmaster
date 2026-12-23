@@ -14,6 +14,12 @@ static func tagesreihen(d: Dictionary) -> Array:
 	for q: String in FOLGE:
 		if d.has(q) and (d[q] as Array).any(func(v: float) -> bool: return v > 0.02):
 			r.append({name = Texte.t("quelle." + q), werte = d[q], ton = Werte.QUELLE[q], art = "stapel"})
+	var fehlt: Array = []
+	for i in 24:
+		var f := float(d.load[i]) - float(d.srv[i])
+		fehlt.append(f if f > 0.045 else 0.0)
+	if fehlt.max() > 0.0:
+		r.append({name = Texte.t("lw.fehlt"), werte = fehlt, ton = Werte.ROT, art = "stapel", luecke = true})
 	r.append({name = Texte.t("lw.bedarf"), werte = d.load, ton = Werte.TEXT, art = "linie"})
 	return r
 
@@ -22,19 +28,19 @@ func baue() -> void:
 	if _tage_nr != Spiel.stand_nummer():
 		_tage_nr = Spiel.stand_nummer()
 		_tage.clear()
-	var b := Spiel.bilanz()
+	var b := Spiel.schlimmste
 	var r := Spiel.reserve()
-	if float(b.bedarf_max) <= 0.0:
+	if float(b.bedarf) <= 0.0:
 		kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde"))
 	elif r < -0.05:
 		kopf(Texte.t("lw.strom"), Texte.t("lw.strom_fehlt", [Texte.monat(b.monat), int(b.stunde), Texte.mw(-r)]), Werte.ROT)
 	else:
-		kopf(Texte.t("lw.strom"), Texte.t("lw.strom_reicht", [Texte.monat(b.monat), Texte.mw(r)]))
+		kopf(Texte.t("lw.strom"), Texte.t("lw.strom_reicht", [Texte.monat(b.monat), int(b.stunde), Texte.mw(r)]))
 	var jetzt := int(Spiel.s.m) % 12
 	var m: int = merk.get("monat", jetzt)
 	var h: int = merk.get("stunde", int(Spiel.zeit) % 24)
 	var sp := spalten()
-	if float(b.bedarf_max) > 0.0:
+	if float(b.bedarf) > 0.0:
 		_jahr(sp[0], m)
 		_tag(sp[0], m, h)
 		_stunde(sp[1], m, h)
@@ -44,11 +50,11 @@ func baue() -> void:
 
 
 func _jahr(v: VBoxContainer, m: int) -> void:
-	block(v, Texte.t("lw.jahr"), Texte.t("lw.jahr_text"))
+	block(v, Texte.t("lw.jahr"))
 	var mon: Array = Spiel.o.mon
 	var b := Spiel.bilanz()
-	## Dieselbe Zahl wie oben links und im Satz darueber: gesichert ist, was auch durchs Netz passt.
-	var sicher := Spiel.reserve() + float(b.bedarf_max)
+	## Dieselbe Zahl wie oben links: gesichert ist, was auch durchs Netz passt.
+	var sicher := Spiel.reserve() + float(Spiel.schlimmste.bedarf)
 	var g := graph(v, [
 		{name = Texte.t("lw.mit_wetter"), werte = mon.map(func(_x: Dictionary) -> float: return b.mittel), ton = Werte.QUELLE.wind, art = "linie", strich = true},
 		{name = Texte.t("lw.gesichert"), werte = mon.map(func(_x: Dictionary) -> float: return sicher), ton = Werte.GUT, art = "flaeche"},
@@ -100,13 +106,23 @@ func _tag(v: VBoxContainer, m: int, h: int) -> void:
 
 
 func _stunde(v: VBoxContainer, m: int, h: int) -> void:
-	block(v, Texte.t("lw.wer_laeuft", [h]), Texte.t("lw.billig_zuerst"))
+	block(v, Texte.t("lw.einsatz", [h])).add_child(Stil.text(Texte.t("lw.je_mwh_kopf"), "Klein"))
 	var d := _tagesbild(m)
-	var bild := Meritbild.new()
-	bild.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bild.d = d
+	var bild := Einsatz.new()
 	bild.stunde = h
+	bild.d = d
 	v.add_child(bild)
+	if d.is_empty():
+		return
+	var last := float(d.load[h])
+	var fehlt := last - float(d.srv[h])
+	zeile(v, "lw.bedarf", Texte.mw(last))
+	if fehlt > 0.045:
+		zeile(v, "lw.fehlt", Texte.mw(fehlt), Werte.ROT)
+		var frei := 0.0
+		for x: Dictionary in d.off[h] if d.off[h] != null else []:
+			frei += maxf(0.0, float(x.c) - float(x.g))
+		zeile(v, "lw.ursache", Texte.t("lw.ursache_netz" if frei > fehlt else "lw.ursache_werke"))
 
 
 func _regeln(v: VBoxContainer) -> void:
@@ -121,20 +137,35 @@ func _regeln(v: VBoxContainer) -> void:
 		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(w)
 		v.add_child(h)
+	_grenze(v)
+
+
+## Kauf und Verkauf ueber die Grenze im letzten Monat
+func _grenze(v: VBoxContainer) -> void:
 	v.add_child(Stil.strich())
-	block(v, Texte.t("brett.preise"))
-	for q: String in ["gas", "kohle"]:
-		var fest: bool = Spiel.s.vt.has(q)
-		var preis := int(RegelnDaten.brennstoff_preis(Spiel.s, q))
-		var h := Stil.reihe(12)
-		var z := Zeile.neu(Texte.t("quelle." + q), Texte.t("lw.fest_bis", [preis, Texte.monate(int(Spiel.s.vt[q].n))]) if fest else Texte.t("lw.je_mwh", [preis]))
-		z.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		z.custom_minimum_size.y = 34
-		h.add_child(z)
-		if not fest:
-			var c := Stil.knopf(Texte.t("lw.festschreiben", [RegelnLand.js_round(float(Spiel.s.px[q]) * 1.06)]), func() -> void: Spiel.vertrag(q))
-			c.disabled = not Spiel.hat("vertrag")
-			c.custom_minimum_size.x = 210
-			Tipp.an(c, Texte.t("koennen.vertrag.d") if Spiel.hat("vertrag") else Texte.t("grund.braucht_faehigkeit"))
-			h.add_child(c)
-		v.add_child(h)
+	var g: Dictionary = Spiel.stromhandel
+	if not g.angeschlossen:
+		block(v, Texte.t("lw.grenze"), Texte.t("lw.grenze_ohne"))
+		var id := grenzort()
+		if id:
+			zeile(v, "lw.grenze_braucht", Texte.t("lw.grenze_110"))
+			knopf(v, Texte.t("lw.karte"), "", lw.zur_karte.bind("ort", id))
+		return
+	block(v, Texte.t("lw.grenze"), Texte.t("lw.bis_mw", [Texte.mw_rund(g.grenze_mw)]))
+	zeile(v, "lw.kauf", _menge(g.import_mwh, -float(g.kosten)))
+	zeile(v, "lw.verkauf", _menge(g.export_mwh, g.erloes))
+	var e := float(g.erloes) - float(g.kosten)
+	zeile(v, "lw.ertrag", Texte.geld_vz(e), geldton(e))
+
+
+static func _menge(mwh: float, geld: float) -> String:
+	if absf(geld) < 0.5 and mwh < 0.5:
+		return "–"
+	return Texte.t("lw.menge_geld", [Texte.tausend(mwh), Texte.geld_vz(geld)]) if mwh > 0.5 else Texte.geld_vz(geld)
+
+
+static func grenzort() -> String:
+	for id: String in Spiel.s.sites:
+		if Spiel.ort(id).k == "grenz":
+			return id
+	return ""

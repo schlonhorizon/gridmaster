@@ -64,6 +64,35 @@ func block(in_: Control, titel: String, dazu: String = "") -> HBoxContainer:
 	return h
 
 
+## Gruppierung und Suche ueber einer Tabelle. Baut die Tabelle gleich mit.
+func liste(in_: Control, gruppen: Array, spalten_: Array, zeilen: Array, nach: int) -> void:
+	var h := Stil.reihe(12)
+	var l := Stil.text(Texte.t("lw.gruppiert"), "Leise")
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	var w := Wahlschiene.neu(gruppen.map(func(g: String) -> Array: return [Texte.t("lw.nach_" + g), "", true]), func(i: int) -> void:
+		merk.gruppe = gruppen[i]
+		merk.rolle = 0
+		lw.zeige_ruhig(), false)
+	w.wahl = maxi(0, gruppen.find(merk.get("gruppe", gruppen[0])))
+	w._wo = w.wahl
+	h.add_child(w)
+	h.add_child(Stil.luft())
+	var t := Tabelle.neu(spalten_, zeilen, nach, merk)
+	var s := LineEdit.new()
+	s.placeholder_text = Texte.t("lw.suchen")
+	s.text = merk.get("such", "")
+	s.custom_minimum_size.x = 260
+	s.clear_button_enabled = true
+	s.text_changed.connect(t.suche)
+	h.add_child(s)
+	in_.add_child(h)
+	in_.add_child(t)
+	if merk.get("sucht", false):
+		s.grab_focus()
+		s.caret_column = s.text.length()
+
+
 func graph(in_: Control, reihen: Array, hoch: float = 0.0) -> Graph:
 	var g := Graph.neu(maxf(hoch, 120.0))
 	if hoch <= 0.0:
