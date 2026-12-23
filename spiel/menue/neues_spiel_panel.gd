@@ -25,7 +25,7 @@ func _baue_ui() -> void:
 	add_child(box)
 
 	var titel: Label = Label.new()
-	titel.theme_type_variation = &"Zahl"
+	titel.theme_type_variation = &"Titel"
 	titel.text = MenueTexte.t("menue.neues_spiel")
 	box.add_child(titel)
 

@@ -39,7 +39,7 @@ static func standard() -> Dictionary:
 		"bild": {
 			"monitor": 0,
 			"aufloesung": "1920x1080",
-			"modus": "fenster",
+			"modus": "randlos",
 			"vsync": true,
 			"fps_grenze": 0,
 			"qualitaet": "hoch",
@@ -176,10 +176,17 @@ static func wende_an(fenster: Window = null) -> void:
 				if w >= 640 and h >= 480:
 					DisplayServer.window_set_size(Vector2i(w, h))
 
-	if fenster != null:
-		var ob: Dictionary = d["oberflaeche"]
-		var skala: float = clampf(float(ob["ui_skala"]) / 100.0, 0.7, 1.5)
+	var ob: Dictionary = d["oberflaeche"]
+	var skala: float = clampf(float(ob["ui_skala"]) / 100.0, 0.7, 1.5)
+	if ResourceLoader.exists("res://ui/stil/stil.gd"):
+		Stil.groesse = skala
+		Stil.bewegt = bool(ob["animationen"])
+		if fenster != null:
+			Stil.passe_an(fenster)
+	elif fenster != null:
 		fenster.content_scale_factor = skala
+
+	if fenster != null:
 		var msaa_txt: String = String(bild["msaa"])
 		var msaa_val: Viewport.MSAA = Viewport.MSAA_DISABLED
 		match msaa_txt:

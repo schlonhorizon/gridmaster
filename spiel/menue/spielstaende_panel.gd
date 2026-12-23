@@ -25,7 +25,7 @@ func _baue_ui() -> void:
 	add_child(box)
 
 	var titel: Label = Label.new()
-	titel.theme_type_variation = &"Zahl"
+	titel.theme_type_variation = &"Titel"
 	titel.text = MenueTexte.t("menue.spielstaende")
 	box.add_child(titel)
 
@@ -41,7 +41,7 @@ func _baue_ui() -> void:
 	box.add_child(_status_lbl)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(520, 300)
+	scroll.custom_minimum_size = Vector2(860, 320)
 	box.add_child(scroll)
 
 	_liste_box = VBoxContainer.new()
@@ -90,6 +90,7 @@ func _baue_zeile(meta: Dictionary) -> PanelContainer:
 		if img != null and not img.is_empty():
 			var tr: TextureRect = TextureRect.new()
 			tr.custom_minimum_size = Vector2(96, 54)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			tr.texture = ImageTexture.create_from_image(img)
 			hbox.add_child(tr)
@@ -104,16 +105,28 @@ func _baue_zeile(meta: Dictionary) -> PanelContainer:
 	elif String(meta["id"]) == "schnell":
 		kopf += " [%s]" % MenueTexte.t("menue.stand.schnell")
 	var l1: Label = Label.new()
-	l1.theme_type_variation = &"Zahl"
+	l1.theme_type_variation = &"Fett"
 	l1.text = kopf
 	info.add_child(l1)
+
+	var karte_id: String = String(meta.get("karte", ""))
+	var karte_schluessel: String = "menue.karte_%s" % karte_id
+	var karte_name: String = MenueTexte.t(karte_schluessel)
+	if karte_name == karte_schluessel:
+		karte_name = karte_id.capitalize()
+	var geld_wert: float = float(meta.get("geld", 0.0))
+	var geld_txt: String
+	if absf(geld_wert) >= 1000.0:
+		geld_txt = ("%.2f Mio. €" % (geld_wert / 1000.0)).replace(".", ",")
+	else:
+		geld_txt = MenueTexte.t("menue.stand.geld", [int(round(geld_wert))])
 
 	var l2: Label = Label.new()
 	l2.theme_type_variation = &"Beschriftung"
 	l2.text = "%s · %s · %s" % [
-		String(meta.get("karte", "")),
+		karte_name,
 		String(meta.get("datum_spiel", "")),
-		MenueTexte.t("menue.stand.geld", [int(round(float(meta.get("geld", 0.0))))]),
+		geld_txt,
 	]
 	info.add_child(l2)
 

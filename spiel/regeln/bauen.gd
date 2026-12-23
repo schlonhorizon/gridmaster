@@ -523,6 +523,17 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 	s["nl"] = nl + 1
 	var namen: Array = q["n"]
 	var gew_name: String = String(namen[int(floor(RegelnLand.zufall(s) * float(namen.size())))])
+	if r2:
+		var vorhanden: Dictionary = {}
+		for sid: String in sites:
+			vorhanden[String(sites[sid].get("n", ""))] = true
+		for qx: Dictionary in s["ask"]:
+			vorhanden[String(qx.get("n", ""))] = true
+		if vorhanden.has(gew_name):
+			var nr: int = 2
+			while vorhanden.has("%s %d" % [gew_name, nr]):
+				nr += 1
+			gew_name = "%s %d" % [gew_name, nr]
 	var mw_wert: float
 	if t.has("mw") and float(t["mw"]) != 0.0:
 		mw_wert = float(t["mw"])

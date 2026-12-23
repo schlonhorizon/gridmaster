@@ -15,11 +15,11 @@ var _status_lbl: Label
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	MenueTexte.wende_stil_an(self)
 
 	_mitte = CenterContainer.new()
-	_mitte.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_mitte)
 
 	_haupt_panel = PanelContainer.new()
@@ -32,7 +32,7 @@ func _ready() -> void:
 	_haupt_panel.add_child(box)
 
 	var titel: Label = Label.new()
-	titel.theme_type_variation = &"Zahl"
+	titel.theme_type_variation = &"Titel"
 	titel.text = MenueTexte.t("menue.pause")
 	box.add_child(titel)
 

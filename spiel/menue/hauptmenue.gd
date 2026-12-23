@@ -16,7 +16,12 @@ func _ready() -> void:
 	Optionen.wende_an(get_window())
 	MenueTexte.wende_stil_an(self)
 
-	var welt: MenueHintergrundWelt = MenueHintergrundWelt.new()
+	var welt: Node3D
+	if ResourceLoader.exists("res://welt/menuewelt.gd"):
+		var mw_skript: Script = load("res://welt/menuewelt.gd")
+		welt = mw_skript.new() as Node3D
+	else:
+		welt = MenueHintergrundWelt.new()
 	add_child(welt)
 
 	var schicht: CanvasLayer = CanvasLayer.new()
@@ -47,7 +52,7 @@ func _ready() -> void:
 	spalten.add_child(_haupt_box)
 
 	var titel: Label = Label.new()
-	titel.theme_type_variation = &"Zahl"
+	titel.theme_type_variation = &"Titel"
 	titel.text = MenueTexte.t("menue.titel")
 	_haupt_box.add_child(titel)
 

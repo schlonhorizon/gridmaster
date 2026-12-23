@@ -35,7 +35,8 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 	var mw: float = mw_vorgabe if mw_vorgabe > 0.0 else float(t["mw"])
 	var src: String = String(t["src"])
 	if src == "wasser":
-		var w_sicher: float = mw * 0.72
+		var w_fak: float = RegelnDaten.WASSER_FAKTOR[RegelnDaten.jahreszeit(int(s["m"]))] if RegelnR2.ist_r2(s) else 0.72
+		var w_sicher: float = mw * w_fak
 		return [w_sicher, w_sicher, w_sicher]
 	if src == "wind":
 		var oq: float = q_wert if q_wert > 0.0 else 1.0
