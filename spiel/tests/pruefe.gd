@@ -33,6 +33,8 @@ func _initialize() -> void:
 	_pruefe_r4_projektkredit()
 	_pruefe_r4_baufirmen()
 	_pruefe_r4_kleinigkeiten()
+	_pruefe_r5_import_und_abregelung()
+	_pruefe_r5_stromdaten_und_ertrag()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1002,8 +1004,8 @@ func _pruefe_r2_ideen() -> void:
 	var sv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	sv["sites"]["alt"]["mw"] = 6.0
 	sv["sites"]["alt"]["on"] = 1
-	Regeln.baue_leitung(sv, "akw", "alt", 0)
-	sv["lines"][0]["st"] = "ok"
+	var l_gv: Dictionary = Regeln.baue_leitung(sv, "akw", "alt", 0)
+	l_gv["st"] = "ok"
 	RegelnIdeen.setze_test_schalter({"grosskunden_vertraege": true})
 	var ang: Array = Regeln.grosskunden_angebote(sv)
 	var d_vor: Dictionary = Regeln.heute(sv)
@@ -1421,21 +1423,19 @@ func _pruefe_r4_geld_ruhig() -> void:
 	for groesse_idx: int in range(3):
 		var s: Dictionary = Regeln.neues_spiel(77 + groesse_idx * 13, 2, "normal")
 		s["cash"] = 80000.0
-		s["own"] = RegelnLand.feld_ids()
+		s["own"] = ["alt"] if groesse_idx == 0 else (["alt", "kueste"] if groesse_idx == 1 else RegelnLand.feld_ids())
 		s["sites"]["akw"]["alter"] = 0.0
 		var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
 		l0["st"] = "ok"
+		s["proj"] = []
 		s["sites"]["alt"]["on"] = 1
-		s["sites"]["alt"]["mw"] = 2.0 if groesse_idx == 0 else (14.0 if groesse_idx == 1 else 30.0)
+		s["sites"]["alt"]["mw"] = 2.0
 		if groesse_idx == 0:
 			var w0: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
 			var b0: Dictionary = RegelnBauen.ort_setzen(s, "bio", -8.0, 12.0)
-			for l_add: Dictionary in [
-				Regeln.baue_leitung(s, String(w0["id"]), "akw", 0),
-				Regeln.baue_leitung(s, String(b0["id"]), "alt", 0),
-				Regeln.baue_leitung(s, "alt", "saege", 0),
-				Regeln.baue_leitung(s, "alt", "muehl", 0),
-			]:
+			for paar: Array in [[String(w0["id"]), "akw", 0], [String(b0["id"]), "alt", 0], ["alt", "saege", 0], ["alt", "muehl", 0]]:
+				s["proj"] = []
+				var l_add: Dictionary = Regeln.baue_leitung(s, String(paar[0]), String(paar[1]), int(paar[2]))
 				if not l_add.is_empty():
 					l_add["st"] = "ok"
 			s["sites"]["saege"]["on"] = 1
@@ -1443,26 +1443,43 @@ func _pruefe_r4_geld_ruhig() -> void:
 		if groesse_idx >= 1:
 			var g1: Dictionary = RegelnBauen.ort_setzen(s, "gas", 8.0, -6.0)
 			var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
-			var uw1: Dictionary = RegelnBauen.ort_setzen(s, "uw", 2.0, 2.0)
-			for l_add: Dictionary in [
-				Regeln.baue_leitung(s, String(uw1["id"]), "akw", 0),
-				Regeln.baue_leitung(s, String(g1["id"]), String(uw1["id"]), 0),
-				Regeln.baue_leitung(s, String(w1["id"]), String(uw1["id"]), 0),
+			var uw1: Dictionary = RegelnBauen.ort_setzen(s, "uw", -2.0, -2.0)
+			var k1: Dictionary = RegelnBauen.ort_setzen(s, "kstadt", 4.0, 4.0)
+			k1["mw"] = 12.0
+			k1["on"] = 1
+			for paar: Array in [
+				[String(uw1["id"]), "akw", 0],
+				[String(uw1["id"]), "alt", 0],
+				[String(g1["id"]), String(uw1["id"]), 1],
+				[String(w1["id"]), String(uw1["id"]), 0],
+				[String(k1["id"]), String(uw1["id"]), 1],
 			]:
+				s["proj"] = []
+				var l_add: Dictionary = Regeln.baue_leitung(s, String(paar[0]), String(paar[1]), int(paar[2]))
 				if not l_add.is_empty():
 					l_add["st"] = "ok"
 		if groesse_idx >= 2:
 			var gm: Dictionary = RegelnBauen.ort_setzen(s, "gas_m", 16.0, 6.0)
 			var wm: Dictionary = RegelnBauen.ort_setzen(s, "wind_m", -16.0, 12.0)
 			var uw2: Dictionary = RegelnBauen.ort_setzen(s, "uw", 6.0, 8.0)
-			for l_add: Dictionary in [
-				Regeln.baue_leitung(s, String(uw2["id"]), "akw", 0),
-				Regeln.baue_leitung(s, String(gm["id"]), String(uw2["id"]), 1),
-				Regeln.baue_leitung(s, String(wm["id"]), String(uw2["id"]), 0),
+			var k2: Dictionary = RegelnBauen.ort_setzen(s, "stadt", 12.0, -2.0)
+			k2["mw"] = 20.0
+			k2["on"] = 1
+			for paar: Array in [
+				[String(uw2["id"]), String(s["sites"].keys()[0]), 0],
+				[String(gm["id"]), String(uw2["id"]), 1],
+				[String(wm["id"]), String(uw2["id"]), 1],
+				[String(k2["id"]), String(uw2["id"]), 1],
 			]:
+				s["proj"] = []
+				var l_add: Dictionary = Regeln.baue_leitung(s, String(paar[0]), String(paar[1]), int(paar[2]))
 				if not l_add.is_empty():
 					l_add["st"] = "ok"
 		s["proj"] = []
+		var k_mw_fix: Dictionary = {}
+		for kid: String in s["sites"]:
+			if String(RegelnDaten.ARTEN[s["sites"][kid]["k"]]["t"]) == "c":
+				k_mw_fix[kid] = float(s["sites"][kid].get("mw", 0.0))
 		var pfs: Array[float] = []
 		for _m: int in range(16):
 			s["kris"] = 0
@@ -1478,10 +1495,8 @@ func _pruefe_r4_geld_ruhig() -> void:
 				if s["sites"][id_g].has("alter"):
 					s["sites"][id_g]["alter"] = 0.0
 			# Kundenwachstum im Jahreswechsel fuer den Test konstant halten
-			s["sites"]["alt"]["mw"] = 2.0 if groesse_idx == 0 else (14.0 if groesse_idx == 1 else 30.0)
-			if groesse_idx == 0:
-				s["sites"]["saege"]["mw"] = 1.4
-				s["sites"]["muehl"]["mw"] = 1.2
+			for kid: String in k_mw_fix:
+				s["sites"][kid]["mw"] = k_mw_fix[kid]
 			pfs.append(float((s["hist"][h_vor] as Dictionary)["pf"]))
 		var max_abw: float = 0.0
 		for i: int in range(3, pfs.size() - 3):
@@ -1490,6 +1505,8 @@ func _pruefe_r4_geld_ruhig() -> void:
 				if j != i:
 					sum_umg += pfs[j]
 			var mittel: float = sum_umg / 6.0
+			if mittel <= 0.0:
+				stufen_ok = false
 			if absf(mittel) > 25.0:
 				var abw: float = absf(pfs[i] - mittel) / absf(mittel)
 				if abw > max_abw:
@@ -1661,7 +1678,7 @@ func _pruefe_r4_abzweig_umwandeln_abriss() -> void:
 		String(plan.get("e", "")).is_empty()
 		and not abzw_id.is_empty()
 		and String(s["sites"][abzw_id]["k"]) == "abzw"
-		and (s["lines"] as Array).size() == 3
+		and (s["lines"] as Array).size() == 4
 		and RegelnDaten.leitungen_von(s, abzw_id).size() == 3
 	)
 
@@ -1888,7 +1905,7 @@ func _pruefe_r4_kleinigkeiten() -> void:
 		and float(erz["sicher"]) <= float(erz["schnitt"]) and float(erz["schnitt"]) <= float(erz["hoechst"])
 		and float(verb["mindest"]) <= float(verb["schnitt"]) and float(verb["schnitt"]) <= float(verb["hoechst"])
 		and absf(float(erz["sicher"]) - float(ls["gesichert"])) < 0.05
-		and orte.size() == 3
+		and orte.size() == 4
 	)
 	for oe: Dictionary in orte:
 		for pflicht: String in ["id", "art", "mindest", "schnitt", "hoechst"]:
@@ -1938,4 +1955,324 @@ func _pruefe_r4_kleinigkeiten() -> void:
 		"R4 Kleinigkeiten: spannweite, 58 Skill-Erklaersaetze, kartenabhaengige Meilensteine & eindeutige Namen",
 		sp_ok and alle_wirkung and smart_ok and not hat_unmoeglich and hat_12 and namen_eindeutig,
 		"erz=%.1f..%.1f verb=%.1f..%.1f ms=%d" % [float(erz["sicher"]), float(erz["hoechst"]), float(verb["mindest"]), float(verb["hoechst"]), ms_buchtal.size()]
+	)
+
+
+func _pruefe_r5_import_und_abregelung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+
+	# 1. Start-Netzanschluss steht im Startfeld und ist mit akw verbunden (4 MW Import, 5 MW Export)
+	var na0: Dictionary = Regeln.netzanschluss(s)
+	var hat_start_netz: bool = (
+		s["sites"].has("netz_start")
+		and absf(float(na0["import_max"]) - 4.0) < 0.05
+		and absf(float(na0["export_max"]) - 5.0) < 0.05
+		and (na0["wege"] as Array).size() == 1
+		and (na0["ausbau"] as Dictionary).has("moeglich")
+	)
+
+	# 2. Alter Spielstand ohne netz_start bekommt ihn automatisch beim Migrieren
+	var s_alt: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	(s_alt["sites"] as Dictionary).erase("netz_start")
+	s_alt["lines"] = []
+	s_alt.erase("netz_migriert")
+	RegelnHandel.stelle_netzanschluss_sicher(s_alt)
+	var alt_migriert: bool = s_alt["sites"].has("netz_start") and (s_alt["lines"] as Array).size() == 1
+
+	# 3. Import teurer als eigener Strom, Export immer deutlich guenstiger als Import (kein Arbitrage)
+	var wx_t: Dictionary = {"wind": [], "sun": 0.7, "cold": 1.0}
+	for _i: int in range(24):
+		(wx_t["wind"] as Array).append(0.45)
+	var preise_ok: bool = true
+	for h_p: int in [2, 8, 13, 19]:
+		var pi_h: float = RegelnNetz._import_preis(s, h_p, 3, wx_t)
+		var pe_h: float = RegelnNetz._export_preis(s, h_p, 3, wx_t)
+		if pi_h <= 150.0 or pe_h >= pi_h - 10.0 or pe_h > 110.0:
+			preise_ok = false
+
+	# 4. Kapazitaets-Ausbau ueber Importvertrag, boerse-Skill und Ausbau netz -> netz_m
+	var vt_liste: Array[Dictionary] = Regeln.importvertraege(s)
+	var vt_ok: bool = vt_liste.size() >= 3 and Regeln.schliesse_importvertrag(s, "verbund_klein")
+	var na1: Dictionary = Regeln.netzanschluss(s)
+	s["sk"]["boerse"] = 1
+	var na2: Dictionary = Regeln.netzanschluss(s)
+	var ausb_ok: bool = bool((na2["ausbau"] as Dictionary)["moeglich"]) and Regeln.baue_aus(s, s["sites"]["netz_start"])
+	for _m: int in range(4):
+		Regeln.monat_weiter(s)
+	var na3: Dictionary = Regeln.netzanschluss(s)
+	var kap_steigt: bool = (
+		vt_ok
+		and float(na1["import_max"]) > float(na0["import_max"]) + 2.5
+		and float(na2["import_max"]) > float(na1["import_max"]) + 1.5
+		and ausb_ok and String(s["sites"]["netz_start"]["k"]) == "netz_m"
+		and float(na3["import_max"]) >= 12.0
+	)
+
+	# 5. Steuerbare Abregelung (zuerst vs zuletzt) & Stundenbilanz geht exakt auf
+	var s_ab: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_ab["cash"] = 30000.0
+	var w_a: Dictionary = RegelnBauen.ort_setzen(s_ab, "wind", -14.0, -8.0)
+	var w_b: Dictionary = RegelnBauen.ort_setzen(s_ab, "wind", -4.0, -10.0)
+	w_a["q"] = 1.0
+	w_b["q"] = 1.0
+	for lx: Dictionary in [
+		Regeln.baue_leitung(s_ab, "akw", "alt", 0),
+		Regeln.baue_leitung(s_ab, String(w_a["id"]), "akw", 0),
+		Regeln.baue_leitung(s_ab, String(w_b["id"]), "akw", 0),
+	]:
+		if not lx.is_empty():
+			lx["st"] = "ok"
+	s_ab["sites"]["alt"]["on"] = 1
+	s_ab["proj"] = []
+	var set_zuerst: bool = Regeln.setze_abregelung(s_ab, String(w_a["id"]), "zuerst")
+	var set_zuletzt: bool = Regeln.setze_abregelung(s_ab, String(w_b["id"]), "zuletzt")
+	var wx_stark: Dictionary = {"wind": [], "sun": 0.9, "cold": 1.0}
+	for _h: int in range(24):
+		(wx_stark["wind"] as Array).append(0.95)
+	var d_ab: Dictionary = RegelnNetz.rechne_tag(s_ab, 4, wx_stark)
+	var gen_a: float = float((d_ab["gen"][String(w_a["id"])] as Array)[12])
+	var gen_b: float = float((d_ab["gen"][String(w_b["id"])] as Array)[12])
+	var abregel_ok: bool = set_zuerst and set_zuletzt and gen_b > gen_a + 0.5 and float((d_ab["lost"] as Array)[12]) > 0.5
+	# Bilanz in jeder Stunde exakt: Quellen + Import == Geliefert + Export + Laden
+	var bilanz_exakt: bool = true
+	for h_b: int in range(24):
+		var q_sum: float = 0.0
+		for qk: String in RegelnDaten.QUELLEN:
+			q_sum += float((d_ab[qk] as Array)[h_b])
+		var abn_sum: float = float((d_ab["srv"] as Array)[h_b]) + float((d_ab["exp"] as Array)[h_b]) + float((d_ab["chg"] as Array)[h_b])
+		if absf(q_sum - abn_sum) > 0.02:
+			bilanz_exakt = false
+
+	_bericht(
+		"R5 Import & Abregelung: Start-Netzanschluss, Migration, Vertraege, Ausbau & Abregeln",
+		hat_start_netz and alt_migriert and preise_ok and kap_steigt and abregel_ok and bilanz_exakt,
+		"imp=%.1f->%.1f->%.1f genA=%.1f genB=%.1f" % [float(na0["import_max"]), float(na1["import_max"]), float(na3["import_max"]), gen_a, gen_b]
+	)
+
+
+func _pruefe_r5_stromdaten_und_ertrag() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 50000.0
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var b1: Dictionary = RegelnBauen.ort_setzen(s, "bat", -10.0, 4.0)
+	for paar: Array in [["akw", "alt", 0], [String(w1["id"]), "akw", 0], [String(b1["id"]), "akw", 0], ["alt", "saege", 0]]:
+		s["proj"] = []
+		var l_x: Dictionary = Regeln.baue_leitung(s, String(paar[0]), String(paar[1]), int(paar[2]))
+		if not l_x.is_empty():
+			l_x["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["saege"]["on"] = 1
+	s["proj"] = []
+
+	# 1. strom_jetzt: exakte Felder & Bilanz-Invariante (Quellen + fehlt == Abnehmer) zu jeder (auch krummen) Stunde
+	var sj_ok: bool = true
+	for h_probe: float in [0.0, 6.5, 12.25, 19.75, 23.5]:
+		var sj: Dictionary = Regeln.strom_jetzt(s, h_probe)
+		for pflicht: String in ["quellen", "abnehmer", "import", "export", "laden", "fehlt", "abgeregelt", "preis_import", "preis_export"]:
+			if not sj.has(pflicht):
+				sj_ok = false
+		var sum_q: float = 0.0
+		for qe: Dictionary in sj["quellen"]:
+			sum_q += float(qe["mw"])
+		var sum_a: float = 0.0
+		for ae: Dictionary in sj["abnehmer"]:
+			var gr: String = String(ae["gruppe"])
+			if not (gr in ["staedte", "industrie", "speicher", "export"]):
+				sj_ok = false
+			sum_a += float(ae["mw"])
+		if absf((sum_q + float(sj["fehlt"])) - sum_a) > 0.02:
+			sj_ok = false
+	_bericht("R5 Anzeige: strom_jetzt Felder & Bilanz-Invariante (Quellen + fehlt == Abnehmer)", sj_ok)
+
+	# 2. typtage (soa..wic) inkl. mit={ort} und mit={bau}
+	var tt0: Dictionary = Regeln.typtage(s)
+	var tt_ort: Dictionary = Regeln.typtage(s, {"ort": "muehl"})
+	var tt_bau: Dictionary = Regeln.typtage(s, {"bau": "gas"})
+	var tt_ok: bool = tt0.size() == 6
+	for tk: String in ["soa", "sob", "soc", "wia", "wib", "wic"]:
+		if not tt0.has(tk):
+			tt_ok = false
+			continue
+		var te: Dictionary = tt0[tk]
+		if not (String(te.get("status", "")) in ["genug", "import", "fehlt"]):
+			tt_ok = false
+		if (te.get("last", []) as Array).size() != 24 or (te.get("fehlt", []) as Array).size() != 24:
+			tt_ok = false
+	var last_vor_19: float = float((tt0["wia"]["last"] as Array)[19])
+	var last_ort_19: float = float((tt_ort["wia"]["last"] as Array)[19])
+	var imp_vor_wia: float = float((tt0["wia"]["import"] as Array)[19])
+	var imp_bau_wia: float = float((tt_bau["wia"]["import"] as Array)[19])
+	_bericht(
+		"R5 Anzeige: typtage (6 Tage, mit={ort} und mit={bau})",
+		tt_ok and last_ort_19 > last_vor_19 + 0.5 and imp_bau_wia <= imp_vor_wia,
+		"wia19=%.1f->%.1f imp=%.1f->%.1f" % [last_vor_19, last_ort_19, imp_vor_wia, imp_bau_wia]
+	)
+
+	# 3. reserve: Netzengpass & Speicher-Abendgrenze (was nicht ankommt, zaehlt nicht; bat zaehlt < Nennleistung)
+	var s_res: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_res["cash"] = 50000.0
+	var lr0: Dictionary = Regeln.baue_leitung(s_res, "akw", "alt", 0)
+	lr0["st"] = "ok"
+	s_res["sites"]["alt"]["on"] = 1
+	s_res["proj"] = []
+	var res_basis: Dictionary = Regeln.reserve(s_res)
+	var res_bat: Dictionary = Regeln.reserve(s_res, {"bau": "bat"})
+	var bat_zuwachs: float = float(res_bat["eigen"]) - float(res_basis["eigen"])
+	# 12-MW-Gas hinter EINER 20-kV-Leitung (8 MW): darf nicht die vollen 12 MW durchreichen!
+	var g_eng: Dictionary = RegelnBauen.ort_setzen(s_res, "gas", -12.0, -8.0)
+	var l_eng: Dictionary = Regeln.baue_leitung(s_res, String(g_eng["id"]), "akw", 0)
+	l_eng["st"] = "ok"
+	s_res["proj"] = []
+	var res_eng: Dictionary = Regeln.reserve(s_res)
+	var engpass_wirkt: bool = float(res_eng["eigen"]) <= 8.05 and float(res_eng["eigen"]) > float(res_basis["eigen"]) + 3.0
+	var speicher_ehrlich: bool = bat_zuwachs > 1.0 and bat_zuwachs < 4.5
+	_bericht(
+		"R5 Anzeige: reserve mit Netzengpass & Speicher-Abendgrenze",
+		engpass_wirkt and speicher_ehrlich and res_basis.has("verbrauch_max") and res_basis.has("export_max"),
+		"basis=%.2f +bat=+%.2f engpass_eigen=%.2f" % [float(res_basis["eigen"]), bat_zuwachs, float(res_eng["eigen"])]
+	)
+
+	# 4. anschlussvorschau, aussenhandel & ortsdaten (Kunde + Kraftwerk ohne Einnahmen)
+	var av: Dictionary = Regeln.anschlussvorschau(s, "muehl")
+	var av_ok: bool = (
+		(av.get("reserve", []) as Array).size() == 2
+		and float((av["reserve"] as Array)[1]) < float((av["reserve"] as Array)[0])
+		and (av.get("import_mwh", []) as Array).size() == 2
+		and (av.get("ergebnis", []) as Array).size() == 2
+		and av.has("ohne_strom")
+		and float(av.get("kosten", 0.0)) > 0.0
+	)
+	Regeln.monat_weiter(s)
+	var ah: Array[Dictionary] = Regeln.aussenhandel(s)
+	var ah_ok: bool = not ah.is_empty() and int(ah[0]["jahr"]) == 1 and ah[0].has("import_mwh") and ah[0].has("export_mwh") and ah[0].has("kosten") and ah[0].has("erloes")
+	var od_dorf: Dictionary = Regeln.ortsdaten(s, "alt")
+	var od_saege: Dictionary = Regeln.ortsdaten(s, "saege")
+	var od_kw: Dictionary = Regeln.ortsdaten(s, "akw")
+	var od_ok: bool = (
+		String(od_dorf.get("groesse_art", "")) == "einwohner" and int(od_dorf.get("groesse", 0)) > 200
+		and (od_dorf.get("kurve", []) as Array).size() == 24 and float(od_dorf.get("zahlt", 0.0)) > 0.0
+		and String(od_saege.get("groesse_art", "")) == "beschaeftigte"
+		and String(od_kw.get("groesse_art", "")) == "beschaeftigte" and float(od_kw.get("hoechst", 0.0)) > 0.0
+		and (od_kw.get("kosten_mwh", {}) as Dictionary).has("summe")
+		and not od_kw.has("zahlt") and not od_kw.has("einnahmen")
+	)
+	_bericht(
+		"R5 Anzeige: anschlussvorschau, aussenhandel & ortsdaten",
+		av_ok and ah_ok and od_ok,
+		"res=%.1f->%.1f alt_einw=%d akw_ko=%.0f" % [float((av["reserve"] as Array)[0]), float((av["reserve"] as Array)[1]), int(od_dorf["groesse"]), float((od_kw["kosten_mwh"] as Dictionary)["summe"])]
+	)
+
+	# 5. Getrennte Stromnetze einzeln rechnen
+	var s_insel: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_insel["cash"] = 80000.0
+	s_insel["own"] = RegelnLand.feld_ids()
+	var li0: Dictionary = Regeln.baue_leitung(s_insel, "akw", "alt", 0)
+	li0["st"] = "ok"
+	s_insel["sites"]["alt"]["on"] = 1
+	s_insel["proj"] = []
+	var insel_g: Dictionary = RegelnBauen.ort_setzen(s_insel, "gas", 48.0, 2.0)
+	var insel_k: Dictionary = RegelnBauen.ort_setzen(s_insel, "saege", 54.0, 2.0)
+	insel_k["mw"] = 3.0
+	insel_k["on"] = 1
+	var li1: Dictionary = Regeln.baue_leitung(s_insel, String(insel_g["id"]), String(insel_k["id"]), 0)
+	li1["st"] = "ok"
+	s_insel["proj"] = []
+	var netz_liste: Array[Dictionary] = Regeln.netze(s_insel)
+	var res_n0: Dictionary = Regeln.reserve(s_insel, {}, 0)
+	var res_n1: Dictionary = Regeln.reserve(s_insel, {}, 1)
+	var sj_n0: Dictionary = Regeln.strom_jetzt(s_insel, 12.0, 0)
+	var sj_n1: Dictionary = Regeln.strom_jetzt(s_insel, 12.0, 1)
+	var insel_ok: bool = (
+		netz_liste.size() == 2
+		and absf(float(res_n0["eigen"]) - float(res_n1["eigen"])) > 1.0
+		and (float(res_n0["import_max"]) > 0.0) != (float(res_n1["import_max"]) > 0.0)
+		and not (sj_n0["abnehmer"] as Array).is_empty()
+		and not (sj_n1["abnehmer"] as Array).is_empty()
+	)
+	_bericht("R5 Anzeige: Getrennte Stromnetze einzeln rechnen", insel_ok, "netze=%d eig=(%.1f, %.1f)" % [netz_liste.size(), float(res_n0["eigen"]), float(res_n1["eigen"])])
+
+	# 6. Keine Doppelzaehlung: Kraftwerke haben 0 Einnahmen & Summe(alle Orte) + Firmenkosten == Monatsergebnis
+	var s_er: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_er["cash"] = 80000.0
+	s_er["own"] = ["alt", "kueste"]
+	var er_w: Dictionary = RegelnBauen.ort_setzen(s_er, "wind", -14.0, -8.0)
+	var er_g: Dictionary = RegelnBauen.ort_setzen(s_er, "gas", 6.0, -4.0)
+	var er_uw: Dictionary = RegelnBauen.ort_setzen(s_er, "uw", -2.0, -2.0)
+	for paar: Array in [
+		["akw", "alt", 0], ["alt", "saege", 0], ["alt", "muehl", 0],
+		[String(er_w["id"]), "akw", 0], [String(er_uw["id"]), "alt", 0], [String(er_g["id"]), String(er_uw["id"]), 1],
+	]:
+		s_er["proj"] = []
+		var l_e: Dictionary = Regeln.baue_leitung(s_er, String(paar[0]), String(paar[1]), int(paar[2]))
+		if not l_e.is_empty():
+			l_e["st"] = "ok"
+	s_er["sites"]["alt"]["on"] = 1
+	s_er["sites"]["saege"]["on"] = 1
+	s_er["sites"]["muehl"]["on"] = 1
+	Regeln.setze_tarif(s_er, "alt", "gruen")
+	s_er["proj"] = []
+	var d_mix: Dictionary = RegelnFinanzlage.monatsmix(s_er)
+	var erg_monat: float = RegelnNetz.ergebnis(s_er, d_mix)
+	var sum_orte: float = 0.0
+	var kw_keine_einnahmen: bool = true
+	for oid: String in s_er["sites"]:
+		var o: Dictionary = s_er["sites"][oid]
+		var eo: Dictionary = Regeln.ertrag(s_er, o, d_mix)
+		sum_orte += float(eo["netto"])
+		if String(eo["art"]) == "erzeuger" and (float(eo["einnahmen"]) != 0.0 or float(eo["netto"]) > 0.0):
+			kw_keine_einnahmen = false
+	var firmen_n: float = Regeln.firmenkosten_netto(s_er, d_mix)
+	var diff_erg: float = absf((sum_orte + firmen_n) - erg_monat)
+	_bericht(
+		"R5 Ertrag: Keine Doppelzaehlung & Summe aller Orte + Firmenkosten == Monatsergebnis",
+		kw_keine_einnahmen and diff_erg < 0.25,
+		"orte=%.1f firma=%.1f erg=%.1f diff=%.3f" % [sum_orte, firmen_n, erg_monat, diff_erg]
+	)
+
+	# 7. Tempo mit 20 Feldern und 50 Orten
+	var s_big: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_big["cash"] = 200000.0
+	var felder_20: Array = ["alt"]
+	for fi: int in range(1, 20):
+		felder_20.append("f_%d" % fi)
+	s_big["own"] = felder_20
+	var hub_id: String = "akw"
+	var l_big0: Dictionary = Regeln.baue_leitung(s_big, "akw", "alt", 0)
+	l_big0["st"] = "ok"
+	s_big["sites"]["alt"]["on"] = 1
+	var big_uw: Dictionary = {"id": "uw_hub", "k": "uw", "st": "ok", "x": 0.0, "z": 0.0, "f": "alt"}
+	s_big["sites"]["uw_hub"] = big_uw
+	(s_big["lines"] as Array).append({"id": 9000, "a": "akw", "b": "uw_hub", "v": 0, "d": 12.0, "st": "ok"})
+	var next_lid: int = 9001
+	for idx: int in range(44):
+		var oid: String = "big_%d" % idx
+		var f_name: String = felder_20[idx % 20]
+		var gx: float = float((idx % 10) * 6 - 24)
+		var gz: float = float((idx / 10) * 6 - 12)
+		if idx % 3 == 0:
+			var k_g: String = "wind_m" if (idx % 6 == 0) else "gas_m"
+			s_big["sites"][oid] = {"id": oid, "k": k_g, "st": "ok", "x": gx, "z": gz, "f": f_name, "mw": float(RegelnDaten.ARTEN[k_g]["mw"]), "q": 0.8, "alter": 0.0, "mod": 0}
+			(s_big["lines"] as Array).append({"id": next_lid, "a": oid, "b": "uw_hub", "v": 1, "d": 15.0, "st": "ok"})
+		else:
+			s_big["sites"][oid] = {"id": oid, "k": "fabrik", "st": "ok", "on": 1, "x": gx, "z": gz, "f": f_name, "mw": 2.5, "m": 0}
+			(s_big["lines"] as Array).append({"id": next_lid, "a": oid, "b": "uw_hub", "v": 1, "d": 15.0, "st": "ok"})
+		next_lid += 1
+	s_big["proj"] = []
+	var t0: int = Time.get_ticks_usec()
+	var _tt_b: Dictionary = Regeln.typtage(s_big)
+	var t_tt_kalt: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	var _res_kalt: Dictionary = Regeln.reserve(s_big)
+	var _sj_kalt: Dictionary = Regeln.strom_jetzt(s_big, 18.5)
+	var t1: int = Time.get_ticks_usec()
+	var _tt_b2: Dictionary = Regeln.typtage(s_big)
+	var _res_b: Dictionary = Regeln.reserve(s_big)
+	var _sj_b: Dictionary = Regeln.strom_jetzt(s_big, 18.5)
+	var t_warm: float = float(Time.get_ticks_usec() - t1) / 1000.0
+	_bericht(
+		"R5 Tempo: 20 Felder & %d Orte (typtage kalt < 400 ms, warm < 5 ms)" % (s_big["sites"] as Dictionary).size(),
+		t_tt_kalt < 400.0 and t_warm < 5.0,
+		"kalt=%.1f ms warm=%.2f ms" % [t_tt_kalt, t_warm]
 	)

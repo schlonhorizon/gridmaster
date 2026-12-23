@@ -271,6 +271,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var proj: Array = s["proj"]
 	if RegelnR2.ist_r2(s):
+		RegelnHandel.buche_monat(s, ev)
 		RegelnBaufirmen.pruefe_monat(s, ev)
 		var freie_trupps: int = RegelnDaten.bautrupps(s)
 		for p_akt: Dictionary in proj:
@@ -525,5 +526,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 				kopie["alter"] = 58.0 if String(kopie["k"]) == "alt" else 0.0
 				kopie["mod"] = 0
 		sites[String(kopie["id"])] = kopie
+	if regelwerk >= 2:
+		RegelnHandel.stelle_netzanschluss_sicher(s)
 	s["wx"] = wetter(s, 0)
 	return s

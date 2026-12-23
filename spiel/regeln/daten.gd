@@ -58,7 +58,10 @@ const ARTEN: Dictionary = {
 	"chemie": {"g": "Industrie", "t": "c", "art": "Chemiepark", "modell": "chemie", "stufe": 1, "rw": 1, "p": "band", "w": 1.0, "pr": 116.0, "lv": [1, 2], "r": 10.0},
 	# Sonderorte & Netz
 	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "modell": "alt", "stufe": 1, "rw": 1, "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0, "co2": 0.55, "leben": 72},
-	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "lv": [1], "r": 5.0},
+	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "exp_mw": 25.0, "lv": [1], "r": 5.0},
+	"netz": {"t": "n", "art": "Netzanschluss", "modell": "netz", "stufe": 1, "naechste": "netz_m", "rw": 2, "mw": 4.0, "exp_mw": 5.0, "c": 900.0, "mon": 2, "up": 4.0, "lv": [0], "r": 3.8, "d": "Kleine Leitung ins Landesnetz: 4 MW Import, 5 MW Export."},
+	"netz_m": {"t": "n", "art": "Mittlerer Netzanschluss", "modell": "netz_m", "stufe": 2, "naechste": "netz_g", "rw": 2, "mw": 8.0, "exp_mw": 10.0, "c": 2200.0, "mon": 3, "up": 14.0, "lv": [0, 1], "r": 4.6, "skill": "boerse", "d": "Verstärkte Verbindung ins Landesnetz: 8 MW Import, 10 MW Export."},
+	"netz_g": {"t": "n", "art": "Großer Netzanschluss", "modell": "netz_g", "stufe": 3, "rw": 2, "mw": 14.0, "exp_mw": 18.0, "c": 4400.0, "mon": 4, "up": 28.0, "lv": [0, 1], "r": 5.4, "skill": "vertrag", "d": "Große Anbindung ans Landesnetz: 14 MW Import, 18 MW Export."},
 	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "modell": "sp", "stufe": 1, "rw": 1, "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
 	"abzw": {"t": "k", "art": "Abzweig", "modell": "abzw", "stufe": 1, "rw": 2, "c": 50.0, "mon": 1, "up": 0.5, "lv": [0, 1, 2], "r": 1.2, "d": "Leitungsabzweig gleicher Spannung."},
 	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "modell": "uw", "stufe": 1, "rw": 1, "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
@@ -426,4 +429,6 @@ static func fixkosten(s: Dictionary) -> float:
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
 			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+	if r2:
+		f += RegelnHandel.vertrag_grundgebuehr(s)
 	return f

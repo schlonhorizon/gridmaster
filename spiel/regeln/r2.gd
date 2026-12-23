@@ -467,25 +467,43 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 	var up_fak: float = unterhalt_faktor(s) if r2 else 1.0
 
 	if tt == "c":
-		var cust: Dictionary = d.get("cust", {})
 		var l_sum: float = 0.0
 		var s_sum: float = 0.0
 		var u_sum: float = 0.0
-		if cust.has(id):
-			var la: Array = cust[id]["l"]
-			var sa: Array = cust[id]["s"]
-			for h: int in range(24):
-				var lv: float = float(la[h])
-				var sv: float = float(sa[h])
-				l_sum += lv
-				s_sum += sv
-				if lv - sv > 0.01:
-					u_sum += lv - sv
+		if d.has("cust_mix") and (d["cust_mix"] as Dictionary).has(id):
+			var cm: Dictionary = d["cust_mix"][id]
+			l_sum = float(cm["l"])
+			s_sum = float(cm["s"])
+			u_sum = float(cm["u"])
+		else:
+			var cust: Dictionary = d.get("cust", {})
+			if cust.has(id):
+				var la: Array = cust[id]["l"]
+				var sa: Array = cust[id]["s"]
+				for h: int in range(24):
+					var lv: float = float(la[h])
+					var sv: float = float(sa[h])
+					l_sum += lv
+					s_sum += sv
+					if lv - sv > 0.01:
+						u_sum += lv - sv
 		var basis_pr: float = float(o["pr"]) if (o.has("pr") and float(o["pr"]) != 0.0) else float(t["pr"])
 		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, id) if r2 else {}
-		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0)))
+		var zuf_fak: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s, o) if r2 else 1.0
+		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0))) * zuf_fak
 		var strafe: float = (float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0) * float(gv.get("strafe_fak", 1.0))
 		var ein: float = s_sum * pr_eff * 0.03
+		if r2 and bool(o.get("on", 0)) and RegelnOekostrom.tarif_von(o) == "gruen":
+			var gr_b: Dictionary = RegelnOekostrom.berechne(s, d)
+			var gr_orte: Dictionary = gr_b.get("orte", {})
+			if gr_orte.has(id):
+				var gr_i: Dictionary = gr_orte[id]
+				var br_mwh: float = float(gr_i["braucht"])
+				var pr_oeko: float = basis_pr * kundenpreis_faktor(s)
+				if float(gr_i["anteil"]) >= 0.95:
+					ein += br_mwh * pr_oeko * RegelnOekostrom.GRUEN_AUFSCHLAG * 0.001
+				else:
+					ein -= br_mwh * pr_oeko * RegelnOekostrom.GRUEN_MALUS * 0.001
 		var netz_mw: float = float(schwierigkeit_daten(s).get("netz_mw_kosten", 4.0)) if r2 else 4.0
 		var aus_up: float = float(o["mw"]) * netz_mw * up_fak if bool(o.get("on", 0)) else 0.0
 		var aus_comp: float = u_sum * strafe * 0.03
@@ -502,6 +520,7 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		}
 
 	if tt == "g":
+		# Runde 5: Kraftwerke haben KEINE eigenen Einnahmen (keine Doppelzaehlung mit Kunden).
 		var gen_dict: Dictionary = d.get("gen", {})
 		var mwh_tag: float = 0.0
 		if gen_dict.has(id):
@@ -522,16 +541,10 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		var off_fak: float = 2.0 if (r2 and String(t.get("modell", "")) == "off" and int(t.get("stufe", 1)) == 1) else 1.0
 		var up_k: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 		var ausgaben: float = brenn + ppa_k + co2_k + up_k
-
-		var srv_sum: float = 0.0
-		for v: float in d["srv"]:
-			srv_sum += v
-		var referenz_preis: float = float(d["rev"]) / (srv_sum * 0.03) if srv_sum > 1e-6 else 155.0
-		var einnahmen: float = mwh_tag * referenz_preis * 0.03
 		var mwh_monat: float = mwh_tag * 30.0
 		var kosten_mwh: float = (ausgaben * 1000.0) / mwh_monat if mwh_monat > 1e-6 else 0.0
 
-		var up_frisch: float = float(t.get("up", 0.0)) * up_fak
+		var up_frisch: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak
 		var ersparnis_mod: float = maxf(0.0, up_k - up_frisch)
 		var empfehlung: String = "ok"
 		if r2 and not bool(t.get("priv", 0)):
@@ -543,13 +556,13 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		return {
 			"id": id,
 			"art": "erzeuger",
-			"einnahmen": einnahmen,
+			"einnahmen": 0.0,
 			"ausgaben": ausgaben,
 			"brennstoff": brenn,
 			"ppa": ppa_k,
 			"co2": co2_k,
 			"unterhalt": up_k,
-			"netto": einnahmen - ausgaben,
+			"netto": -ausgaben,
 			"mwh_monat": mwh_monat,
 			"kosten_je_mwh": kosten_mwh,
 			"auslastung": mwh_tag / (24.0 * mw_nenn) if mw_nenn > 0.0 else 0.0,
@@ -568,19 +581,42 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 					imp_tag += v
 				elif v < 0.0:
 					exp_tag += -v
+		# Import/Export sauber auf alle aktiven Netzanschluesse aufteilen (keine Doppelzaehlung bei mehreren)
+		var imp_ges: float = 0.0
+		var exp_ges: float = 0.0
+		var aktive_n: int = 0
+		var sites: Dictionary = s.get("sites", {})
+		for nid: String in sites:
+			var no: Dictionary = sites[nid]
+			if String(RegelnDaten.ARTEN[no["k"]]["t"]) == "n" and String(no.get("st", "")) == "ok":
+				aktive_n += 1
+				if gen_dict.has(nid):
+					for nv: float in gen_dict[nid]:
+						if nv > 0.0:
+							imp_ges += nv
+						elif nv < 0.0:
+							exp_ges += -nv
+		var imp_ant: float = imp_tag / imp_ges if imp_ges > 1e-6 else (1.0 / float(aktive_n) if aktive_n > 0 else 0.0)
+		var exp_ant: float = exp_tag / exp_ges if exp_ges > 1e-6 else (1.0 / float(aktive_n) if aktive_n > 0 else 0.0)
+		var ein_exp: float = float(d["expr"]) * exp_ant
+		var aus_imp: float = float(d["impc"]) * imp_ant
+		var z_n: Dictionary = zustand(s, o) if r2 else {"unterhalt_fak": 1.0}
+		var up_n_node: float = float(t.get("up", 0.0)) * up_fak * float(z_n["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 		return {
 			"id": id,
 			"art": "grenze",
-			"einnahmen": float(d["expr"]),
-			"ausgaben": float(d["impc"]),
-			"netto": float(d["expr"]) - float(d["impc"]),
+			"einnahmen": ein_exp,
+			"ausgaben": aus_imp + up_n_node,
+			"unterhalt": up_n_node,
+			"netto": ein_exp - aus_imp - up_n_node,
 			"mwh_monat": (imp_tag + exp_tag) * 30.0,
-			"auslastung": (imp_tag + exp_tag) / (24.0 * float(t["mw"])),
+			"auslastung": (imp_tag + exp_tag) / (24.0 * float(t["mw"])) if float(t["mw"]) > 0.0 else 0.0,
 		}
 
-	var up_n: float = float(t.get("up", 0.0)) * up_fak if String(o["st"]) == "ok" else 0.0
+	var z_k: Dictionary = zustand(s, o) if r2 else {"unterhalt_fak": 1.0}
+	var up_n: float = float(t.get("up", 0.0)) * up_fak * float(z_k["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 	var ausl_tr: float = 0.0
-	if t.has("tr") and (d["tr"] as Dictionary).has(id):
+	if t.has("tr") and (d.get("tr", {}) as Dictionary).has(id):
 		var cap_tr: float = float(t["tr"]) * (1.5 if RegelnDaten.hat_faehigkeit(s, "trafo") else 1.0)
 		var max_tr: float = 0.0
 		for v: float in d["tr"][id]:
@@ -596,6 +632,42 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		"netto": -up_n,
 		"auslastung": ausl_tr,
 	}
+
+
+static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
+	# Alle Firmenposten, die nicht zu einem einzelnen Ort gehoeren:
+	# Verwaltung/Felder, Leitungsunterhalt, Netzverluste, Importvertrags-Grundgebuehr,
+	# Kreditraten, Rohstoff-Netto, Umweltstrafe und Gewinnsteuer.
+	# Summe(ertrag(s, o, d).netto fuer alle Orte) + firmenkosten_netto(s, d) == Monatsergebnis.
+	var r2: bool = ist_r2(s)
+	var up_fak: float = unterhalt_faktor(s) if r2 else 1.0
+	var verwaltung: float = (34.0 + float((s["own"] as Array).size()) * 8.0) * up_fak
+	var leitungen_up: float = 0.0
+	for l: Dictionary in s.get("lines", []):
+		if String(l["st"]) == "ok":
+			leitungen_up += float(l["d"]) * RegelnDaten.LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+	var kredite: float = RegelnFinanz.monatsrate_summe(s) if r2 else 0.0
+	if not r2:
+		for x: Dictionary in s.get("loans", []):
+			kredite += float(x["c"])
+	var vertrag_gb: float = RegelnHandel.vertrag_grundgebuehr(s) if r2 else 0.0
+	var verlust_k: float = float(d.get("lossc", 0.0))
+	var netto: float = -(verwaltung + leitungen_up + kredite + vertrag_gb + verlust_k)
+	if r2:
+		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
+		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d)
+		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d)
+		var vor_steuer: float = (
+			float(d["rev"]) + float(d["expr"])
+			- float(d["fuels"]) - float(d.get("co2c", 0.0))
+			- float(d["impc"]) - float(d["ppa"])
+			- float(d["comp"]) - float(d["lossc"])
+			- RegelnDaten.fixkosten(s)
+			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"])
+		)
+		var steuer: float = gewinnsteuer(s, vor_steuer)
+		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - steuer
+	return netto
 
 
 # --- Sturmvorsorge (B7) ---
