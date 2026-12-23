@@ -1,6 +1,6 @@
 class_name LeisteForm
 extends Control
-## Zeichnet Flaeche und Innenlinie der Leiste und schneidet alles darin an der Kontur ab.
+## Zeichnet Flaeche und Umriss der Leiste und schneidet alles darin an der Kontur ab.
 
 var leiste: Leiste
 var gross := 0.0:

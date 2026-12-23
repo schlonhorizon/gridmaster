@@ -30,6 +30,8 @@ var probleme: Array = []
 var ergebnis := 0.0
 ## Bilanz mit der Frage, wie viel das Netz am kaeltesten Abend durchlaesst.
 var netz_bilanz: Dictionary = {}
+## Haerteste Stunde des Jahres, siehe Regeln.lage_schlimmste
+var schlimmste: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -145,7 +147,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), probleme = _suche_probleme(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -212,6 +214,7 @@ func _uebernimm(e: Dictionary) -> void:
 	ergebnis = e.ergebnis
 	probleme = e.probleme
 	netz_bilanz = e.netz
+	schlimmste = e.schlimm
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
 		_linie_nr[e.linien[i]] = i
@@ -593,6 +596,17 @@ func reserve(b: Dictionary = {}) -> float:
 	if b.is_empty() and netz_bilanz.get("netz_bremst", false):
 		r = minf(r, float(netz_bilanz.kommt_an) - float(x.bedarf_max))
 	return r
+
+
+## Was gerade gebraucht wird und was ankommt: {bedarf, geliefert, fehlt, quellen}
+func lage_jetzt() -> Dictionary:
+	var q := {}
+	for k: String in Werte.QUELLE:
+		if d.has(k):
+			q[k] = maxf(0.0, zur_zeit(d[k]))
+	var bedarf := zur_zeit(d.load)
+	var da := minf(bedarf, zur_zeit(d.srv))
+	return {bedarf = bedarf, geliefert = da, fehlt = bedarf - da if bedarf - da > 0.045 else 0.0, quellen = q}
 
 
 func praemie(w: Dictionary) -> float:

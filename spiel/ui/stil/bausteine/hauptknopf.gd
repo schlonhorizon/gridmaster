@@ -4,7 +4,7 @@ extends BaseButton
 
 const GROSS := Vector2(132, 116)
 
-var symbol := "hammer"
+var symbol := "schaufel"
 var schrift := "":
 	set(v):
 		if v != schrift:

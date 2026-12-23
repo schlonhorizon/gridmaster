@@ -171,7 +171,7 @@ func _wink() -> void:
 	draw_circle(m, 9.0, Werte.STROM, true, -1.0, true)
 
 
-## Buchstabe oder Name ueber jeder Fahne, in Welt und Netzplan.
+## Buchstabe oder Name ueber jedem Bauplatz, in Welt und Netzplan.
 func _fahnen() -> void:
 	for e: Dictionary in Fahnen.plaetze():
 		var p := bed.im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
@@ -185,7 +185,7 @@ func _fahnen() -> void:
 		var grund := Werte.STROM if an else Werte.FLAECHE
 		draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, r.end.y - 1), Vector2(p.x + 6, r.end.y - 1), Vector2(p.x, r.end.y + 7)]), grund)
 		draw_style_box(_kasten(grund), r)
-		Stil.schreibe(self, t, Vector2(p.x, r.position.y + 22.0), Werte.GROSS, Werte.STARK, Werte.AUF_STROM if an else Werte.STROM, 0.5)
+		Stil.schreibe(self, t, Vector2(p.x, r.position.y + 22.0), Werte.GROSS, Werte.STARK, Werte.AUF_STROM if an else Werte.TEXT, 0.5)
 
 
 func _schild(p: Vector2, text_: String, z: String, h: bool, deckt: float) -> void:

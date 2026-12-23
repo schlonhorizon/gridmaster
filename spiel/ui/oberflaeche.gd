@@ -88,7 +88,7 @@ func _ready() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("kraftwerke"))
 	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
-	ecken.strom_auf.connect(func() -> void: leitwarte("strom"))
+	ecken.strom_auf.connect(func(jetzt: bool) -> void: leitwarte("strom" if jetzt else "uebersicht"))
 	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
@@ -108,6 +108,8 @@ func _ready() -> void:
 	var alle: Array[String] = []
 	for k: String in Spiel.arten:
 		alle.append(k)
+	for v in Spiel.spannungen.size():
+		alle.append("leitung_%d" % v)
 	bilder.male(alle)
 
 	bed.kamera.plan_umriss = bed.lage.umriss

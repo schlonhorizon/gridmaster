@@ -190,11 +190,13 @@ func triff_zeichen(p: Vector2) -> int:
 	return -1
 
 
-## Fahne unter der Maus: {id, platz, schluessel}
+## Bauplatz unter der Maus: {id, platz, schluessel}
 func triff_fahne(p: Vector2) -> Dictionary:
 	for e: Dictionary in Fahnen.plaetze():
-		var q := im_bild(e.x, e.z, fahnen.hoehe(e.schluessel) + 4.0)
-		if Rect2(q.x - 24, q.y - 48, 48, 84).has_point(p):
+		var u := im_bild(e.x, e.z, fahnen.hoehe(e.schluessel))
+		var o := im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
+		var halb := maxf(24.0, float(Spiel.arten[e.k].r) * kamera.massstab() * 0.7)
+		if Rect2(u.x - halb, o.y - 38.0, halb * 2.0, u.y - o.y + 38.0 + halb * 0.5).has_point(p):
 			return e
 	return {}
 

@@ -17,6 +17,12 @@
   - Karte [drehen](../bilder/godot/r3/gedreht.jpg): Mausrad halten und ziehen, `Q` und `E`. Oben rechts erscheint dann ein Kompass, Klick stellt zurück. Netzplan bleibt genordet. Spannung wechseln liegt jetzt auf `V`.
   - Klick neben Pausemenü, Leitwarte und Entwicklung schließt sie.
   - Meldungen sind alle 340 × 56, Klick klappt Einzelheiten und die Lösung auf.
+- **3. Aussehen**
+  - Neues Grau und ein einfacher Umriss auf der Kante, überall aus `Werte.FLAECHE` und `Doppelkasten`. Die zweite Linie innen ist weg.
+  - [Stromanzeige](../bilder/godot/r3/strom-jetzt.jpg): Blitz für jetzt (grün oder rot), Schneeflocke oder Sonne für den schlimmsten Fall (weiß oder gelb, nie rot). Überfahren zeigt zwei Balken mit Quellen, Klick öffnet Strom oder Übersicht.
+  - Bauen-Knopf mit Schaufel.
+  - [Größenwahl mit Bildern](../bilder/godot/r3/groessen.jpg), darunter MW und Preis. Leitungen als Bild mit Masten und Seilen. Kommt `leitung_20/110/380` von Codex, gilt das.
+  - [Mögliche Bauplätze](../bilder/godot/r3/bauplaetze.jpg) zeigen das Gebäude, das kommt, hell in einem ruhigen Ring. Ausgewählt wird er gelb. Rot gibt es dort nicht mehr.
 
 ### Selbst entschieden (Runde 3)
 - Im Netzplan gibt es kein Bau-Rad auf freier Fläche, weil der Plan die Orte verschoben zeigt.
@@ -24,6 +30,7 @@
 
 ### Offen, Wünsche und nicht getestet (Runde 3)
 - Regeln: Bei alten Ständen ist das Monatsergebnis jetzt negativ (Stand Monat 64: vorher +2,71 Mio. €, mit den neuen Regeln −358 Tsd. €). Bitte prüfen, ob das so gewollt ist.
+- Regeln: `lage_schlimmste` zählt Speicher nicht mit, `bilanz().sicher` schon (Stand Monat 64: 50,0 gegen 54,1 MW). Oben links steht jetzt der Wert ohne Speicher.
 
 ## Runde 2
 

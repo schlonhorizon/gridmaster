@@ -24,6 +24,8 @@ static func erzeuge(k: String, saat: int = 0) -> Node3D:
 	var t: Dictionary = Spiel.arten.get(k, {})
 	var form: String = t.get("modell", k)
 	var stufe := int(t.get("stufe", 1))
+	if stufe > 1 and k in Modelle.arten():
+		return Modelle.erzeuge(k, saat)
 	if stufe < 2 or not PLAN.has(form):
 		return Modelle.erzeuge(form, saat)
 	var ganz := Node3D.new()
@@ -42,3 +44,42 @@ static func erzeuge(k: String, saat: int = 0) -> Node3D:
 
 static func auf_see(k: String) -> bool:
 	return str(Spiel.arten.get(k, {}).get("modell", k)) == "off"
+
+
+## Ein Stueck Leitung zum Zeigen: zwei Masten mit Seilen. Gibt es ein eigenes Modell, gilt das.
+static func leitung(v: int) -> Node3D:
+	var name_: String = Leitungen.EBENE[v]
+	if ("leitung_" + name_) in Modelle.arten():
+		return Modelle.erzeuge("leitung_" + name_, 1)
+	var ganz := Node3D.new()
+	var netz := Modelle.netz("mast_" + name_)
+	var weit: float = netz.get_aabb().size.y * 0.95
+	var dick: float = netz.get_aabb().size.y * 0.013
+	for z: float in [-0.5, 0.5]:
+		var m := MeshInstance3D.new()
+		m.mesh = netz
+		m.position.z = z * weit
+		ganz.add_child(m)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color("#aab4bd"))
+	for q: Vector3 in Modelle.SEILPUNKTE["mast_" + name_]:
+		for feld: float in [-1.0, 0.0, 1.0]:
+			var alt := Vector3.INF
+			for i in 9:
+				var t := i / 8.0
+				## Vorn und hinten laeuft das Seil nur ein Stueck weiter.
+				if feld != 0.0 and (t if feld > 0.0 else 1.0 - t) > 0.45:
+					alt = Vector3.INF
+					continue
+				var p := q + Vector3(0, -weit * 0.42 * t * (1.0 - t), (feld - 0.5 + t) * weit)
+				if alt != Vector3.INF:
+					for d: Vector3 in [Vector3(dick, 0, 0), Vector3(0, dick, 0)]:
+						for e: Vector3 in [alt - d, p - d, p + d, alt - d, p + d, alt + d, alt - d, p + d, p - d, alt - d, alt + d, p + d]:
+							st.add_vertex(e)
+				alt = p
+	st.generate_normals()
+	var s := MeshInstance3D.new()
+	s.mesh = st.commit()
+	ganz.add_child(s)
+	return ganz

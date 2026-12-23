@@ -2,6 +2,7 @@ class_name Tipp
 extends PanelContainer
 ## Kleines Schild direkt ueber dem, worauf die Maus zeigt. Kommt nach 0,3 s.
 ## Inhalt ist ein Text, eine Liste [[Text, Variante, Farbe], ...] oder eine Funktion, die eins davon liefert.
+## Die Variante „Lage“ zeichnet statt Text zwei Balken: ["", "Lage", [hat, braucht, quellen]].
 
 static var _eins: Tipp
 
@@ -66,6 +67,9 @@ func _process(dt: float) -> void:
 		_alt = i
 		Stil.leere(_v)
 		for z: Array in i:
+			if z.size() > 2 and z[1] == "Lage":
+				_v.add_child(Lagebild.neu(z[2][0], z[2][1], z[2][2]))
+				continue
 			_v.add_child(Stil.text(z[0], z[1] if z.size() > 1 else "Leise", z[2] if z.size() > 2 else Color.TRANSPARENT))
 	if not visible:
 		visible = true

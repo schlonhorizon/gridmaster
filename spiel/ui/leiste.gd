@@ -154,7 +154,7 @@ func frische_auf() -> void:
 	_k.baustellen.marke = str(n) if n > 0 else ""
 	bauen.frische_auf()
 	var weit := _fertig()
-	_knopf.symbol = "haken" if weit else "hammer"
+	_knopf.symbol = "haken" if weit else "schaufel"
 	_knopf.schrift = Texte.t("leiste.fertig" if weit else "leiste.bauen")
 	_knopf.queue_redraw()
 

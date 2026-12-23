@@ -163,12 +163,8 @@ static func thema() -> Theme:
 	return t
 
 
-static func _tipp() -> StyleBoxFlat:
-	var b := flaeche(Werte.FLAECHE, 10.0, Vector2(12, 7))
-	b.shadow_color = Color(Werte.SCHATTEN, 0.17)
-	b.shadow_size = 10
-	b.shadow_offset = Vector2(0, 2)
-	return b
+static func _tipp() -> StyleBox:
+	return Doppelkasten.neu(Vector4.ONE * 10.0, [true, true, true, true], Vector4(8, 3, 8, 4))
 
 
 static func _knopf(t: Theme, art: String, ruhig: Color, ueber: Color, text_: Color) -> void:
