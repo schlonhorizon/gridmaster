@@ -32,12 +32,6 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 			Kernkraft.baue(b, plan)
 
 
-static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float) -> void:
-	b.zylinder(x, 0, z, r, r * 0.75, h, P.BETON, 10)
-	b.zylinder(x, h * 0.82, z, r * 0.82, r * 0.81, h * 0.1, P.ROT, 10)
-	plan.rauch.append(Vector3(x, h, z))
-
-
 static func _solarpark(b: B) -> void:
 	for j: int in [-1, 0, 1]:
 		for i: int in [-1, 0, 1]:

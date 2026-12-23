@@ -39,3 +39,18 @@ static func frachter(b: B) -> void:
 		for j: int in 3:
 			b.quader(x, 1.569, z - 0.4 + j * 0.4, 0.72, 0.027, 0.056, farbe.lightened(0.13))
 	b.zylinder(0, 0.83, 3.23, 0.22, 0.18, 0.28, P.STAHL)
+
+
+static func lieferwagen(b: B, farbe: Color = P.BLAU) -> void:
+	b.quader(0, 0.145, 0, 0.82, 0.22, 1.94, P.ASPHALT)
+	b.platte(0, 0.365, -0.317, 0.9, 0.88, 1.39, 0.074, P.WEISS)
+	b.quader(0, 0.86, -0.317, 0.922, 0.14, 1.31, farbe)
+	b.quader(0, 0.365, 0.716, 0.833, 0.33, 0.69, farbe)
+	b.quader(0, 0.695, 0.629, 0.76, 0.38, 0.519, P.EISEN)
+	b.quader(0, 1.075, 0.61, 0.84, 0.092, 0.654, farbe)
+	b.fenster(0, 0.75, 0.897, 0.663, 0.27)
+	for i: int in [-1, 1]:
+		b.quader(i * 0.267, 0.4, 1.067, 0.16, 0.153, 0.028, P.LAMPE)
+		b.fensterband(Vector3(i * 0.387, 0.75, 0.629 + i * 0.24), Vector3(i * 0.387, 0.75, 0.629 - i * 0.24), 0.27, 1, 0.06)
+		for z: float in [-0.66, 0.7]:
+			b.rohr(Vector3(0.37 * i, 0.201, z), Vector3(0.49 * i, 0.201, z), 0.201, P.KOHLE, 8)

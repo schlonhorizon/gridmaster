@@ -31,6 +31,7 @@ const GRUPPEN := {
 	"atom": [["atom"]],
 	"off": [["off"]],
 	"kunden": [["saege", "kuehl", "fabrik", "rz"], ["chemie", "flug"]],
+	"gewerbe": [["saege", "kuehl"], ["fabrik", "rz"]],
 	"markierungen": [["baustelle", "fahne"]],
 }
 
@@ -151,7 +152,8 @@ func _beleuchten() -> void:
 		if ladung:
 			licht.visible = String(licht.name).right(1).to_int() <= _ladung
 		material.emission_enabled = _nacht and _strom
-		material.emission = P.MINT if ladung else P.LAMPE
+		var farben: PackedColorArray = licht.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		material.emission = farben[0]
 		material.albedo_color = Color.WHITE if _strom else P.EISEN
 
 
