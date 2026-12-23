@@ -1,17 +1,21 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1 & 7 bereit: ja** (Sofort-Reparatur in `s.hit`, `l.weg` Umgehung & Trassen-Sperre `grund.auf_leitung`, `grund.leitung_umgestuerzt`, `lage_jetzt`, `lage_schlimmste`, `stromhandel`, `rohstoffe` & `setze_rohstoffhandel` – 79 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1, 2, 3 & 7 bereit: ja** (79 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**
   - `darf_reparieren` und `repariere` akzeptieren Leitungen in `s.hit.ids` sofort im Sturmmonat; Reparatur startet direkt und schließt zum nächsten Monatswechsel ab.
   - Leitungsführung in `spiel/regeln/trasse.gd`: `plane_leitung` / `baue_leitung` umgehen Gebäude mit bis zu 3 Knickpunkten (`l.weg`), Umweg zählt bei Länge/Kosten/Bauzeit mit; alte Leitungen ohne `weg` bleiben gerade. `darf_bauen` sperrt eigene Bauten und neue Anfragen auf/unter bestehenden Trassen (`grund.auf_leitung`).
   - `Regeln.darf_leitung` / `plane_leitung` liefern `grund.leitung_umgestuerzt` (samt `umgestuerzt_id`) bei doppelter Leitung neben umgestürzter.
+- **Abschnitt 2 & 3 (Entwicklungstempo, Geld & menschlicher Testspieler):**
+  - Meilenstein-Tempo gedrosselt (`licht` ohne Punkt, gestaffelte Ziele für ~5–6 Punkte nach Jahr 2 und ~3/Jahr danach).
+  - Spätere Fähigkeiten teurer (2–4 Punkte) und mit echten Erfahrungsbedingungen (`wind_monate`, `solar_monate`, `gas_monate`, `bat_monate`, `monat`, `sturm_schaden >= 2` für `sturm` auf Ebene 2 mit 2 Punkten). Kein Zweig vor Jahr 6 fertig.
+  - Ausbau am Standort deutlich attraktiver (`(c_neu - c_alt) * 1.04`, 1–2 Monate schneller als Neubau).
+  - Zweiter Testspieler `--stil=mensch` in `spiel/tests/spieler.gd` (frühe Windparks mit Kredit, schnelle Feldkäufe, Pt- und Gewinn/KW-Auswertung).
 - **Abschnitt 7 (Anzeige-Daten):**
   - `Regeln.lage_jetzt(s, h)` (`{bedarf, geliefert, fehlt, quellen}`), `Regeln.lage_schlimmste(s)` (`{monat, stunde, gesichert, bedarf, uebrig, quellen}`), `Regeln.stromhandel(s)` (`{angeschlossen, grenze_mw, import_mwh, export_mwh, kosten, erloes}`), `Regeln.rohstoffe(s)` und `Regeln.setze_rohstoffhandel(s, rohstoff, regel)` exakt nach `docs/auftraege/runde3-absprache.md`. Zwischenspeicher in `bilanz.gd`: ~0,06 ms je Aufruf.
 
 ## Runde 3 – Offen
-- Abschnitt 2 & 3 (Entwicklungstempo, Geld & menschlicher Testspieler)
 - Abschnitt 4 (Rohstoffe, Vorkommen, neue Bauwerke & Rohstoffhandel)
 - Abschnitt 5 (Umwelt, Grenzwerte & Szenarien)
 - Abschnitt 6 (Baufirmen)

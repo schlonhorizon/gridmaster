@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var monate: int = 96
 	var regelwerk: int = 2
 	var schwierigkeit: String = "normal"
+	var stil: String = "standard"
 	var ohne: Array[String] = []
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--spiele="):
@@ -21,6 +22,8 @@ func _initialize() -> void:
 			regelwerk = int(arg.substr(12))
 		elif arg.begins_with("--schwierigkeit="):
 			schwierigkeit = arg.substr(16)
+		elif arg.begins_with("--stil="):
+			stil = arg.substr(7)
 		elif arg.begins_with("--ohne="):
 			for t: String in arg.substr(7).split(","):
 				if not t.is_empty():
@@ -33,7 +36,7 @@ func _initialize() -> void:
 	for i: int in range(anzahl_spiele):
 		seeds.append((i + 1) * 77)
 
-	var opt: Dictionary = {"regelwerk": regelwerk, "schwierigkeit": schwierigkeit, "ohne": ohne}
+	var opt: Dictionary = {"regelwerk": regelwerk, "schwierigkeit": schwierigkeit, "stil": stil, "ohne": ohne}
 	var ergebnisse: Array = []
 	ergebnisse.resize(anzahl_spiele)
 
@@ -52,7 +55,7 @@ func _initialize() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(gruppe)
 	var dauer_s: float = float(Time.get_ticks_msec() - t0) / 1000.0
 
-	_drucke_bericht(ergebnisse, monate, regelwerk, schwierigkeit, dauer_s)
+	_drucke_bericht(ergebnisse, monate, regelwerk, schwierigkeit, stil, dauer_s)
 	quit(0)
 
 
@@ -271,11 +274,16 @@ static func _finanziere_wenn_noetig(s: Dictionary, fehlbetrag: float) -> void:
 static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dictionary:
 	var rw: int = int(opt.get("regelwerk", 2))
 	var schw: String = String(opt.get("schwierigkeit", "normal"))
+	var stil: String = String(opt.get("stil", "standard"))
+	var ist_mensch: bool = stil == "mensch"
 	var r2: bool = rw >= 2
 	var s: Dictionary = Regeln.neues_spiel(seed_wert, rw, schw)
 	s["sites"]["akw"]["linkd"] = 1
 	Regeln.baue_leitung(s, "akw", "alt", 0)
 	s["sites"]["alt"]["linkd"] = 1
+	var pt_j2: int = 0
+	var pf_j2_sum: float = 0.0
+	var pf_j2_cnt: int = 0
 
 	var ohne: Array = opt.get("ohne", [])
 	var sk_liste: Array
@@ -374,6 +382,25 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 			var erg_a: Dictionary = Regeln.antworte(s, String(q0["id"]), 0 if annehmen else -1)
 			if annehmen and erg_a.is_empty():
 				Regeln.antworte(s, String(q0["id"]), -1)
+
+		# Menschlicher Spieler: frueh 2 Windparks mit Kredit, frueh Felder kaufen & gezielt ausbauen
+		if r2 and ist_mensch and i <= 4:
+			var wind_cnt: int = 0
+			for id_w: String in s["sites"]:
+				var ow: Dictionary = s["sites"][id_w]
+				if String(ow["k"]).begins_with("wind"):
+					wind_cnt += 1
+			if wind_cnt < 2 and (s["proj"] as Array).size() < Regeln.bautrupps(s) + 1:
+				var akw_o: Dictionary = s["sites"]["akw"]
+				var pw: Dictionary = _platz_nah(s, "wind", float(akw_o["x"]), float(akw_o["z"]), 8, 18, "wind")
+				if not pw.is_empty():
+					var wk: float = Regeln.baukosten_fuer(s, "wind") + 250.0
+					if float(s["cash"]) < wk:
+						_finanziere_wenn_noetig(s, wk)
+					if float(s["cash"]) >= wk:
+						var gw: Dictionary = Regeln.baue(s, "wind", float(pw["x"]), float(pw["z"]))
+						if not gw.is_empty():
+							_verbinde(s, gw)
 
 		var proj: Array = s["proj"]
 		if proj.size() < Regeln.bautrupps(s) + 1:
@@ -549,6 +576,14 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 				elif not best.is_empty() and float(best["r"]) > 0.015 and String(best["idee"]["art"]) == "con":
 					if float(s["cash"]) > float(best["cost"]) + need and _fuehre_idee_aus(s, best["idee"]):
 						gehandelt = true
+			# Menschlicher Spieler kauft Felder sobald moeglich (auch mit Kredit) und baut gezielt Standorte aus
+			if r2 and ist_mensch and not kauf_feld.is_empty():
+				if float(s["cash"]) < kauf_preis + 500.0 and int(s["st"]["orte"]) >= own.size() * 2:
+					_finanziere_wenn_noetig(s, kauf_preis + 500.0)
+				if float(s["cash"]) > kauf_preis + 450.0:
+					Regeln.kaufe_feld(s, kauf_feld)
+					gehandelt = true
+
 			if not gehandelt and not kauf_feld.is_empty() and float(s["cash"]) > kauf_preis + (1800.0 if r2 else 800.0):
 				if not r2 or int(s["st"]["orte"]) >= (own.size() * 2 + 1):
 					Regeln.kaufe_feld(s, kauf_feld)
@@ -558,6 +593,11 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 		var q_eintrag: Dictionary = s["hist"][h_idx]
 		var q_u: float = float(q_eintrag["U"])
 		var q_e: float = float(q_eintrag["E"])
+		if i >= 12 and i < 24:
+			pf_j2_sum += float(q_eintrag["pf"])
+			pf_j2_cnt += 1
+		if i == 23:
+			pt_j2 = int((s["st"] as Dictionary).get("ges_pt", (s["ms"] as Dictionary).size()))
 		u_ges += q_u
 		q_ges += q_e
 		jahr_u += q_u
@@ -598,6 +638,9 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 		"ausgebaut": int(s["st"].get("ausgebaut", 0)),
 		"modernisiert": int(s["st"].get("modernisiert", 0)),
 		"hat_meer": (s["own"] as Array).has("bucht"),
+		"pt_j2": pt_j2,
+		"pt_j8": int((s["st"] as Dictionary).get("ges_pt", (s["ms"] as Dictionary).size())),
+		"pf_j2": pf_j2_sum / float(pf_j2_cnt) if pf_j2_cnt > 0 else 0.0,
 		"jahre": jahre,
 	}
 
@@ -612,14 +655,17 @@ static func _median_float(werte: Array[float]) -> float:
 	return (werte[mid - 1] + werte[mid]) * 0.5
 
 
-static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, dauer_s: float) -> void:
+static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, stil: String, dauer_s: float) -> void:
 	var n: int = ergs.size()
 	var n_jahre: int = int(monate / 12)
-	print("=== Spieler R%d (%s): %d Spiele x %d Monate auf buchtal (%.1f s) ===" % [rw, schw, n, monate, dauer_s])
+	print("=== Spieler R%d (%s, %s): %d Spiele x %d Monate auf buchtal (%.1f s) ===" % [rw, schw, stil, n, monate, dauer_s])
 	var pleiten: int = 0
 	var meer_cnt: int = 0
 	var ausb_sum: int = 0
 	var mod_sum: int = 0
+	var pt2_list: Array[float] = []
+	var pt8_list: Array[float] = []
+	var pf2_list: Array[float] = []
 	var knapp_monate: Array[int] = []
 	for r: Dictionary in ergs:
 		if bool(r["over"]):
@@ -628,6 +674,11 @@ static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, dau
 			meer_cnt += 1
 		ausb_sum += int(r["ausgebaut"])
 		mod_sum += int(r["modernisiert"])
+		if int(r["pt_j2"]) > 0:
+			pt2_list.append(float(r["pt_j2"]))
+		pt8_list.append(float(r["pt_j8"]))
+		if float(r["pf_j2"]) != 0.0:
+			pf2_list.append(float(r["pf_j2"]))
 		var ab_m: int = int(r["ab_nicht_knapp_monat"])
 		if ab_m > 0:
 			knapp_monate.append(ab_m)
@@ -671,6 +722,9 @@ static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, dau
 
 	knapp_monate.sort()
 	var med_knapp: int = knapp_monate[int(knapp_monate.size() / 2)] if not knapp_monate.is_empty() else -1
-	print("\nZusammenfassung R%d (%s): Pleiten %d/%d | Max Median-Kasse %.0f Tsd. EUR | Meer %d/%d | Ausbauten %d | Mod %d | Nicht knapp ab M %d" % [
-		rw, schw, pleiten, n, max_med_cash, meer_cnt, n, ausb_sum, mod_sum, med_knapp,
+	var med_pt2: float = _median_float(pt2_list)
+	var med_pt8: float = _median_float(pt8_list)
+	var med_pf2: float = _median_float(pf2_list)
+	print("\nZusammenfassung R%d (%s, %s): Pleiten %d/%d | Max Median-Kasse %.0f Tsd. EUR | Meer %d/%d | Ausbauten %d | Mod %d | Pt J2=%.1f J8=%.1f | Gewinn J2=%.0f | Nicht knapp ab M %d" % [
+		rw, schw, stil, pleiten, n, max_med_cash, meer_cnt, n, ausb_sum, mod_sum, med_pt2, med_pt8, med_pf2, med_knapp,
 	])

@@ -136,8 +136,11 @@ static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
 			var ok: bool = RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl) if r2 else RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl)
 			if ok:
 				ms[gid] = 1
-				s["pt"] = int(s["pt"]) + 1
-				ev.append({"t": "ziel", "id": gid})
+				var pt_gewinn: int = int(g.get("pt", 1)) if r2 else 1
+				s["pt"] = int(s["pt"]) + pt_gewinn
+				if r2:
+					s["st"]["ges_pt"] = int((s["st"] as Dictionary).get("ges_pt", 0)) + pt_gewinn
+				ev.append({"t": "ziel", "id": gid, "pt": pt_gewinn})
 
 
 static func monat_weiter(s: Dictionary) -> Array:
@@ -207,6 +210,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if hit is Dictionary:
 		if RegelnR2.ist_r2(s):
 			st["stuerme"] = int(st.get("stuerme", 0)) + 1
+			if not ((hit as Dictionary).get("ids", []) as Array).is_empty():
+				st["sturm_schaden"] = int(st.get("sturm_schaden", 0)) + 1
 		var auto_rep: bool = RegelnDaten.hat_faehigkeit(s, "auto")
 		var lines: Array = s["lines"]
 		for hid: Variant in (hit as Dictionary)["ids"]:
@@ -345,8 +350,13 @@ static func monat_weiter(s: Dictionary) -> Array:
 		else:
 			s["nq"] = sm + 1
 
-	# Alterung und altersbedingte Ausfaelle (nur Regelwerk 2)
+	# Alterung, Betriebserfahrung und altersbedingte Ausfaelle (nur Regelwerk 2)
 	if RegelnR2.ist_r2(s):
+		var hat_w: bool = false
+		var hat_s: bool = false
+		var hat_g: bool = false
+		var hat_k: bool = false
+		var hat_b: bool = false
 		var alter_schritt: float = 0.7 if RegelnDaten.hat_faehigkeit(s, "wartung") else 1.0
 		var up_fak: float = RegelnR2.unterhalt_faktor(s)
 		for id_s: String in sites:
@@ -357,6 +367,17 @@ static func monat_weiter(s: Dictionary) -> Array:
 			if String(o_a["st"]) == "defekt":
 				o_a["st"] = "ok"
 			elif String(o_a["st"]) == "ok":
+				var src_a: String = String(t_a.get("src", ""))
+				if src_a == "wind":
+					hat_w = true
+				elif src_a == "solar":
+					hat_s = true
+				elif src_a == "gas" and String(o_a["k"]) != "alt":
+					hat_g = true
+				elif src_a == "kohle" or src_a == "braun":
+					hat_k = true
+				elif src_a == "bat" or src_a == "psw":
+					hat_b = true
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
 				var ris: float = float(z_a["ausfall_risiko"])
@@ -366,6 +387,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 					s["cash"] = float(s["cash"]) - not_kosten
 					st["ausfaelle"] = int(st.get("ausfaelle", 0)) + 1
 					ev.append({"t": "defekt", "id": id_s, "c": not_kosten})
+		if hat_w:
+			st["wind_monate"] = int(st.get("wind_monate", 0)) + 1
+		if hat_s:
+			st["solar_monate"] = int(st.get("solar_monate", 0)) + 1
+		if hat_g:
+			st["gas_monate"] = int(st.get("gas_monate", 0)) + 1
+		if hat_k:
+			st["kohle_monate"] = int(st.get("kohle_monate", 0)) + 1
+		if hat_b:
+			st["bat_monate"] = int(st.get("bat_monate", 0)) + 1
 
 	verbinde_kunden(s, ev)
 	st["orte"] = RegelnDaten.kunden(s).size()
