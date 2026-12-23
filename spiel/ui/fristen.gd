@@ -6,6 +6,8 @@ const ABSTAND := 20.0
 const KRISE_MONATE := 5.0
 
 var bed: Bedienung
+## Bis hierhin reicht die Leiste oben links
+var links := 0.0
 var _muster := ""
 var _da: Array[Fristsymbol] = []
 var _sturm := Sturmkarte.new()
@@ -77,7 +79,7 @@ func _stelle() -> void:
 	var b := n * Fristsymbol.GROSS.x + (n - 1) * ABSTAND
 	for i in n:
 		_da[i].size = Fristsymbol.GROSS
-		_da[i].position = Vector2(roundf(size.x * 0.5 - b * 0.5 + i * (Fristsymbol.GROSS.x + ABSTAND)), 16.0)
+		_da[i].position = Vector2(roundf(maxf(size.x * 0.5 - b * 0.5, links + 36.0) + i * (Fristsymbol.GROSS.x + ABSTAND)), 16.0)
 
 
 func _process(_dt: float) -> void:

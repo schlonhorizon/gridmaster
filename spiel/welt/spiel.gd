@@ -36,6 +36,12 @@ var schlimmste: Dictionary = {}
 var stromhandel: Dictionary = {}
 ## Strommix, CO2 und Grenzwert, siehe Regeln.umwelt
 var umwelt: Dictionary = {}
+## Erzeugung und Verbrauch mit Schwankungsbereich, siehe Spannweite
+var spanne: Dictionary = {}
+## Aussichten der naechsten drei Monate mit dem, was dann fehlt
+var wetter: Array = []
+## Normaler Monat, letzter Monat und warum er anders war, siehe Regeln.geld_lage
+var geld: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -134,7 +140,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = Spannweite.berechne(kopie, R.lage_schlimmste(kopie)), wetter = Spannweite.wetter(kopie), geld = R.geld_lage(kopie)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -200,12 +206,16 @@ func _uebernimm(e: Dictionary) -> void:
 	o = e.o
 	ergebnis = e.ergebnis
 	probleme = e.probleme
+	spanne = e.spanne
+	wetter = e.wetter
+	geld = e.geld
 	netz_bilanz = e.netz
 	stromhandel = e.handel
 	umwelt = e.umwelt
 	schlimmste = e.schlimm
 	## Was nicht durchs Netz passt, hilft auch im schlimmsten Fall nicht.
 	if netz_bilanz.get("netz_bremst", false) and not schlimmste.is_empty():
+		spanne.erzeugung.sicher = minf(spanne.erzeugung.sicher, float(netz_bilanz.kommt_an))
 		schlimmste.uebrig = minf(schlimmste.uebrig, float(netz_bilanz.kommt_an) - float(schlimmste.bedarf))
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
@@ -654,6 +664,15 @@ func lage_jetzt() -> Dictionary:
 func bauvertrag(id: String) -> void:
 	if R.kuendige_bauvertrag(s) if id == "eigen" else R.schliesse_bauvertrag(s, id):
 		_geaendert()
+
+
+## Die Firma unter Vertrag, leer bei eigenen Trupps
+func baufirma() -> Dictionary:
+	if r2():
+		for f: Dictionary in R.baufirmen(s):
+			if f.aktiv and f.id != "eigen":
+				return f
+	return {}
 
 
 func grosskunde(id: String) -> void:

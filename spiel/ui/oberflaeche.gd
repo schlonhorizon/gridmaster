@@ -95,7 +95,7 @@ func _ready() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
 	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
-	ecken.strom_auf.connect(func(jetzt: bool) -> void: leitwarte("strom" if jetzt else "uebersicht"))
+	ecken.strom_auf.connect(func() -> void: leitwarte("strom"))
 	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
@@ -231,9 +231,10 @@ func _process(dt: float) -> void:
 	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
 	var belegt: Array[Rect2] = []
 	belegt.append_array(ecken.flaechen())
-	aufgaben.oben = Ecken.HOCH + 24.0
+	aufgaben.oben = Ecken.HOCH_LINKS + 24.0
 	aufgaben.eng = gross and leiste.flaeche().position.x < Aufgaben.BREIT + 12.0
 	belegt.append_array(aufgaben.flaechen())
+	fristen.links = ecken.flaechen()[0].end.x
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())

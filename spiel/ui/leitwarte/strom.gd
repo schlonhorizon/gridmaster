@@ -1,6 +1,7 @@
 class_name SeiteStrom
 extends Seite
-## Vom Jahr zum Tag zur Stunde: Monat anklicken, Stunde anklicken, rechts steht, wer dann laeuft.
+## Zuerst die Orte: links wo Strom herkommt, rechts wo er hingeht, alles auf einer Skala. Darunter die Aussichten.
+## Umgeschaltet das Jahr, der Tag und die Stunde mit allen, die dann laufen.
 
 const FOLGE := ["atom", "geo", "kohle", "braun", "bio", "wasser", "gas", "wind", "solar", "psw", "oel", "bat", "imp"]
 
@@ -30,12 +31,23 @@ func baue() -> void:
 		_tage.clear()
 	var b := Spiel.schlimmste
 	var r := Spiel.reserve()
+	var o: HBoxContainer
 	if float(b.bedarf) <= 0.0:
-		kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde"))
+		o = kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde"))
 	elif r < -0.05:
-		kopf(Texte.t("lw.strom"), Texte.t("lw.strom_fehlt", [Texte.monat(b.monat), int(b.stunde), Texte.mw(-r)]), Werte.ROT)
+		o = kopf(Texte.t("lw.strom"), Texte.t("lw.strom_fehlt", [Texte.monat(b.monat), int(b.stunde), Texte.mw(-r)]), Werte.WARN)
 	else:
-		kopf(Texte.t("lw.strom"), Texte.t("lw.strom_reicht", [Texte.monat(b.monat), int(b.stunde), Texte.mw(r)]))
+		o = kopf(Texte.t("lw.strom"), Texte.t("lw.strom_reicht", [Texte.monat(b.monat), int(b.stunde), Texte.mw(r)]))
+	var verlauf: bool = merk.get("verlauf", false)
+	var wahl := Wahlschiene.neu([[Texte.t("lw.strom_orte"), "", true], [Texte.t("lw.strom_verlauf"), "", true]], func(i: int) -> void:
+		merk.verlauf = i == 1
+		lw.zeige_ruhig(), false)
+	wahl.wahl = 1 if verlauf else 0
+	wahl._wo = wahl.wahl
+	o.add_child(wahl)
+	if not verlauf:
+		_orte()
+		return
 	var jetzt := int(Spiel.s.m) % 12
 	var m: int = merk.get("monat", jetzt)
 	var h: int = merk.get("stunde", int(Spiel.zeit) % 24)
@@ -49,6 +61,112 @@ func baue() -> void:
 	_regeln(sp[1])
 
 
+# ---------- Orte ----------
+func _orte() -> void:
+	var s := Spiel.spanne
+	var ganz := 0.1
+	for e: Dictionary in s.orte:
+		ganz = maxf(ganz, float(e.hoechst))
+	var h := Stil.reihe(48)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(h)
+	for art: String in ["erzeugung", "verbrauch"]:
+		var v := Stil.stapel(6)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var w: Dictionary = s[art]
+		var tief := float(w.sicher if art == "erzeugung" else w.mindest)
+		block(v, Texte.t("ecke." + art), Texte.t("lw.spanne_" + art, [Texte.mw_rund(roundf(tief)), Texte.mw_rund(roundf(w.hoechst))]))
+		var liste_: Array = (s.orte as Array).filter(func(e: Dictionary) -> bool: return e.art == art and not Spiel.ort(e.id).is_empty())
+		liste_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hoechst > b.hoechst)
+		if liste_.is_empty():
+			leer(v, "lw.keine_werke" if art == "erzeugung" else "ecke.kein_kunde")
+			continue
+		var r := ScrollContainer.new()
+		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		v.add_child(r)
+		var i := Stil.stapel(0)
+		i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(i)
+		for e: Dictionary in liste_:
+			i.add_child(Ortsbalken.neu(e, ganz, lw.zur_karte.bind("ort", e.id)))
+	add_child(Stil.strich())
+	_aussichten()
+
+
+func _aussichten() -> void:
+	block(self, Texte.t("lw.aussichten"))
+	var h := Stil.reihe(40)
+	add_child(h)
+	for w: Dictionary in Spiel.wetter:
+		var z := Stil.reihe(14)
+		z.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var schlecht := float(w.fehlt) > 0.0
+		z.add_child(Symbolbild.neu({sturm = "sturm", hitze = "sonne", flaute = "wolke"}.get(w.hinweis, "wind" if w.wind == "stark" else "sonne" if w.sonne == "viel" else "wolke"), 34))
+		var v := Stil.stapel(0)
+		v.add_child(Stil.text(Texte.monat(int(w.m)), "Fett"))
+		v.add_child(Stil.text(Ecken.wetterfolge(w), "", Werte.WARN if schlecht else Werte.LEISE))
+		z.add_child(v)
+		h.add_child(z)
+	if Spiel.wetter.is_empty():
+		h.add_child(Stil.text(Texte.t("lw.keine_aussichten"), "Leise"))
+
+
+## Ein Ort mit seinem Schwankungsbereich. Klick zeigt ihn auf der Karte.
+class Ortsbalken:
+	extends BaseButton
+	const NAME := 304.0
+	const ZAHL := 116.0
+	var _e: Dictionary
+	var _ganz := 1.0
+	var _hell := 0.0
+	var _bild: Texture2D
+	var _modell := ""
+
+	static func neu(e: Dictionary, ganz: float, tat: Callable) -> Ortsbalken:
+		var o := Ortsbalken.new()
+		o._e = e
+		o._ganz = ganz
+		o._modell = Spiel.art(Spiel.ort(e.id)).get("modell", Spiel.ort(e.id).k)
+		o.custom_minimum_size.y = 46
+		o.focus_mode = Control.FOCUS_NONE
+		o.mouse_filter = Control.MOUSE_FILTER_PASS
+		o.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		o.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		o.pressed.connect(tat)
+		Tipp.an(o, [[Spiel.ort(e.id).n, "Fett"], [Texte.t("ecke.spanne_da" if e.art == "erzeugung" else "ecke.spanne_weg", [Texte.mw(e.mindest), Texte.mw(e.schnitt), Texte.mw(e.hoechst)]), "Klein"]])
+		return o
+
+	func _process(dt: float) -> void:
+		var h := move_toward(_hell, 1.0 if is_hovered() else 0.0, dt / Werte.KURZ)
+		## Die Bilder entstehen erst nach dem Start.
+		if _bild == null:
+			_bild = Modellbilder.bild(_modell)
+			if _bild:
+				queue_redraw()
+		if h != _hell:
+			_hell = h
+			queue_redraw()
+
+	func _draw() -> void:
+		if _hell > 0.0:
+			draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell * 0.6)), Rect2(Vector2.ZERO, size))
+		var m := size.y * 0.5
+		if _bild:
+			var g := _bild.get_size()
+			var f := minf(56.0 / g.x, 42.0 / g.y)
+			draw_texture_rect(_bild, Rect2(Vector2(32, m) - g * f * 0.5, g * f), false)
+		Stil.schreibe(self, Stil.kuerze(Spiel.ort(_e.id).get("n", ""), NAME - 76.0, Werte.NORMAL, Werte.FETT), Vector2(68, m + 6.0), Werte.NORMAL, Werte.FETT)
+		var t: Dictionary = Spiel.art(Spiel.ort(_e.id))
+		var ton: Color = Werte.QUELLE.get(t.get("src", "imp"), Werte.QUELLE.wind) if _e.art == "erzeugung" else Werte.LEISE
+		Spannbalken.zeichne(self, Rect2(NAME, m - 7.0, size.x - NAME - ZAHL, 14), _ganz, _e.mindest, _e.hoechst, ton, -1.0, INF, Color(Werte.INNEN, 0.6))
+		var tief := Texte.zahl(_e.mindest, 0 if float(_e.mindest) >= 10.0 or float(_e.mindest) <= 0.0 else 1)
+		var hoch := Texte.zahl(_e.hoechst, 0 if float(_e.hoechst) >= 10.0 else 1)
+		Stil.schreibe(self, Texte.t("einheit.mw", [hoch]) if tief == hoch else Texte.t("lw.von_bis", [tief, hoch]), Vector2(size.x - 10.0, m + 6.0), Werte.NORMAL, Werte.FETT, Werte.TEXT, 1.0)
+
+
+# ---------- Verlauf ----------
 func _jahr(v: VBoxContainer, m: int) -> void:
 	block(v, Texte.t("lw.jahr"))
 	var mon: Array = Spiel.o.mon
