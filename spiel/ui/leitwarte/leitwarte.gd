@@ -37,7 +37,8 @@ func _veraltet() -> void:
 
 
 func _process(_dt: float) -> void:
-	if _alt and is_visible_in_tree() and not Spiel.rechnet():
+	## Nicht zwischen Druecken und Loslassen neu bauen, sonst geht der Klick verloren.
+	if _alt and is_visible_in_tree() and not Spiel.rechnet() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_alt = false
 		_baue(false)
 

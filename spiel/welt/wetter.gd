@@ -66,6 +66,10 @@ func _niederschlag(anzahl: int, dauer: float, form: Vector3, farbe: Color, tempo
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = farbe
+	## Dicht vor der Kamera waeren Flocken und Tropfen riesig.
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 16.0
+	m.distance_fade_max_distance = 34.0
 	b.material = m
 	p.draw_pass_1 = b
 	p.amount = anzahl

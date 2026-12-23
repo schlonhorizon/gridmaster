@@ -119,8 +119,9 @@ class Auftragszeile:
 		else:
 			Symbole.zeichne(self, Auftragsblatt.symbol(_a), Vector2(46, 31), 28, Werte.TEXT)
 		var m := size.y * 0.5
-		Stil.schreibe(self, Auftragsblatt.titel(_a), Vector2(94, m - 4.0), Werte.NORMAL, Werte.FETT)
-		Stil.schreibe(self, Auftragsblatt.unter(_a), Vector2(94, m + 17.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
+		var unter := Auftragsblatt.unter(_a)
+		Stil.schreibe(self, Auftragsblatt.titel(_a), Vector2(94, m - 4.0 if unter else m + 6.0), Werte.NORMAL, Werte.FETT)
+		Stil.schreibe(self, unter, Vector2(94, m + 17.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
 		var r := size.x - 16.0
 		if not Auftragsblatt.offen(_a):
 			var gut: bool = _a.status == "geschafft"

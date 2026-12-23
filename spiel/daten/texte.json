@@ -79,7 +79,7 @@
 	"lehre.voll": "Diese Leitung ist voll",
 	"lehre.voll_text": "Verstärken, eine zweite Leitung ziehen oder unterwegs abzweigen. Alles geht mit Klick auf die Leitung.",
 	"lehre.auftrag": "Eine Anfrage",
-	"lehre.auftrag_text": "{0} sucht einen Bauplatz. Anfragen und Fristen stehen immer in dieser Liste.",
+	"lehre.auftrag_text": "Neu: {0}. Anfragen und Fristen stehen immer in dieser Liste.",
 	"lehre.sturm": "Sturmschaden",
 	"lehre.sturm_text": "Umgestürzte Leitungen fallen aus, bis sie repariert sind. Reparieren geht direkt in der Liste.",
 	"lehre.gruen": "Ökostrom",

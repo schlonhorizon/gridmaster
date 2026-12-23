@@ -238,6 +238,8 @@ func _fuelle(e: Array) -> void:
 	Stil.leere(inhalt)
 	if e.is_empty():
 		return
+	## Wo etwas auf der Karte zu tun ist, gehen Klicks durch das Schild hindurch.
+	mouse_filter = Control.MOUSE_FILTER_STOP if e[4] else Control.MOUSE_FILTER_IGNORE
 	var k: String = e[0]
 	var nr := KAPITEL.find(e[1])
 	var oben := Stil.reihe(8)

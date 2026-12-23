@@ -19,6 +19,23 @@
   - Masten weichen Kreuzungen, Häusern, Wasser und anderen Masten aus. Kreuzen sich gleiche Spannungen, steht die zweite höher.
   - Abzweigen: von einem Ort auf eine Leitung ziehen oder aus der Leitung heraus. Vorschau zeigt Mast, Weg, Länge, Dauer und Preis, rot mit Grund, wenn es nicht geht. Ein Abzweig lässt sich auf Karte und Rad umbauen.
   - Ort oder Leitung überfahren: Verbundene Leitungen leuchten weiß bis zum nächsten Bauwerk, der Rest tritt zurück. Ab 105 Abstand wird aus den Seilen eine kräftige Linie, dicker je Spannung.
+- **3. Liste links und Seite Aufträge** ([Bild](../bilder/godot/r4/auftraege.jpg))
+  - Links stehen der nächste Schritt, laufende Aufträge und Probleme, höchstens sechs Zeilen. Oben Mitte nur noch Warnungen mit Frist.
+  - Neue Aufträge öffnen kein Fenster mehr. Sie stehen auf der Seite Aufträge, mit Bild, Prämie, Frist und Folge, dort sagt man zu oder ab.
+- **4. Strom und Geld verstehen** ([Strom](../bilder/godot/r4/strom.jpg), [Geld](../bilder/godot/r4/geld.jpg))
+  - Leiste oben: Kasse und normaler Monat, bei Abweichung der letzte Monat mit Grund. Erzeugung und Verbrauch als Balken mit sicherem und höchstem Wert, daneben der nächste Engpass.
+  - Seite Strom: je Ort ein Balken von wenig bis viel, Klick fliegt hin. Dazu Wetter mit Folge für die Reserve.
+  - Seite Geld: Gewinn und Verlust mit Vorjahr, aufklappbar, und das Vermögen als Waage. Das Flussdiagramm ist weg.
+- **5. Einführung** in acht Kapiteln ([Bild](../bilder/godot/r4/einfuehrung.jpg))
+  - Jeder Schritt steht an der echten Stelle auf der Karte, höchstens zwei Sätze, dazu die Zahlen aus dem eigenen Spiel. Später kommen Sturm, Ökostrom, Import, Projektkredit und Rohstoffe dazu, sobald sie dran sind.
+  - Ausblenden mit dem Kreuz, fortsetzen über die Seite Aufträge.
+- **6. Neue Regeln zeigen**
+  - Ökotarif je Ort auf seiner Karte und auf der [Seite Umwelt](../bilder/godot/r4/umwelt.jpg): wie viel Ökostrom da ist, wer ihn bekommt, was übrig bleibt.
+  - [Projektkredit](../bilder/godot/r4/projektkredit.jpg) beim Bauen: „Aus der Kasse“ oder „Als Projekt“ mit Eigenanteil, Rate und Ertrag für die Stelle unter der Maus. Auf der Karte des Kraftwerks stehen Restschuld und Rückstand.
+  - [Baufirmen](../bilder/godot/r4/baufirmen.jpg) mit Wappen, Gebiet, Ruf, Stärken und Schwächen. Wer unter Vertrag ist, steht oben in der Leiste.
+- **7. Feinschliff**
+  - [Übersicht](../bilder/godot/r4/uebersicht.jpg): Luftbild der eigenen Region aus der echten Welt, mit Namen und Problemen an ihrem Platz. Klick fliegt hin. Daneben, was ansteht, und der Strom von heute.
+  - Wolken sind kleiner, durchsichtiger und lösen sich über eigenen Orten auf ([Bild](../bilder/godot/r4/wolken.jpg)).
 - **7. Vorgezogen, weil es dieselbe Stelle ist**
   - Entwicklung ist breiter als das Bild und lässt sich ziehen, oben rechts springt man zu einem Bereich. Kein Name überlappt mehr. Weit herausgezoomt sieht man den ganzen Baum.
   - Beim Überfahren steht zuerst in Gelb, was es bringt, darunter ein Satz, wie es wirkt.
@@ -29,6 +46,13 @@
 
 - Masten, Anschlüsse und Portale der Unterspannung sind Übergangsmodelle in `welt/stuetzen.gd`. Liefert Codex `anschluss_*`, `mast_doppel_*`, `mast_misch`, `Modelle.felder` oder `Modelle.anschlussplaetze`, gelten die von selbst.
 - Zieht man auf einer Leitung los, zweigt man ab. Die Karte schiebt man daneben.
+- Wartende Kunden ohne Zusage stehen nur auf der Seite Aufträge und als „n neu“ in der Liste. „Finanzierung“ heißt „Kredite“.
+- „Anschließen“ in einem Auftrag legt die günstigste Leitung.
+- Die fette MW-Zahl oben ist das Tagesmittel. Der Grund für den letzten Monat erscheint erst ab 15 % Abweichung und nicht, wenn man selbst gebaut hat.
+- Die Einführung ist in Spielständen ab Monat 12 aus. Was Strom kostet, erklärt sie erst, wenn welcher fließt.
+- „Als Projekt“ bleibt gewählt, bis man umschaltet. Bei Bauarten ohne Projektkredit erscheint die Wahl nicht.
+- Regelwerk 1 zeigt weder Gewinn und Verlust noch Ökotarif, Projektkredit und Baufirmen.
+- Der Geldverlauf steht nur noch auf der Seite Geld, nicht mehr in der Übersicht.
 
 ### Offen, Wünsche und nicht getestet (Runde 4)
 - Nicht getestet: die Umschaltung auf Codex-Modelle für Masten und Felder, 380 kV auf gemeinsamen Masten, Abzweigen im Netzplan.
