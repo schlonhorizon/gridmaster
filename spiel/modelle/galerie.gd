@@ -9,6 +9,10 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"stadtbild": [["kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4"], ["stadt_1", "stadt_2", "stadt_3", "stadt_4"], ["gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4"]],
+	"strassendorf": [["strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4"], ["strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8"]],
+	"uferdorf": [["uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4"], ["uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8"]],
+	"wachstum": [["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8"]],
 	"diesel": [["notstrom"]],
 	"betriebe": [["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad"]],
 	"landesnetz": [["netz", "netz_m", "netz_g"]],

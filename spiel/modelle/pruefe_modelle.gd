@@ -17,6 +17,14 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"kstadt_1": 7.5, "kstadt_2": 7.5, "kstadt_3": 7.5, "kstadt_4": 7.5,
+	"stadt_1": 11.0, "stadt_2": 11.0, "stadt_3": 11.0, "stadt_4": 11.0,
+	"gstadt_1": 15.0, "gstadt_2": 15.0, "gstadt_3": 15.0, "gstadt_4": 15.0,
+	"strassendorf_1": 5.0, "strassendorf_2": 5.0, "strassendorf_3": 5.0, "strassendorf_4": 5.0,
+	"strassendorf_5": 5.0, "strassendorf_6": 5.0, "strassendorf_7": 5.0, "strassendorf_8": 5.0,
+	"uferdorf_1": 5.0, "uferdorf_2": 5.0, "uferdorf_3": 5.0, "uferdorf_4": 5.0,
+	"uferdorf_5": 5.0, "uferdorf_6": 5.0, "uferdorf_7": 5.0, "uferdorf_8": 5.0,
+	"dorf_1": 5.0, "dorf_2": 5.0, "dorf_3": 5.0, "dorf_4": 5.0, "dorf_5": 5.0, "dorf_6": 5.0, "dorf_7": 5.0, "dorf_8": 5.0,
 	"notstrom": 1.9,
 	"molkerei": 4.0, "baeckerei": 4.0, "tischlerei": 4.0, "papier": 5.0, "moebel": 5.0, "fahrrad": 5.0,
 	"netz": 2.5, "netz_m": 3.5, "netz_g": 4.6,
@@ -42,7 +50,15 @@ const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
-const FENSTER := ["netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+const FENSTER := [
+	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
+	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
+	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
+	"strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4",
+	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
+	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
+	"uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8",
+] + ["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
@@ -105,6 +121,24 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
+	for typ: String in ["kstadt", "stadt", "gstadt"]:
+		var bestand: int = 0
+		for i: int in range(1, 5):
+			var k: String = Modelle.stadtmodell(typ, i)
+			var anzahl: int = Modelle.netz(k).surface_get_array_len(0)
+			_pruefe(anzahl > bestand, k + " wächst nicht")
+			bestand = anzahl
+			_pruefe(Modelle.anschlussplaetze(k) == Modelle.anschlussplaetze(typ + "_1"), k + " versetzt Anschluss")
+	for form: int in 3:
+		var vorher := PackedVector3Array()
+		for i: int in 8:
+			var art: String = Modelle.dorfmodell(400 + i * 100, form)
+			if form == 0:
+				_pruefe(art == "dorf_%d" % (i + 1) and art == Modelle.dorfmodell(400 + i * 100), "Dorfstufe " + art)
+			_pruefe(Modelle.anschlussplaetze(art) == Modelle.anschlussplaetze(Modelle.dorfmodell(400, form)), art + " versetzt Anschluss")
+			var jetzt: PackedVector3Array = Modelle.netz(art).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			_pruefe(jetzt.size() > vorher.size() and jetzt.slice(0, vorher.size()) == vorher, art + " verschiebt Bestand")
+			vorher = jetzt
 	for art: String in ["uw", "uw3", "sp", "netz", "netz_m", "netz_g"]:
 		var felder: Array[Dictionary] = Modelle.felder(art)
 		_pruefe(felder.size() == {"netz": 2, "netz_m": 4, "netz_g": 6}.get(art, 8), art + " Feldzahl")

@@ -67,6 +67,26 @@ Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit
 
 ## Kartenprobe
 
+Für den Netzanschluss dient `--reihe=netz,netz_m,netz_g --felder`.
+`Modelle.felder(k)` enthält nur regionale Felder. Bei `Modelle.aussenanschluss(k)`
+ist `ort` der mittlere Seilpunkt in der Luft, `richtung` zeigt nach −Z.
+Für die sechs Industriebetriebe den Modellschlüssel aus der Anfrage auch an
+`Modelle.anschlussplaetze` übergeben.
+
+Mit `--vergleich --reihe=dorfhaus_1,dorfhaus_1,fabrik,fabrik` ist jedes zweite
+Gebäude ohne Strom. Für eine Nachtprobe `--zeit=23` ergänzen.
+Bei Verbrauchern `Modelle.versorgungsstoff()` mit Instanzparameter `strom`
+verwenden. Bei Häusergruppen `Modelle.versorgungsstoff(true)` verwenden,
+mit Versorgung in `INSTANCE_CUSTOM.x` und Helligkeitsvariation in `.y`.
+Je ein Material für alle Instanzen teilen. Die Vorschau lässt sich mit
+`ausfallbild.gdshader` auf einem TextureRect abdunkeln.
+
+`Modelle.dorfmodell(einwohner)` liefert einen der acht Schlüssel der Gruppe
+`wachstum`. Das Modell bringt bereits Kirche und Häuser mit.
+Die fünf Modelle in `verkehr` haben die lokale Fahrtrichtung +Z. Zum Drehen
+auf der Karte dient `rotation.y = atan2(richtung.x, richtung.z)`.
+Der Ursprung liegt auf Fahrbahn, Schienenoberkante oder Wasserspiegel.
+
 ```sh
 godot --path spiel res://modelle/kartenprobe.tscn -- --reihe=wind,wind_m,wind_g --z=11 --abstand=15 --winkel=-6 --weite=46 --bild=user://wind.png
 ```

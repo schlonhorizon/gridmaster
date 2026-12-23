@@ -1,5 +1,36 @@
 # Status der Modelle
 
+## Vorrat nach Runde 5
+
+**Bereit zum Einbauen:** ja, einzeln ab den genannten Commits auf `agent/modelle`.
+
+### Fertig
+
+- `origin/main` bis ed183c0 übernommen (3cadf96).
+- **Strommast und getrennte Pfeile für Import und Export** (2f098b0) · bereit. `import` zum Mast, `export` vom Mast weg. In der Kartenprobe mit `--handel` bei 18, 32 und 48 Pixeln verglichen. [handel](../bilder/modelle/zusatz/handel.png)
+- **Straßen- und Uferdorf mit Wasserturm und Mühle** (3643ce2) · bereit. `Modelle.dorfmodell(einwohner, form = 0)` behält das Kirchdorf, Form 1 liefert `strassendorf_1` bis `_8`, Form 2 `uferdorf_1` bis `_8` mit Ufer nach +Z. Unveränderte Bestandsgeometrie und Anschlüsse in allen Stufen getestet. Uferformen zur Vergleichbarkeit an Land gezeigt. [dorf1](../bilder/modelle/zusatz/dorf1.png) · [dorf2](../bilder/modelle/zusatz/dorf2.png) · [strassendorf1](../bilder/modelle/zusatz/strassendorf1.png) · [strassendorf2](../bilder/modelle/zusatz/strassendorf2.png) · [uferdorf1](../bilder/modelle/zusatz/uferdorf1.png) · [uferdorf2](../bilder/modelle/zusatz/uferdorf2.png)
+- **Vier Wachstumsstufen je Stadt mit festen Anschlüssen** (dieser Commit) · bereit. `Modelle.stadtmodell(art, stufe)` wählt `kstadt_1` bis `_4`, `stadt_1` bis `_4` oder `gstadt_1` bis `_4`. Rathaus, Konzerthaus und Fernsehturm. Alle zwölf Stufen auf Wachstum und identische Anschlussplätze pro Größe geprüft. Vergleich auf ebenem Gelände verkleinert (65, 44 und 32 Prozent), damit alle Stufen im sichtbaren Feld liegen. [kstadt](../bilder/modelle/zusatz/kstadt.png) · [stadt](../bilder/modelle/zusatz/stadt.png) · [gstadt](../bilder/modelle/zusatz/gstadt.png)
+
+### Offen
+
+Punkte 4–7
+
+### Selbst entschieden
+
+Die Kartenprobe rendert auf Buchtal mit den 76 × 64 Pixel großen Vorschaubildern des Spiels. Neue Modelle ergänzen die bisherigen Schlüssel. Keine Spielregeln geändert.
+
+### Wünsche an andere
+
+- Welt – für gleichbleibende Anschlüsse den konkreten Stufenschlüssel übergeben. Die alten Ortsaufrufe bleiben erhalten.
+
+Keine Voraussetzung für Runde 5.
+
+### Nicht getestet
+
+Linux, Export und die spätere Verwendung durch andere Branches.
+
+---
+
 ## Runde 5
 
 **Bereit zum Einbauen:** ja, ab den jeweils genannten Commits auf `agent/modelle`.
@@ -11,17 +42,21 @@
 - **Sechs Industriebauten mit eigenen Silhouetten** (ad9666e) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
 - **Dieselaggregat im Notstromcontainer** (10b39ed) · bereit. `notstrom` mit Lüftungsgitter, Auspuff, Dachlüfter und Blitz. Freistehend, Radius 1,9. Größenvergleich neben dem Kühlhaus. [notstrom](../bilder/modelle/r5/notstrom.png)
 - **Stromausfall an Fassaden, Dächern und Fenstern zeigen** (474dd6a) · bereit. Kaltes, abgedunkeltes Material bei Ausfall. Tag mit Dorf- und Stadthaus als MultiMesh und Fabrik geprüft, Nacht mit Kirche, Rathaus und Molkerei. In der Kartenprobe `--vergleich` steht rechts im Paar der Ausfall. Die kleine Vorschau nutzt eine eigene Farbkorrektur. [strom](../bilder/modelle/r5/strom.png) · [nacht](../bilder/modelle/r5/nacht.png)
-- **Acht Stromsymbole bis 18 Pixel** (dieser Commit) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
+- **Acht Stromsymbole bis 18 Pixel** (1017e48) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
+- **Acht Dorfstufen um einen festen Kirchplatz** (f1f64a9) · bereit. `dorf_1` bis `dorf_8` als zusammenhängende Modelle mit 3 bis 10 Häusern. `Modelle.dorfmodell(einwohner)` wählt die Stufe. Selbst gewählte Bildschwellen ab 500 in Hunderterschritten bis 1100. Vorhandene Geometrie und Anschlüsse bleiben bei allen Stufen identisch, Radius unter 5. [dorf1](../bilder/modelle/r5/dorf1.png) · [dorf2](../bilder/modelle/r5/dorf2.png)
+- **Verkehrsmodelle auf Buchtal prüfen und Einbau dokumentieren** (dieser Commit) · bereit. `lieferwagen`, `lastwagen`, `kohlezug`, `frachter`, `kutter` unverändert ab `6b66935`. Der Welt-Status auf `f777a54` enthält keinen weiteren Fahrzeugwunsch. Neue Sichtproben an Land und auf See. Fahrtrichtung und Bezugshöhen in der [Anleitung](../../spiel/modelle/README.md). [fahrzeuge](../bilder/modelle/r5/fahrzeuge.png) · [schiffe](../bilder/modelle/r5/schiffe.png) · [zug](../bilder/modelle/r5/zug.png)
 
 ### Offen
 
-Punkte 6–7
+Alle sieben Modellpunkte abgeschlossen. Die Fahrwege und die Einbindung in die Spielwelt liegen bei Welt. Godot 4.8 Standard auf Windows hat Import und fünf Frames ohne Fehler ausgeführt. Die Prüfung umfasst 130 Modelle, 223 Varianten, 15 Seilsätze und 52 Symbole mit 0 Fehlern.
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Spielvorschau mit 76 × 64 Pixeln. Für den Netzanschluss fehlen in diesem Regelstand feste Maße. Vorläufige Radien 2,5 / 3,5 / 4,6. Pro Ausbaustufe kommen zwei Felder der nächsthöheren Spannung dazu, beginnend bei 20 kV.
 
 ### Wünsche an andere
+
+- Welt – `Modelle.dorfmodell(einwohner)` als vollständiges Dorf inklusive Kirche verwenden. Separate Häuser an diesem Ort dann weglassen. Für die stabilen Anschlüsse den konkreten Modellschlüssel übergeben.
 
 - Welt – für Verbraucher `Modelle.versorgungsstoff()` teilen, für Häuser-MultiMeshes `Modelle.versorgungsstoff(true)`. Nutzt wie bisher `strom` bzw. `INSTANCE_CUSTOM.x`. Die Welt bindet das neue Material noch nicht ein.
 

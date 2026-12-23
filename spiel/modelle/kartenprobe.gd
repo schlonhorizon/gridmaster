@@ -2,6 +2,7 @@ extends Node2D
 ## Vergleicht Modelle in Buchtal und in der echten 76 × 64-Vorschau.
 ## Eigene Prüfszene, keine gespeicherten Spielstände und keine Simulationsschritte.
 
+const HANDEL := [preload("res://modelle/symbole/import.svg"), preload("res://modelle/symbole/export.svg")]
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
@@ -127,6 +128,8 @@ func _setze(art: String, i: int) -> float:
 	sockel.position = Vector3(p.x, y, p.y)
 	_wiese.add_child(sockel)
 	sockel.add_child(m)
+	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
+	m.scale = Vector3.ONE * faktor
 	var h: float = 0
 	for kind: Node in m.get_children():
 		if not kind is MeshInstance3D:
@@ -194,7 +197,7 @@ func _setze(art: String, i: int) -> float:
 			kind.material_override = _orte.stoff()
 			kind.set_instance_shader_parameter("strom", 1.0)
 			h = maxf(h, kran.scale.y * kind.mesh.get_aabb().end.y)
-	return h
+	return h * faktor
 
 
 func _draw() -> void:
@@ -212,6 +215,14 @@ func _draw() -> void:
 			continue
 		var x: float = groesse.x * 0.5 + (i - (_liste.size() - 1) * 0.5) * breite
 		var lage: Vector2 = Vector2(x - VORSCHAU.x * 0.5, y + Werte.ABSTAND).round()
+		if Probe.parameter().has("handel"):
+			var zeichen: Texture2D = HANDEL[i % 2]
+			for j: int in 3:
+				var k: float = [18, 32, 48][j]
+				var mitte := Vector2(x - 62 + 62 * j, 42)
+				draw_circle(mitte, k * 0.64, Werte.FLAECHE)
+				draw_texture_rect(zeichen, Rect2(mitte - Vector2.ONE * k * 0.5, Vector2.ONE * k), false)
+			draw_texture_rect(zeichen, Rect2(lage + Vector2(90, 23), Vector2(18, 18)), false)
 		if _vergleich and i % 2:
 			if not has_node("Ausfall%d" % i):
 				var klein := TextureRect.new()
