@@ -63,6 +63,16 @@ func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
 
 
+func dreh_von(id: String) -> float:
+	return (_da[id].modell as Node3D).rotation.y if _da.has(id) else 0.0
+
+
+## Umspannwerke stehen so, wie ihre Leitungen es brauchen.
+func drehe(id: String, w: float) -> void:
+	if _da.has(id):
+		(_da[id].modell as Node3D).rotation.y = w
+
+
 ## Punkte der wirklichen Grundflaeche in der Ebene. Bei Doerfern jedes Haus, das steht oder gleich steht.
 func grundriss(id: String) -> PackedVector2Array:
 	var aus := PackedVector2Array()
@@ -117,7 +127,7 @@ func _umriss(m: Node3D) -> PackedVector2Array:
 func bau_stand() -> Dictionary:
 	var t: Dictionary = {}
 	for id: String in _da:
-		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z])
+		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z, dreh_von(id)])
 	for h in _haeuser:
 		if h.soll:
 			t[h.ort] = hash([t[h.ort], h.soll, h.pos.x])
@@ -159,6 +169,7 @@ func _setze(o: Dictionary) -> Dictionary:
 		(q.mesh as BoxMesh).size = Vector3(t.r, 2, t.r)
 		m = Node3D.new()
 		m.add_child(q)
+	Stuetzen.ergaenze(m, form)
 	k.add_child(m)
 	e.modell = m
 	m.rotation.y = drehung(o.k, o.x, o.z)

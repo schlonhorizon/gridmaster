@@ -242,12 +242,13 @@ func _process(_dt: float) -> void:
 					var f := Spiel.feld_bei(boden.x, boden.y)
 					if f and not Spiel.gehoert(f):
 						unter = {art = "feld", id = f}
-	var h := -1
-	if unter.get("art") == "linie":
-		h = unter.id
-	elif auswahl.get("art") == "linie":
-		h = auswahl.id
-	leitungen.hervor = h
+	var h: Dictionary = unter if unter.get("art") in ["linie", "ort"] else auswahl
+	leitungen.hervor = {}
+	if bauen.zug.is_empty() and bauen.werkzeug.is_empty():
+		if h.get("art") == "linie":
+			leitungen.hervor = Leitungen.strang(int(h.id))
+		elif h.get("art") == "ort":
+			leitungen.hervor = Leitungen.straenge_von(h.id)
 	bauen.zeige_wahl(auswahl.id if auswahl.get("art") == "ort" and Spiel.s.sites.has(auswahl.id) else "")
 	var form := Control.CURSOR_ARROW
 	if not unter.is_empty():
