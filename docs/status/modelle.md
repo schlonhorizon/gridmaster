@@ -13,11 +13,12 @@
 - **Hafen ohne eigene Wasserplatte und festes Schiff** (b73a174) · bereit. `hafen` hat einen freien Kai nach +Z. Wasserkraftwerke mit derselben Ausrichtung und alle vier kleinen Bilder kontrolliert. [ufer](../bilder/modelle/r4/ufer.png)
 - **Neue Kraftwerke, Speicher und Rohstoffbetriebe** (e6d2ee1) · bereit. `oel`, `oel_g`, `psw`, `tagebau`, `bergwerk`, `gasfeld`, `bohrinsel`, `kohlehafen`, `lager_k`, `lager_g`. Förderrad, Schaufelrad, Kran, Flammen und Wippe bewegen sich lokal. 64 Zeitpunkte pro Antrieb auf Bewegung, Boden und Radius geprüft. Beide Häfen mit Kai nach +Z. Bilder der vereinfachten Masten erneut geprüft. [oel](../bilder/modelle/r4/oel.png) · [bergbau](../bilder/modelle/r4/bergbau.png) · [bohrinsel](../bilder/modelle/r4/bohrinsel.png) · [lager](../bilder/modelle/r4/lager.png)
 - **Bauplatz mit Fluchtschnur und Hausschild** (130bd11) · bereit. `bauplatz` mit beidseitigem Schild, vier markierten Holzpflöcken und durchhängender Schnur. Die alte Fahne bleibt als kompatibler Schlüssel erhalten. [bauplatz](../bilder/modelle/r4/bauplatz.png)
-- **Rohstoffe und Auftrag als weiße Liniensymbole** (dieser Commit) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
+- **Rohstoffe und Auftrag als weiße Liniensymbole** (70683eb) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
+- **Wappen für die vier Baufirmen** (dieser Commit) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
 
 ### Offen
 
-Punkte 8–10
+Punkte 9–10
 
 ### Selbst entschieden
 

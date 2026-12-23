@@ -3,6 +3,7 @@ extends Control
 
 const P := preload("res://modelle/palette.gd")
 const BEDIENUNG := [
+	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
 	"bautrupp", "firma", "klemmbrett", "netzplan", "pause", "play",
