@@ -10,7 +10,8 @@
 - **1a · Wind an Land und auf See** (`b666bea`) · bereit `wind_m`, `wind_g`, `off_g`. Drei und fünf Rotoren mit Schalthof sowie fünf Seewindräder mit Umspannplattform. Abstände und Anfangswinkel in Buchtal und bei 76 Pixeln überprüft. Die hintere Turbine des mittleren Parks wurde für die Vorschau versetzt. [wind](../bilder/modelle/r3/wind.png) · [off](../bilder/modelle/r3/off.png)
 - **1b · Solar** (`b7c809e`) · bereit `solar_m`, `solar_g`. Zwei getrennte Felder mit Wechselrichtern, dann ein gestaffelter Park mit eigenem Trafo. Die Modulreihen bleiben auch von schräg oben einzeln lesbar. [solar](../bilder/modelle/r3/solar.png)
 - **1c · Wasser** (`c489c9c`) · bereit `wasser_m`, `wasser_g`. Vier Wehrfelder unter dem Rechenkran und eine Bogenstaumauer mit Schieberhäusern und Druckrohren. Alle drei Ausläufe zeigen nach +Z. [wasser](../bilder/modelle/r3/wasser.png)
-- **1d · Gas** (dieser Commit) · bereit `gas_m`, `gas_g`. Zwei Turbinen mit gelber Regelstrecke, drei Kessel mit Doppeltank. Jede Esse hat einen eigenen Rauchpunkt. Die Verbindungen zu den Kaminen sind nach der Bildprüfung mit Manschetten gefasst. [gas](../bilder/modelle/r3/gas.png)
+- **1d · Gas** (`8308a1f`) · bereit `gas_m`, `gas_g`. Zwei Turbinen mit gelber Regelstrecke, drei Kessel mit Doppeltank. Jede Esse hat einen eigenen Rauchpunkt. Die Verbindungen zu den Kaminen sind nach der Bildprüfung mit Manschetten gefasst. [gas](../bilder/modelle/r3/gas.png)
+- **1e · Batterien** (dieser Commit) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
 
 ### Offen
 

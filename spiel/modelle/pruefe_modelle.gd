@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"bat_m": 4.4, "bat_g": 5.6,
 	"gas_m": 5.4, "gas_g": 6.6,
 	"wasser_m": 5.2, "wasser_g": 6.6,
 	"solar_m": 5.4, "solar_g": 7.0,
@@ -166,7 +167,7 @@ func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) 
 	var erwartet: Array[String] = ["Koerper"]
 	var zahlen: Dictionary = {
 		"Rotor": ROTOREN.get(art, 0), "Licht": LICHT.get(art, 0),
-		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art == "bat" else 0,
+		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art in ["bat", "bat_m", "bat_g"] else 0,
 	}
 	for kennung: String in zahlen:
 		for i: int in zahlen[kennung]:

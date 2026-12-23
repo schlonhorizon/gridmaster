@@ -3,6 +3,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Speicher := preload("res://modelle/speicher.gd")
 const Kernkraft := preload("res://modelle/kernkraft.gd")
 const Wasser := preload("res://modelle/wasser.gd")
 const Kohle := preload("res://modelle/kohle.gd")
@@ -29,7 +30,9 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 		"wasser":
 			Wasser.baue(b)
 		"bat":
-			_speicher(b, plan)
+			Speicher.klein(b, plan)
+		"bat_m", "bat_g":
+			Speicher.ausbau(b, plan, art == "bat_g")
 		"alt":
 			Gaskraft.dorf(b, plan)
 		"gas_m", "gas_g":
@@ -125,41 +128,3 @@ static func _modultisch(b: B, mitte: Vector3, index: int, serie: bool = false) -
 			var u := Vector3.RIGHT * 0.207
 			var v: Vector3 = laengs * 0.303
 			b.flaeche(mitte_zelle - u - v, mitte_zelle + u - v, mitte_zelle + u + v, mitte_zelle - u + v, farbe)
-
-
-static func _speicher(b: B, plan: Bauplan) -> void:
-	b.fundament(5.62, 4.52, 0.56)
-	# Die dunklen Rahmen bleiben sichtbar, auch wenn ein Segment aus ist.
-	var lampe := B.new()
-	lampe.quader(0, 0.97, 1.53, 0.86, 0.49, 0.055, P.MINT)
-	lampe.quader(0, 2.101, -0.22, 0.82, 0.05, 1.85, P.MINT)
-	var anzeige: Mesh = lampe.netz()
-	b.quader(0, 0.15, -1.924, 4.25, 0.23, 0.25, P.ASPHALT)
-	for i: int in 4:
-		var pfosten: float = (i - 1.5) * 1.632
-		b.quader(pfosten, 0.15, 1.755, 0.085, 0.42, 0.085, P.GELB)
-		b.quader(pfosten, 0.47, 1.755, 0.096, 0.053, 0.096, P.ASPHALT)
-	for i: int in 3:
-		var x: float = (i - 1) * 1.722
-		b.quader(x, 0.15, -0.15, 1.54, 0.19, 3.34, P.ASPHALT)
-		b.platte(x, 0.34, -0.15, 1.48, 1.42, 3.2, 0.109, P.WEISS)
-		b.platte(x, 1.76, -0.15, 1.546, 0.23, 3.29, 0.147, P.PETROL)
-		b.quader(x, 1.99, -0.22, 1.071, 0.114, 2.12, P.EISEN)
-		b.quader(x, 1.99, -1.351, 0.46, 0.095, 0.19, P.EISEN)
-		b.quader(x, 0.85, 1.45, 1.077, 0.738, 0.118, P.EISEN)
-		for j: int in 3:
-			b.quader(x, 0.449 + j * 0.12, 1.468, 0.96, 0.066, 0.085, P.STAHL)
-		for j: int in 7:
-			b.quader(x, 0.41, -1.36 + j * 0.4, 1.534, 1.19, 0.12, P.SILBER)
-		# Ein eingeprägter Blitz bleibt beim Abschalten im dunklen Feld.
-		var blitz := Vector3(x, 2.158, -0.22)
-		var a: Vector3 = blitz + Vector3(0.13, 0, -0.66)
-		var c: Vector3 = blitz + Vector3(-0.25, 0, 0.07)
-		var d: Vector3 = blitz + Vector3(-0.069, 0, 0.07)
-		var e: Vector3 = blitz + Vector3(-0.13, 0, 0.66)
-		var f: Vector3 = blitz + Vector3(0.25, 0, -0.07)
-		var g: Vector3 = blitz + Vector3(0.069, 0, -0.07)
-		b.dreieck(a, c, g, P.PETROL)
-		b.flaeche(c, d, f, g, P.PETROL)
-		b.dreieck(d, e, f, P.PETROL)
-		plan.teil("Ladung%d" % (i + 1), anzeige, Vector3(x, 0, 0))
