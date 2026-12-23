@@ -23,7 +23,8 @@ static func neu(tipp: Variant, tat: Callable) -> Fristsymbol:
 	f.focus_mode = Control.FOCUS_NONE
 	f.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	f.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	f.pressed.connect(tat)
+	if tat.is_valid():
+		f.pressed.connect(tat)
 	Tipp.an(f, tipp)
 	return f
 

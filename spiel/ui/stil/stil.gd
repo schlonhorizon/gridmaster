@@ -2,9 +2,9 @@ class_name Stil
 extends RefCounted
 ## Baut aus den Werten das eine Theme. Alles andere fragt nach Varianten, nie nach Farben oder Groessen.
 ##
-## Label:  "" (Text), Zahl, Titel, Fett, Leise, Klein, KleinFett, Fluegel
-## Button: "" (ruhig), KnopfHaupt, KnopfFlach, KnopfWahl (umschaltbar)
-## PanelContainer: "" (Karte), Fenster, EckeLinks, EckeRechts, Lasche, Tipp, Feld (Vertiefung), Ohne
+## Label:  "" (Text), Zahl, Titel, Fett, Leise (= Beschriftung), Klein, KleinFett, Fluegel
+## Button: "" und KnopfLeise (ruhig), KnopfHaupt, KnopfFlach, KnopfWahl (umschaltbar)
+## PanelContainer: "" (Karte), Fenster, EckeLinks, EckeRechts, Lasche, Tipp, Feld und Zeile (Vertiefung), Ohne
 
 ## Vom Spieler gewaehlte Groesse, 0,7 bis 1,5. Kommt aus den Optionen.
 static var groesse := 1.0
@@ -83,7 +83,7 @@ static func thema() -> Theme:
 	t.set_color("font_color", "Label", Werte.TEXT)
 	t.set_constant("line_spacing", "Label", 1)
 	for e: Array in [["Zahl", Werte.GROSS, Werte.FETT, Werte.TEXT], ["Titel", Werte.GROSS, Werte.STARK, Werte.TEXT], ["Fett", Werte.NORMAL, Werte.FETT, Werte.TEXT],
-			["Leise", Werte.NORMAL, Werte.MITTEL, Werte.LEISE], ["Klein", Werte.KLEIN, Werte.MITTEL, Werte.LEISE], ["KleinFett", Werte.KLEIN, Werte.FETT, Werte.TEXT],
+			["Leise", Werte.NORMAL, Werte.MITTEL, Werte.LEISE], ["Beschriftung", Werte.NORMAL, Werte.MITTEL, Werte.LEISE], ["Klein", Werte.KLEIN, Werte.MITTEL, Werte.LEISE], ["KleinFett", Werte.KLEIN, Werte.FETT, Werte.TEXT],
 			["Fluegel", Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE]]:
 		t.set_type_variation(e[0], "Label")
 		t.set_font_size("font_size", e[0], e[1])
@@ -93,6 +93,8 @@ static func thema() -> Theme:
 	_knopf(t, "Button", Werte.INNEN, Werte.INNEN.lightened(0.1), Werte.TEXT)
 	t.set_type_variation("KnopfHaupt", "Button")
 	_knopf(t, "KnopfHaupt", Werte.STROM, Werte.STROM.lightened(0.18), Werte.AUF_STROM)
+	t.set_type_variation("KnopfLeise", "Button")
+	_knopf(t, "KnopfLeise", Werte.INNEN, Werte.INNEN.lightened(0.1), Werte.TEXT)
 	t.set_type_variation("KnopfFlach", "Button")
 	_knopf(t, "KnopfFlach", Color.TRANSPARENT, Color(Werte.INNEN, 0.75), Werte.TEXT)
 	t.set_type_variation("KnopfWahl", "Button")
@@ -108,7 +110,7 @@ static func thema() -> Theme:
 			["EckeLinks", Doppelkasten.neu(Vector4(0, 0, Werte.RUND_AUSSEN, 0), [false, false, true, true], Vector4(24, 0, 30, 0))],
 			["EckeRechts", Doppelkasten.neu(Vector4(0, 0, 0, Werte.RUND_AUSSEN), [true, false, false, true], Vector4(26, 0, 8, 0))],
 			["Lasche", Doppelkasten.neu(Vector4(Werte.RUND_AUSSEN, 0, 0, Werte.RUND_AUSSEN), [true, true, false, true], Vector4(12, 0, 14, 0))],
-			["Tipp", _tipp()], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
+			["Tipp", _tipp()], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
 		t.set_type_variation(e[0], "PanelContainer")
 		t.set_stylebox("panel", e[0], e[1])
 

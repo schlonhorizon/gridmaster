@@ -2,13 +2,18 @@
 
 **Runde 2 läuft.** Runde 1 steht unten, sie ist mit `d716d27` fertig.
 
-**Bereit zum Einbauen:** noch nicht, Umbau der Oberfläche läuft · **Stil bereit:** noch nicht
+**Bereit zum Einbauen:** noch nicht, Umbau der Oberfläche läuft · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 2
 
 ### Fertig
 - **Leiste nach Entwurf H.** Eine gezeichnete Form (`spiel/ui/leiste.gd`, Umriss in `ui/stil/form.gd`), aus der Kategorien, Bauwerke, Größenwahl, Karten und Baustellen wachsen. Alle Maße laufen mit derselben Trägheit. Taste `B` öffnet, Esc oder Rechtsklick geht eine Stufe zurück. Geprüft bei 2560 × 1440 [neben dem Entwurf](../bilder/godot/r2/leiste-neben-entwurf.jpg) und [in der Bewegung, alle 40 ms ein Bild](../bilder/godot/r2/leiste-bewegung.jpg). Bei 1920 × 1080 ist sie 0,8-mal so groß.
+- **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Die alten Fenster der Welt verstoßen noch dagegen, sie werden in den nächsten Schritten ersetzt.
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
+
+### Für das Menü (`agent/regeln`)
+- `Stil.thema()` liefert das Theme. Varianten für Text: `Titel`, `Zahl`, `Fett`, `Leise` oder `Beschriftung`, `Klein`, `KleinFett`. Knöpfe: `KnopfHaupt`, `KnopfLeise`, `KnopfFlach`, `KnopfWahl`. Kästen: `Fenster`, `Zeile`, `Ohne`. `LineEdit`, `OptionButton`, `CheckButton` und `HSlider` sehen von selbst richtig aus.
+- Größe: bitte nicht `content_scale_factor` direkt setzen, sondern `Stil.groesse = 0.7 bis 1.5` und danach `Stil.passe_an(get_window())`. Das rechnet die Bildschirmgröße mit ein. Animationen aus: `Stil.bewegt = false`.
 
 ### Selbst entschieden
 - Leitungen in der Leiste wählen die Spannung vor, gezogen wird wie bisher von Ort zu Ort. Ohne Wahl nimmt das Spiel wie bisher die passende.
