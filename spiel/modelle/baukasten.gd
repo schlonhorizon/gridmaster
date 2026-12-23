@@ -256,3 +256,24 @@ func einsetzen(teil: RefCounted, ort: Vector3, winkel: float = 0.0, s: float = 1
 	_farben.append_array(teil._farben)
 	for index: int in teil._indizes:
 		_indizes.append(start + index)
+
+
+func kuppel(x: float, y: float, z: float, radius: float, hoehe: float, farbe: Color, ecken: int, ringe: int) -> void:
+	var basis := Vector3(x, y, z)
+	var unten: Vector3 = basis
+	var r: float = radius
+	for i: int in range(1, ringe + 1):
+		var winkel: float = PI * 0.5 * i / ringe
+		var oben: Vector3 = basis + Vector3.UP * hoehe * sin(winkel)
+		var neu: float = 0.0 if i == ringe else radius * cos(winkel)
+		rund(unten, oben, r, neu, farbe, ecken, false)
+		unten = oben
+		r = neu
+
+
+func gelaender(a: Vector3, b: Vector3, hoehe: float, felder: int, farbe: Color, dicke: float = 0.08) -> void:
+	var h: Vector3 = Vector3.UP * hoehe
+	for i: int in range(felder + 1):
+		var ort: Vector3 = a.lerp(b, float(i) / felder)
+		quader(ort.x, ort.y, ort.z, dicke, hoehe, dicke, P.ASPHALT)
+	balken(a + h, b + h, dicke, dicke, farbe)

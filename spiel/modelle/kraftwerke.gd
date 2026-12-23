@@ -3,6 +3,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Kernkraft := preload("res://modelle/kernkraft.gd")
 const Wasser := preload("res://modelle/wasser.gd")
 const Kohle := preload("res://modelle/kohle.gd")
 const Gaskraft := preload("res://modelle/gaskraft.gd")
@@ -28,25 +29,13 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 		"kohle", "braun":
 			Kohle.baue(b, plan, art == "braun")
 		"atom":
-			b.quader(0, 0, 0, 12.1, 0.15, 10.1, P.KIES)
-			b.zylinder(-2.6, 0.15, 1.45, 2.3, 2.3, 3.4, P.WEISS, 18)
-			b.zylinder(-2.6, 3.55, 1.45, 2.3, 1.7, 1.5, P.KALK, 18)
-			b.zylinder(-2.6, 5.05, 1.45, 1.7, 0.6, 0.6, P.KALK, 18)
-			b.quader(-2.2, 0.15, -2.6, 5.3, 2.7, 2.7, P.SILBER)
-			b.fenster(-2.2, 1.6, -1.24, 4.6, 0.55)
-			for z: float in [-2.5, 2.5]:
-				turm(b, plan, 3.05, z, 1.21)
+			Kernkraft.baue(b, plan)
 
 
 static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float) -> void:
 	b.zylinder(x, 0, z, r, r * 0.75, h, P.BETON, 10)
 	b.zylinder(x, h * 0.82, z, r * 0.82, r * 0.81, h * 0.1, P.ROT, 10)
 	plan.rauch.append(Vector3(x, h, z))
-
-
-static func turm(b: B, plan: Bauplan, x: float, z: float, s: float) -> void:
-	b.kuehlturm(x, 0.15, z, s)
-	plan.rauch.append(Vector3(x, 0.17 + 5.7 * s, z))
 
 
 static func _wind(b: B, plan: Bauplan, meer: bool) -> void:
