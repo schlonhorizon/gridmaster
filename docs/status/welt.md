@@ -79,7 +79,7 @@
 - **7. Durchspielen** (2560 × 1440, simulierte Mausklicks)
   - Neues Spiel bis Jahr 4 mit Bauen, Leitungen, Freischalten, Gebiet kaufen, Anfragen, Zeitung und Stürmen. Der Testspieler geht zweimal in Jahr 4 pleite, siehe Wünsche.
   - [Dorf mit sechs Leitungen](../bilder/godot/r3/dorf-leitungen.jpg), [gedreht](../bilder/godot/r3/dorf-gedreht.jpg), [drei davon umgestürzt](../bilder/godot/r3/dorf-sturm.jpg) (für den Test von Hand ausgelöst). Drei Klicks starten die Reparatur im selben Monat, zum Monatswechsel stehen alle wieder.
-- **Prüfungen:** `tests/pruefe.gd` 87 OK, `pruefe_stil.gd` 0 Verstöße, Import und Start ohne Fehler.
+- **Prüfungen:** `tests/pruefe.gd` 87 OK, `pruefe_stil.gd` 0 Verstöße, Import und Start ohne Fehler. Laufen mehrere Godot-Prozesse gleichzeitig, reißt in `pruefe.gd` die Zeitmessung „heute stand_77_m50 (< 60 ms)“ (66 bis 73 ms). Allein bestand sie dreimal hintereinander.
 
 ### Selbst entschieden (Runde 3)
 - Übersteigt der Einkauf ins Lager die Ersparnis durch eigene Rohstoffe, steht er als eigene Ausgabe da, statt den Brennstoff teurer aussehen zu lassen.
