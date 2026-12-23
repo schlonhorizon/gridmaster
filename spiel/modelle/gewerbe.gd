@@ -8,6 +8,7 @@ const Verkehr := preload("res://modelle/verkehr.gd")
 const Hafen := preload("res://modelle/hafen.gd")
 const Stahlwerk := preload("res://modelle/stahlwerk.gd")
 const Chemie := preload("res://modelle/chemie.gd")
+const Flugplatz := preload("res://modelle/flugplatz.gd")
 const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 
 
@@ -23,25 +24,13 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 		"hafen":
 			Hafen.baue(b, variante)
 		"flug":
-			b.quader(0, 0, -2.8, 17.8, 0.16, 2.8, P.ASPHALT)
-			for i: int in range(-3, 4):
-				b.quader(i * 2.5, 0.16, -2.8, 1.24, 0.04, 0.19, P.WEISS)
-			b.quader(0, 0, 1.9, 15, 0.15, 6.6, P.KIES)
-			_halle(b, -1, 3.4, 9.6, 2, 2.6, P.WEISS, akzent)
-			b.zylinder(6, 0.15, 3.4, 0.63, 0.44, 4.6, P.WEISS)
-			b.zylinder(6, 4.75, 3.4, 0.78, 1.08, 1, P.BLAU)
+			Flugplatz.baue(b, plan, akzent)
 		"rz":
 			_rechenzentrum(b, plan, akzent)
 		"stahl":
 			Stahlwerk.baue(b, plan, akzent)
 		"chemie":
 			Chemie.baue(b, plan, akzent)
-
-
-static func _halle(b: B, x: float, z: float, w: float, h: float, t: float, wand: Color, dach: Color) -> void:
-	b.quader(x, 0.15, z, w, h, t, wand)
-	b.quader(x, 0.15 + h, z, w + 0.16, 0.22, t + 0.16, dach)
-	b.fenster(x, h * 0.55, z + t * 0.5 + 0.015, w * 0.8, h * 0.25)
 
 
 static func _saege(b: B, akzent: Color) -> void:

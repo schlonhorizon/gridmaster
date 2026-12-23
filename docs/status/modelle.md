@@ -22,10 +22,11 @@
 - [Wind auf See](../bilder/modelle/off.png). Drei größere Rotoren mit Leitern und Wartungsplattformen. Nach Bildvergleich hintere Turbine versetzt und Animationen mit getrennten Startwinkeln vorbereitet. Radius mit voller Drehung 7,793. In der Einzelansicht liefert die Galerie die Wasserfläche.
 - [Sägewerk, Kühlhaus, Fabrik und Rechenzentrum](../bilder/modelle/gewerbe.png). Holzlager, Lieferwagen, Sägezahndach und Serverhallen gebaut. Dachneigung, Fenster und Laderampe korrigiert, Leuchten bei Nacht geprüft.
 - [Chemiepark](../bilder/modelle/chemie.png). Kugeltank, Tanklager und drei Destillationskolonnen an einer Rohrbrücke. Rohr am vorderen Tank umgelegt und Kanten reduziert. 2.996 Dreiecke bei Radius 9,553.
+- [Flughafen](../bilder/modelle/flug.png). Piste, Tower, Vorfeld und Terminal. Halle verkürzt, Flieger gedreht und seitliche Fenster am Baukörper ausgerichtet. In der [Nachtansicht](../bilder/modelle/flug-nacht.png) sind Befeuerung und rotes Warnlicht getrennt schaltbar.
 
 ## Offen
 
-- Weitere Gruppen ab Flughafen, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Baustelle und Fahne, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
