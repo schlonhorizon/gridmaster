@@ -11,6 +11,7 @@ const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Gewerbe := preload("res://modelle/gewerbe.gd")
+const Wege := preload("res://modelle/wege.gd")
 const Stadtbild := preload("res://modelle/stadtbild.gd")
 const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
@@ -57,6 +58,11 @@ const NETZE := [
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
 const ZUSAETZE := [
+	"strasse_gerade", "strasse_kurve", "strasse_abzweig",
+	"strasse_kreuzung", "strasse_ende", "strasse_bruecke",
+	"gleis_gerade", "gleis_kurve", "gleis_abzweig",
+	"gleis_kreuzung", "gleis_ende", "gleis_bruecke",
+	"bahnuebergang",
 	"lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter",
 	"baustelle_1", "baustelle_3",
 	"dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4",
@@ -232,6 +238,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif art in Landesnetz.STUFEN:
 		Landesnetz.baue(b, art)
+	elif art.begins_with("gleis_") or art.begins_with("strasse_") or art == "bahnuebergang":
+		Wege.baue(b, art)
 	elif art == "notstrom":
 		Markierungen.notstrom(b)
 	elif art.get_slice("_", 0) in Stadtbild.ARTEN:

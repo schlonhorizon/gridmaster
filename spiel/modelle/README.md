@@ -125,3 +125,32 @@ Das Kartenbild im Hauptmenü lässt sich nach Änderungen an Buchtal erneuern.
 godot --headless --path spiel --script res://modelle/menue/karte.gd
 godot --headless --path spiel --import
 ```
+
+## Straßen und Schienen
+
+`Modelle.netz(k)` liefert ein geteiltes Mesh, `Modelle.Wege.punkte(k)` die lokalen
+Anschlüsse auf Höhe 0,18. Ein Rasterfeld ist 8 × 8 groß. Norden liegt bei −Z.
+Die Straße ist 2,06 breit, das Schotterbett 1,83 mit Schienenabstand 1,0.
+Straßen und Gleise verwenden `strasse_` bzw. `gleis_` vor dem jeweiligen Namen.
+
+| Teil | Verbindungspunkte in X/Z |
+| --- | --- |
+| gerade | (0,−4), (0,4) |
+| kurve | (0,−4), (4,0), Viertelkreis um (4,−4) mit Radius 4 |
+| abzweig | (0,−4), (0,4), (4,0), Weiche von −Z nach +X |
+| kreuzung | (0,−4), (0,4), (4,0), (−4,0) |
+| ende | (0,−4), vor dem Prellbock bei Z = 0 anhalten |
+| bruecke | (0,−6), (0,6), Länge 12 und Außenbreite 2,47 |
+| `bahnuebergang` ohne Präfix | Gleis (0,±4), Straße (±4,0) |
+
+Um Y in Vierteldrehungen drehen und die Punkte mit demselben Transform abbilden.
+Für Gelände pro Typ ein MultiMesh mit `use_custom_data = true` und dem Material
+`res://modelle/weg.gdshader` nutzen. In den vier Farbkanälen die relativen Höhen
+über dem Instanzursprung an den lokalen Ecken (−4,−4), (4,−4), (−4,4), (4,4)
+übergeben. Die Weltpositionen vor der Höhenabfrage mit der Instanz drehen.
+Benachbarte Teile müssen dieselben Kantenhöhen verwenden. Der Shader interpoliert
+die Höhen an den Meshpunkten. Für steile Kuppen kleinere Abschnitte skalieren
+und den Sichtbereich um die Höhendifferenz erweitern. Die Brücke bleibt waagerecht
+mit vier Nullwerten. Auflager und Rampen sind geländeabhängig und separat zu setzen.
+Die Kartenprobe zeigt `--wege` und mit `--fluss --x=27 --z=3 --winkel=87 --abstand=6`
+beispielhafte Auflager für `--reihe=strasse_bruecke,gleis_bruecke`.

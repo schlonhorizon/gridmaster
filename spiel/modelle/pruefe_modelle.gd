@@ -17,6 +17,11 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"strasse_gerade": 4.2, "strasse_kurve": 4.2, "strasse_abzweig": 4.2,
+	"strasse_kreuzung": 4.2, "strasse_ende": 4.2, "strasse_bruecke": 6.3,
+	"gleis_gerade": 4.2, "gleis_kurve": 4.2, "gleis_abzweig": 4.2,
+	"gleis_kreuzung": 4.2, "gleis_ende": 4.2, "gleis_bruecke": 6.3,
+	"bahnuebergang": 4.2,
 	"kstadt_1": 7.5, "kstadt_2": 7.5, "kstadt_3": 7.5, "kstadt_4": 7.5,
 	"stadt_1": 11.0, "stadt_2": 11.0, "stadt_3": 11.0, "stadt_4": 11.0,
 	"gstadt_1": 15.0, "gstadt_2": 15.0, "gstadt_3": 15.0, "gstadt_4": 15.0,
@@ -121,6 +126,14 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
+	for art: String in Modelle.ZUSAETZE:
+		if not (art.begins_with("gleis_") or art.begins_with("strasse_") or art == "bahnuebergang"):
+			continue
+		var punkte: PackedVector3Array = Modelle.Wege.punkte(art)
+		var soll: int = {"ende": 1, "abzweig": 3, "kreuzung": 4}.get(art.get_slice("_", 1), 4 if art == "bahnuebergang" else 2)
+		_pruefe(punkte.size() == soll, art + " Verbindungen")
+		for p: Vector3 in punkte:
+			_pruefe(is_equal_approx(p.y, 0.18) and is_equal_approx(Vector2(p.x, p.z).length(), 6.0 if art.ends_with("_bruecke") else 4.0), art + " Raster")
 	for typ: String in ["kstadt", "stadt", "gstadt"]:
 		var bestand: int = 0
 		for i: int in range(1, 5):

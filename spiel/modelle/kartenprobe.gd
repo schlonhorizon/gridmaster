@@ -135,6 +135,39 @@ func _setze(art: String, i: int) -> float:
 		if not kind is MeshInstance3D:
 			continue
 		var g := kind as MeshInstance3D
+		if Probe.parameter().has("wege"):
+			var teil := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = g.mesh
+			mm.instance_count = 1
+			var lage := Transform3D.IDENTITY
+			var ecken := Color(0, 0, 0, 0)
+			if art.ends_with("_bruecke"):
+				if Probe.parameter().has("fluss"):
+					lage = lage.rotated(Vector3.UP, PI * 0.5)
+					var links: float = _land.boden(p.x - 6, p.y)
+					var rechts: float = _land.boden(p.x + 6, p.y)
+					sockel.position.y = maxf(links, rechts) + 0.13
+					for seite: float in [-1, 1]:
+						var stuetze := MeshInstance3D.new()
+						var block := BoxMesh.new()
+						block.size = Vector3(0.61, 1.21, 2.45)
+						stuetze.mesh = block
+						stuetze.position = Vector3(seite * 5.67, -0.59, 0)
+						sockel.add_child(stuetze)
+			else:
+				for j: int in 4:
+					ecken[j] = _land.boden(p.x + (4 if j % 2 else -4), p.y + (4 if j >= 2 else -4)) - y
+			mm.set_instance_transform(0, lage)
+			mm.set_instance_custom_data(0, ecken)
+			teil.multimesh = mm
+			var belag := ShaderMaterial.new()
+			belag.shader = preload("res://modelle/weg.gdshader")
+			teil.material_override = belag
+			sockel.add_child(teil)
+			g.hide()
 		if _vergleich and "haus_" in art:
 			var gruppe := MultiMeshInstance3D.new()
 			var menge := MultiMesh.new()
