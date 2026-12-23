@@ -351,6 +351,11 @@ func _oeffne(f: Fenster) -> void:
 		f.call("zeige")
 
 
+## Ein Spielstand kann schon verloren sein, wenn er geladen wird.
+func zeige_pleite() -> void:
+	_zeige_bald(_pleite)
+
+
 func willkommen() -> void:
 	_zeige_bald(func() -> void:
 		fenster.oeffne(500)

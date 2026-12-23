@@ -57,6 +57,8 @@ func _ready() -> void:
 	Spiel.stand_neu.connect(_gleiche_ab)
 	probe.start = self
 	add_child(probe)
+	if Spiel.s.over:
+		ui.zeige_pleite()
 	probe.laufe(p)
 	if (not p.has("tu") or p.has("willkommen")) and int(Spiel.s.m) == 0 and (Spiel.s.lines as Array).is_empty():
 		ui.willkommen()
@@ -84,6 +86,8 @@ func _gleiche_ab() -> void:
 func _process(dt: float) -> void:
 	wetter.stelle(dt, kamera)
 	licht.stelle(dt, kamera, wetter.sturm)
+	## Der fertige Netzplan verdeckt die Welt ganz, dann muss sie niemand zeichnen.
+	get_viewport().disable_3d = kamera.plan >= 1.0
 	for f: String in Spiel.felder():
 		var w := 0.0
 		if Spiel.gehoert(f):

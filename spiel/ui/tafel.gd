@@ -183,6 +183,8 @@ func _verbinden(w: Dictionary) -> void:
 	nah.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	if not Spiel.leitungen_von(w.id).is_empty() and Spiel.art(w).t != "k":
 		nah = nah.slice(0, 2)
+	if nah.is_empty() and not Spiel.leitungen_von(w.id).is_empty():
+		return
 	_v.add_child(Thema.strich())
 	_v.add_child(Thema.text(Texte.t("tafel.verbinden"), 14, 700))
 	if nah.is_empty():

@@ -6,6 +6,7 @@ const PLAN_GESEHEN := 1
 
 var _v := Thema.stapel(3)
 var _schritt := "?"
+var _takt := 0.0
 ## Von wo nach wo die Hilfslinie zeigt: [ort, ort] oder leer
 var zeig: Array = []
 
@@ -52,7 +53,11 @@ func merke_plan() -> void:
 		Spiel.s.tut = int(Spiel.s.get("tut", 0)) | PLAN_GESEHEN
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_takt -= dt
+	if _takt > 0.0:
+		return
+	_takt = 0.25
 	var jetzt := ""
 	for e: Array in _schritte():
 		if not e[1] and e[2]:

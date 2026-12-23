@@ -125,6 +125,14 @@ func _tu(befehl: String) -> void:
 			var a := Expression.new()
 			a.parse(" ".join(w.slice(1)), ["start", "Spiel"])
 			print("%s = %s" % [" ".join(w.slice(1)), a.execute([start, Spiel], self)])
+		"dauer":
+			## Wie lange braucht ein Aufruf?
+			var x := Expression.new()
+			x.parse(" ".join(w.slice(1)), ["start", "Spiel"])
+			var t0 := Time.get_ticks_usec()
+			x.execute([start, Spiel], self)
+			print("%s: %.1f ms" % [" ".join(w.slice(1)), (Time.get_ticks_usec() - t0) / 1000.0])
+			await _bilder(2)
 		"tempo_messen":
 			await _miss(z.call(1) if w.size() > 1 else 4.0)
 		"ende":
@@ -134,6 +142,7 @@ func _tu(befehl: String) -> void:
 
 
 func _miss(sekunden: float) -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var zeiten: Array[float] = []
 	var ende := Time.get_ticks_usec() + int(sekunden * 1e6)
 	var alt := Time.get_ticks_usec()
@@ -146,6 +155,9 @@ func _miss(sekunden: float) -> void:
 	var summe := 0.0
 	for v in zeiten:
 		summe += v
+	var rid := get_viewport().get_viewport_rid()
+	print("  Skript %.2f ms, Bildaufbau Rechner %.2f ms, Grafikkarte %.2f ms" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(rid)])
 	print("Bilder je Sekunde %.0f, mittel %.2f ms, 99 %% %.2f ms, laengstes %.2f ms, Zeichenaufrufe %d, Dreiecke %d, Speicher %.0f MB" % [
 		1000.0 * zeiten.size() / summe, summe / zeiten.size(), zeiten[int(zeiten.size() * 0.99)], zeiten[-1],
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),

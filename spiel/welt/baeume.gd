@@ -9,7 +9,9 @@ var land: Land
 var leitungen: Leitungen
 var _alle: Array[Array] = []
 var _mengen: Array[MultiMesh] = []
-var _muster := ""
+## Was gerade steht und wofuer schon Platz gemacht ist
+var _stehen: Array[Array] = []
+var _frei: Dictionary = {}
 
 
 func baue() -> void:
@@ -72,28 +74,41 @@ func _streue() -> void:
 
 
 ## Neu setzen, wenn sich Bauten oder Trassen geaendert haben.
+## Kommt nur etwas dazu, muessen die stehenden Baeume nur gegen das Neue geprueft werden.
 func pflanze() -> void:
-	var frei: Array[Vector3] = []
-	var muster := ""
+	var frei: Dictionary = {}
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		var r: float = Spiel.arten[o.k].r
 		if Orte.STADT.has(o.k):
 			r = Orte.STADT[o.k][0]
-		frei.append(Vector3(o.x, r + 1.2, o.z))
-		muster += id + ","
-	var trassen: Array[Array] = []
+		frei["o%s,%s,%s" % [id, o.x, o.z]] = Vector3(o.x, r + 1.2, o.z)
 	for l: Dictionary in Spiel.s.lines:
 		var e := leitungen.enden(l)
-		trassen.append([e[0], e[1], [1.7, 3.0, 4.4][int(l.v)]])
-		muster += str(int(l.id)) + ","
-	if muster == _muster:
+		frei["l%d,%s" % [int(l.id), e[0]]] = [e[0], e[1], [1.7, 3.0, 4.4][int(l.v)]]
+	var weg := _frei.keys().any(func(k: String) -> bool: return not frei.has(k))
+	if weg or _stehen.is_empty():
+		_stehen = _alle.duplicate()
+		_frei = {}
+	var orte_: Array[Vector3] = []
+	var trassen: Array[Array] = []
+	for k: String in frei:
+		if not _frei.has(k):
+			if frei[k] is Vector3:
+				orte_.append(frei[k])
+			else:
+				trassen.append(frei[k])
+	if orte_.is_empty() and trassen.is_empty() and not weg:
 		return
-	_muster = muster
+	_frei = frei
 	for i in ARTEN.size():
-		var da: Array = _alle[i].filter(func(b: Array) -> bool: return _platz(b[0], frei, trassen))
+		var vorher: int = _stehen[i].size()
+		var da: Array = (_stehen[i] as Array).filter(func(b: Array) -> bool: return _platz(b[0], orte_, trassen))
+		_stehen[i] = da
 		var m := _mengen[i]
-		if m.instance_count < da.size():
+		if m.instance_count > 0 and da.size() == vorher and not weg:
+			continue
+		if m.instance_count < _alle[i].size():
 			m.instance_count = _alle[i].size()
 		m.visible_instance_count = da.size()
 		for k in da.size():

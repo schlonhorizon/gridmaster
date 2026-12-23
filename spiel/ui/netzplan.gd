@@ -47,7 +47,31 @@ func _draw() -> void:
 	var gross := clampf(px / 7.0, 0.7, 1.7)
 	for l: Dictionary in Spiel.s.lines:
 		_linie(l, gross)
+	_vorschau(px)
 	_orte(gross)
+
+
+## Leitung, die gerade gezogen wird, und der gedachte Platz aus dem Auswahlrad.
+func _vorschau(px: float) -> void:
+	var b := bed.bauen
+	if not b.zug.is_empty():
+		var a := Spiel.ort(b.zug.von)
+		if b.reichweite < 100.0:
+			var kreis := PackedVector2Array()
+			for i in 97:
+				var q := Vector2(a.x, a.z) + Vector2.from_angle(TAU * i / 96.0) * b.reichweite
+				kreis.append(_p(q.x, q.y))
+			for i in range(0, 96, 2):
+				draw_line(kreis[i], kreis[i + 1], Color("#22303c55"), 2.0, true)
+		for id in b.moeglich:
+			var w := Spiel.ort(id)
+			draw_circle(_p(w.x, w.z), _radius(w, clampf(px / 7.0, 0.7, 1.7)) + 8.0, Color(Bauen.FARBE_JA, 0.85), true, -1.0, true)
+	for i in b.weg.size() - 1:
+		var f := b.weg_farbe if b.weg_farbe.s > 0.2 else Color("#22303c99")
+		draw_line(_p(b.weg[i].x, b.weg[i].y), _p(b.weg[i + 1].x, b.weg[i + 1].y), f, 6.0, true)
+	if b.gedacht != Vector2.INF:
+		draw_circle(_p(b.gedacht.x, b.gedacht.y), 11.0, Thema.KARTE, true, -1.0, true)
+		draw_circle(_p(b.gedacht.x, b.gedacht.y), 8.0, Bauen.FARBE_JA, true, -1.0, true)
 
 
 func _feld(id: String, px: float) -> void:

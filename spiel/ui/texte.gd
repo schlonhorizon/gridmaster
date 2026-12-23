@@ -33,13 +33,13 @@ func zahl(v: float, stellen: int = 1) -> String:
 
 
 func mw(v: float) -> String:
-	return zahl(v, 0 if absf(v) >= 100.0 else 1) + " MW"
+	return t("einheit.mw", [zahl(v, 0 if absf(v) >= 100.0 else 1)])
 
 
 func geld(v: float) -> String:
 	if absf(v) >= 1000.0:
-		return zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2) + " Mio. €"
-	return zahl(v, 0) + " Tsd. €"
+		return t("einheit.mio", [zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2)])
+	return t("einheit.tsd", [zahl(v, 0)])
 
 
 func geld_vz(v: float) -> String:
@@ -51,7 +51,7 @@ func monate(n: int) -> String:
 
 
 func km(d: float) -> String:
-	return "%d km" % roundi(d)
+	return t("einheit.km", [roundi(d)])
 
 
 func monat(m: int) -> String:

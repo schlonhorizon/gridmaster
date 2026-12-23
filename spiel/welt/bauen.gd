@@ -20,6 +20,13 @@ var anschluss: Dictionary = {}
 ## Leitung, die gerade gezogen wird: von, nach, wunsch, plan
 var zug: Dictionary = {}
 
+## Dasselbe fuer den Netzplan, der flach gezeichnet wird: Weg der Vorschau, moegliche Ziele, gedachter Platz
+var weg: Array = []
+var weg_farbe := Color.WHITE
+var moeglich: Array[String] = []
+var reichweite := 0.0
+var gedacht := Vector2.INF
+
 var _raster := MultiMeshInstance3D.new()
 var _raster_stoff := ShaderMaterial.new()
 var _offen: Array[Vector2i] = []
@@ -107,6 +114,7 @@ func probe(k: String, p: Vector2) -> void:
 	if _geist:
 		_geist.queue_free()
 		_geist = null
+	gedacht = Vector2.INF if k.is_empty() else p
 	if k.is_empty():
 		return
 	_baue_geist(k)
@@ -141,8 +149,14 @@ func erneuere() -> void:
 				if not _zellen.has(z):
 					_zellen[z] = true
 					_offen.append(z)
+	## Nach Abstand zur Bildmitte, das Naechste zuletzt, weil von hinten genommen wird.
 	var mitte := kamera.ort
-	_offen.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _ort(a).distance_squared_to(mitte) > _ort(b).distance_squared_to(mitte))
+	var fern: Array[Vector3] = []
+	for z in _offen:
+		fern.append(Vector3(-Vector2((z.x + (z.y & 1) * 0.5) * RegelnLand.CP, z.y * RegelnLand.CZ).distance_squared_to(mitte), z.x, z.y))
+	fern.sort()
+	for i in fern.size():
+		_offen[i] = Vector2i(int(fern[i].y), int(fern[i].z))
 	_raster.multimesh.instance_count = 0
 	_raster.multimesh.instance_count = _offen.size()
 	_raster.multimesh.visible_instance_count = 0
@@ -223,6 +237,8 @@ func fass_an(von: String) -> void:
 		var sp: Dictionary = Spiel.spannungen[int(v)]
 		if not sp.has("skill") or Spiel.hat(sp.skill):
 			weit = maxf(weit, sp.max)
+	reichweite = weit
+	moeglich.clear()
 	var n := 0
 	for id: String in Spiel.s.sites:
 		if id == von or not Spiel.meins(Spiel.ort(id)):
@@ -231,6 +247,7 @@ func fass_an(von: String) -> void:
 		if p.has("v") and int(p.n) == 0:
 			var w := Spiel.ort(id)
 			_ring(n, _ring_ja, w, 0.0)
+			moeglich.append(id)
 			n += 1
 	for i in range(n, _ringe.size()):
 		_ringe[i].visible = false
@@ -276,6 +293,8 @@ func zieh(boden: Vector2, ueber: String) -> void:
 
 
 func zeige_weg(punkte: Array, farbe: Color) -> void:
+	weg = punkte
+	weg_farbe = farbe
 	_band_stoff.set_shader_parameter("farbe", farbe)
 	var linie := PackedVector2Array([punkte[0]])
 	for i in punkte.size() - 1:
@@ -303,6 +322,8 @@ func wechsle_spannung() -> void:
 
 func lass_leitung() -> void:
 	zug = {}
+	weg = []
+	moeglich.clear()
 	_band.visible = false
 	_kreis.visible = false
 	for r in _ringe:
