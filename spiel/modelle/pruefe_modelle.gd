@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"netz": 2.5, "netz_m": 3.5, "netz_g": 4.6,
 	"lieferwagen": 2.0, "lastwagen": 2.2, "kohlezug": 8.2, "frachter": 4.3, "kutter": 2.5,
 	"bauplatz": 2.2,
 	"oel": 4.0, "oel_g": 5.4, "psw": 5.8, "tagebau": 6.5, "bergwerk": 5.5, "gasfeld": 4.8, "bohrinsel": 6.5, "kohlehafen": 5.8, "lager_k": 4.0, "lager_g": 4.2,
@@ -39,7 +40,7 @@ const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
-const FENSTER := ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+const FENSTER := ["netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
@@ -101,9 +102,13 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
-	for art: String in ["uw", "uw3", "sp"]:
+	for art: String in ["uw", "uw3", "sp", "netz", "netz_m", "netz_g"]:
 		var felder: Array[Dictionary] = Modelle.felder(art)
-		_pruefe(felder.size() == 8, art + " Feldzahl")
+		_pruefe(felder.size() == {"netz": 2, "netz_m": 4, "netz_g": 6}.get(art, 8), art + " Feldzahl")
+		if art.begins_with("netz"):
+			var aussen: Dictionary = Modelle.aussenanschluss(art)
+			_pruefe(aussen.ort == aussen.seile[1] and aussen.richtung == Vector2.UP, art + " Abgang")
+			felder.append(aussen)
 		var ecken: PackedVector3Array = Modelle.netz(art).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		for f: Dictionary in felder:
 			_pruefe(f.seile is PackedVector3Array and f.seile.size() == 3, art + " Seilzahl")

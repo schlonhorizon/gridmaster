@@ -6,6 +6,7 @@ extends RefCounted
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const Freileitung := preload("res://modelle/freileitung.gd")
+const Landesnetz := preload("res://modelle/landesnetz.gd")
 const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
@@ -14,6 +15,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"netz", "netz_m", "netz_g",
 	"bauplatz",
 	"oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g",
 	"mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch",
@@ -57,6 +59,7 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+
 
 
 	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
@@ -123,7 +126,13 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 static var _plaene: Dictionary[String, Bauplan] = {}
 
 
+static func aussenanschluss(schluessel: String) -> Dictionary:
+	return Landesnetz.aussen(schluessel)
+
+
 static func felder(schluessel: String) -> Array[Dictionary]:
+	if schluessel in Landesnetz.STUFEN:
+		return Landesnetz.felder(schluessel)
 	return Netzbau.felder(schluessel)
 
 
@@ -184,6 +193,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Markierungen.bauplatz(b)
 	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
 		preload("res://modelle/verkehr.gd").neu(b, art)
+	elif art in Landesnetz.STUFEN:
+		Landesnetz.baue(b, art)
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
