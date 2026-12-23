@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"verkehr": [["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]],
 	"bauplaetze": [["bauplatz"]],
 	"restenergie": [["oel", "oel_g", "psw"]],
 	"rohstoffe": [["tagebau", "bergwerk", "gasfeld"], ["bohrinsel", "kohlehafen", "lager_k", "lager_g"]],

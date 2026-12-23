@@ -44,6 +44,7 @@ const NETZE := [
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
 const ZUSAETZE := [
+	"lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter",
 	"baustelle_1", "baustelle_3",
 	"dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4",
 ]
@@ -56,6 +57,7 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+
 
 	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
 	"mast_doppel_hv": PackedVector3Array([Vector3(-1.78, 4.52, 0), Vector3(-1.531, 5.96, 0), Vector3(-1.104, 7.4, 0), Vector3(1.78, 4.52, 0), Vector3(1.531, 5.96, 0), Vector3(1.104, 7.4, 0)]),
@@ -180,6 +182,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Netzbau.gemeinsam(b, art, SEILPUNKTE[art])
 	elif art == "bauplatz":
 		Markierungen.bauplatz(b)
+	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
+		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):

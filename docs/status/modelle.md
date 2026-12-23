@@ -15,17 +15,20 @@
 - **Bauplatz mit Fluchtschnur und Hausschild** (130bd11) · bereit. `bauplatz` mit beidseitigem Schild, vier markierten Holzpflöcken und durchhängender Schnur. Die alte Fahne bleibt als kompatibler Schlüssel erhalten. [bauplatz](../bilder/modelle/r4/bauplatz.png)
 - **Rohstoffe und Auftrag als weiße Liniensymbole** (70683eb) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
 - **Wappen für die vier Baufirmen** (0d96417) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
-- **Schriftzug und farbige Buchtal-Karte** (dieser Commit) · bereit. Eigener Schriftzug unter `res://modelle/menue/schriftzug.svg` und `karte_buchtal.png` aus den Höhen und Feldgrenzen der Spielkarte. Gelber Startpunkt in Altdorf. Im Spielmenü geprüft. [menue](../bilder/modelle/r4/menue.png)
+- **Schriftzug und farbige Buchtal-Karte** (18f3bd6) · bereit. Eigener Schriftzug unter `res://modelle/menue/schriftzug.svg` und `karte_buchtal.png` aus den Höhen und Feldgrenzen der Spielkarte. Gelber Startpunkt in Altdorf. Im Spielmenü geprüft. [menue](../bilder/modelle/r4/menue.png)
+- **Lieferwagen, Lastwagen, Schiffe und Kohlezug** (dieser Commit) · bereit. Unter `Modelle.ZUSAETZE` sind `lieferwagen`, `lastwagen`, `frachter`, `kutter` und `kohlezug` bereit. Fahrtrichtung +Z. Lok mit Führerstandsfenstern, Leuchten und Dachlüfter nach der ersten Sichtprobe ergänzt. [fahrzeuge](../bilder/modelle/r4/fahrzeuge.png) · [schiffe](../bilder/modelle/r4/schiffe.png) · [zug](../bilder/modelle/r4/zug.png)
 
 ### Offen
 
-Punkt 10
+Alle zehn Modellpunkte abgeschlossen. Einbindung in die Welt siehe unten.
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
 
 ### Wünsche an andere
+
+- Welt – Fahrzeuge separat setzen und bewegen. Fahrwege und Schienen liegen bei der Welt, Schiffe gehören auf den Wasserspiegel.
 
 - Welt – für neue Bauplätze den Schlüssel `bauplatz` verwenden.
 
