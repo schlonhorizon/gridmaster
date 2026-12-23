@@ -290,3 +290,28 @@ static func _hof(b: B, putz: Color, dach: Color) -> void:
 	b.quader(0.111, 0, 0.748, 0.471, 0.279, 0.274, P.MOOS)
 	b.quader(0.53, 0, 0.612, 0.29, 0.061, 0.292, P.STEIN)
 	b.quader(-0.442, 0.748, 0.747, 0.541, 0.074, 0.304, P.HOLZ)
+
+
+# Die Reihenfolge ist zugleich die Baureihenfolge. Der Kirchplatz bleibt frei.
+const PLAETZE := [
+	Vector2(-2.87, 0), Vector2(2.87, 0), Vector2(-1.06, -3.03),
+	Vector2(2.92, 2.35), Vector2(-2.92, 2.35), Vector2(1.06, -3.03),
+	Vector2(-2.99, -2.29), Vector2(-1.04, 3.23), Vector2(2.99, -2.29),
+	Vector2(1.04, 3.23),
+]
+
+
+static func dorf(b: B, stufe: int) -> void:
+	var kirche := B.new()
+	_kirche(kirche)
+	b.einsetzen(kirche, Vector3.ZERO, 0, 0.79)
+	b.platte(0, 0, 0, 3.46, 0.061, 3.89, 0.65, P.KIES)
+	for i: int in stufe + 2:
+		var ort: Vector2 = PLAETZE[i]
+		var haus := B.new()
+		var form: int = [2, 0, 1, 3, 0, 2, 0, 2, 1, 3][i]
+		_dorfhaus(haus, form, i % 3)
+		var winkel: float = [0.12, -0.21, 0.04, -0.37, 0.25, -0.09, 0.27, 0.1, -0.24, -0.13][i]
+		b.einsetzen(haus, Vector3(ort.x, 0, ort.y), winkel, 0.86)
+		var rand: Vector2 = ort.normalized() * 1.53
+		b.balken(Vector3(rand.x, 0.039, rand.y), Vector3(ort.x, 0.039, ort.y), 0.48, 0.036, P.KIES)

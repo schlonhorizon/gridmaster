@@ -15,6 +15,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8",
 	"notstrom",
 	"molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad",
 	"netz", "netz_m", "netz_g",
@@ -66,6 +67,7 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 
 
 
+
 	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
 	"mast_doppel_hv": PackedVector3Array([Vector3(-1.78, 4.52, 0), Vector3(-1.531, 5.96, 0), Vector3(-1.104, 7.4, 0), Vector3(1.78, 4.52, 0), Vector3(1.531, 5.96, 0), Vector3(1.104, 7.4, 0)]),
 	"mast_doppel_ehv": PackedVector3Array([Vector3(-2.62, 7.56, 0), Vector3(-2.253, 9.393, 0), Vector3(-1.624, 11.226, 0), Vector3(2.62, 7.56, 0), Vector3(2.253, 9.393, 0), Vector3(1.624, 11.226, 0)]),
@@ -89,8 +91,16 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 
 
 ## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
+## Nur die Darstellung. Die Einwohnerzahl liefert das Regelwerk.
+static func dorfmodell(einwohner: int) -> String:
+	return "dorf_%d" % clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)
+
+
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
+	if schluessel.begins_with("dorf_") and schluessel in ORTE:
+		# Auf das ausgewachsene Dorf ausrichten, damit der Anschluss stehen bleibt.
+		schluessel = "dorf_8"
 	if schluessel in SIEDLUNG:
 		var anteil: float = 0.94 if schluessel == "dorf" else 0.84
 		var r: float = SIEDLUNG[schluessel] * minf(1, anteil + 0.08 * maxi(0, stufe)) + 1.41
@@ -209,6 +219,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Landesnetz.baue(b, art)
 	elif art == "notstrom":
 		Markierungen.notstrom(b)
+	elif art.begins_with("dorf_"):
+		Siedlung.dorf(b, art.get_slice("_", 1).to_int())
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):

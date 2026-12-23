@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"wachstum": [["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8"]],
 	"diesel": [["notstrom"]],
 	"betriebe": [["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad"]],
 	"landesnetz": [["netz", "netz_m", "netz_g"]],

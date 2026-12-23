@@ -11,17 +11,20 @@
 - **Sechs Industriebauten mit eigenen Silhouetten** (ad9666e) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
 - **Dieselaggregat im Notstromcontainer** (10b39ed) · bereit. `notstrom` mit Lüftungsgitter, Auspuff, Dachlüfter und Blitz. Freistehend, Radius 1,9. Größenvergleich neben dem Kühlhaus. [notstrom](../bilder/modelle/r5/notstrom.png)
 - **Stromausfall an Fassaden, Dächern und Fenstern zeigen** (474dd6a) · bereit. Kaltes, abgedunkeltes Material bei Ausfall. Tag mit Dorf- und Stadthaus als MultiMesh und Fabrik geprüft, Nacht mit Kirche, Rathaus und Molkerei. In der Kartenprobe `--vergleich` steht rechts im Paar der Ausfall. Die kleine Vorschau nutzt eine eigene Farbkorrektur. [strom](../bilder/modelle/r5/strom.png) · [nacht](../bilder/modelle/r5/nacht.png)
-- **Acht Stromsymbole bis 18 Pixel** (dieser Commit) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
+- **Acht Stromsymbole bis 18 Pixel** (1017e48) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
+- **Acht Dorfstufen um einen festen Kirchplatz** (dieser Commit) · bereit. `dorf_1` bis `dorf_8` als zusammenhängende Modelle mit 3 bis 10 Häusern. `Modelle.dorfmodell(einwohner)` wählt die Stufe. Selbst gewählte Bildschwellen ab 500 in Hunderterschritten bis 1100. Vorhandene Geometrie und Anschlüsse bleiben bei allen Stufen identisch, Radius unter 5. [dorf1](../bilder/modelle/r5/dorf1.png) · [dorf2](../bilder/modelle/r5/dorf2.png)
 
 ### Offen
 
-Punkte 6–7
+Punkt 7
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Spielvorschau mit 76 × 64 Pixeln. Für den Netzanschluss fehlen in diesem Regelstand feste Maße. Vorläufige Radien 2,5 / 3,5 / 4,6. Pro Ausbaustufe kommen zwei Felder der nächsthöheren Spannung dazu, beginnend bei 20 kV.
 
 ### Wünsche an andere
+
+- Welt – `Modelle.dorfmodell(einwohner)` als vollständiges Dorf inklusive Kirche verwenden. Separate Häuser an diesem Ort dann weglassen. Für die stabilen Anschlüsse den konkreten Modellschlüssel übergeben.
 
 - Welt – für Verbraucher `Modelle.versorgungsstoff()` teilen, für Häuser-MultiMeshes `Modelle.versorgungsstoff(true)`. Nutzt wie bisher `strom` bzw. `INSTANCE_CUSTOM.x`. Die Welt bindet das neue Material noch nicht ein.
 
