@@ -10,10 +10,10 @@
 - Schritt 5 (Ganzer Verlauf, Commit `523f129`): `neues_spiel`, `wetter`, `sturm`, `verbinde_kunden`, `ziele_pruefen`, `monat_weiter`. Gegen `verlauf_77.json` (60 Monate) und `verlauf_231.json` (60 Monate) geprüft: `max_cash=0.000000`, `max_tag=0.000000`.
 - Schritt 6 (Neues: `bilanz` & `vorschau`, Commit `fedabda`): `Regeln.bilanz(s, h := 12.0, mit_netz := true)` und `Regeln.vorschau(s, aktion, h := 12.0)` für `ort`, `bauen`, `anfrage`. `bilanz` (ohne `kommt_an`) ~0,1 ms, `vorschau` ~0,1 ms (Ziel < 2 ms).
 - Schritt 7 (Tempo, Commit `db2ff97`): Graph-Wiederverwendung über alle 24 Stunden, kompakte Knotenvergabe, Primal-Dual-Dijkstra mit Johnson-Potenzialen, einmaliger Graphbau in `kritisch`, 4-Jahreszeiten-Profilsummierung in `ausblick`. Gemessen auf `stand_77_m50`: `heute` ~26–34 ms (vorher 45,6 ms, Ziel < 60 ms), `ausblick` ~1,5 ms (vorher 6,8 ms), `kritisch` ~30 ms (vorher 73,8 ms).
-- Schritt 8 (Automatische Prüfung): `.github/workflows/pruefen.yml` angelegt (lädt Godot 4.8 mit Cache, importiert `spiel/`, prüft Projektstart `--quit-after 5` und startet `res://tests/pruefe.gd`).
+- Schritt 8 (Automatische Prüfung, Commit `7310110`): `.github/workflows/pruefen.yml` angelegt (lädt Godot 4.8 mit Cache, importiert `spiel/`, prüft Projektstart `--quit-after 5` und startet `res://tests/pruefe.gd`).
+- Schritt 9 (Windows-Version): `spiel/export_presets.cfg` (`Windows Desktop`, `embed_pck=true`, `include_filter="*.json"`, `exclude_filter="tests/*"`) und `.github/workflows/windows.yml` (`workflow_dispatch` und Push auf `main`, lädt Godot 4.8 + Export-Vorlagen, exportiert `export/Gridmaster.exe` als Artefakt `Gridmaster-Windows`). Lokal getestet: `--export-pack "Windows Desktop" ../export/Gridmaster.pck` läuft fehlerfrei durch (108 KB, alle `.json`-Karten/Texte und `.gdc`-Skripte gepackt, `tests/*` ausgeschlossen); voller `.exe`-Export mangels lokal installierter Exportvorlagen noch nicht lokal abgeschlossen.
 
 ## Offen
-- Schritt 9: Windows-Version (`.github/workflows/windows.yml`, `spiel/export_presets.cfg`)
 - Schritt 10: Automatischer Spieler (`spiel/tests/spieler.gd`, `docs/status/balancing.md`)
 
 ## Selbst entschieden
@@ -24,11 +24,13 @@
 - `kritisch()` verwendet `int`-Leitungsnummern als Dictionary-Schlüssel (gemäß `docs/SCHNITTSTELLEN.md`).
 - `bilanz()` bietet optionales `mit_netz: bool = true`, sodass die UI für schnelle Maus-Vorschau auch `bilanz(s, h, false)` unter 0,1 ms nutzen kann. `bedarf_jetzt` interpoliert linear bei Nachkomma-Stunden `h`.
 - Minimale-Kosten-Fluss per Primal-Dual-Dijkstra mit Johnson-Potenzialen statt SPFA; liefert identische optimale Flüsse bei deutlich geringerer Laufzeit.
+- Windows-Export: `binary_format/embed_pck=true` für eine einzelne ausführbare `Gridmaster.exe`, `include_filter="*.json"` für Karten und `texte.json`, `exclude_filter="tests/*"` damit Prüfdaten nicht ins fertige Spiel gelangen.
 - Hinweis zu `verlauf_*.json`: `referenz/web-prototyp/test/pruefdaten.js` speicherte `danach.px` als Live-Referenz auf `s.px`, sodass alle Monate dort den Endwert von Monat 59 tragen. Der Prüflauf prüft `px` am Ende von Monat 59 direkt; die Zwischenmonate sind implizit über `fuels`, `impc` und `cash` (0,000000 Abweichung) abgesichert.
 
 ## Wünsche an andere
 - Bereich Welt (`spiel/daten/texte.json`): Die in `spiel/regeln/TEXTSCHLUESSEL.md` gelisteten Schlüssel `grund.*` in `texte.json` eintragen.
 
 ## Nicht getestet
-- GitHub-Actions-Lauf von `.github/workflows/pruefen.yml` auf `ubuntu-latest` (wird nach Push auf GitHub ausgeführt).
-- Schritte 9 und 10 noch nicht umgesetzt.
+- GitHub-Actions-Läufe von `.github/workflows/pruefen.yml` und `.github/workflows/windows.yml` auf `ubuntu-latest`.
+- Voller Windows-`.exe`-Export (lokal fehlten die Godot-4.8-Exportvorlagen unter `%APPDATA%/Godot/export_templates/4.8.stable/`; `--export-pack` wurde lokal erfolgreich getestet).
+- Schritt 10 noch nicht umgesetzt.
