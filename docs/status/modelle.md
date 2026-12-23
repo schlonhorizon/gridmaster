@@ -14,17 +14,25 @@
 - **Neue Kraftwerke, Speicher und Rohstoffbetriebe** (e6d2ee1) · bereit. `oel`, `oel_g`, `psw`, `tagebau`, `bergwerk`, `gasfeld`, `bohrinsel`, `kohlehafen`, `lager_k`, `lager_g`. Förderrad, Schaufelrad, Kran, Flammen und Wippe bewegen sich lokal. 64 Zeitpunkte pro Antrieb auf Bewegung, Boden und Radius geprüft. Beide Häfen mit Kai nach +Z. Bilder der vereinfachten Masten erneut geprüft. [oel](../bilder/modelle/r4/oel.png) · [bergbau](../bilder/modelle/r4/bergbau.png) · [bohrinsel](../bilder/modelle/r4/bohrinsel.png) · [lager](../bilder/modelle/r4/lager.png)
 - **Bauplatz mit Fluchtschnur und Hausschild** (130bd11) · bereit. `bauplatz` mit beidseitigem Schild, vier markierten Holzpflöcken und durchhängender Schnur. Die alte Fahne bleibt als kompatibler Schlüssel erhalten. [bauplatz](../bilder/modelle/r4/bauplatz.png)
 - **Rohstoffe und Auftrag als weiße Liniensymbole** (70683eb) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
-- **Wappen für die vier Baufirmen** (dieser Commit) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
+- **Wappen für die vier Baufirmen** (0d96417) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
+- **Schriftzug und farbige Buchtal-Karte** (18f3bd6) · bereit. Eigener Schriftzug unter `res://modelle/menue/schriftzug.svg` und `karte_buchtal.png` aus den Höhen und Feldgrenzen der Spielkarte. Gelber Startpunkt in Altdorf. Im Spielmenü geprüft. [menue](../bilder/modelle/r4/menue.png)
+- **Lieferwagen, Lastwagen, Schiffe und Kohlezug** (6b66935) · bereit. Unter `Modelle.ZUSAETZE` sind `lieferwagen`, `lastwagen`, `frachter`, `kutter` und `kohlezug` bereit. Fahrtrichtung +Z. Lok mit Führerstandsfenstern, Leuchten und Dachlüfter nach der ersten Sichtprobe ergänzt. [fahrzeuge](../bilder/modelle/r4/fahrzeuge.png) · [schiffe](../bilder/modelle/r4/schiffe.png) · [zug](../bilder/modelle/r4/zug.png)
+
+### Abschlussprüfung auf Windows
+
+Godot 4.8 Standard hat das Projekt importiert und fünf Frames ohne Fehler ausgeführt. Die Modellprüfung meldet 112 Modelle, 187 Varianten, 15 Seilsätze, 44 Symbole und 0 Fehler. Sie prüft auch, dass jeder Anschlussplatz pro Modell und Stufe nur einmal vorkommt. Die [Anleitung](../../spiel/modelle/README.md) beschreibt die Prüfoptionen und das Erzeugen der Menükarte.
 
 ### Offen
 
-Punkte 9–10
+Alle zehn Modellpunkte abgeschlossen. Einbindung in die Welt siehe unten.
 
 ### Selbst entschieden
 
-Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
+Die drei Anschlüsse stehen in der [zusätzlichen Kartenprobe](../bilder/modelle/r4/anschlussorte.png) am letzten Platz von Sägewerk, Gas- und Kernkraftwerk. Das ist eine Auswahl für den Vergleich. Die aktuelle Welt entscheidet über Platz und Drehung. Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
 
 ### Wünsche an andere
+
+- Welt – Fahrzeuge separat setzen und bewegen. Fahrwege und Schienen liegen bei der Welt, Schiffe gehören auf den Wasserspiegel.
 
 - Welt – für neue Bauplätze den Schlüssel `bauplatz` verwenden.
 

@@ -133,6 +133,17 @@ func _setze(art: String, i: int) -> float:
 		h = maxf(h, kasten.end.y)
 		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
 			_orte._baue_sockel(sockel, m, g)
+	if Probe.parameter().has("anschluss"):
+		var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art)
+		var platz: Dictionary = plaetze.back()
+		var typ: String = ["anschluss_mv", "anschluss_hv", "anschluss_ehv"][i % 3]
+		var mast: Node3D = Modelle.erzeuge(typ)
+		mast.position = platz.ort
+		mast.rotation.y = atan2(platz.richtung.x, platz.richtung.y)
+		m.add_child(mast)
+		for teil: MeshInstance3D in mast.get_children():
+			teil.material_override = _orte.stoff()
+			teil.set_instance_shader_parameter("strom", 1.0)
 	if Probe.parameter().has("felder"):
 		var draht := preload("res://modelle/baukasten.gd").new()
 		var felder: Array[Dictionary] = Modelle.felder(art)
