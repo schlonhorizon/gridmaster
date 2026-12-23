@@ -30,8 +30,10 @@ static func darf_zahlen(s: Dictionary, kosten: float) -> String:
 	return ""
 
 
-static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
+static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "", ignorier_ort: String = "") -> String:
 	var t: Dictionary = RegelnDaten.ARTEN[k]
+	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
+		return "grund.nur_regelwerk2"
 	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
 	if not (f is String) or not own.has(f):
@@ -41,10 +43,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var feld_typ: String = String(felder[f_id]["t"])
 	var y: float = RegelnLand.hoehe(x, z)
 	var meer: bool = y < -1.4
-	if k == "off":
+	if k == "off" or String(t.get("modell", "")) == "off":
 		if not meer:
 			return "grund.nur_meer"
-	elif k == "wasser":
+	elif k == "wasser" or String(t.get("modell", "")) == "wasser":
 		var fd_val: float = RegelnLand.fluss_abstand(x, z)
 		if fd_val > 8.0 or fd_val < 3.4:
 			return "grund.nur_fluss"
@@ -62,6 +64,8 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var r_neu: float = float(t["r"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
+		if id == ignorier_ort:
+			continue
 		var o: Dictionary = sites[id]
 		var r_ort: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
 		if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_neu + r_ort) * 0.94:
@@ -112,6 +116,11 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.wind(x, z), 2)
 	elif src == "solar":
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.sonne(x, z), 2)
+	if RegelnR2.ist_r2(s):
+		o["stufe"] = int(t.get("stufe", 1))
+		if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
+			o["alter"] = 0.0
+			o["mod"] = 0
 	s["sites"][id] = o
 	return o
 
@@ -125,7 +134,7 @@ static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
 		return {}
 	if not darf_bauen(s, k, rx, rz).is_empty():
 		return {}
-	var kosten: float = float(t["c"])
+	var kosten: float = RegelnR2.baukosten_fuer(s, k)
 	if not darf_zahlen(s, kosten).is_empty():
 		return {}
 	var o: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
@@ -152,9 +161,12 @@ static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
 	return erg
 
 
-static func leitungskosten(d: float, v: int) -> float:
+static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
-	return float(RegelnLand.js_round((d * float(lv["c"]) + 15.0) / 5.0) * 5)
+	var roh: float = d * float(lv["c"]) + 15.0
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		roh *= RegelnR2.baukosten_faktor(s)
+	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 
 static func leitungsmonate(s: Dictionary, d: float, v: int) -> int:
@@ -204,7 +216,7 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 			var lb: String = String(l["b"])
 			if (la == a_id and lb == b_id) or (la == b_id and lb == a_id):
 				n += 1
-	var c: float = leitungskosten(d, k)
+	var c: float = leitungskosten(d, k, s)
 	var erg: Dictionary = {
 		"v": k,
 		"d": d,
@@ -245,8 +257,11 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 	return l
 
 
-static func reparaturkosten(l: Dictionary) -> float:
-	return float(RegelnLand.js_round(leitungskosten(float(l["d"]), int(l["v"])) * 0.2 / 5.0) * 5)
+static func reparaturkosten(l: Dictionary, s: Dictionary = {}) -> float:
+	var basis: float = leitungskosten(float(l["d"]), int(l["v"])) * 0.2
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		basis *= RegelnR2.unterhalt_faktor(s)
+	return float(RegelnLand.js_round(basis / 5.0) * 5)
 
 
 static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
@@ -254,13 +269,13 @@ static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
 	for p: Dictionary in s["proj"]:
 		if String(p["t"]) == "fix" and int(p["id"]) == lid:
 			return "grund.reparatur_laeuft"
-	return darf_zahlen(s, reparaturkosten(l))
+	return darf_zahlen(s, reparaturkosten(l, s))
 
 
 static func repariere(s: Dictionary, l: Dictionary) -> bool:
 	if not darf_reparieren(s, l).is_empty():
 		return false
-	var kosten: float = reparaturkosten(l)
+	var kosten: float = reparaturkosten(l, s)
 	s["cash"] = float(s["cash"]) - kosten
 	(s["proj"] as Array).push_front({
 		"t": "fix",
@@ -541,10 +556,11 @@ static func antworte(s: Dictionary, id: String, platz: int) -> Dictionary:
 	if not darf_bauen(s, qk, float(p["x"]), float(p["z"]), id).is_empty():
 		return {}
 	ask.remove_at(idx)
+	var frist: int = int(RegelnR2.schwierigkeit_daten(s)["frist"]) if RegelnR2.ist_r2(s) else 10
 	var extra: Dictionary = {
 		"n": String(q["n"]),
 		"mw": float(q["mw"]),
-		"due": int(s["m"]) + 10,
+		"due": int(s["m"]) + frist,
 		"req": 1,
 	}
 	if p.has("pr") and float(p["pr"]) != 0.0:

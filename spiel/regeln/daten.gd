@@ -39,34 +39,53 @@ const SPANNUNGEN: Array = [
 ]
 
 const ARTEN: Dictionary = {
-	"dorf": {"g": "Wohnen", "t": "c", "art": "Dorf", "p": "hh", "w": 1.35, "pr": 218.0, "lv": [0], "r": 5.0},
-	"kstadt": {"g": "Wohnen", "t": "c", "art": "Kleinstadt", "p": "hh", "w": 1.3, "pr": 202.0, "lv": [0, 1], "r": 7.5},
-	"stadt": {"g": "Wohnen", "t": "c", "art": "Stadt", "p": "stadt", "w": 1.2, "pr": 158.0, "lv": [1], "r": 11.0},
-	"gstadt": {"g": "Wohnen", "t": "c", "art": "Großstadt", "p": "stadt", "w": 1.15, "pr": 142.0, "lv": [1, 2], "r": 15.0},
-	"saege": {"g": "Gewerbe", "t": "c", "art": "Sägewerk", "p": "tag", "w": 1.0, "pr": 188.0, "lv": [0], "r": 4.0},
-	"fabrik": {"g": "Gewerbe", "t": "c", "art": "Fabrik", "p": "tag", "w": 1.0, "pr": 158.0, "lv": [0, 1], "r": 5.0},
-	"kuehl": {"g": "Gewerbe", "t": "c", "art": "Kühlhaus", "p": "band", "w": 0.9, "pr": 166.0, "lv": [0], "r": 4.0},
-	"hafen": {"g": "Gewerbe", "t": "c", "art": "Hafen", "p": "band", "w": 1.0, "pr": 138.0, "lv": [1], "r": 8.0},
-	"flug": {"g": "Gewerbe", "t": "c", "art": "Flughafen", "p": "flug", "w": 1.05, "pr": 175.0, "lv": [1], "r": 10.0},
-	"rz": {"g": "Industrie", "t": "c", "art": "Rechenzentrum", "p": "band", "w": 0.95, "pr": 128.0, "lv": [1], "r": 6.0},
-	"stahl": {"g": "Industrie", "t": "c", "art": "Stahlwerk", "p": "band", "w": 1.0, "pr": 114.0, "lv": [1], "r": 9.0},
-	"chemie": {"g": "Industrie", "t": "c", "art": "Chemiepark", "p": "band", "w": 1.0, "pr": 116.0, "lv": [1, 2], "r": 10.0},
-	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0},
-	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "mw": 25.0, "lv": [1], "r": 5.0},
-	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
-	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
-	"uw3": {"b": "Netz", "t": "k", "art": "Großumspannwerk", "c": 2300.0, "mon": 3, "up": 22.0, "lv": [1, 2], "tr": 130.0, "r": 5.5, "skill": "hv", "d": "Verbindet 110 kV mit 380 kV. Schafft 130 MW."},
-	"wind": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark", "mw": 6.0, "c": 1800.0, "mon": 2, "up": 32.0, "lv": [0], "r": 4.0, "mc": 0.0, "d": "Kostenloser Strom, wenn Wind weht."},
-	"solar": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Solarpark", "mw": 5.0, "c": 950.0, "mon": 1, "up": 14.0, "lv": [0], "r": 4.0, "mc": 0.0, "d": "Günstig, liefert aber nur am Tag."},
-	"wasser": {"b": "Erneuerbar", "t": "g", "src": "wasser", "art": "Wasserkraftwerk", "mw": 10.0, "c": 3200.0, "mon": 4, "up": 12.0, "lv": [0, 1], "r": 4.0, "mc": 0.0, "d": "Läuft fast immer. Nur am Fluss in den Bergen."},
-	"off": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark auf See", "mw": 40.0, "c": 11500.0, "mon": 6, "up": 60.0, "lv": [1], "r": 8.0, "mc": 0.0, "skill": "off", "d": "Viel Wind, weit weg von allen."},
-	"bat": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Batteriespeicher", "mw": 6.0, "mwh": 24.0, "c": 1100.0, "mon": 1, "up": 6.0, "lv": [0, 1], "r": 3.4, "skill": "bat", "d": "Lädt mit Überschuss, hilft am Abend."},
-	"gas": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Gaskraftwerk", "mw": 12.0, "c": 1900.0, "mon": 3, "up": 26.0, "lv": [0, 1], "r": 4.4, "d": "Springt sofort ein. Der Gaspreis schwankt."},
-	"kohle": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Steinkohlekraftwerk", "mw": 30.0, "c": 4700.0, "mon": 5, "up": 78.0, "lv": [1], "r": 5.5, "ww": 1, "d": "Viel Leistung. Braucht Kühlwasser."},
-	"braun": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Braunkohlekraftwerk", "mw": 36.0, "c": 5200.0, "mon": 5, "up": 95.0, "lv": [1], "r": 6.5, "feld": "C", "d": "Sehr billiger Brennstoff, nur im Kohlerevier."},
-	"atom": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Kernkraftwerk", "mw": 90.0, "c": 21000.0, "mon": 12, "up": 260.0, "lv": [1, 2], "r": 8.0, "ww": 1, "skill": "atom", "d": "Riesige Leistung, teuer, lange Bauzeit."},
-	"pw": {"t": "g", "src": "wind", "art": "fremder Windpark", "mw": 8.0, "lv": [0], "r": 4.4, "mc": 58.0, "priv": 1},
-	"ps": {"t": "g", "src": "solar", "art": "fremder Solarpark", "mw": 6.0, "lv": [0], "r": 4.4, "mc": 48.0, "priv": 1},
+	# Kunden
+	"dorf": {"g": "Wohnen", "t": "c", "art": "Dorf", "modell": "dorf", "stufe": 1, "rw": 1, "p": "hh", "w": 1.35, "pr": 218.0, "lv": [0], "r": 5.0},
+	"kstadt": {"g": "Wohnen", "t": "c", "art": "Kleinstadt", "modell": "kstadt", "stufe": 1, "rw": 1, "p": "hh", "w": 1.3, "pr": 202.0, "lv": [0, 1], "r": 7.5},
+	"stadt": {"g": "Wohnen", "t": "c", "art": "Stadt", "modell": "stadt", "stufe": 1, "rw": 1, "p": "stadt", "w": 1.2, "pr": 158.0, "lv": [1], "r": 11.0},
+	"gstadt": {"g": "Wohnen", "t": "c", "art": "Großstadt", "modell": "gstadt", "stufe": 1, "rw": 1, "p": "stadt", "w": 1.15, "pr": 142.0, "lv": [1, 2], "r": 15.0},
+	"saege": {"g": "Gewerbe", "t": "c", "art": "Sägewerk", "modell": "saege", "stufe": 1, "rw": 1, "p": "tag", "w": 1.0, "pr": 188.0, "lv": [0], "r": 4.0},
+	"fabrik": {"g": "Gewerbe", "t": "c", "art": "Fabrik", "modell": "fabrik", "stufe": 1, "rw": 1, "p": "tag", "w": 1.0, "pr": 158.0, "lv": [0, 1], "r": 5.0},
+	"kuehl": {"g": "Gewerbe", "t": "c", "art": "Kühlhaus", "modell": "kuehl", "stufe": 1, "rw": 1, "p": "band", "w": 0.9, "pr": 166.0, "lv": [0], "r": 4.0},
+	"hafen": {"g": "Gewerbe", "t": "c", "art": "Hafen", "modell": "hafen", "stufe": 1, "rw": 1, "p": "band", "w": 1.0, "pr": 138.0, "lv": [1], "r": 8.0},
+	"flug": {"g": "Gewerbe", "t": "c", "art": "Flughafen", "modell": "flug", "stufe": 1, "rw": 1, "p": "flug", "w": 1.05, "pr": 175.0, "lv": [1], "r": 10.0},
+	"rz": {"g": "Industrie", "t": "c", "art": "Rechenzentrum", "modell": "rz", "stufe": 1, "rw": 1, "p": "band", "w": 0.95, "pr": 128.0, "lv": [1], "r": 6.0},
+	"stahl": {"g": "Industrie", "t": "c", "art": "Stahlwerk", "modell": "stahl", "stufe": 1, "rw": 1, "p": "band", "w": 1.0, "pr": 114.0, "lv": [1], "r": 9.0},
+	"chemie": {"g": "Industrie", "t": "c", "art": "Chemiepark", "modell": "chemie", "stufe": 1, "rw": 1, "p": "band", "w": 1.0, "pr": 116.0, "lv": [1, 2], "r": 10.0},
+	# Sonderorte & Netz
+	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "modell": "alt", "stufe": 1, "rw": 1, "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0, "co2": 0.55, "leben": 120},
+	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "lv": [1], "r": 5.0},
+	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "modell": "sp", "stufe": 1, "rw": 1, "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
+	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "modell": "uw", "stufe": 1, "rw": 1, "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
+	"uw3": {"b": "Netz", "t": "k", "art": "Großumspannwerk", "modell": "uw3", "stufe": 1, "rw": 1, "c": 2300.0, "mon": 3, "up": 22.0, "lv": [1, 2], "tr": 130.0, "r": 5.5, "skill": "hv", "d": "Verbindet 110 kV mit 380 kV. Schafft 130 MW."},
+	# Erneuerbar (Stufe 1 + R2-Groessen)
+	"wind": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark", "modell": "wind", "stufe": 1, "naechste": "wind_m", "rw": 1, "mw": 6.0, "c": 1800.0, "mon": 2, "up": 32.0, "lv": [0], "r": 4.0, "mc": 0.0, "co2": 0.0, "leben": 144, "d": "Kostenloser Strom, wenn Wind weht."},
+	"wind_m": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Mittlerer Windpark", "modell": "wind", "stufe": 2, "naechste": "wind_g", "rw": 2, "mw": 16.0, "c": 4300.0, "mon": 3, "up": 74.0, "lv": [0, 1], "r": 5.2, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "wind_m", "d": "Mehr Leistung je Fläche, 20 oder 110 kV."},
+	"wind_g": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Großer Windpark", "modell": "wind", "stufe": 3, "rw": 2, "mw": 36.0, "c": 8800.0, "mon": 4, "up": 148.0, "lv": [1], "r": 6.8, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "wind_g", "d": "Großanlage für 110 kV, günstig je MW."},
+	"solar": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Solarpark", "modell": "solar", "stufe": 1, "naechste": "solar_m", "rw": 1, "mw": 5.0, "c": 950.0, "mon": 1, "up": 14.0, "lv": [0], "r": 4.0, "mc": 0.0, "co2": 0.0, "leben": 144, "d": "Günstig, liefert aber nur am Tag."},
+	"solar_m": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Mittlerer Solarpark", "modell": "solar", "stufe": 2, "naechste": "solar_g", "rw": 2, "mw": 14.0, "c": 2350.0, "mon": 2, "up": 34.0, "lv": [0, 1], "r": 5.4, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "solar_m", "d": "Großflächige Solarfelder für 20 oder 110 kV."},
+	"solar_g": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Großer Solarpark", "modell": "solar", "stufe": 3, "rw": 2, "mw": 30.0, "c": 4600.0, "mon": 3, "up": 66.0, "lv": [1], "r": 7.0, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "solar_g", "d": "Solarkraftwerk für 110 kV."},
+	"wasser": {"b": "Erneuerbar", "t": "g", "src": "wasser", "art": "Wasserkraftwerk", "modell": "wasser", "stufe": 1, "naechste": "wasser_m", "rw": 1, "mw": 10.0, "c": 3200.0, "mon": 4, "up": 12.0, "lv": [0, 1], "r": 4.0, "mc": 0.0, "co2": 0.0, "leben": 240, "d": "Läuft fast immer. Nur am Fluss in den Bergen."},
+	"wasser_m": {"b": "Erneuerbar", "t": "g", "src": "wasser", "art": "Mittleres Wasserkraftwerk", "modell": "wasser", "stufe": 2, "naechste": "wasser_g", "rw": 2, "mw": 24.0, "c": 6900.0, "mon": 5, "up": 26.0, "lv": [1], "r": 5.2, "mc": 0.0, "co2": 0.0, "leben": 240, "skill": "wasser_m", "d": "Kräftige Staustufe am Bergfluss."},
+	"wasser_g": {"b": "Erneuerbar", "t": "g", "src": "wasser", "art": "Großes Wasserkraftwerk", "modell": "wasser", "stufe": 3, "rw": 2, "mw": 48.0, "c": 12600.0, "mon": 7, "up": 48.0, "lv": [1, 2], "r": 6.6, "mc": 0.0, "co2": 0.0, "leben": 240, "skill": "wasser_g", "d": "Großes Speicherkraftwerk für 110 oder 380 kV."},
+	"off": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark auf See", "modell": "off", "stufe": 1, "naechste": "off_g", "rw": 1, "mw": 40.0, "c": 11500.0, "mon": 6, "up": 60.0, "lv": [1], "r": 8.0, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "off", "d": "Viel Wind, weit weg von allen."},
+	"off_g": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Großer Seewindpark", "modell": "off", "stufe": 2, "rw": 2, "mw": 90.0, "c": 22800.0, "mon": 8, "up": 120.0, "lv": [1, 2], "r": 10.0, "mc": 0.0, "co2": 0.0, "leben": 144, "skill": "off_g", "d": "Offshore-Cluster für 110 oder 380 kV."},
+	"bat": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Batteriespeicher", "modell": "bat", "stufe": 1, "naechste": "bat_m", "rw": 1, "mw": 6.0, "mwh": 24.0, "c": 1100.0, "mon": 1, "up": 6.0, "lv": [0, 1], "r": 3.4, "co2": 0.0, "leben": 144, "skill": "bat", "d": "Lädt mit Überschuss, hilft am Abend."},
+	"bat_m": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Mittlerer Speicher", "modell": "bat", "stufe": 2, "naechste": "bat_g", "rw": 2, "mw": 16.0, "mwh": 64.0, "c": 2600.0, "mon": 2, "up": 14.0, "lv": [1], "r": 4.4, "co2": 0.0, "leben": 144, "skill": "bat_m", "d": "110-kV-Speicher für ganze Regionen."},
+	"bat_g": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Großspeicher", "modell": "bat", "stufe": 3, "rw": 2, "mw": 40.0, "mwh": 160.0, "c": 5900.0, "mon": 3, "up": 32.0, "lv": [1, 2], "r": 5.6, "co2": 0.0, "leben": 144, "skill": "bat_g", "d": "Netzspeicher für 110 oder 380 kV."},
+	# Brennstoff (Stufe 1 + R2-Groessen)
+	"gas": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Gaskraftwerk", "modell": "gas", "stufe": 1, "naechste": "gas_m", "rw": 1, "mw": 12.0, "c": 1900.0, "mon": 3, "up": 26.0, "lv": [0, 1], "r": 4.4, "co2": 0.40, "leben": 168, "d": "Springt sofort ein. Der Gaspreis schwankt."},
+	"gas_m": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Mittleres Gaskraftwerk", "modell": "gas", "stufe": 2, "naechste": "gas_g", "rw": 2, "mw": 28.0, "c": 3900.0, "mon": 4, "up": 54.0, "lv": [1], "r": 5.4, "co2": 0.40, "leben": 168, "skill": "gas_m", "d": "Schnelle 110-kV-Gasblöcke."},
+	"gas_g": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Großes Gaskraftwerk", "modell": "gas", "stufe": 3, "rw": 2, "mw": 60.0, "c": 7600.0, "mon": 5, "up": 105.0, "lv": [1, 2], "r": 6.6, "co2": 0.40, "leben": 168, "skill": "gas_g", "d": "GuD-Großanlage für 110 oder 380 kV."},
+	"kohle": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Steinkohlekraftwerk", "modell": "kohle", "stufe": 1, "naechste": "kohle_g", "rw": 1, "mw": 30.0, "c": 4700.0, "mon": 5, "up": 78.0, "lv": [1], "r": 5.5, "ww": 1, "co2": 0.85, "leben": 180, "d": "Viel Leistung. Braucht Kühlwasser."},
+	"kohle_g": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Großes Steinkohlekraftwerk", "modell": "kohle", "stufe": 2, "rw": 2, "mw": 70.0, "c": 9800.0, "mon": 7, "up": 165.0, "lv": [1, 2], "r": 7.2, "ww": 1, "co2": 0.72, "leben": 180, "skill": "kohle_g", "d": "Effizienter Doppelblock für 110 oder 380 kV."},
+	"braun": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Braunkohlekraftwerk", "modell": "braun", "stufe": 1, "naechste": "braun_g", "rw": 1, "mw": 36.0, "c": 5200.0, "mon": 5, "up": 95.0, "lv": [1], "r": 6.5, "feld": "C", "co2": 1.05, "leben": 180, "d": "Sehr billiger Brennstoff, nur im Kohlerevier."},
+	"braun_g": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Großes Braunkohlekraftwerk", "modell": "braun", "stufe": 2, "rw": 2, "mw": 80.0, "c": 10400.0, "mon": 7, "up": 190.0, "lv": [1, 2], "r": 8.2, "feld": "C", "co2": 0.89, "leben": 180, "skill": "braun_g", "d": "Großkraftwerk im Revier für 110 oder 380 kV."},
+	"atom": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Kernkraftwerk", "modell": "atom", "stufe": 1, "naechste": "atom_g", "rw": 1, "mw": 90.0, "c": 21000.0, "mon": 12, "up": 260.0, "lv": [1, 2], "r": 8.0, "ww": 1, "co2": 0.0, "leben": 240, "skill": "atom", "d": "Riesige Leistung, teuer, lange Bauzeit."},
+	"atom_g": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Großes Kernkraftwerk", "modell": "atom", "stufe": 2, "rw": 2, "mw": 180.0, "c": 38000.0, "mon": 15, "up": 480.0, "lv": [2], "r": 10.0, "ww": 1, "co2": 0.0, "leben": 240, "skill": "atom_g", "d": "Doppelreaktor für 380 kV."},
+	# Fremde Parks
+	"pw": {"t": "g", "src": "wind", "art": "fremder Windpark", "modell": "wind", "stufe": 1, "rw": 1, "mw": 8.0, "lv": [0], "r": 4.4, "mc": 58.0, "co2": 0.0, "priv": 1},
+	"ps": {"t": "g", "src": "solar", "art": "fremder Solarpark", "modell": "solar", "stufe": 1, "rw": 1, "mw": 6.0, "lv": [0], "r": 4.4, "mc": 48.0, "co2": 0.0, "priv": 1},
 }
 
 const FIRMA: Dictionary = {
@@ -177,11 +196,19 @@ static func brennstoff_preis(s: Dictionary, src: String) -> float:
 			return 0.0
 
 
-static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+static func brennstoff_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	var t: Dictionary = ARTEN[o["k"]]
-	if t.has("mc"):
-		return float(t["mc"])
-	return brennstoff_preis(s, String(t["src"]))
+	var basis: float = float(t["mc"]) if t.has("mc") else brennstoff_preis(s, String(t["src"]))
+	if RegelnR2.ist_r2(s) and String(t.get("src", "")) == "gas" and not t.has("mc") and hat_faehigkeit(s, "gasturbine2"):
+		basis *= 0.82
+	return basis
+
+
+static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+	var basis: float = brennstoff_kosten_je_mwh(s, o)
+	if RegelnR2.ist_r2(s):
+		basis += RegelnR2.co2_kosten_je_mwh(s, o)
+	return basis
 
 
 static func sonne_um(h: float, q: int) -> float:
@@ -228,19 +255,33 @@ static func leistung(s: Dictionary, o: Dictionary, h: int, m: int, wx: Dictionar
 	var mw: float = float(o["mw"]) if o.has("mw") and float(o["mw"]) != 0.0 else float(t["mw"])
 	var q: int = jahreszeit(m)
 	var src: String = String(t.get("src", ""))
+	var r2: bool = RegelnR2.ist_r2(s)
+	var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if r2 else 1.0
 	if src == "wind":
 		var w_arr: Array = wx["wind"]
 		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
-		var rotor_fak: float = 1.2 if (hat_faehigkeit(s, "rotor") and not t.has("priv")) else 1.0
-		return mw * wind_faktor(float(w_arr[h]), oq) * rotor_fak
+		var rotor_fak: float = 1.0
+		if not t.has("priv"):
+			if r2:
+				if hat_faehigkeit(s, "rotor1"):
+					rotor_fak *= 1.15
+				if hat_faehigkeit(s, "rotor2"):
+					rotor_fak *= 1.15
+				if hat_faehigkeit(s, "rotor3"):
+					rotor_fak *= 1.15
+			elif hat_faehigkeit(s, "rotor"):
+				rotor_fak = 1.2
+		return mw * wind_faktor(float(w_arr[h]), oq) * rotor_fak * z_fak
 	if src == "solar":
 		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
-		return mw * sonne_um(float(h) + 0.5, q) * float(wx["sun"]) * oq
+		var solar_fak: float = 1.12 if (r2 and not t.has("priv") and hat_faehigkeit(s, "solar_g")) else 1.0
+		return mw * sonne_um(float(h) + 0.5, q) * float(wx["sun"]) * oq * solar_fak * z_fak
 	if src == "wasser":
 		var hitze_fak: float = 0.6 if bool(wx.get("hitze", 0)) else 1.0
-		return mw * WASSER_FAKTOR[q] * hitze_fak
+		return mw * WASSER_FAKTOR[q] * hitze_fak * z_fak
 	var hitze_ww: float = 0.7 if (bool(wx.get("hitze", 0)) and bool(t.get("ww", 0))) else 1.0
-	return mw * hitze_ww
+	var gas_fak: float = 1.12 if (r2 and src == "gas" and String(o["k"]) != "alt" and hat_faehigkeit(s, "gasturbine1")) else 1.0
+	return mw * hitze_ww * gas_fak * z_fak
 
 
 static func alle_orte(s: Dictionary, typ_zeichen: String) -> Array:
@@ -316,17 +357,22 @@ static func ziel_erfuellt(s: Dictionary, id: String, feld_anzahl: int) -> bool:
 
 
 static func fixkosten(s: Dictionary) -> float:
-	var f: float = 34.0 + float((s["own"] as Array).size()) * 8.0
+	var r2: bool = RegelnR2.ist_r2(s)
+	var up_fak: float = RegelnR2.unterhalt_faktor(s) if r2 else 1.0
+	var f: float = (34.0 + float((s["own"] as Array).size()) * 8.0) * up_fak
 	for o: Dictionary in kunden(s):
-		f += float(o["mw"]) * 4.0
+		f += float(o["mw"]) * 4.0 * up_fak
 	for x: Dictionary in s["loans"]:
 		f += float(x["c"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		if String(o["st"]) == "ok":
-			f += float(ARTEN[o["k"]].get("up", 0.0))
+			var up_val: float = float(ARTEN[o["k"]].get("up", 0.0)) * up_fak
+			if r2 and up_val > 0.0:
+				up_val *= float(RegelnR2.zustand(s, o)["unterhalt_fak"])
+			f += up_val
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
-			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])]
+			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])] * up_fak
 	return f

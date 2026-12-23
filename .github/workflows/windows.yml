@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - agent/regeln
 
 jobs:
   windows:
@@ -42,7 +43,8 @@ jobs:
           ls -lh "$TPL_DIR/windows_release_x86_64.exe"
 
       - name: Projekt importieren
-        run: "${{ steps.godot.outputs.bin }}" --headless --path spiel --import
+        run: |
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --import
 
       - name: Gridmaster.exe exportieren
         run: |

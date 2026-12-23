@@ -12,8 +12,8 @@ static func karte() -> Dictionary:
 	return RegelnLand.karte()
 
 
-static func neues_spiel(seed_wert: int = 1) -> Dictionary:
-	return RegelnAblauf.neues_spiel(seed_wert)
+static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: String = "normal") -> Dictionary:
+	return RegelnAblauf.neues_spiel(seed_wert, regelwerk, schwierigkeit)
 
 
 static func monat_weiter(s: Dictionary) -> Array:
@@ -158,3 +158,49 @@ static func bilanz(s: Dictionary, h: float = 12.0, mit_netz: bool = true) -> Dic
 
 static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dictionary:
 	return RegelnBilanz.vorschau(s, aktion, h)
+
+
+# --- Regelwerk 2 ---
+
+static func bauarten(s: Dictionary) -> Array[String]:
+	return RegelnR2.bauarten(s)
+
+
+static func groessen_fuer(basis: String) -> Array[String]:
+	return RegelnR2.groessen_fuer(basis)
+
+
+static func ausbaukosten(s: Dictionary, o: Dictionary) -> float:
+	return RegelnR2.ausbaukosten(s, o)
+
+
+static func darf_ausbauen(s: Dictionary, o: Dictionary) -> String:
+	return RegelnR2.darf_ausbauen(s, o)
+
+
+static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
+	return RegelnR2.baue_aus(s, o)
+
+
+static func co2_preis(s: Dictionary) -> float:
+	return RegelnR2.co2_preis(s)
+
+
+static func baukosten_fuer(s: Dictionary, k: String) -> float:
+	return RegelnR2.baukosten_fuer(s, k)
+
+
+static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
+	return RegelnR2.zustand(s, o)
+
+
+static func modernisierungskosten(s: Dictionary, o: Dictionary) -> float:
+	return RegelnR2.modernisierungskosten(s, o)
+
+
+static func darf_modernisieren(s: Dictionary, o: Dictionary) -> String:
+	return RegelnR2.darf_modernisieren(s, o)
+
+
+static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
+	return RegelnR2.modernisiere(s, o)
