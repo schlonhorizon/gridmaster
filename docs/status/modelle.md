@@ -16,7 +16,8 @@
 - **1g · Kernkraft** (`cff5813`) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
 - **1h · Umbau-Stufe** (`f610b54`) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
 - **2a · Leitungen** (`4284364`) · bereit `leitung_20`, `leitung_110`, `leitung_380`. Je ein Feld mit drei, vier oder sechs durchhängenden Leitern und versetzten Stromimpulsen. Helle Traversen, Isolatoren und Seile für die dunkle Menüleiste nachbearbeitet. [leitungen](../bilder/modelle/r3/leitungen.png)
-- **2b · Leitungsschäden** (dieser Commit) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
+- **2b · Leitungsschäden** (`5b39570`) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
+- **Abgleich mit Regelwerk 2** (`d93f351`) · `origin/agent/regeln` auf `e1434d2` mit Bauwerksradien und Menüpfaden übernommen. Import, Spielstart, Modelltest und Leitungsvorschau in der neuen Leiste geprüft. `Modellbilder` verwendet intern die Ebenenindizes 0–2 und lädt die unveränderten Schlüssel mit Spannungswert.
 
 ### Offen
 
@@ -28,6 +29,7 @@
 - Den unfertigen Zwischenstand der alten Stadthäuser habe ich lokal gesichert und aus Runde 3 herausgehalten.
 - Die Absprache benennt keine Schlüssel für die Umbau-Stufe. `Modelle.umbau(art)` platziert `umbau` oder `umbau_see` anhand der tatsächlichen Modellabmessungen vor der bestehenden Anlage.
 - Schadensmodelle sind Einzelmeshes für `Modelle.netz`. Die Mastfüße bleiben am alten Ursprung, die Masten fallen lokal in Richtung −Z. `seil_liegt` liegt um die Feldmitte mit Enden auf Z = ±3,25 und lässt sich entlang Z auf Feldlänge bringen.
+- Für die neuen Anlagen stehen im Regelstand auch `bio_m`, `geo_g`, `oel_g`. Sie werden zusammen mit den Grundstufen gebaut.
 
 ### Wünsche an andere
 - Welt – bei größeren Anlagen auf starken Neigungen können die sechs Messpunkte von `Orte.standhoehe` einen Hang zwischen zwei Stichproben verfehlen. Auf Buchtal bei (13, 12) ragte Gelände vor den Schalthof. Den Sockel bitte künftig an der tatsächlichen Außenkante abtasten.
