@@ -67,6 +67,7 @@ static func darf_auf_trasse(s: Dictionary, x: float, z: float, r_neu: float, ign
 	if not RegelnR2.ist_r2(s):
 		return ""
 	var grenze: float = r_neu + TRASSE_ABSTAND
+	var grenze2: float = grenze * grenze
 	var sites: Dictionary = s["sites"]
 	for l: Dictionary in s["lines"]:
 		var la: String = String(l["a"])
@@ -75,12 +76,37 @@ static func darf_auf_trasse(s: Dictionary, x: float, z: float, r_neu: float, ign
 			continue
 		if not sites.has(la) or not sites.has(lb):
 			continue
-		var pts: Array = punkte_von_leitung(s, l)
-		for i: int in range(pts.size() - 1):
-			var p0: Array = pts[i]
-			var p1: Array = pts[i + 1]
-			var d: float = punkt_segment_abstand(x, z, float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]))
-			if d < grenze:
+		var a: Dictionary = sites[la]
+		var b: Dictionary = sites[lb]
+		var ax: float = float(a["x"])
+		var az: float = float(a["z"])
+		var bx: float = float(b["x"])
+		var bz: float = float(b["z"])
+		var weg: Variant = l.get("weg", null)
+		if not (weg is Array) or (weg as Array).is_empty():
+			# Schneller AABB-Ausschluss ohne Array-Allokation fuer gerade Leitungen
+			if x < minf(ax, bx) - grenze or x > maxf(ax, bx) + grenze or z < minf(az, bz) - grenze or z > maxf(az, bz) + grenze:
+				continue
+			var dx: float = bx - ax
+			var dz: float = bz - az
+			var len2: float = dx * dx + dz * dz
+			var t: float = clampf(((x - ax) * dx + (z - az) * dz) / len2, 0.0, 1.0) if len2 > 1e-12 else 0.0
+			var rx: float = x - (ax + dx * t)
+			var rz: float = z - (az + dz * t)
+			if rx * rx + rz * rz < grenze2:
+				return "grund.auf_leitung"
+		else:
+			var lx: float = ax
+			var lz: float = az
+			for p: Variant in weg:
+				if p is Array and (p as Array).size() >= 2:
+					var nx: float = float(p[0])
+					var nz: float = float(p[1])
+					if punkt_segment_abstand(x, z, lx, lz, nx, nz) < grenze:
+						return "grund.auf_leitung"
+					lx = nx
+					lz = nz
+			if punkt_segment_abstand(x, z, lx, lz, bx, bz) < grenze:
 				return "grund.auf_leitung"
 	return ""
 

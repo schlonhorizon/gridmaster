@@ -316,6 +316,9 @@ static func _zustand_signatur(s: Dictionary) -> String:
 
 
 static func _heute_gecached(s: Dictionary) -> Dictionary:
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	if not haupt:
+		return RegelnNetz.heute(s)
 	var sig: String = _zustand_signatur(s)
 	if sig == _cache_heute_sig and not _cache_heute_erg.is_empty():
 		return _cache_heute_erg
@@ -356,8 +359,9 @@ static func lage_jetzt(s: Dictionary, h: float) -> Dictionary:
 
 
 static func lage_schlimmste(s: Dictionary) -> Dictionary:
-	var sig: String = _zustand_signatur(s)
-	if sig == _cache_schlimm_sig and not _cache_schlimm_erg.is_empty():
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var sig: String = _zustand_signatur(s) if haupt else ""
+	if haupt and sig == _cache_schlimm_sig and not _cache_schlimm_erg.is_empty():
 		return _cache_schlimm_erg
 
 	var grund: Dictionary = _grundbilanz(s, 12.0, [], [])
@@ -415,8 +419,9 @@ static func lage_schlimmste(s: Dictionary) -> Dictionary:
 		"uebrig": RegelnLand.runde_stellen(gesichert_summe - bedarf, 2),
 		"quellen": quellen,
 	}
-	_cache_schlimm_sig = sig
-	_cache_schlimm_erg = erg
+	if haupt:
+		_cache_schlimm_sig = sig
+		_cache_schlimm_erg = erg
 	return erg
 
 

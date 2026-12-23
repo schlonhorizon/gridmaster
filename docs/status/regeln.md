@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–8 bereit: ja** (97/97 Funktionsprüfungen OK) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 komplett bereit: ja** (alle Abschnitte 1–8 + Abschluss-Balancing mit beiden Spielern, 97 Prüfungen, 0 Stil-Verstöße) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -41,8 +41,17 @@
   - `Regeln.meilensteine(s)` / `ziele_pruefen` filtern kartenabhängig (`min_felder <= feld_anzahl`), sodass unerreichbare Meilensteine (`f7`, `f12`) auf der 5-Felder-Karte Buchtal nicht mehr erscheinen. `name_fuer` und `anfrage_erzeugen` schließen doppelte Orts- und Kundennamen auch nach Abriss aus.
   - Alle Menü-Wünsche aus `docs/status/welt.md` geprüft und erfüllt (`MenueWelt`, 860 px Spielständeliste + `expand_mode` + formatiertes Geld/Kartenname, Standard `"randlos"`, `Stil.thema()` / `Stil.groesse` / `Stil.passe_an()` / `Stil.bewegt`; `pruefe_stil.gd`: 54 Dateien, 0 Verstöße).
 
+- **Abschluss (Balancing mit beiden Spielern, Alte Spielstände, Doku & CI):**
+  - `spiel/tests/spieler.gd` erweitert: Beide Spielstile (`standard` und `mensch`) nutzen aktiv **Abzweige** (`baue_abzweig`), **Ökostrom** (`setze_tarif`), **Aufträge** (`auftraege`/`nimm_an`) und **Projektkredite** (`baue(..., {"bezahlen": "projekt"})`). Zudem Thread-sichere Hauptthread-Caches in `finanzlage.gd`/`bilanz.gd`, spannungsgebundener `abzw`-Knoten (`o.v`) und schneller AABB-Vorfilter in `trasse.gd`.
+  - **6 × 20 Partien × 96 Monate** auf `buchtal` für alle 3 Schwierigkeiten und beide Spieler ehrlich in `docs/status/balancing.md` dokumentiert (`Hart` nachkalibriert für das ruhigere Tempo von Runde 4):
+    - **Entspannt:** `0/20` (`standard` & `mensch`) Pleiten, `12/20` bzw. `20/20` Meerfeld, 37 / 36 Ausbauten, R4-Nutzung: 66/80 Abzweige, 683/699 Ökostrom, 423/511 Aufträge, 113/144 Projektkredite.
+    - **Normal:** `1/20` (`standard`) & `0/20` (`mensch`) Pleiten, Max. Median-Kasse **6.519** bzw. **4.699 Tsd. €** (klar unter 15.000 Tsd. €), **Pt J2 = 6,0 / 6,0**, Gewinn J2 = 198 / 175 Tsd. €/M, kein Zweig vor Jahr 6 fertig (`-1`), Jahr 1 komplett auf Startfeld (`1,00` Feld).
+    - **Hart:** `7/20` (`standard`) & `12/20` (`mensch`) Pleiten, Max. Median-Kasse 2.736 / 1.865 Tsd. €, fordernd aber gewinnbar.
+    - **Rohstoffverkauf-Test:** +37,9 Tsd. €/Monat (klar unter Stromversorgung).
+  - `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig für Runde 4 aktualisiert.
+
 ## Runde 4 – Offen
-- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
+- Nichts (alle Abschnitte 1–8 und Abschluss-Balancing von Runde 4 sind fertig, geprüft und gemeldet).
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**

@@ -231,8 +231,8 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 
 
 static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
-	var lva: Array = RegelnDaten.ARTEN[a["k"]]["lv"]
-	var lvb: Array = RegelnDaten.ARTEN[b["k"]]["lv"]
+	var lva: Array = [int(a["v"])] if (String(a.get("k", "")) == "abzw" and a.has("v")) else RegelnDaten.ARTEN[a["k"]]["lv"]
+	var lvb: Array = [int(b["v"])] if (String(b.get("k", "")) == "abzw" and b.has("v")) else RegelnDaten.ARTEN[b["k"]]["lv"]
 	var erg: Array[int] = []
 	for v: int in lva:
 		if lvb.has(v):

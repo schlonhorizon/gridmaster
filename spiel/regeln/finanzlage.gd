@@ -231,11 +231,12 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 
 
 static func monatsmix(s: Dictionary, d_heute: Dictionary = {}) -> Dictionary:
-	# Rechnet den geglaetteten Mehr-Tages-Monat fuer Regelwerk 2 (mit Zwischenspeicher).
+	# Rechnet den geglaetteten Mehr-Tages-Monat fuer Regelwerk 2 (Hauptthread-Cache, thread-sicher).
 	if not RegelnR2.ist_r2(s):
 		return d_heute if not d_heute.is_empty() else RegelnNetz.heute(s)
-	var sig: String = _signatur(s, true)
-	if sig == _cache_mix_sig and not _cache_mix_erg.is_empty():
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var sig: String = _signatur(s, true) if haupt else ""
+	if haupt and sig == _cache_mix_sig and not _cache_mix_erg.is_empty():
 		return _cache_mix_erg
 
 	var dh: Dictionary = d_heute if not d_heute.is_empty() else RegelnNetz.heute(s)
@@ -260,15 +261,17 @@ static func monatsmix(s: Dictionary, d_heute: Dictionary = {}) -> Dictionary:
 		gew = [0.25, 0.45, 0.20, 0.10]
 
 	var mix: Dictionary = _mische_tage([d_flau, d_norm, d_wind, d_h_komp], gew, dh)
-	_cache_mix_sig = sig
-	_cache_mix_erg = mix
+	if haupt:
+		_cache_mix_sig = sig
+		_cache_mix_erg = mix
 	return mix
 
 
 static func erwartet_mix(s: Dictionary) -> Dictionary:
 	# Normaler Monat bei heutigem Ausbau (ohne zufaelligen Einzeltag, ohne Sturm).
-	var sig: String = _signatur(s, false)
-	if sig == _cache_erw_sig and not _cache_erw_erg.is_empty():
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var sig: String = _signatur(s, false) if haupt else ""
+	if haupt and sig == _cache_erw_sig and not _cache_erw_erg.is_empty():
 		return _cache_erw_erg
 
 	var m: int = int(s["m"])
@@ -277,8 +280,9 @@ static func erwartet_mix(s: Dictionary) -> Dictionary:
 	var d_norm: Dictionary = _skaliere_probe(RegelnNetz.rechne_tag(s, m, _saison_wetter(m, "normal"), opt_p))
 	var d_wind: Dictionary = _skaliere_probe(RegelnNetz.rechne_tag(s, m, _saison_wetter(m, "windig"), opt_p))
 	var mix: Dictionary = _mische_tage([d_flau, d_norm, d_wind], [0.28, 0.50, 0.22], {})
-	_cache_erw_sig = sig
-	_cache_erw_erg = mix
+	if haupt:
+		_cache_erw_sig = sig
+		_cache_erw_erg = mix
 	return mix
 
 
