@@ -1,0 +1,137 @@
+extends RefCounted
+## Ein Baukasten sammelt die Flächen eines Meshes. Quader und Rundkörper
+## beginnen mittig an der Unterkante. Die Vorderseite liegt in Richtung +Z.
+
+const P := preload("res://modelle/palette.gd")
+
+static var _material: StandardMaterial3D
+var _punkte := PackedVector3Array()
+var _normalen := PackedVector3Array()
+var _farben := PackedColorArray()
+var _indizes := PackedInt32Array()
+
+
+static func material() -> StandardMaterial3D:
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.vertex_color_use_as_albedo = true
+		_material.vertex_color_is_srgb = true
+		_material.roughness = 0.88
+	return _material
+
+
+func netz() -> ArrayMesh:
+	var daten: Array = []
+	daten.resize(Mesh.ARRAY_MAX)
+	daten[Mesh.ARRAY_VERTEX] = _punkte
+	daten[Mesh.ARRAY_NORMAL] = _normalen
+	daten[Mesh.ARRAY_COLOR] = _farben
+	daten[Mesh.ARRAY_INDEX] = _indizes
+	var ergebnis := ArrayMesh.new()
+	ergebnis.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, daten)
+	ergebnis.surface_set_material(0, material())
+	return ergebnis
+
+
+# Die Aufrufer geben die Ecken mathematisch positiv an. Für Godot kehren
+# wir die Reihenfolge der Indizes um. Jede Fläche hat eine eigene Normale.
+func dreieck(a: Vector3, b: Vector3, c: Vector3, farbe: Color) -> void:
+	var i: int = _punkte.size()
+	var n: Vector3 = (b - a).cross(c - a).normalized()
+	_punkte.append_array([a, b, c])
+	_normalen.append_array([n, n, n])
+	_farben.append_array([farbe, farbe, farbe])
+	_indizes.append_array([i, i + 2, i + 1])
+
+
+func flaeche(a: Vector3, b: Vector3, c: Vector3, d: Vector3, farbe: Color) -> void:
+	var i: int = _punkte.size()
+	var n: Vector3 = (b - a).cross(c - a).normalized()
+	_punkte.append_array([a, b, c, d])
+	_normalen.append_array([n, n, n, n])
+	_farben.append_array([farbe, farbe, farbe, farbe])
+	_indizes.append_array([i, i + 2, i + 1, i, i + 3, i + 2])
+
+
+func quader(x: float, y: float, z: float, breite: float, hoehe: float, tiefe: float, farbe: Color) -> void:
+	var a := Vector3(x - breite * 0.5, y, z + tiefe * 0.5)
+	var b: Vector3 = a + Vector3.RIGHT * breite
+	var c: Vector3 = b + Vector3.FORWARD * tiefe
+	var d: Vector3 = a + Vector3.FORWARD * tiefe
+	var h := Vector3.UP * hoehe
+	flaeche(a, b, b + h, a + h, farbe)
+	flaeche(b, c, c + h, b + h, farbe)
+	flaeche(c, d, d + h, c + h, farbe)
+	flaeche(d, a, a + h, d + h, farbe)
+	flaeche(a + h, b + h, c + h, d + h, farbe)
+	flaeche(d, c, b, a, farbe)
+
+
+func dach(x: float, y: float, z: float, breite: float, hoehe: float, tiefe: float, farbe: Color, giebel: Color) -> void:
+	var a := Vector3(x - breite * 0.5, y, z + tiefe * 0.5)
+	var b: Vector3 = a + Vector3.RIGHT * breite
+	var c: Vector3 = b + Vector3.FORWARD * tiefe
+	var d: Vector3 = a + Vector3.FORWARD * tiefe
+	var links := Vector3(a.x, y + hoehe, z)
+	var rechts := Vector3(b.x, y + hoehe, z)
+	flaeche(a, b, rechts, links, farbe)
+	flaeche(c, d, links, rechts, farbe)
+	dreieck(b, c, rechts, giebel)
+	dreieck(d, a, links, giebel)
+	flaeche(d, c, b, a, farbe)
+
+
+func zylinder(x: float, y: float, z: float, unten: float, oben: float, hoehe: float, farbe: Color, ecken: int = 8) -> void:
+	var a := Vector3(x, y, z)
+	var b := Vector3(x, y + hoehe, z)
+	rund(a, b, unten, oben, farbe, ecken, true)
+
+
+func rohr(a: Vector3, b: Vector3, radius: float, farbe: Color, ecken: int = 6, deckel: bool = true) -> void:
+	rund(a, b, radius, radius, farbe, ecken, deckel)
+
+
+func rund(a: Vector3, b: Vector3, unten: float, oben: float, farbe: Color, ecken: int, deckel: bool) -> void:
+	var achse: Vector3 = (b - a).normalized()
+	var start: Vector3 = achse.cross(Vector3.BACK if absf(achse.z) < 0.9 else Vector3.UP).normalized()
+	var alt: Vector3 = start
+	for i: int in range(1, ecken + 1):
+		var neu: Vector3 = start.rotated(achse, TAU * i / ecken)
+		var u: Vector3 = a + alt * unten
+		var v: Vector3 = a + neu * unten
+		var w: Vector3 = b + neu * oben
+		var t: Vector3 = b + alt * oben
+		if oben == 0.0:
+			dreieck(u, v, b, farbe)
+		else:
+			flaeche(u, v, w, t, farbe)
+			if deckel:
+				dreieck(b, t, w, farbe)
+		if deckel:
+			dreieck(a, v, u, farbe)
+		alt = neu
+
+
+func kuehlturm(x: float, y: float, z: float, s: float) -> void:
+	zylinder(x, y, z, 2.0 * s, 1.28 * s, 3.9 * s, P.BETON, 14)
+	zylinder(x, y + 3.9 * s, z, 1.28 * s, 1.55 * s, 1.8 * s, P.KALK, 14)
+	zylinder(x, y + 5.7 * s, z, 1.4 * s, 1.4 * s, 0.02 * s, P.EISEN, 14)
+
+
+func gittermast(hoehe: float, fuss: float, kopf: float) -> void:
+	for i: int in 4:
+		var richtung := Vector3(1, 0, 1).rotated(Vector3.UP, PI * 0.5 * i)
+		var a: Vector3 = richtung * fuss
+		var b: Vector3 = richtung * kopf + Vector3.UP * hoehe
+		quader(a.x, 0, a.z, 0.4, 0.26, 0.4, P.BETON)
+		rohr(a + Vector3.UP * 0.01, b, 0.11, P.ASPHALT, 4)
+		for j: int in 4:
+			var u: Vector3 = a.lerp(b, j / 4.0)
+			var v: Vector3 = a.lerp(b, (j + 1) / 4.0).rotated(Vector3.UP, PI * 0.5)
+			rohr(u + Vector3.UP * 0.05, v, 0.07, P.STAHL, 4, false)
+
+
+func fenster(x: float, y: float, z: float, breite: float, hoehe: float, farbe: Color = P.GLAS) -> void:
+	var a := Vector3(x - breite * 0.5, y, z)
+	var b: Vector3 = a + Vector3.RIGHT * breite
+	flaeche(a, b, b + Vector3.UP * hoehe, a + Vector3.UP * hoehe, farbe)
