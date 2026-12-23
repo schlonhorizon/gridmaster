@@ -1,12 +1,12 @@
 # Status: welt
 
-**Runde 5 läuft.** Runde 4 ist fertig, 4 bis 1 stehen unten.
+**Runde 5 ist fertig.** Runde 4 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 4 komplett (Commit `073e354`, enthält `agent/regeln` bis `73810e3` und `agent/modelle` bis `ffb8eb6`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Runde 5 komplett (Commit `39ddaa8`, enthält `agent/regeln` bis `83a7972` und `agent/modelle` bis `3995ee1`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 5
 
-**Bereit zum Einbauen:** nein, noch in Arbeit. Bis dahin gilt Runde 4.
+**Bereit zum Einbauen:** ja, Commit `39ddaa8`.
 
 ### Fertig
 - **1. Fehler**
@@ -22,16 +22,40 @@
   - Aufträge: Erledigte sind eingeklappt. Kraftwerke ab 13 Stück gruppiert nach Art, Feld oder Zustand, ohne Einnahmen, mit Kosten je MWh.
   - Getrennte Stromnetze mit Kunden lassen sich oben umschalten, sonst steht dort nichts. Angesehen mit 60 Orten.
 - **6. Entwicklung** auf einer Ansicht ([Bild](../bilder/godot/r5/entwicklung.jpg)), kein Ziehen, kein Zoom. Namen nur im Fenster beim Überfahren, das Symbol wird dabei größer.
+- **7. Einführung** ([Import](../bilder/godot/r5/einfuehrung_import.jpg), [Vergleich](../bilder/godot/r5/einfuehrung_vergleich.jpg)): eine feste Kette in sechs Kapiteln, immer genau ein Schritt, überall derselbe. Die Zeit steht, solange es etwas zu lesen oder zu tun gibt. Was noch nicht dran ist, ist gesperrt. Alle Preise in € je MWh.
+- **8. Notfall** ([Fenster](../bilder/godot/r5/notfall.jpg), [Orte wählen](../bilder/godot/r5/notfall_wahl.jpg), [Notstrom läuft](../bilder/godot/r5/notfall_notstrom.jpg)): Das Spiel hält an, nennt Ursache, fehlende MW und Zeitraum. Notstrom einschalten oder Orte auf der Karte abschalten, die dann dunkel werden. Der Grund bleibt links stehen, bis er behoben ist. [Sturm](../bilder/godot/r5/sturmschaden.jpg) und [Gaskrise](../bilder/godot/r5/gaskrise.jpg) zeigen Kosten, Dauer, Ursache und Möglichkeiten.
+- **9. Worte**: alle Texte durchgesehen, rund 45 neu, etwa 30 unbenutzte entfernt. Beim Projektkredit stehen „Normales Jahr“ und „Schwaches Jahr“ nebeneinander.
+- **10. Leben auf der Karte** ([Straßen](../bilder/godot/r5/strassen.jpg), [Schiffe](../bilder/godot/r5/schiffe.jpg), [Kohlezug](../bilder/godot/r5/kohlezug.jpg)): Straßen verbinden die Orte und meiden Wasser, Hänge und Bauwerke, Bäume machen Platz. Darauf höchstens neun Liefer- und Lastwagen. Ein Frachter und zwei Kutter auf dem Meer. Ein Kohlezug, sobald ein eigenes Kohlekraftwerk oder Bergwerk steht. Kraftwerke sehen mit schlechtem Zustand älter aus.
+- **11. Durchgespielt**, ein Skript mit echten Mausklicks für Einführung, Fenster und Ortswahl (gebaut hat es sonst über die Regeln): neues Spiel bis zum ersten Winter, dann zweimal bis Januar in Jahr 4. Mehrere Stürme, Notfälle durch Sturm, Engpass und Flaute, ein Kunde kündigt nach drei Ausfällen. Die letzten Läufe ohne Fehlermeldung. Bilder neben der Vorlage verglichen: [Ort](../bilder/godot/r5/jahr4_dorf.jpg), [Kraftwerk](../bilder/godot/r5/jahr4_kraftwerk.jpg), [Reserve](../bilder/godot/r5/jahr4_reserve.jpg), [Übersicht](../bilder/godot/r5/jahr4_uebersicht.jpg). Dabei behoben:
+  - Absturz, wenn man die Ortswahl im Notfall ein zweites Mal öffnet
+  - Karte „Sturmschaden“ lag oben unter der Leiste
+  - Ein Kraftwerk ohne Leitung stand nirgends, jetzt links unter Probleme
+  - Erklärungen kommen erst ab 8 Uhr statt mitten in der Nacht
+  - Ein Ort, der gekündigt hat, bekam bei stehender Leitung weiter ein Angebot
+  - Hängt ein Ort an einem Netz ohne Kraftwerk, steht dort „Keine Verbindung zu einem Kraftwerk“ statt „Leitung steht“
+- **Geprüft:** Regelprüfung 110 von 110, Stilprüfung 61 Dateien, Import und Start ohne Fenster ohne Fehler. Spielstand mit 60 Orten bei 2560 × 1440: 60 Bilder je Sekunde (Obergrenze der Einstellung), mit und ohne Verkehr.
 
 ### Selbst entschieden
 - Alte Spielstände kennen beim Außenhandel nur das Geld. Dort steht bei den Mengen ein Strich.
 - Bei Abregeln heißt die mittlere Stufe „Nach Kosten“.
 - „Fehlt“ steht rot im Balken der Quellen, damit beide Balken gleich lang bleiben.
 - Speicher zeigt den mittleren Füllstand aller Batterien und Lager, je Art ein Abschnitt im Balken.
+- Straßen und Gleis sind eigene Bänder, die dem Gelände folgen, nicht die Rasterbausteine aus `modelle`. Das Raster passt nicht zu frei gesetzten Orten.
+- Ein Notfall lässt sich nicht wegklicken, nur entscheiden.
+- Bei stehender Zeit fahren die Fahrzeuge langsamer weiter.
 
 ### Nicht getestet
 - Fernleitung mit fließendem Import im Bild, Folgezeile in Rad und Anfragefenster im Bild.
 - Umschalten zwischen getrennten Netzen per Klick (nur die Anzeige des Umschalters angesehen).
+- Gaskrise aus dem Zufall der Regeln: In beiden Läufen kam bis Jahr 4 keine, ich habe sie in Jahr 3 von Hand ausgelöst.
+- Einführung: die Schritte `punkt` und `rohstoffe` kamen im Durchlauf nicht vor. Kein Mensch hat sie durchgespielt.
+- Notfall durch Hitze, Lizenzverlust, die Spalten „Normales Jahr“ und „Schwaches Jahr“ beim Projektkredit im Bild.
+- Die letzten beiden Korrekturen (gekündigter Ort, Netz ohne Kraftwerk) nur im Bild geprüft, danach keine ganze Partie mehr gespielt.
+
+### Wünsche an andere
+- **regeln:** Nach jedem Sturm kommt um Mitternacht ein zweiter Notfall mit Ursache „engpass“, obwohl dieselbe Leitung noch liegt und schon repariert wird. Besser: Ursache bleibt „sturm“, und die erste Entscheidung gilt weiter.
+- **regeln:** Ursache „flaute“ steht manchmal da, wenn eine volle Leitung schuld ist.
+- **regeln:** `warn_nah` kommt schon in Jahr 1, die Oberfläche blendet es dort aus.
 
 ## Runde 4
 
