@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_pruefe_verlauf()
 	_pruefe_bilanz_und_vorschau()
 	_pruefe_tempo()
+	_pruefe_r2_groessen()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -40,11 +41,15 @@ func _pruefe_geruest() -> void:
 	_bericht("Geruest: Karte buchtal geladen", hat_felder, "%d Felder" % (k.get("felder", {}) as Dictionary).size())
 
 	var arten: Dictionary = Regeln.arten()
-	var alle_haben_t: bool = arten.size() == 28
+	var alle_haben_t: bool = arten.size() >= 28
+	var r1_anz: int = 0
 	for schluessel: String in arten:
-		if not (arten[schluessel] as Dictionary).has("t"):
+		var a: Dictionary = arten[schluessel]
+		if not a.has("t"):
 			alle_haben_t = false
-	_bericht("Geruest: Stammdaten arten", alle_haben_t, "%d Arten" % arten.size())
+		if int(a.get("rw", 1)) == 1:
+			r1_anz += 1
+	_bericht("Geruest: Stammdaten arten", alle_haben_t and r1_anz == 28, "%d Arten (%d R1)" % [arten.size(), r1_anz])
 
 	var sp: Array = Regeln.spannungen()
 	_bericht("Geruest: Stammdaten spannungen", sp.size() == 3, "%d Ebenen" % sp.size())
@@ -613,3 +618,53 @@ func _pruefe_tempo() -> void:
 		ms_heute < 60.0,
 		"heute=%.2f ms (Median), ausblick=%.2f ms, kritisch=%.2f ms" % [ms_heute, ms_ausblick, ms_kritisch]
 	)
+
+
+func _pruefe_r2_groessen() -> void:
+	Regeln.lade_karte("buchtal")
+	var s1: Dictionary = Regeln.neues_spiel(77, 1)
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	_bericht("R2 Groessen: regelwerk-Flag gesetzt", int(s1["regelwerk"]) == 1 and int(s2["regelwerk"]) == 2 and String(s2["schwierigkeit"]) == "normal")
+
+	# R1 blockt R2-Groessen
+	var grund_r1: String = Regeln.darf_bauen(s1, "wind_m", -17.6, -15.24)
+	_bericht("R2 Groessen: R1 blockt wind_m", grund_r1 == "grund.nur_regelwerk2", grund_r1)
+
+	# Groessen-Ketten vorhanden
+	var gw: Array[String] = Regeln.groessen_fuer("wind")
+	var gg: Array[String] = Regeln.groessen_fuer("gas")
+	var gb: Array[String] = Regeln.groessen_fuer("bat")
+	_bericht("R2 Groessen: Reihen vollstaendig", gw == ["wind", "wind_m", "wind_g"] and gg == ["gas", "gas_m", "gas_g"] and gb == ["bat", "bat_m", "bat_g"])
+
+	# Bauen + Ausbauen am selben Platz (inkl. fehlender Leistung waehrend Umbau)
+	s2["cash"] = 30000.0
+	var o: Dictionary = Regeln.baue(s2, "wind", -17.6, -15.24)
+	var gebaut: bool = not o.is_empty() and String(o["k"]) == "wind" and int(o["stufe"]) == 1
+	# Bau fertigstellen (2 Monate)
+	Regeln.monat_weiter(s2)
+	Regeln.monat_weiter(s2)
+	var ohne_skill: String = Regeln.darf_ausbauen(s2, o)
+	s2["sk"]["wind_m"] = 1
+	var kosten_ausbau: float = Regeln.ausbaukosten(s2, o)
+	var erlaubt_m: String = Regeln.darf_ausbauen(s2, o)
+	var ok_ausbau: bool = Regeln.baue_aus(s2, o)
+	var waehrend_umbau: bool = String(o["st"]) == "umbau"
+	# Waehrend Umbau keine Erzeugung (ausgeschlossen aus alle_orte)
+	var hat_erzeuger_aktiv: bool = false
+	for g_o: Dictionary in RegelnDaten.alle_orte(s2, "g"):
+		if String(g_o["id"]) == String(o["id"]):
+			hat_erzeuger_aktiv = true
+	for _i: int in range(3):
+		Regeln.monat_weiter(s2)
+	var nach_umbau: bool = String(o["k"]) == "wind_m" and String(o["st"]) == "ok" and int(o["stufe"]) == 2
+	_bericht(
+		"R2 Groessen: Ausbau wind -> wind_m",
+		gebaut and ohne_skill == "grund.braucht_faehigkeit|wind_m" and erlaubt_m.is_empty() and ok_ausbau and waehrend_umbau and not hat_erzeuger_aktiv and nach_umbau and kosten_ausbau > 0.0,
+		"kosten=%.0f, stufe=%d" % [kosten_ausbau, int(o.get("stufe", 0))]
+	)
+
+	# Spannungspruefung beim Ausbau auf wind_g (braucht 110 kV, hat aber 20 kV-Leitung)
+	s2["sk"]["wind_g"] = 1
+	Regeln.baue_leitung(s2, String(o["id"]), "akw", 0)
+	var g_spannung: String = Regeln.darf_ausbauen(s2, o)
+	_bericht("R2 Groessen: Spannungskonflikt bei Ausbau erkannt", g_spannung == "grund.spannung_passt_nicht", g_spannung)

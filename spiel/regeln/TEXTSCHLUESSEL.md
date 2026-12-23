@@ -51,3 +51,13 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.schon_gelernt` | – | Schon da |
 | `grund.erst_faehigkeit` | `name` | Erst „{0}“ |
 | `grund.punkte_noetig` | `anzahl` | {0} Punkt(e) nötig |
+
+## Regelwerk 2: Ausbau, Modernisieren, Entwicklung & Finanzierung
+
+| Schlüssel | Parameter | Bedeutung |
+|---|---|---|
+| `grund.nur_regelwerk2` | – | Nur im Regelwerk 2 verfügbar |
+| `grund.ort_nicht_bereit` | – | Anlage ist im Bau, Umbau oder defekt |
+| `grund.kein_ausbau` | – | Bereits maximale Größe oder nicht ausbaubar |
+| `grund.braucht_faehigkeit` | `skill_id` | Benötigte Entwicklung noch nicht freigeschaltet |
+| `grund.spannung_passt_nicht` | – | Bestehende Leitung passt nicht zur neuen Spannungsebene |

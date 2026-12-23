@@ -485,19 +485,19 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var bat: Array = []
 	var soc: Dictionary = {}
 	var be: float = 0.0
-	var bat_mwh: float = float(RegelnDaten.ARTEN["bat"]["mwh"])
-	var bat_mw: float = float(RegelnDaten.ARTEN["bat"]["mw"])
 	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
 	var s_soc: Dictionary = s.get("soc", {})
 	var hat_opt_soc: bool = opt.has("soc")
 	var opt_soc: float = float(opt["soc"]) if hat_opt_soc else 0.0
 	for g: Dictionary in gs:
-		if String(g["k"]) == "bat":
+		var gt: Dictionary = RegelnDaten.ARTEN[g["k"]]
+		if String(gt.get("src", "")) == "bat":
 			bat.append(g)
 			var bid: String = String(g["id"])
+			var b_mwh: float = float(gt["mwh"])
 			var start_soc: float = opt_soc if hat_opt_soc else (float(s_soc[bid]) if s_soc.has(bid) else 0.4)
-			soc[bid] = start_soc * bat_mwh
-			be += bat_mwh
+			soc[bid] = start_soc * b_mwh
+			be += b_mwh
 
 	# Graph einmal fuer alle Stunden dieses Tages bauen
 	var gen_orte: Array = []
@@ -579,9 +579,21 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		cs_cust_s[ci] = d_cust[cid]["s"]
 
 	var bat_id: Array[String] = []
+	var bat_mw_arr: PackedFloat64Array = PackedFloat64Array()
+	var bat_mwh_arr: PackedFloat64Array = PackedFloat64Array()
 	bat_id.resize(n_bat)
+	bat_mw_arr.resize(n_bat)
+	bat_mwh_arr.resize(n_bat)
 	for bi: int in range(n_bat):
-		bat_id[bi] = String(bat[bi]["id"])
+		var bo: Dictionary = bat[bi]
+		var bt: Dictionary = RegelnDaten.ARTEN[bo["k"]]
+		bat_id[bi] = String(bo["id"])
+		bat_mw_arr[bi] = float(bt["mw"])
+		bat_mwh_arr[bi] = float(bt["mwh"])
+	var gs_bat_mw: PackedFloat64Array = PackedFloat64Array()
+	gs_bat_mw.resize(n_gs)
+	for gi: int in range(n_gs):
+		gs_bat_mw[gi] = float(RegelnDaten.ARTEN[gs[gi]["k"]].get("mw", 0.0))
 
 	var line_loss_fak: PackedFloat64Array = PackedFloat64Array()
 	line_loss_fak.resize(n_lines)
@@ -637,7 +649,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var c_val: float
 			var w_val: float
 			if src == "bat":
-				c_val = minf(bat_mw, float(soc[gs_id[gi]]))
+				c_val = minf(gs_bat_mw[gi], float(soc[gs_id[gi]]))
 				w_val = 75.0 if (abend and rule_bat) else 600.0
 			else:
 				c_val = RegelnDaten.leistung(s, gs[gi], h, m, wx)
@@ -672,7 +684,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			co_arr[e] = -1500.0
 			co_arr[e ^ 1] = 1500.0
 		for bi: int in range(n_bat):
-			var bc: float = minf(bat_mw, (bat_mwh - float(soc[bat_id[bi]])) / 0.9)
+			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / 0.9)
 			var e: int = de[nc + bi]
 			cp_arr[e] = bc
 			co_arr[e] = -58.0
@@ -746,7 +758,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var bid: String = bat_id[bi]
 			var v: float = cp_arr[de[nc + bi] ^ 1]
 			d_chg[h] += v
-			var neu_soc: float = minf(bat_mwh, float(soc[bid]) + v * 0.9)
+			var neu_soc: float = minf(bat_mwh_arr[bi], float(soc[bid]) + v * 0.9)
 			soc[bid] = neu_soc
 			d_soc[h] += neu_soc / be
 
@@ -776,7 +788,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var end_soc: Dictionary = {}
 	for bi: int in range(n_bat):
 		var bid: String = bat_id[bi]
-		end_soc[bid] = float(soc[bid]) / bat_mwh
+		end_soc[bid] = float(soc[bid]) / bat_mwh_arr[bi]
 	d_erg["end"] = end_soc
 
 	d_erg["rev"] = rev_sum * 0.03
@@ -966,7 +978,7 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 
 	var bat: Array = []
 	for g: Dictionary in gs:
-		if String(g["k"]) == "bat":
+		if String(RegelnDaten.ARTEN[g["k"]].get("src", "")) == "bat":
 			bat.append(g)
 
 	var gen_orte: Array = []
@@ -986,19 +998,16 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 	var le_base: PackedInt32Array = graph["le_base"]
 	var lid_zu_idx: Dictionary = graph["lid_zu_idx"]
 
-	var bat_mw: float = float(RegelnDaten.ARTEN["bat"]["mw"])
-	var bat_mwh: float = float(RegelnDaten.ARTEN["bat"]["mwh"])
 	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
 	var rule: Dictionary = s["rule"]
 	var rule_bat: bool = bool(rule["bat"])
 	var rule_imp: bool = bool(rule["imp"])
-	var bat_cap: float = minf(bat_mw, 0.8 * bat_mwh)
-	var bat_chg_cap: float = minf(bat_mw, (bat_mwh - 0.8 * bat_mwh) / 0.9)
 
 	for gi: int in range(gs.size()):
 		var g_ort: Dictionary = gs[gi]
-		var src: String = String(RegelnDaten.ARTEN[g_ort["k"]]["src"])
-		var c_val: float = bat_cap if src == "bat" else RegelnDaten.leistung(s, g_ort, h, m, wx)
+		var gt: Dictionary = RegelnDaten.ARTEN[g_ort["k"]]
+		var src: String = String(gt["src"])
+		var c_val: float = minf(float(gt["mw"]), 0.8 * float(gt["mwh"])) if src == "bat" else RegelnDaten.leistung(s, g_ort, h, m, wx)
 		var w_val: float = (75.0 if rule_bat else 600.0) if src == "bat" else RegelnDaten.kosten_je_mwh(s, g_ort)
 		var e: int = ge[gi]
 		base_cp[e] = c_val
@@ -1029,8 +1038,10 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 		co_arr[e] = -1500.0
 		co_arr[e ^ 1] = 1500.0
 	for bi: int in range(bat.size()):
+		var bt: Dictionary = RegelnDaten.ARTEN[bat[bi]["k"]]
+		var bmwh: float = float(bt["mwh"])
 		var e: int = de[n_cs + bi]
-		base_cp[e] = bat_chg_cap
+		base_cp[e] = minf(float(bt["mw"]), (bmwh - 0.8 * bmwh) / 0.9)
 		co_arr[e] = -58.0
 		co_arr[e ^ 1] = 58.0
 	var v_exp: float = minf(pe, pi - 3.0)

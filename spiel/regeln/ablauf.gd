@@ -210,10 +210,30 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var lines_arr: Array = s["lines"]
 	for p: Dictionary in proj:
 		if int(p["left"]) <= 0:
-			if String(p["t"]) == "site":
+			var pt: String = String(p["t"])
+			if pt == "site":
 				var pid_s: String = String(p["id"])
 				if sites.has(pid_s):
 					sites[pid_s]["st"] = "ok"
+			elif pt == "ausbau":
+				var pid_s: String = String(p["id"])
+				if sites.has(pid_s):
+					var ziel_k: String = String(p["ziel"])
+					var o_u: Dictionary = sites[pid_s]
+					o_u["k"] = ziel_k
+					o_u["st"] = "ok"
+					o_u["stufe"] = int(RegelnDaten.ARTEN[ziel_k].get("stufe", 1))
+					o_u["alter"] = 0.0
+					o_u["mod"] = 0
+					st["ausgebaut"] = int(st.get("ausgebaut", 0)) + 1
+			elif pt == "mod":
+				var pid_s: String = String(p["id"])
+				if sites.has(pid_s):
+					var o_m: Dictionary = sites[pid_s]
+					o_m["st"] = "ok"
+					o_m["alter"] = 0.0
+					o_m["mod"] = int(o_m.get("mod", 0)) + 1
+					st["modernisiert"] = int(st.get("modernisiert", 0)) + 1
 			else:
 				var pid_i: int = int(p["id"])
 				for l: Dictionary in lines_arr:
@@ -299,14 +319,19 @@ static func monat_weiter(s: Dictionary) -> Array:
 	return ev
 
 
-static func neues_spiel(seed_wert: int = 1) -> Dictionary:
+static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: String = "normal") -> Dictionary:
 	var k: Dictionary = RegelnLand.karte()
+	var start_geld: float = 3600.0
+	if regelwerk >= 2:
+		var sd: Dictionary = RegelnR2.SCHWIERIGKEITEN.get(schwierigkeit, RegelnR2.SCHWIERIGKEITEN["normal"])
+		start_geld = float(sd["start_cash"])
 	var s: Dictionary = {
 		"v": 1,
+		"regelwerk": regelwerk,
 		"rs": RegelnLand.to_i32(seed_wert),
 		"m": 0,
 		"h": 7,
-		"cash": 3600.0,
+		"cash": start_geld,
 		"sites": {},
 		"lines": [],
 		"proj": [],
@@ -329,10 +354,24 @@ static func neues_spiel(seed_wert: int = 1) -> Dictionary:
 		"st": {"orte": 0, "mw": 0.0, "ruhe": 0, "best": 0, "gruen": 0.0, "sturm": 0, "anf": 0},
 		"tut": 0,
 	}
+	if regelwerk >= 2:
+		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
+		s["bereitschaft"] = 0
+		s["st"]["stuerme"] = 0
+		s["st"]["modernisiert"] = 0
+		s["st"]["ausgebaut"] = 0
+		s["st"]["krisen"] = 0
+		s["st"]["ausfaelle"] = 0
 	var sites: Dictionary = s["sites"]
 	for o: Dictionary in k["orte"]:
 		var kopie: Dictionary = o.duplicate(true)
 		kopie["st"] = "ok"
+		if regelwerk >= 2:
+			var t: Dictionary = RegelnDaten.ARTEN[kopie["k"]]
+			kopie["stufe"] = int(t.get("stufe", 1))
+			if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
+				kopie["alter"] = 96.0 if String(kopie["k"]) == "alt" else 0.0
+				kopie["mod"] = 0
 		sites[String(kopie["id"])] = kopie
 	s["wx"] = wetter(s, 0)
 	return s

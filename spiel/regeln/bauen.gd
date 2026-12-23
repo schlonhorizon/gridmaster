@@ -30,8 +30,10 @@ static func darf_zahlen(s: Dictionary, kosten: float) -> String:
 	return ""
 
 
-static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
+static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "", ignorier_ort: String = "") -> String:
 	var t: Dictionary = RegelnDaten.ARTEN[k]
+	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
+		return "grund.nur_regelwerk2"
 	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
 	if not (f is String) or not own.has(f):
@@ -41,10 +43,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var feld_typ: String = String(felder[f_id]["t"])
 	var y: float = RegelnLand.hoehe(x, z)
 	var meer: bool = y < -1.4
-	if k == "off":
+	if k == "off" or String(t.get("modell", "")) == "off":
 		if not meer:
 			return "grund.nur_meer"
-	elif k == "wasser":
+	elif k == "wasser" or String(t.get("modell", "")) == "wasser":
 		var fd_val: float = RegelnLand.fluss_abstand(x, z)
 		if fd_val > 8.0 or fd_val < 3.4:
 			return "grund.nur_fluss"
@@ -62,6 +64,8 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var r_neu: float = float(t["r"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
+		if id == ignorier_ort:
+			continue
 		var o: Dictionary = sites[id]
 		var r_ort: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
 		if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_neu + r_ort) * 0.94:
@@ -112,6 +116,11 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.wind(x, z), 2)
 	elif src == "solar":
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.sonne(x, z), 2)
+	if RegelnR2.ist_r2(s):
+		o["stufe"] = int(t.get("stufe", 1))
+		if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
+			o["alter"] = 0.0
+			o["mod"] = 0
 	s["sites"][id] = o
 	return o
 
