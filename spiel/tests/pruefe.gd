@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_pruefe_r5_notfall()
 	_pruefe_r5_einfuehrung()
 	_pruefe_r5_weniger_auf_einmal()
+	_pruefe_r5_ereignis_und_p90()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2607,4 +2608,76 @@ func _pruefe_r5_weniger_auf_einmal() -> void:
 		"R5 Weniger auf einmal: >=12 Namen/Art, modell-Feld, >=8 Mon. Takt, max. 1 Ask & max. 1 Defekt/Monat",
 		vorlagen_ok and keine_kopie and modell_uebertragen and abstand_ok and max_defekte_monat <= 1,
 		"ask_max=%d monate=%s def_max=%d" % [max_offene_ask, str(anf_monate), max_defekte_monat]
+	)
+
+
+func _pruefe_r5_ereignis_und_p90() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. ereignisinfo(s, id) fuer alle 5 Ereignisse (krise, hitze, kaelte, sturm, flaute)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	var g1: Dictionary = RegelnBauen.ort_setzen(s, "gas", 6.0, -4.0)
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var uw1: Dictionary = RegelnBauen.ort_setzen(s, "uw", -2.0, -2.0)
+	for paar: Array in [
+		["akw", "alt", 0], ["alt", "muehl", 0], ["alt", "saege", 0],
+		[String(w1["id"]), "akw", 0], [String(uw1["id"]), "alt", 0], [String(g1["id"]), String(uw1["id"]), 1],
+	]:
+		s["proj"] = []
+		var l_x: Dictionary = Regeln.baue_leitung(s, String(paar[0]), String(paar[1]), int(paar[2]))
+		if not l_x.is_empty():
+			l_x["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["muehl"]["on"] = 1
+	s["sites"]["saege"]["on"] = 1
+	s["proj"] = []
+
+	var alle_ev_ok: bool = true
+	var krise_w: float = 0.0
+	var flaute_w: float = 0.0
+	var sturm_w: float = 0.0
+	for eid: String in ["krise", "hitze", "kaelte", "sturm", "flaute"]:
+		var info: Dictionary = Regeln.ereignisinfo(s, eid)
+		for pflicht: String in ["wirkung_monat", "dauer", "ursachen", "massnahmen"]:
+			if not info.has(pflicht):
+				alle_ev_ok = false
+		if int(info.get("dauer", 0)) < 1 or (info.get("ursachen", []) as Array).is_empty() or (info.get("massnahmen", []) as Array).is_empty():
+			alle_ev_ok = false
+		if eid == "krise":
+			krise_w = float(info["wirkung_monat"])
+		elif eid == "flaute":
+			flaute_w = float(info["wirkung_monat"])
+		elif eid == "sturm":
+			sturm_w = float(info["wirkung_monat"])
+	_bericht(
+		"R5 Ereignisinfo: krise, hitze, kaelte, sturm & flaute spielerbezogen",
+		alle_ev_ok and krise_w < -5.0 and flaute_w < -5.0 and sturm_w < -10.0,
+		"krise=%.1f flaute=%.1f sturm=%.1f" % [krise_w, flaute_w, sturm_w]
+	)
+
+	# 2. P90-Projektkredit (abschaltbar ueber ideen.json -> projektkredit_p90)
+	var s_p: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_p["cash"] = 20000.0
+	# Wind-Standort mit moderater Guete suchen, bei dem P90 vs P50 den Kreditbetrag klar unterscheidet
+	var wx_p: float = 6.0
+	var wz_p: float = 12.0
+	RegelnIdeen.setze_test_schalter({"projektkredit_p90": true})
+	var ang_p90: Dictionary = Regeln.projektangebot(s_p, "wind", wx_p, wz_p)
+	RegelnIdeen.setze_test_schalter({"projektkredit_p90": false})
+	var ang_p50: Dictionary = Regeln.projektangebot(s_p, "wind", wx_p, wz_p)
+	RegelnIdeen.setze_test_schalter({})
+	var p90_ok: bool = (
+		bool(ang_p90.get("p90_aktiv", false))
+		and not bool(ang_p50.get("p90_aktiv", true))
+		and float(ang_p90.get("ertrag_schwach", 0.0)) < float(ang_p90.get("ertrag_normal", 0.0))
+		and absf(float(ang_p90.get("ertrag", 0.0)) - float(ang_p90.get("ertrag_schwach", 0.0))) < 0.05
+		and absf(float(ang_p50.get("ertrag", 0.0)) - float(ang_p50.get("ertrag_normal", 0.0))) < 0.05
+		and float(ang_p90.get("betrag", 0.0)) <= float(ang_p50.get("betrag", 0.0))
+		and bool(ang_p90.get("moeglich", false))
+	)
+	_bericht(
+		"R5 Idee Projektkredit P90: Betrag nach P90, normal/schwach & abschaltbar",
+		p90_ok,
+		"p90=%.0f(ertr=%.1f) p50=%.0f(ertr=%.1f)" % [float(ang_p90["betrag"]), float(ang_p90["ertrag_schwach"]), float(ang_p50["betrag"]), float(ang_p90["ertrag_normal"])]
 	)

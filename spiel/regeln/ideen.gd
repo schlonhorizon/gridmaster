@@ -20,6 +20,7 @@ static func _lade() -> void:
 		"wetterbericht": true,
 		"grosskunden_vertraege": true,
 		"buergermeister_wuensche": true,
+		"projektkredit_p90": true,
 	}
 	if not FileAccess.file_exists(PFAD):
 		return

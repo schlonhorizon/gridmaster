@@ -4,5 +4,6 @@
 	"fotomodus": true,
 	"wetterbericht": true,
 	"grosskunden_vertraege": true,
-	"buergermeister_wuensche": true
+	"buergermeister_wuensche": true,
+	"projektkredit_p90": true
 }
