@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1–8 bereit: ja** (87 OK, 0 Fehler; 0 Stil-Verstöße) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 3 – Alle Abschnitte (1–9) fertig & bereit: ja** (88 OK, 0 Fehler; 0 Stil-Verstöße) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**
@@ -33,8 +33,20 @@
   - `spiel/menue/pausemenue.gd`: Schleier-Hintergrund (`Werte.SCHLEIER`), Klick außerhalb schließt das Menü.
   - `spiel/menue/menue_texte_standard.json`: alle Texte kurz und sachlich nach `docs/DESIGN.md`. `pruefe_stil.gd`: **0 Verstöße** (53 Dateien).
 
+- **Abschnitt 9 (Abschluss-Balancing, Alte Spielstände, Doku & CI):**
+  - 6 × 20 Partien × 96 Monate auf `buchtal` mit beiden Spielern (`standard` und `mensch`) über alle 3 Schwierigkeiten kalibriert und ehrlich in `docs/status/balancing.md` dokumentiert:
+    - **Entspannt:** `0/20` Pleiten (`standard` & `mensch`), 20/20 bzw. 18/20 Meerfeld, 23 bzw. 5 Ausbauten.
+    - **Normal:** `1/20` (`standard`) und `0/20` (`mensch`) Pleiten, Max. Median-Kasse **13.736** bzw. **10.356 Tsd. €** (beide unter 15.000 Tsd. €), **Pt J2 = 6,0 / 5,0**, Gewinn J2 = 270 / 176 Tsd. €/M (~7–12 Monatsgewinne je Kraftwerk), kein Zweig vor Jahr 6 fertig (`-1`), 13 Ausbauten.
+    - **Hart:** `11/20` Pleiten (`standard`, Ziel 8–14) und `18/20` (`mensch`, aggressiver Kreditstart wird bestraft).
+    - **Reiner Rohstoffverkauf:** +32,4 Tsd. €/Monat (klar unter Stromversorgung), 0 Arbitrage-Fälle.
+  - Alte Spielstände ohne R3-Felder (`weg`, `vorrat`, `roh_regel`, `baufirma`, `px.oel`, `st.ansehen`, `st.wind_monate`) laufen fehlerfrei (`pruefe.gd`: 88 OK, 0 Fehler; R1 `Verlauf 77` & `231` = 0,000000 Abweichung).
+  - `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig aktualisiert.
+
 ## Runde 3 – Offen
-- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern, Alte Spielstände & Doku)
+- Nichts (alle Abschnitte 1–9 von Runde 3 sind fertig, geprüft und gemeldet).
+
+## Nicht getestet
+- Visuelle Darstellung des Hauptmenüs mit späteren Codex-Grafiken (`res://modelle/menue/schriftzug.*` und `karte_buchtal.png`), da diese im Branch `agent/modelle` noch nicht vorliegen (automatischer Fallback mit Design-System-Schriftzug und Relief-Vorschau ist headless geprüft).
 
 ## Fertig (Runde 1 & 2)
 - **Runde 1 (Schritte 1–10):** Alle Regeln 1:1 zum Web-Prototyp, 48 Prüfungen (0 Abweichungen), `heute` ~26 ms, `bilanz`/`vorschau` ~0,1 ms.

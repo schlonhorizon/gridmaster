@@ -1371,3 +1371,31 @@ func _pruefe_r3_baufirmen() -> void:
 		and billig_ok and c_billig < c_eigen * 0.90,
 		"eigen=%.0f rundum=%.0f billig=%.0f" % [c_eigen, c_rund, c_billig]
 	)
+
+	# Alte Spielstaende (ohne R3-Felder: weg, vorrat, roh_regel, baufirma, ansehen, wind_monate) laden & laufen sauber
+	var s_alt: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_alt.erase("vorrat")
+	s_alt.erase("roh_regel")
+	s_alt.erase("baufirma")
+	(s_alt["px"] as Dictionary).erase("oel")
+	(s_alt["st"] as Dictionary).erase("ansehen")
+	(s_alt["st"] as Dictionary).erase("wind_monate")
+	var l_alt: Dictionary = Regeln.baue_leitung(s_alt, "akw", "alt", 0)
+	l_alt.erase("weg")
+	l_alt["st"] = "ok"
+	s_alt["sites"]["alt"]["on"] = 1
+	s_alt["proj"] = []
+	var d_alt: Dictionary = Regeln.heute(s_alt)
+	var lj_alt: Dictionary = Regeln.lage_jetzt(s_alt, 12.0)
+	var ls_alt: Dictionary = Regeln.lage_schlimmste(s_alt)
+	var um_alt: Dictionary = Regeln.umwelt(s_alt)
+	var rh_alt: Dictionary = Regeln.rohstoffe(s_alt)
+	var bf_alt: Array = Regeln.baufirmen(s_alt)
+	var sh_alt: Dictionary = Regeln.stromhandel(s_alt)
+	Regeln.monat_weiter(s_alt)
+	var alt_ok: bool = (
+		d_alt.has("rev") and lj_alt.has("bedarf") and ls_alt.has("gesichert")
+		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() == 4
+		and sh_alt.has("angeschlossen") and not l_alt.has("weg")
+	)
+	_bericht("R3 Kompatibilitaet: Alte Spielstaende ohne R3-Felder laufen fehlerfrei", alt_ok)

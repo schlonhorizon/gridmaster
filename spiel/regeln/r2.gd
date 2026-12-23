@@ -7,16 +7,16 @@ const SCHWIERIGKEITEN: Dictionary = {
 	"entspannt": {
 		"n": "Entspannt",
 		"d": "Mehr Startgeld, faire Preise, milde Zinsen und längere Fristen.",
-		"start_cash": 5200.0,
-		"preis_fak": 0.98,
+		"start_cash": 5800.0,
+		"preis_fak": 1.06,
 		"zins_fak": 0.70,
-		"ausfall_strafe": 130.0,
+		"ausfall_strafe": 110.0,
 		"frist": 13,
-		"netz_mw_kosten": 13.0,
-		"kw_up_fak": 1.20,
-		"inf_bau": 0.055,
-		"inf_up": 0.080,
-		"inf_preis": 0.015,
+		"netz_mw_kosten": 10.5,
+		"kw_up_fak": 1.06,
+		"inf_bau": 0.048,
+		"inf_up": 0.068,
+		"inf_preis": 0.016,
 		"co2_start": 16.0,
 		"co2_schritt": 8.0,
 		"alter_ausfall_fak": 0.55,
@@ -24,36 +24,36 @@ const SCHWIERIGKEITEN: Dictionary = {
 	"normal": {
 		"n": "Normal",
 		"d": "Fordernde Wirtschaft mit spürbarem Kostendruck, CO₂-Preis und Alterung.",
-		"start_cash": 4300.0,
-		"preis_fak": 0.92,
+		"start_cash": 5000.0,
+		"preis_fak": 1.00,
 		"zins_fak": 1.00,
-		"ausfall_strafe": 205.0,
+		"ausfall_strafe": 150.0,
 		"frist": 10,
-		"netz_mw_kosten": 16.5,
-		"kw_up_fak": 1.40,
-		"inf_bau": 0.074,
-		"inf_up": 0.111,
-		"inf_preis": 0.008,
-		"co2_start": 24.0,
-		"co2_schritt": 12.0,
+		"netz_mw_kosten": 12.0,
+		"kw_up_fak": 1.16,
+		"inf_bau": 0.064,
+		"inf_up": 0.088,
+		"inf_preis": 0.010,
+		"co2_start": 22.0,
+		"co2_schritt": 11.0,
 		"alter_ausfall_fak": 1.00,
 	},
 	"hart": {
 		"n": "Hart",
 		"d": "Knappes Kapital, hohe Zinsen, strenge Ausfallstrafen und kurze Fristen.",
-		"start_cash": 3900.0,
+		"start_cash": 3700.0,
 		"preis_fak": 0.90,
-		"zins_fak": 1.20,
+		"zins_fak": 1.25,
 		"ausfall_strafe": 245.0,
 		"frist": 7,
-		"netz_mw_kosten": 17.6,
-		"kw_up_fak": 1.46,
+		"netz_mw_kosten": 16.5,
+		"kw_up_fak": 1.44,
 		"inf_bau": 0.078,
-		"inf_up": 0.115,
-		"inf_preis": 0.006,
-		"co2_start": 26.0,
-		"co2_schritt": 13.0,
-		"alter_ausfall_fak": 1.20,
+		"inf_up": 0.112,
+		"inf_preis": 0.005,
+		"co2_start": 28.0,
+		"co2_schritt": 14.0,
+		"alter_ausfall_fak": 1.25,
 	},
 }
 
@@ -141,9 +141,10 @@ static func gewinnsteuer(s: Dictionary, pf_vor_steuer: float) -> float:
 	# Progressive Unternehmenssteuer/Regulierungsabgabe ab 120 Tsd. EUR Monatsgewinn (gleich fuer alle Schwierigkeiten).
 	if not ist_r2(s) or pf_vor_steuer <= 120.0:
 		return 0.0
-	var stufe1: float = minf(pf_vor_steuer - 120.0, 480.0) * 0.30
-	var stufe2: float = maxf(0.0, pf_vor_steuer - 600.0) * 0.65
-	return stufe1 + stufe2
+	var stufe1: float = minf(pf_vor_steuer - 120.0, 220.0) * 0.35
+	var stufe2: float = clampf(pf_vor_steuer - 340.0, 0.0, 360.0) * 0.72
+	var stufe3: float = maxf(0.0, pf_vor_steuer - 700.0) * 0.88
+	return stufe1 + stufe2 + stufe3
 
 
 # --- Alterung und Modernisieren (B3) ---
@@ -286,8 +287,8 @@ static func ausbaukosten(s: Dictionary, o: Dictionary) -> float:
 		return 0.0
 	var c_neu: float = baukosten_fuer(s, ziel_k)
 	var c_alt: float = baukosten_fuer(s, String(o["k"]))
-	# Ausbau spart Netzanschluss, Gruendung und Flaeche (zusammen nur ~4 % teurer als direkter Grossbau).
-	var roh: float = maxf(100.0, (c_neu - c_alt) * 1.04)
+	# Ausbau spart Netzanschluss, Gruendung und Flaeche (guenstiger als Neubau der Differenz).
+	var roh: float = maxf(100.0, (c_neu - c_alt) * 0.96)
 	if RegelnDaten.hat_faehigkeit(s, "umbau"):
 		roh *= 0.85
 	return float(RegelnLand.js_round(roh / 10.0) * 10)

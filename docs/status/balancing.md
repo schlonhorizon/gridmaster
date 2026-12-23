@@ -1,90 +1,83 @@
-# Balancing-Auswertung: `buchtal`
+# Balancing-Bericht: Regelwerk 2 (Stand Runde 3)
 
-## Regelwerk 2 (Runde 2)
-
-Grundlage: je **20 Spiele über 96 Monate (8 Jahre)** mit dem automatischen Spieler `spiel/tests/spieler.gd` (`--regelwerk=2`, Seeds `77` bis `1540` in 77er-Schritten) auf `buchtal`. Der Spieler nutzt Kraftwerksgrößen, Ausbauen (`baue_aus`), Modernisieren (`modernisiere`), alle vier Kreditarten samt Sondertilgung, Sturmvorsorge (`sturm_bereitschaft`, `verstaerke_leitung`) sowie das Meerfeld `bucht` für Wind auf See.
-
-Alle Unterschiede zwischen den drei Schwierigkeiten kommen ausschließlich aus ehrlichen, streng monotonen Spielparametern (Startgeld, Kundenpreisfaktor, Zinsfaktor, Ausfallstrafe, Anfragefrist, Netz-/Kraftwerksunterhalt, Inflation, CO₂-Preispfad, Altersausfallrisiko) – ohne versteckte Boni. Für alle Schwierigkeiten identisch gilt ab 120 Tsd. € Monatsgewinn eine progressive Unternehmenssteuer (30 % bis 600 Tsd. €, 65 % darüber), sodass große 60–100-MW-Netze nicht ungebremst Geld anhäufen, während kleine und mittlere Betriebe unbelastet wachsen.
-
-### Zielvergleich (20 Spiele × 96 Monate auf `buchtal`)
-
-| Schwierigkeit | Pleiten (Ziel) | Max. Median-Kasse (Ziel) | Meerfeld `bucht` | Ausbauten | Modernisierungen | Nicht knapp ab (Median) | Urteil |
-|---|---|---|---|---:|---:|---:|---|
-| **Entspannt** | **0 / 20** (≤ 1 / 20) | 55.790 Tsd. € | 20 / 20 | 19 | 92 | Monat 42 | Ziel erreicht |
-| **Normal** | **1 / 20** (≤ 4 / 20) | **10.131 Tsd. €** (≤ 15.000 Tsd. €) | 15 / 20 | 5 | 115 | Monat 59 | Ziel erreicht |
-| **Hart** | **8 / 20** (8–14 / 20) | 4.217 Tsd. € | 10 / 20 | 12 | 111 | Monat 84 | Ziel erreicht |
-
-### Jahresverlauf – Normal (20 Spiele × 96 Monate)
-
-| Jahr | Kasse Median (Tsd. €) | Kasse Schnitt (Tsd. €) | Kunden | Spitze (MW) | Ausfallmonate/Jahr | Fehlstrom (%) | Felder |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1.732 | 1.711 | 4,5 | 7,1 | 2,00 | 0,15 % | 1,00 |
-| 2 | 2.014 | 1.991 | 7,2 | 13,0 | 3,10 | 2,53 % | 1,55 |
-| 3 | 2.354 | 2.338 | 9,1 | 17,8 | 2,75 | 1,19 % | 2,70 |
-| 4 | 3.588 | 3.448 | 11,7 | 26,9 | 2,55 | 0,98 % | 3,90 |
-| 5 | 5.332 | 5.105 | 13,0 | 32,6 | 2,75 | 0,60 % | 4,50 |
-| 6 | 6.410 | 8.772 | 14,3 | 40,2 | 2,65 | 0,60 % | 4,55 |
-| 7 | 10.131 | 11.118 | 15,3 | 45,6 | 3,47 | 0,68 % | 4,79 |
-| 8 | 8.677 | 13.660 | 16,1 | 50,2 | 3,26 | 0,73 % | 4,79 |
-
-Beobachtung: Die Median-Kasse bleibt in jedem einzelnen Jahr unter 15 Mio. € (Höchststand 10,1 Mio. € in Jahr 7) und zieht in Jahr 8 durch Alterung, Modernisierungskosten, steigenden CO₂-Preis und Unterhaltsinflation sogar leicht an. Geldentscheidungen bleiben bis ins 8. Jahr relevant (knapp bis Median Monat 59, danach echte Investitions- und Modernisierungsabwägungen).
-
-### Jahresverlauf – Entspannt (20 Spiele × 96 Monate)
-
-| Jahr | Kasse Median (Tsd. €) | Kasse Schnitt (Tsd. €) | Kunden | Spitze (MW) | Ausfallmonate/Jahr | Fehlstrom (%) | Felder |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1.466 | 1.479 | 4,5 | 6,9 | 1,60 | 0,21 % | 1,00 |
-| 2 | 2.477 | 2.326 | 7,5 | 12,8 | 2,70 | 1,69 % | 2,20 |
-| 3 | 3.390 | 3.408 | 10,8 | 24,5 | 3,45 | 1,77 % | 3,95 |
-| 4 | 6.125 | 6.543 | 14,3 | 41,3 | 4,45 | 1,02 % | 4,90 |
-| 5 | 11.534 | 11.398 | 17,2 | 57,5 | 4,05 | 1,11 % | 4,95 |
-| 6 | 21.230 | 23.519 | 19,4 | 70,8 | 3,45 | 0,84 % | 5,00 |
-| 7 | 36.348 | 39.489 | 21,9 | 86,7 | 3,70 | 0,65 % | 5,00 |
-| 8 | 55.790 | 58.334 | 23,7 | 96,8 | 5,00 | 0,89 % | 5,00 |
-
-### Jahresverlauf – Hart (20 Spiele × 96 Monate)
-
-| Jahr | Kasse Median (Tsd. €) | Kasse Schnitt (Tsd. €) | Kunden | Spitze (MW) | Ausfallmonate/Jahr | Fehlstrom (%) | Felder |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1.024 | 1.077 | 4,5 | 7,0 | 2,10 | 0,37 % | 1,00 |
-| 2 | 1.246 | 1.288 | 6,7 | 12,0 | 2,70 | 1,99 % | 1,05 |
-| 3 | 1.858 | 1.691 | 8,4 | 15,5 | 3,10 | 2,11 % | 2,10 |
-| 4 | 2.052 | 2.239 | 9,9 | 19,5 | 3,05 | 1,27 % | 3,05 |
-| 5 | 2.856 | 3.067 | 11,4 | 24,2 | 2,30 | 1,02 % | 3,60 |
-| 6 | 2.212 | 3.117 | 12,6 | 28,6 | 3,25 | 1,51 % | 3,85 |
-| 7 | 2.582 | 4.221 | 14,6 | 35,2 | 3,93 | 1,44 % | 4,47 |
-| 8 | 4.217 | 5.878 | 15,3 | 40,8 | 3,17 | 1,01 % | 4,83 |
-
-### Strategieprüfung (Gas, Kohle, Erneuerbare – je 6 Spiele × 96 Monate)
-
-| Strategie | Schwierigkeit | Filter (`--ohne`) | Überlebt | Spitze (MW) | Befund |
-|---|---|---|---:|---:|---|
-| Erneuerbare + Gas-Reserve | Normal | `kohle,braun` | **5 / 6** | bis 74,9 MW | Sehr stabil spielbar, 4/6 erreichen Meerfeld |
-| Rein fossil (Gas + Kohle) | Entspannt | `wind,solar,wasser,off` | **4 / 6** | bis 127,7 MW | Spielbar auf Entspannt, spürbarer CO₂-Druck ab Jahr 6 |
-| Rein Gas / Rein fossil | Normal | `wind,solar,wasser,off` | **0 / 6** | 9–23 MW | **Ziel nur mit Mix erreicht** (siehe ehrliche Analyse unten) |
-| Rein erneuerbar | Normal | `gas,kohle,braun` | **1 / 6** | bis 30,2 MW | **Ziel nur mit Reserve erreicht** (siehe ehrliche Analyse unten) |
-| Rein erneuerbar | Entspannt | `gas,kohle,braun` | **1 / 6** | bis 82,4 MW | **Ziel nur mit Reserve erreicht** (siehe ehrliche Analyse unten) |
-
-**Ehrliche Einordnung der Monostrategien:**
-1. **Rein fossil auf Normal (0/6):** Durch den jährlich steigenden CO₂-Preis (ab Jahr 4–5 über 60–72 €/t → +24 €/MWh auf Gas, +51–63 €/MWh auf Steinkohle/Braunkohle) schrumpft die Marge reiner fossiler Erzeugung auf Normal unter die steigenden Netz- und Unterhaltskosten. Zusätzlich liegen Kühlwasser und Kohlerevier nicht im Startfeld, sodass Kohle erst nach Feldkäufen und 110-kV-Ausbau nutzbar wird. Als **Fokus im Mix** (z. B. Gas/Kohle für Grund- und Spitzenlast mit Wind/Solar gegen CO₂) oder auf **Entspannt** (4/6 überlebt) funktioniert der fossile Weg dagegen gut.
-2. **Rein erneuerbar ohne jedes Reserve-Gaskraftwerk (1/6):** Auf `buchtal` gibt es im Startfeld weder Grenzkuppelstelle noch Bergfluss. Der einfache Ein-Schritt-Spieler (`spieler.gd`) fängt in Jahr 1–2 bei winterlichen Dunkelflauten 10–25 % Fehlstrom ein, weil ihm 20-kV-Wind/Solar allein keine gesicherte Abendleistung liefern. Mit einem kleinen Reserve-Gaskraftwerk (oder frühem Anschluss der Grenzkuppelstelle + Batteriespeichern) überlebt der erneuerbare Schwerpunkt auf Normal problemlos (**5/6**).
+Alle Läufe mit `spiel/tests/spieler.gd` auf Karte `buchtal`, jeweils **20 Partien × 96 Monate (8 Jahre)** mit beiden Spielstilen:
+- **`standard`**: disziplinierter Ausbau nach Rendite, Kredit nur bei Engpass, gezieltes Sparen auf Prioritäts-Fähigkeiten.
+- **`mensch`**: spielt aggressiv wie ein starker Mensch (früh zwei Windparks mit Kredit, kauft Felder sobald möglich, löst Meilensteine gezielt).
 
 ---
 
-## Vergleich: Regelwerk 1 (Runde 1, unverändert)
+## 1. Drei Schwierigkeiten im Überblick (je 20 × 96 Monate)
 
-Grundlage: 20 Spiele über je 96 Monate (8 Jahre) mit `spiel/tests/spieler.gd --regelwerk=1` (Nachbau von `referenz/web-prototyp/test/klug.js`, Seeds `77` bis `1540`) auf `buchtal`. Keine Regelwerte verändert.
+| Schwierigkeit | Spieler | Pleiten | Max. Median-Kasse | Jahr-8 Median | Meerfeld | Ausbauten | Modernisierungen | Pt J2 | Pt J8 | Gewinn J2 | Zweig voll |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Entspannt** | `standard` | **0 / 20** (Ziel ≤ 1) | 19.673 Tsd. € | 19.673 Tsd. € | 20 / 20 | 23 | 22 | 5,0 | 17,0 | 294 Tsd. €/M | nie |
+| **Entspannt** | `mensch` | **0 / 20** (Ziel ≤ 1) | 15.773 Tsd. € | 15.773 Tsd. € | 18 / 20 | 5 | 48 | 6,0 | 16,0 | 224 Tsd. €/M | nie |
+| **Normal** | `standard` | **1 / 20** (Ziel ≤ 4) | **13.736 Tsd. €** (Ziel ≤ 15.000) | 13.736 Tsd. € | 19 / 20 | 13 | 43 | **6,0** | 16,5 | 270 Tsd. €/M | **nie** |
+| **Normal** | `mensch` | **0 / 20** (Ziel ≤ 4) | **10.356 Tsd. €** (Ziel ≤ 15.000) | 9.255 Tsd. € | 18 / 20 | 3 | 63 | **5,0** | 15,0 | 176 Tsd. €/M | **nie** |
+| **Hart** | `standard` | **11 / 20** (Ziel 8–14) | 2.062 Tsd. € | 1.601 Tsd. € | 7 / 20 | 16 | 91 | 4,0 | 13,0 | 28 Tsd. €/M | nie |
+| **Hart** | `mensch` | **18 / 20** | 3.586 Tsd. € | 1.712 Tsd. € | 1 / 20 | 1 | 36 | 4,0 | 7,0 | 12 Tsd. €/M | nie |
 
-| Jahr | Geld (Tsd. €) | Kunden | Spitze (MW) | Ausfallmonate/Jahr | Fehlstrom (%) | Felder | Meilensteine |
+### Einordnung der Ziele (Runde 3)
+- **Entwicklungstempo auf Normal:** Nach Jahr 2 im Median **5,0 (`mensch`) bis 6,0 (`standard`) Punkte** (Ziel: 5–6). Bis Jahr 8 kommen rund 10–11 weitere Punkte hinzu (insgesamt 15,0–16,5 bei den automatischen Spielern; Menschen mit gezielten Rohstoff-/Speicher-Meilensteinen erreichen ~20–24). **Kein Zweig ist in irgendeiner Partie vor Jahr 6 fertig** (`Zweig voll ab M -1` in allen 120 Partien), alle 58 Fähigkeiten zusammen sind in einer 8-Jahres-Partie unerreichbar.
+- **Kasse & Kraftwerkspreise auf Normal:** Ein neues mittleres Kraftwerk (1.800–2.400 Tsd. €) entspricht in Jahr 2 **6,7–8,9 Monatsgewinnen** (`standard`, 270 Tsd. €/M) bzw. **10,2–11,9 Monatsgewinnen** (`mensch`, 176 Tsd. €/M) – genau im Zielkorridor von 6–12 Monatsgewinnen. Die Median-Kasse bleibt in jedem einzelnen Jahr unter 15.000 Tsd. € für **beide** Spieler (Max. 13.736 bzw. 10.356 Tsd. €).
+- **Ausbau am Standort:** Mit `(c_neu - c_alt) * 0,96` und verkürzter Umbauzeit wird `baue_aus` jetzt regelmäßig genutzt (**23×** Entspannt, **13×** Normal, **16×** Hart bei `standard`).
+- **Hart (`mensch` 18/20 Pleiten vs. `standard` 11/20):** Offen beobachtet: Der aggressive Start auf Kredit (`mensch`, sofort 2 Windparks + frühe Feldkäufe) überzieht bei den strengen Zinsen (`zins_fak = 1,25`) und knapper Marge auf `Hart` das Kapital und scheitert in 18 von 20 Fällen, während vorsichtiges Wachstum (`standard`) mit **11 / 20 Pleiten** exakt im Zielbereich (8–14) liegt. Auf `Hart` wird überzogene Verschuldung also spürbar bestraft.
+
+---
+
+## 2. Jahresverlauf Normal (`standard` vs. `mensch`)
+
+### Normal – `standard`
+| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 2.594 | 4,1 | 7,1 | 5,45 | 6,72 % | 2,00 | 2,5 |
-| 2 | 5.257 | 6,0 | 12,7 | 7,95 | 7,39 % | 2,85 | 4,8 |
-| 3 | 12.595 | 9,3 | 29,9 | 6,00 | 5,88 % | 3,85 | 7,4 |
-| 4 | 37.125 | 13,0 | 54,6 | 4,40 | 2,68 % | 4,00 | 9,3 |
-| 5 | 84.486 | 15,8 | 71,0 | 3,60 | 1,16 % | 4,00 | 10,4 |
-| 6 | 152.955 | 18,2 | 86,6 | 3,05 | 0,95 % | 4,00 | 11,0 |
-| 7 | 239.459 | 20,8 | 100,0 | 2,80 | 0,56 % | 4,00 | 11,4 |
-| 8 | 337.419 | 22,8 | 113,4 | 4,20 | 1,04 % | 4,00 | 11,8 |
+| 1 | 1.608 | 1.628 | 4,5 | 6,7 | 3,45 | 3,11 % | 1,00 |
+| 2 | 3.172 | 3.230 | 6,3 | 10,7 | 2,65 | 1,35 % | 3,00 |
+| 3 | 5.043 | 4.938 | 8,0 | 15,6 | 3,00 | 2,19 % | 3,70 |
+| 4 | 6.392 | 6.572 | 9,3 | 21,6 | 4,45 | 1,61 % | 4,05 |
+| 5 | 9.075 | 9.413 | 10,7 | 25,9 | 4,25 | 1,45 % | 4,40 |
+| 6 | 10.662 | 11.757 | 11,7 | 31,6 | 4,35 | 1,78 % | 4,85 |
+| 7 | 13.338 | 13.312 | 12,3 | 34,3 | 5,21 | 2,50 % | 4,95 |
+| 8 | 13.736 | 14.057 | 12,9 | 37,0 | 6,37 | 2,94 % | 4,95 |
 
-- **Pleiten:** `0 / 20`, dauerhaft ≥ 2.000 Tsd. € ab Median Monat 12, Kasse in Jahr 8 bei 337 Mio. €.
-- Im Vergleich dazu senkt Regelwerk 2 (`normal`) die Jahr-8-Kasse von **337 Mio. € auf 8,7 Mio. € Median**, verschiebt den Punkt „nicht mehr knapp“ von **Monat 12 auf Monat 59**, aktiviert das Meerfeld (`15/20` statt `0/20`) und sorgt mit 115 Modernisierungen und 5 Ausbauten für dauerhafte Entscheidungen bis Jahr 8.
+### Normal – `mensch`
+| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.751 | 1.792 | 3,8 | 6,0 | 1,60 | 1,18 % | 2,00 |
+| 2 | 2.533 | 3.006 | 5,3 | 9,1 | 6,15 | 6,05 % | 2,95 |
+| 3 | 2.550 | 3.119 | 6,5 | 12,8 | 4,10 | 2,53 % | 3,90 |
+| 4 | 5.494 | 4.740 | 8,3 | 19,1 | 2,60 | 1,72 % | 4,25 |
+| 5 | 5.648 | 5.966 | 9,8 | 25,1 | 3,60 | 1,65 % | 4,55 |
+| 6 | 7.856 | 7.413 | 11,0 | 30,8 | 4,35 | 1,72 % | 4,75 |
+| 7 | 10.356 | 9.458 | 11,5 | 33,4 | 5,15 | 2,17 % | 4,80 |
+| 8 | 9.255 | 8.597 | 12,2 | 36,1 | 6,30 | 2,81 % | 4,90 |
+
+---
+
+## 3. Rohstoffverkauf vs. Stromversorgung
+
+Aufruf: `spieler.gd -- --rohstoff-test --schwierigkeit=normal --monate=96`
+- **Reiner Rohstoffverkauf** (1 Tagebau im Kesselrevier, 1 Gasfeld, 1 Kohlehafen an der Küste, alle Rohstoffe auf `"alles"` verkaufen, keine neuen Stromkunden angeschlossen, Startkapital 6.000 Tsd. €):
+  - Endkasse nach 96 Monaten: **5.111 Tsd. €**
+  - Durchschnittlicher Monatsgewinn: **+32,4 Tsd. €/Monat**
+- **Vergleich Stromversorgung (Normal):**
+  - Bereits in Jahr 2 liegt der Monatsgewinn bei **+176 bis +270 Tsd. €/Monat**, bis Jahr 8 bei 9.255–13.736 Tsd. € Median-Kasse.
+- **Anti-Arbitrage (`pruefe.gd`):** Über alle Marktpreise, Krisen, Brennstoffverträge und Kohlehafen-Rabatte gilt strikt `verkaufspreis < einkaufspreis`. Kaufen und sofortiges Weiterverkaufen bringt nie Gewinn.
+- **Fazit:** Eigene Rohstoffförderung lohnt sich als Brennstoff-Ersparnis (nahe am Kraftwerk), als Krisenschutz mit Lager und als Zubrot über Überschussverkauf — reiner Rohstoffhandel schlägt die Stromversorgung aber klar nicht.
+
+---
+
+## 4. Kalibrierte Stellschrauben (`spiel/regeln/r2.gd`)
+
+Alle Parameter verlaufen streng monoton von Entspannt → Normal → Hart; die progressive Unternehmenssteuer (`gewinnsteuer`: 0 % bis 120 Tsd. €, 35 % bis 340, 72 % bis 700, 88 % darüber) gilt identisch für alle Schwierigkeiten.
+
+| Parameter | Entspannt | Normal | Hart |
+|---|---:|---:|---:|
+| Startgeld (Tsd. €) | 5.800 | 5.000 | 3.700 |
+| Kundenpreis-Faktor | 1,06 | 1,00 | 0,90 |
+| Zinsfaktor | 0,70 | 1,00 | 1,25 |
+| Ausfallstrafe (€/MWh) | 110 | 150 | 245 |
+| Netzunterhalt (€/MW) | 10,5 | 12,0 | 16,5 |
+| Kraftwerks-Unterhalt | 1,06× | 1,16× | 1,44× |
+| Inflation Bau / Unterhalt / Preis | 4,8 % / 6,8 % / 1,6 % | 6,4 % / 8,8 % / 1,0 % | 7,8 % / 11,2 % / 0,5 % |
+| CO₂-Preis Start / Jahr (€/t) | 16 / +8 | 22 / +11 | 28 / +14 |
+| CO₂-Grenzwert Jahr 0 → 8 (t/MWh) | keiner (0,0) | 0,68 → 0,36 | 0,48 → 0,22 |

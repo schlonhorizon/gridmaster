@@ -12,6 +12,7 @@ func _initialize() -> void:
 	var regelwerk: int = 2
 	var schwierigkeit: String = "normal"
 	var stil: String = "standard"
+	var rohstoff_test: bool = false
 	var ohne: Array[String] = []
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--spiele="):
@@ -24,12 +25,18 @@ func _initialize() -> void:
 			schwierigkeit = arg.substr(16)
 		elif arg.begins_with("--stil="):
 			stil = arg.substr(7)
+		elif arg == "--rohstoff-test":
+			rohstoff_test = true
 		elif arg.begins_with("--ohne="):
 			for t: String in arg.substr(7).split(","):
 				if not t.is_empty():
 					ohne.append(t)
 
 	Regeln.lade_karte("buchtal")
+	if rohstoff_test:
+		_pruefe_reiner_rohstoffverkauf(schwierigkeit, monate)
+		quit(0)
+		return
 	Regeln.bilanz(Regeln.neues_spiel(1, regelwerk, schwierigkeit), 12.0, false)
 
 	var seeds: Array[int] = []
@@ -284,6 +291,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 	var pt_j2: int = 0
 	var pf_j2_sum: float = 0.0
 	var pf_j2_cnt: int = 0
+	var fruehester_zweig: int = -1
 
 	var ohne: Array = opt.get("ohne", [])
 	var sk_liste: Array
@@ -339,10 +347,15 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 		if bool(s["over"]):
 			break
 
-		# Entwicklung lernen (erst pruefen ob moeglich, sonst weiter suchen)
+		# Entwicklung lernen (fuer teurere Prioritaets-Faehigkeiten sparen, statt alles in 1-Pt-Skills zu stecken)
 		for sk_k: String in sk_liste:
-			if not RegelnDaten.hat_faehigkeit(s, sk_k) and Regeln.darf_lernen(s, sk_k).is_empty():
+			if RegelnDaten.hat_faehigkeit(s, sk_k):
+				continue
+			var sk_grund: String = Regeln.darf_lernen(s, sk_k)
+			if sk_grund.is_empty():
 				Regeln.lerne(s, sk_k)
+				break
+			elif sk_grund.begins_with("grund.punkte_noetig"):
 				break
 
 		# Umgestuerzte Leitungen reparieren
@@ -598,6 +611,18 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 			pf_j2_cnt += 1
 		if i == 23:
 			pt_j2 = int((s["st"] as Dictionary).get("ges_pt", (s["ms"] as Dictionary).size()))
+		if r2 and fruehester_zweig < 0:
+			var z_voll: Dictionary = {}
+			for k_sk: Dictionary in RegelnEntwicklung.BAUM:
+				var zw: String = String(k_sk["zweig"])
+				if not z_voll.has(zw):
+					z_voll[zw] = true
+				if not RegelnDaten.hat_faehigkeit(s, String(k_sk["id"])):
+					z_voll[zw] = false
+			for zw: String in z_voll:
+				if bool(z_voll[zw]):
+					fruehester_zweig = i + 1
+					break
 		u_ges += q_u
 		q_ges += q_e
 		jahr_u += q_u
@@ -641,6 +666,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 		"pt_j2": pt_j2,
 		"pt_j8": int((s["st"] as Dictionary).get("ges_pt", (s["ms"] as Dictionary).size())),
 		"pf_j2": pf_j2_sum / float(pf_j2_cnt) if pf_j2_cnt > 0 else 0.0,
+		"fruehester_zweig": fruehester_zweig,
 		"jahre": jahre,
 	}
 
@@ -725,6 +751,61 @@ static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, sti
 	var med_pt2: float = _median_float(pt2_list)
 	var med_pt8: float = _median_float(pt8_list)
 	var med_pf2: float = _median_float(pf2_list)
-	print("\nZusammenfassung R%d (%s, %s): Pleiten %d/%d | Max Median-Kasse %.0f Tsd. EUR | Meer %d/%d | Ausbauten %d | Mod %d | Pt J2=%.1f J8=%.1f | Gewinn J2=%.0f | Nicht knapp ab M %d" % [
-		rw, schw, stil, pleiten, n, max_med_cash, meer_cnt, n, ausb_sum, mod_sum, med_pt2, med_pt8, med_pf2, med_knapp,
+	var min_zweig: int = -1
+	for r: Dictionary in ergs:
+		var fz: int = int(r.get("fruehester_zweig", -1))
+		if fz > 0 and (min_zweig < 0 or fz < min_zweig):
+			min_zweig = fz
+	print("\nZusammenfassung R%d (%s, %s): Pleiten %d/%d | Max Median-Kasse %.0f Tsd. EUR | Meer %d/%d | Ausbauten %d | Mod %d | Pt J2=%.1f J8=%.1f | Gewinn J2=%.0f | Zweig voll ab M %d | Nicht knapp ab M %d" % [
+		rw, schw, stil, pleiten, n, max_med_cash, meer_cnt, n, ausb_sum, mod_sum, med_pt2, med_pt8, med_pf2, min_zweig, med_knapp,
+	])
+
+
+static func _pruefe_reiner_rohstoffverkauf(schw: String, monate: int) -> void:
+	# Prueft, ob reiner Rohstoffverkauf (ohne weitere Kunden anzuschliessen) jemals besser ist als Strom zu liefern.
+	var s: Dictionary = Regeln.neues_spiel(77, 2, schw)
+	s["own"] = ["alt", "revier", "kueste"]
+	for sk_id: String in ["tagebau_sk", "bergwerk_sk", "gasfeld_sk", "hafenhandel"]:
+		s["sk"][sk_id] = 1
+	s["cash"] = 6000.0
+	# Baue 1 Tagebau, 1 Gasfeld, 1 Kohlehafen und verkaufe alles
+	var hat_tb: bool = false
+	for gx: int in range(44, 72, 4):
+		for gz: int in range(-8, 20, 4):
+			if Regeln.darf_bauen(s, "tagebau", float(gx), float(gz)).is_empty():
+				Regeln.baue(s, "tagebau", float(gx), float(gz))
+				hat_tb = true
+				break
+		if hat_tb:
+			break
+	var hat_gf: bool = false
+	for gx: int in range(-24, 4, 4):
+		for gz: int in range(4, 24, 4):
+			if Regeln.darf_bauen(s, "gasfeld", float(gx), float(gz)).is_empty():
+				Regeln.baue(s, "gasfeld", float(gx), float(gz))
+				hat_gf = true
+				break
+		if hat_gf:
+			break
+	var hat_hf: bool = false
+	for gx: int in range(0, 60, 4):
+		for gz: int in range(-72, -16, 4):
+			if Regeln.darf_bauen(s, "kohlehafen", float(gx), float(gz)).is_empty():
+				Regeln.baue(s, "kohlehafen", float(gx), float(gz))
+				hat_hf = true
+				break
+		if hat_hf:
+			break
+	for r: String in RegelnRohstoffe.LISTE:
+		Regeln.setze_rohstoffhandel(s, r, "alles")
+	for _m: int in range(monate):
+		if bool(s["over"]):
+			break
+		Regeln.monat_weiter(s)
+	var pf_sum: float = 0.0
+	for h: Dictionary in s["hist"]:
+		pf_sum += float(h["pf"])
+	var pf_avg: float = pf_sum / float(maxi(1, (s["hist"] as Array).size()))
+	print("=== Rohstoffverkauf-Test (%s, %d Monate): Endkasse %.0f Tsd. EUR | Avg Gewinn/Monat %.1f Tsd. EUR | Pleite=%s ===" % [
+		schw, (s["hist"] as Array).size(), float(s["cash"]), pf_avg, str(bool(s["over"])),
 	])
