@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"flur": [["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]],
 	"strasse": [["strasse_gerade", "strasse_kurve", "strasse_abzweig"], ["strasse_kreuzung", "strasse_ende", "strasse_bruecke"]],
 	"gleis": [["gleis_gerade", "gleis_kurve", "gleis_abzweig"], ["gleis_kreuzung", "gleis_ende", "gleis_bruecke"], ["bahnuebergang"]],
 	"stadtbild": [["kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4"], ["stadt_1", "stadt_2", "stadt_3", "stadt_4"], ["gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4"]],

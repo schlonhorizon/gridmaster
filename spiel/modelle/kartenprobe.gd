@@ -139,6 +139,14 @@ func _setze(art: String, i: int) -> float:
 	var sockel := Node3D.new()
 	sockel.position = Vector3(p.x, y, p.y)
 	_wiese.add_child(sockel)
+	if art == "bootssteg" and Probe.parameter().has("ufer"):
+		m.rotation.y = PI
+		for j: int in 360:
+			var z: float = -36.0 + j * 0.1
+			if _land.boden(p.x, z) > Land.SPIEGEL + 0.49:
+				print("Ufer bei ", p.x, " / ", z)
+				sockel.position.z = z - 2.68
+				break
 	sockel.add_child(m)
 	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
 	m.scale = Vector3.ONE * faktor

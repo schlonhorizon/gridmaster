@@ -58,6 +58,7 @@ const NETZE := [
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
 const ZUSAETZE := [
+	"acker", "kornfeld", "hecke", "einzelhof", "bootssteg",
 	"strasse_gerade", "strasse_kurve", "strasse_abzweig",
 	"strasse_kreuzung", "strasse_ende", "strasse_bruecke",
 	"gleis_gerade", "gleis_kurve", "gleis_abzweig",
@@ -278,6 +279,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Siedlung.baue(b, art, variante)
 	elif art in Gewerbe.ARTEN:
 		Gewerbe.baue(b, plan, art, variante)
+	elif art in ["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]:
+		Landschaft.flur(b, art)
 	elif art in NETZE:
 		Landschaft.baue(b, art)
 	elif art == "baustelle" or art.begins_with("baustelle_"):

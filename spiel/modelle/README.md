@@ -154,3 +154,29 @@ und den Sichtbereich um die Höhendifferenz erweitern. Die Brücke bleibt waager
 mit vier Nullwerten. Auflager und Rampen sind geländeabhängig und separat zu setzen.
 Die Kartenprobe zeigt `--wege` und mit `--fluss --x=27 --z=3 --winkel=87 --abstand=6`
 beispielhafte Auflager für `--reihe=strasse_bruecke,gleis_bruecke`.
+
+## Vorrat nach Runde 5
+
+`Modelle.dorfmodell(einwohner)` bleibt unverändert. Der optionale zweite Parameter
+ist 0 für das Kirchdorf, 1 für das Straßendorf oder 2 für das Uferdorf mit Mühle
+nach +Z. Die Form beim Wachsen beibehalten. `Modelle.stadtmodell(art, stufe)`
+nimmt `kstadt`, `stadt` oder `gstadt` und die Stufen 1 bis 4. Für den Anschluss
+immer den gelieferten Schlüssel verwenden. Jedes dieser Modelle enthält die
+gesamte Siedlung in einem Mesh.
+
+`Modelle.setze_alter(werk, wert)` nach dem Setzen der regulären Materialien
+aufrufen. Der Wert gehört zur Instanz. 0 zeigt den Neuzustand, 1 den höchsten
+Verschleiß. Nach Modernisierung wieder 0 setzen. Das Alterungsbild lässt sich
+mit `--reihe=gas,gas,gas,gas --alter --abstand=10 --weite=39` prüfen.
+
+Die Gruppe `flur` enthält `acker`, `kornfeld`, `hecke`, `einzelhof` und
+`bootssteg`. Der Steg liegt mit Y = 0 am Wasserspiegel, das breite Ende zeigt
+nach +Z. Die Streuung bleibt der Welt überlassen.
+
+Die Aufnahmeszene schreibt die sechs Ereignisbilder neu und erzeugt eine
+Übersicht unter `docs/bilder/modelle/zusatz/szenen.png`.
+
+```sh
+godot --path spiel --windowed --resolution 960x540 res://modelle/aufnahme.tscn
+godot --headless --path spiel --import
+```

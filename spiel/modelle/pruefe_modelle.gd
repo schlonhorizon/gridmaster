@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"acker": 4.7, "kornfeld": 4.7, "hecke": 3.3, "einzelhof": 3.3, "bootssteg": 3.5,
 	"strasse_gerade": 4.2, "strasse_kurve": 4.2, "strasse_abzweig": 4.2,
 	"strasse_kreuzung": 4.2, "strasse_ende": 4.2, "strasse_bruecke": 6.3,
 	"gleis_gerade": 4.2, "gleis_kurve": 4.2, "gleis_abzweig": 4.2,
@@ -56,6 +57,7 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"einzelhof",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
 	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
 	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
