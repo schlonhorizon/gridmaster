@@ -23,7 +23,7 @@ static func ort(bed: Bedienung, id: String) -> Array:
 		if int(bau.m) == int(Spiel.s.m) and (bau.t != "site" or Spiel.leitungen_von(id).is_empty()):
 			l.append(["zurueck", Texte.t("knopf.zurueck"), "", "", func() -> void: Spiel.nimm_zurueck(bau)])
 	elif Spiel.r2() and w.st == "ok" and t.t in ["g", "k"] and not t.get("priv", 0):
-		var naechste := Ortskarte.naechste_groesse(w.k)
+		var naechste := Ortsfenster.naechste_groesse(w.k)
 		if naechste:
 			var g: String = Spiel.R.darf_ausbauen(Spiel.s, w)
 			if not g.get_slice("|", 0) in ["grund.kein_ausbau"]:

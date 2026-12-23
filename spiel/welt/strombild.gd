@@ -50,6 +50,9 @@ static func _mit(s: Dictionary, mit: Dictionary) -> Dictionary:
 		id = "?"
 		var t: Dictionary = RegelnDaten.ARTEN[mit.bau]
 		k.sites[id] = {id = id, k = mit.bau, n = "", st = "ok", f = "", x = float(mit.get("x", 0.0)), z = float(mit.get("z", 0.0)), mw = float(t.get("mw", 0.0)), q = float(mit.get("q", 1.0)), m0 = int(s.m), bau = int(s.m)}
+		if t.t == "c":
+			k.sites[id].on = 1
+			k.sites[id].mw = float(mit.get("mw", t.get("mw", 1.0)))
 	for l: Dictionary in k.lines:
 		if (l.a == id or l.b == id) and l.st == "ok":
 			return k
@@ -246,7 +249,10 @@ static func auskunft(s: Dictionary, mit: Dictionary, alt: Dictionary, reserve_al
 		v = {reserve = [reserve_alt.reserve, neu.reserve], import_mwh = [summe(alt.wia.import), summe(tage.wia.import)], ohne_strom = stunden(tage.wia.fehlt),
 			ergebnis = [ergebnis_alt, float(R.geld_lage(k).erwartet)], kosten = kosten}
 	v.kosten = kosten
-	return {tage = tage, alt = alt, vorschau = v, reserve = neu, einzel = _einzel(k, mit)}
+	var aus := {tage = tage, alt = alt, vorschau = v, reserve = neu, einzel = _einzel(k, mit)}
+	if mit.has("bau") and RegelnDaten.ARTEN[mit.bau].t == "g" and not str(RegelnDaten.ARTEN[mit.bau].src) in SPEICHER:
+		aus.kosten_mwh = float(R.ertrag(k, k.sites["?"], tagesrechnung(k, "wib")).get("kosten_je_mwh", 0.0))
+	return aus
 
 
 ## Der Verbrauch des neuen Kunden je Tag
@@ -324,6 +330,20 @@ static func aussenhandel(s: Dictionary) -> Array:
 
 static func importvertraege(s: Dictionary) -> Array:
 	return _ruf("importvertraege", [s]) if kann("importvertraege") else []
+
+
+## Wer bei zu viel Strom zuerst heruntergefahren wird: erst nach Wunsch, dann die teuersten zuerst
+static func abregelfolge(s: Dictionary) -> Array:
+	var netz := _am_netz(s)
+	var l: Array = []
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		var t: Dictionary = RegelnDaten.ARTEN[o.k]
+		if t.t == "g" and o.st == "ok" and netz.has(id) and not str(t.src) in SPEICHER:
+			var k := RegelnDaten.brennstoff_kosten_je_mwh(s, o) + (RegelnR2.co2_kosten_je_mwh(s, o) if RegelnR2.ist_r2(s) else 0.0)
+			l.append([["zuerst", "normal", "zuletzt"].find(o.get("abregeln", "normal")), -k, id])
+	l.sort()
+	return l.map(func(e: Array) -> String: return e[2])
 
 
 # ---------- Orte ----------

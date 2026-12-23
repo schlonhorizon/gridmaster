@@ -10,6 +10,7 @@ var land: Land
 var flaeche := Control.new()
 var schilder := Schilder.new()
 var karte := Ortskarte.new()
+var ort := Ortsfenster.new()
 var lehre := Einfuehrung.new()
 var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
@@ -56,7 +57,7 @@ func _ready() -> void:
 	add_child(probleme)
 	aufgaben.probleme = probleme
 	aufgaben.schritt = lehre.eintrag
-	for c: Control in [aufgaben, karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	for c: Control in [aufgaben, karte, ort, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
@@ -64,7 +65,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -254,6 +255,14 @@ func _process(dt: float) -> void:
 		var unten := flaeche.size.y - legende.size.y - 12.0
 		legende.position.y = unten - (Leiste.RUHE.hoch if legende.get_rect().end.x > leiste.flaeche().position.x - 8.0 else 0.0)
 		belegt.append(legende.get_global_rect())
+	var liste := aufgaben.flaechen()
+	ort.links = liste[0].end.x if not liste.is_empty() else 0.0
+	ort.folge(dt)
+	if gross:
+		ort.modulate.a = 0.0
+	ort.mouse_filter = Control.MOUSE_FILTER_IGNORE if gross else Control.MOUSE_FILTER_STOP
+	if ort.visible and not gross:
+		belegt.append(ort.get_global_rect())
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
 		karte.modulate.a = 0.0
@@ -264,7 +273,7 @@ func _process(dt: float) -> void:
 	if lehre.schritt in ["punkt", "wind", "projekt", "rohstoffe", "plan"]:
 		var l := leiste.flaeche()
 		fuer_lehre.assign([Rect2(l.position.x, l.end.y - 62.0, l.size.x, 62.0), Rect2(l.get_center().x - 92.0, l.end.y - 154.0, 184.0, 154.0)])
-	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
+	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or ort.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
 	if lehre.visible:
 		belegt.append(lehre.get_global_rect())
 	schilder.gesperrt.assign(belegt)

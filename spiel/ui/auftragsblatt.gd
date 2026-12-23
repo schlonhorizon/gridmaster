@@ -89,7 +89,7 @@ static func anteil(a: Dictionary) -> float:
 	return clampf(float(a.fortschritt) / maxf(0.001, float(a.ziel)), 0.0, 1.0)
 
 
-## Der guenstigste Anschluss ans Netz: {von, preis, grund} oder leer, wenn nichts in Reichweite ist.
+## Der guenstigste Anschluss ans Netz: {von, preis, grund, v} oder leer, wenn nichts in Reichweite ist.
 static func anschluss(id: String) -> Dictionary:
 	var w := Spiel.ort(id)
 	var netz: Dictionary = RegelnNetz.erreichbar(Spiel.s)
@@ -106,7 +106,7 @@ static func anschluss(id: String) -> Dictionary:
 		if not g in ["", "grund.kein_geld"] or not p.has("c"):
 			continue
 		if best.is_empty() or float(p.c) < float(best.preis):
-			best = {von = e[1], preis = float(p.c), grund = g}
+			best = {von = e[1], preis = float(p.c), grund = g, v = int(p.v)}
 	return best
 
 

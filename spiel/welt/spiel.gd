@@ -690,11 +690,9 @@ func kosten_schnitt() -> float:
 	return _schnitt.wert
 
 
-## Gesichert minus gebraucht in der haertesten Stunde des Jahres. Zaehlt, was das Netz durchlaesst.
-func reserve(b: Dictionary = {}) -> float:
-	if b.is_empty():
-		return float(strom.reserve.reserve)
-	return float(b.sicher) - float(b.bedarf_max)
+## So viel Verbrauch darf noch dazukommen, siehe Strombild.reserve.
+func reserve() -> float:
+	return float(strom.reserve.reserve)
 
 
 ## Was gerade gebraucht wird und was ankommt: {bedarf, geliefert, fehlt, quellen}
@@ -887,6 +885,12 @@ func speicher() -> Array:
 		if platz > 0.0 and menge > 0.0:
 			aus.append({art = r, farbe = {braunkohle = "braun", steinkohle = "kohle", gas = "gas", oel = "oel"}[r], anteil = clampf(menge / platz, 0.0, 1.0), menge = menge, kap = platz})
 	return aus
+
+
+func setze_abregelung(id: String, wann: String) -> void:
+	if Strombild.kann("setze_abregelung"):
+		(R as Script).callv("setze_abregelung", [s, id, wann])
+		_geaendert()
 
 
 ## Mittlerer Wind des Tages, damit das Wetterzeichen nicht stuendlich wechselt

@@ -12,6 +12,7 @@ var _mitte := Vector2.ZERO
 var _name := Stil.text("", "Fett")
 var _unten := Stil.text("", "Klein")
 var _folge := Stil.text("", "Klein")
+var _folge_fuer: Dictionary = {}
 var _tafel := Stil.panel("Tipp")
 var _t := 0.0
 var _knoepfe: Array[Radkachel] = []
@@ -25,6 +26,7 @@ var _anker := Vector2.ZERO
 
 
 func _ready() -> void:
+	Spiel.auskunft_neu.connect(_zeig_folge)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
@@ -211,17 +213,22 @@ func _zeig(e: Dictionary) -> void:
 		u = LeisteBauen.kennzahlen(e.k)
 	_unten.text = u
 	Stil.faerbe(_unten, Werte.ROT if e.sperre else Werte.LEISE)
-	var f := Merkzettel.zeile_folge({art = "bauen", k = e.k, x = e.x, z = e.z})
-	_folge.visible = not f.is_empty()
-	if not f.is_empty():
-		_folge.text = f[0]
-		Stil.faerbe(_folge, f[1])
+	_folge_fuer = {bau = e.k, x = snappedf(e.x, 4.0), z = snappedf(e.z, 4.0)} if Spiel.arten[e.k].t == "g" else {}
+	_zeig_folge()
 	bed.bauen.probe(e.k, Vector2(e.x, e.z))
 	if _von:
 		var weg: Array = [Vector2(Spiel.ort(_von).x, Spiel.ort(_von).z), Vector2(e.x, e.z)]
 		if e.nach:
 			weg.append(_ziel)
 		bed.bauen.zeige_weg(weg, Bauen.FARBE_JA if e.sperre.is_empty() else Bauen.FARBE_NEIN)
+
+
+func _zeig_folge() -> void:
+	var f := Merkzettel.zeile_folge(_folge_fuer) if visible and not _folge_fuer.is_empty() else []
+	_folge.visible = not f.is_empty()
+	if not f.is_empty():
+		_folge.text = f[0]
+		Stil.faerbe(_folge, f[1])
 
 
 func _process(dt: float) -> void:

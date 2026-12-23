@@ -41,7 +41,7 @@ func baue() -> void:
 		var zellen: Array = [{bild = Modellbilder.bild(Spiel.art(w).modell), text = w.n}, Texte.mw_rund(_mw(w)), stand, [Texte.geld_vz(n), geldton(n)], Texte.t("ort.euro", [roundi(k)]) if k > 0.0 else "–"]
 		var sortier: Array = [null, _mw(w), last, n, k]
 		if r2:
-			var st := Ortskarte.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert)
+			var st := Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert)
 			var fremd: bool = Spiel.art(w).get("priv", 0)
 			zellen.append("–" if fremd else [Texte.t("ort.zustand_%d" % st), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][st]])
 			sortier.append(9.0 if fremd else float(Spiel.R.zustand(Spiel.s, w).wert))
@@ -90,7 +90,7 @@ func _werk(v: VBoxContainer, w: Dictionary) -> void:
 
 func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 	var z: Dictionary = Spiel.R.zustand(Spiel.s, w)
-	var st := Ortskarte.zustand_stufe(z.wert)
+	var st := Ortsfenster.zustand_stufe(z.wert)
 	v.add_child(Stil.strich())
 	var h := block(v, Texte.t("lw.wie_weiter"))
 	h.add_child(Stil.text(Texte.t("ort.zustand_%d" % st), "Fett", [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][st]))
@@ -110,7 +110,7 @@ func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 		_weg(v, Texte.t("lw.neu_bauen"), Texte.t("lw.haelt", [int(float(z.leben) / 12.0)]), Texte.geld(Spiel.kosten(w.k)), "", func() -> void:
 			lw.leiste.oeffne("bauen")
 			lw.leiste.bauen.nimm(w.k), rat == "ersetzen")
-	var n := Ortskarte.naechste_groesse(w.k)
+	var n := Ortsfenster.naechste_groesse(w.k)
 	if n:
 		_weg(v, Texte.t("lw.ausbauen"), Texte.t("lw.auf_mw", [Texte.mw_rund(Spiel.arten[n].get("mw", 0.0))]), Texte.geld(Spiel.R.ausbaukosten(Spiel.s, w)), Spiel.R.darf_ausbauen(Spiel.s, w), func() -> void: Spiel.baue_aus(w), false)
 

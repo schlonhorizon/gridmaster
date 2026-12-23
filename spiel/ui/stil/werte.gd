@@ -75,6 +75,8 @@ const LICHT_SONNE := Color("#fff1d8")
 # ---------- Schrift ----------
 const GROSS := 18
 const NORMAL := 16
+## Name des Orts im grossen Fenster
+const NAME := 23
 const KLEIN := 14
 ## Nur die Beschriftung im Sechseck
 const KNOPF := 19
