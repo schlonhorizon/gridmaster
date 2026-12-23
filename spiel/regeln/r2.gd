@@ -285,7 +285,8 @@ static func ausbaukosten(s: Dictionary, o: Dictionary) -> float:
 		return 0.0
 	var c_neu: float = baukosten_fuer(s, ziel_k)
 	var c_alt: float = baukosten_fuer(s, String(o["k"]))
-	var roh: float = maxf(100.0, c_neu - c_alt * 0.72)
+	# Ausbau spart Netzanschluss, Gruendung und Flaeche (zusammen nur ~4 % teurer als direkter Grossbau).
+	var roh: float = maxf(100.0, (c_neu - c_alt) * 1.04)
 	if RegelnDaten.hat_faehigkeit(s, "umbau"):
 		roh *= 0.85
 	return float(RegelnLand.js_round(roh / 10.0) * 10)
@@ -297,7 +298,7 @@ static func ausbauzeit(s: Dictionary, o: Dictionary) -> int:
 	if ziel_k.is_empty():
 		return 1
 	var t_neu: Dictionary = RegelnDaten.ARTEN[ziel_k]
-	var mon: int = maxi(1, int(t_neu["mon"]) - 1)
+	var mon: int = maxi(1, int(t_neu["mon"]) - 2)
 	mon = RegelnBauen.bauzeit(s, mon)
 	if RegelnDaten.hat_faehigkeit(s, "umbau") and mon > 1:
 		mon -= 1

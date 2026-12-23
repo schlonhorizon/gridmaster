@@ -733,22 +733,28 @@ func _pruefe_r2_entwicklung() -> void:
 	var hat_pfade: bool = zweige.has("Erneuerbar") and zweige.has("Klassisch") and zweige.has("Bau") and zweige.has("Netz") and zweige.has("Handel")
 	_bericht("R2 Entwicklung: Baumstruktur & 35-45 Knoten", struktur_ok and hat_pfade, "%d Faehigkeiten, Zweige=%s" % [baum.size(), str(zweige.keys())])
 
-	# Sichtbare Bedingung: sturm erst nach erstem Sturm
+	# Sichtbare Bedingung: sturm erst auf Ebene 2 (nach trafo) & nach 2 Stuermen mit Schaeden, kostet 2 Punkte
 	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s2["pt"] = 10
+	var vor_trafo: String = Regeln.darf_lernen(s2, "sturm")
+	s2["sk"]["trafo"] = 1
 	var vor_sturm: String = Regeln.darf_lernen(s2, "sturm")
-	s2["st"]["stuerme"] = 1
-	var nach_sturm: String = Regeln.darf_lernen(s2, "sturm")
+	s2["st"]["sturm_schaden"] = 1
+	var nach_einem: String = Regeln.darf_lernen(s2, "sturm")
+	s2["st"]["sturm_schaden"] = 2
+	var nach_zwei: String = Regeln.darf_lernen(s2, "sturm")
 	var gelernt: bool = Regeln.lerne(s2, "sturm")
-	_bericht("R2 Entwicklung: Bedingung sturm_erlebt wirkt", vor_sturm == "grund.bedingung_skill|sturm_erlebt" and nach_sturm.is_empty() and gelernt, vor_sturm)
+	_bericht("R2 Entwicklung: Sturmfeste Masten erst nach trafo & 2 Sturmschaeden", vor_trafo.begins_with("grund.erst_faehigkeit|") and vor_sturm == "grund.bedingung_skill|sturm_schaden|2" and nach_einem == "grund.bedingung_skill|sturm_schaden|2" and nach_zwei.is_empty() and gelernt, vor_sturm)
 
-	# Verzweigung: Elternpflicht + mehrere Eltern (off_g braucht off UND wind_g)
+	# Verzweigung: Elternpflicht + mehrere Eltern + Erfahrungsbedingung (off_g braucht off, wind_g & 60 Wind-Monate)
 	var braucht_eltern: String = Regeln.darf_lernen(s2, "off_g")
 	s2["sk"]["off"] = 1
 	var braucht_zweiten: String = Regeln.darf_lernen(s2, "off_g")
 	s2["sk"]["wind_g"] = 1
+	var braucht_erfahrung: String = Regeln.darf_lernen(s2, "off_g")
+	s2["st"]["wind_monate"] = 60
 	var frei_off_g: String = Regeln.darf_lernen(s2, "off_g")
-	_bericht("R2 Entwicklung: Mehrfach-Eltern (off_g)", braucht_eltern.begins_with("grund.erst_faehigkeit|") and braucht_zweiten.begins_with("grund.erst_faehigkeit|") and frei_off_g.is_empty())
+	_bericht("R2 Entwicklung: Mehrfach-Eltern & Erfahrung (off_g)", braucht_eltern.begins_with("grund.erst_faehigkeit|") and braucht_zweiten.begins_with("grund.erst_faehigkeit|") and braucht_erfahrung == "grund.bedingung_skill|wind_monate|60" and frei_off_g.is_empty())
 
 	# Private Investoren schaltet pw/ps frei
 	var s_inv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
