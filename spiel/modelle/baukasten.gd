@@ -212,3 +212,17 @@ func walmdach(x: float, y: float, z: float, breite: float, hoehe: float, tiefe: 
 	dreieck(b, c, r, farbe)
 	dreieck(d, a, l, farbe)
 	flaeche(d, c, b, a, farbe)
+
+
+# Wiederverwendbare Teile wie ein Frachter am Kai werden direkt in die
+# Fläche des Bauwerks übernommen. So entstehen keine weiteren Zeichenaufrufe.
+func einsetzen(teil: RefCounted, ort: Vector3, winkel: float = 0.0, s: float = 1.0) -> void:
+	var start: int = _punkte.size()
+	var drehung := Basis(Vector3.UP, winkel)
+	for punkt: Vector3 in teil._punkte:
+		_punkte.append(ort + drehung * punkt * s)
+	for normale: Vector3 in teil._normalen:
+		_normalen.append(drehung * normale)
+	_farben.append_array(teil._farben)
+	for index: int in teil._indizes:
+		_indizes.append(start + index)
