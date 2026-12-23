@@ -204,3 +204,55 @@ static func _kran(b: B) -> void:
 	b.quader(haken.x, 2.935, z, 1.447, 0.224, 0.081, P.SCHIEFER)
 	for y: float in [2.876, 3.159]:
 		b.quader(haken.x, y, z, 1.447, 0.059, 0.286, P.STAHL)
+
+
+static func umbau(b: B, see: bool) -> void:
+	# Teleskopkran mit angeschlagener Schaltzelle. Das alte Werk bleibt sichtbar.
+	var y: float = 0.51 if see else 0.15
+	if see:
+		b.platte(0, 0, 0, 3.726, 0.367, 2.507, 0.387, P.PETROL)
+		b.platte(0, 0.367, 0, 3.821, 0.143, 2.611, 0.403, P.GELB)
+		for s: float in [-1, 1]:
+			b.gelaender(Vector3(-1.419, y, s * 1.174), Vector3(1.419, y, s * 1.174), 0.442, 5, P.KALK)
+			for i: int in [-1, 0, 1]:
+				b.zylinder(1.267 * i, 0.104, 1.225 * s, 0.123, 0.123, 0.374, P.EISEN)
+	else:
+		b.platte(0, 0, 0, 3.719, y, 2.589, 0.391, P.KIES)
+		_schranke(b)
+		for s: float in [-1, 1]:
+			for z: float in [-0.847, 0.869]:
+				b.quader(0.908 + s * 0.654, y, z, 0.268, 0.15, 0.266, P.ASPHALT)
+				b.quader(0.908 + s * 0.654, y + 0.15, z, 0.153, 0.261, 0.151, P.GELB)
+				b.balken(Vector3(0.908, y + 0.386, 0), Vector3(0.908 + s * 0.654, y + 0.386, z), 0.16, 0.151, P.EISEN)
+	b.quader(0.908, y, -0.084, 1.072, 0.624, 1.349, P.ASPHALT)
+	b.zylinder(0.908, y + 0.624, -0.084, 0.546, 0.506, 0.198, P.STAHL, 10)
+	b.quader(0.908, y + 0.822, -0.084, 1.296, 0.304, 1.163, P.GELB)
+	b.quader(1.408, y + 1.126, -0.147, 0.343, 0.615, 1.008, P.EISEN)
+	b.quader(1.409, y + 1.302, -0.147, 0.352, 0.128, 1.033, P.GELB)
+	b.quader(0.688, y + 1.126, 0.396, 0.813, 0.767, 0.542, P.ORANGE)
+	b.quader(0.688, y + 1.344, 0.422, 0.832, 0.452, 0.532, P.GLAS)
+	b.quader(0.852, y + 1.344, 0.696, 0.048, 0.452, 0.042, P.EISEN)
+	b.quader(0.688, y + 1.893, 0.396, 0.893, 0.122, 0.628, P.GELB)
+	var gelenk := Vector3(1.003, y + 1.148, -0.271)
+	var spitze := Vector3(-1.063, y + 5.436, -0.271)
+	b.balken(gelenk, gelenk.lerp(spitze, 0.614), 0.476, 0.487, P.GELB)
+	b.balken(gelenk.lerp(spitze, 0.599), gelenk.lerp(spitze, 0.68), 0.508, 0.539, P.ORANGE)
+	b.balken(gelenk.lerp(spitze, 0.676), spitze, 0.343, 0.361, P.GELB)
+	b.rohr(Vector3(0.341, y + 1.07, -0.271), gelenk.lerp(spitze, 0.437), 0.089, P.SILBER)
+	b.balken(gelenk.lerp(spitze, 0.854), gelenk.lerp(spitze, 0.923), 0.384, 0.389, P.KALK)
+	b.balken(gelenk.lerp(spitze, 0.926), spitze, 0.384, 0.389, P.ORANGE)
+	b.rohr(spitze + Vector3.BACK * 0.282, spitze + Vector3.BACK * 0.334, 0.127, P.SILBER, 8)
+	b.rohr(spitze + Vector3.FORWARD * 0.282, spitze + Vector3.BACK * 0.282, 0.241, P.EISEN, 8)
+	var haken := Vector3(-1.228, y + 3.125, -0.271)
+	for s: float in [-1, 1]:
+		b.rohr(spitze + Vector3(-0.174, 0, s * 0.149), haken, 0.031, P.EISEN, 4)
+		b.rohr(haken, haken + Vector3(s * 0.439, -0.537, 0), 0.033, P.ASPHALT, 4)
+	b.quader(haken.x, haken.y - 0.122, haken.z, 0.224, 0.247, 0.196, P.ROT)
+	b.quader(haken.x, y + 1.797, haken.z, 1.051, 0.723, 0.789, P.KESSEL)
+	b.quader(haken.x, y + 2.52, haken.z, 1.116, 0.094, 0.87, P.PETROL)
+	for i: int in 4:
+		b.quader(-1.541 + 0.218 * i, y + 1.895, 0.154, 0.11, 0.512, 0.117, P.SILBER)
+	b.quader(-0.704, y + 2.295, -0.271, 0.081, 0.125, 0.674, P.GELB)
+	b.quader(-1.169, y, -0.286, 1.226, 0.286, 1.277, P.BETON)
+	for i: int in 3:
+		b.quader(-1.533 + 0.332 * i, y + 0.286, -0.266, 0.134, 0.548, 1.101, P.STAHL)

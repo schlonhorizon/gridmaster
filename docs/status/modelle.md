@@ -13,19 +13,22 @@
 - **1d · Gas** (`8308a1f`) · bereit `gas_m`, `gas_g`. Zwei Turbinen mit gelber Regelstrecke, drei Kessel mit Doppeltank. Jede Esse hat einen eigenen Rauchpunkt. Die Verbindungen zu den Kaminen sind nach der Bildprüfung mit Manschetten gefasst. [gas](../bilder/modelle/r3/gas.png)
 - **1e · Batterien** (`24108ad`) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
 - **1f · Stein- und Braunkohle** (`7ac9adf`) · bereit `kohle_g`, `braun_g`. Versetzte Kessel mit zwei Schornsteinen, Filterhaus und breitem Kühlturm bei Steinkohle, drei verbundene Kühltürme bei Braunkohle. Beide Förderbänder führen nach vorn. [kohle](../bilder/modelle/r3/kohle.png) · [braun](../bilder/modelle/r3/braun.png)
-- **1g · Kernkraft** (dieser Commit) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
+- **1g · Kernkraft** (`cff5813`) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
+- **1h · Umbau-Stufe** (dieser Commit) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
 
 ### Offen
 
-- Umbau-Stufe, Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
+- Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
 
 ### Selbst entschieden
 
 - Die Größenprüfung verwendet die Radien aus `spiel/regeln/daten.gd`. Für die Bildkontrolle werden die Buchtal-Karte und die im Spiel erzeugten Vorschaubilder in 76 × 64 Pixeln verwendet.
 - Den unfertigen Zwischenstand der alten Stadthäuser habe ich lokal gesichert und aus Runde 3 herausgehalten.
+- Die Absprache benennt keine Schlüssel für die Umbau-Stufe. `Modelle.umbau(art)` platziert `umbau` oder `umbau_see` anhand der tatsächlichen Modellabmessungen vor der bestehenden Anlage.
 
 ### Wünsche an andere
 - Welt – bei größeren Anlagen auf starken Neigungen können die sechs Messpunkte von `Orte.standhoehe` einen Hang zwischen zwei Stichproben verfehlen. Auf Buchtal bei (13, 12) ragte Gelände vor den Schalthof. Den Sockel bitte künftig an der tatsächlichen Außenkante abtasten.
+- Welt – für `o.st == "umbau"` in `Orte._baue_baustelle` den Knoten `Modelle.umbau(o.k)` anhängen. An Land die lokale Y-Höhe auf den Boden am Kran setzen, auf See Y gleich null lassen. Die Position in X und Z sowie die Größe sind schon gesetzt. Bis dahin verwendet das Spiel weiter seine drei bisherigen Baustufen.
 
 ### Nicht getestet
 

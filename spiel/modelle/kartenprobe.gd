@@ -15,6 +15,7 @@ var _liste: Array[String] = []
 var _abstand: float = 12.0
 var _mitte := Vector2.ZERO
 var _winkel: float = 0.0
+var _umbau: bool = false
 var _pfad: String = ""
 
 
@@ -37,6 +38,7 @@ func _ready() -> void:
 	Spiel.s.m = int(p.get("monat", 4))
 	Spiel.tempo = 0
 	_liste.assign(str(p.get("reihe", "wind,solar,gas")).split(",", false))
+	_umbau = p.has("umbau")
 	_pfad = p.get("bild", "")
 	_winkel = deg_to_rad(float(p.get("winkel", 0)))
 	_abstand = float(p.get("abstand", 12))
@@ -101,7 +103,7 @@ func _setze(art: String, i: int) -> float:
 	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
 	var m: Node3D = Groessen.erzeuge(art, 1)
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
-	var meer: bool = art in ["off", "off_g", "bohrinsel"]
+	var meer: bool = art in ["off", "off_g", "bohrinsel", "umbau_see"]
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
 	var sockel := Node3D.new()
 	sockel.position = Vector3(p.x, y, p.y)
@@ -120,6 +122,15 @@ func _setze(art: String, i: int) -> float:
 		h = maxf(h, kasten.end.y)
 		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
 			_orte._baue_sockel(sockel, m, g)
+	if _umbau and not art.begins_with("umbau"):
+		var kran := Modelle.umbau(art)
+		if not meer:
+			kran.position.y = _land.boden(p.x + kran.position.x, p.y + kran.position.z) - y
+		sockel.add_child(kran)
+		for kind: MeshInstance3D in kran.get_children():
+			kind.material_override = _orte.stoff()
+			kind.set_instance_shader_parameter("strom", 1.0)
+			h = maxf(h, kran.scale.y * kind.mesh.get_aabb().end.y)
 	return h
 
 
