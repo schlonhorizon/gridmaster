@@ -17,10 +17,11 @@
 - [Stahlwerk](../bilder/modelle/stahl.png). Hochofen, Winderhitzer, Walzhalle, zwei Kamine und zwei schaltbar leuchtende Gießpfannen. Helle Kaminringe, Rohrkupplungen und Gleisenden im zweiten Bild überprüft.
 - [Stein- und Braunkohle](../bilder/modelle/kohle.png). Profilierte Kühltürme mit offener Mündung, getrennte Dampf- und Rauchmarker, Förderbänder und Kohlelager. Lagerplatte am zweiten Turm gekürzt und Übergabestellen an der Halle ergänzt.
 - [Wasserkraft](../bilder/modelle/wasser.png). Maschinenhaus, drei Schütze und eine Bedienbrücke mit Winden. Überlagerte Seitenflächen durch geschlossene Wehrpfeiler ersetzt und Wasserlauf deutlicher gemacht.
+- [Batteriespeicher](../bilder/modelle/speicher.png). Drei einzeln schaltbare Anzeigen an Dach und Front. Blitz und Schutzpfosten nach Sichtprüfung angepasst. Am Tag zwei Segmente und [bei Nacht eines](../bilder/modelle/speicher-nacht.png) gerendert. Galerie schaltet mit 0 bis 3.
 
 ## Offen
 
-- Weitere Gruppen ab Speicher, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Kernkraft, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 

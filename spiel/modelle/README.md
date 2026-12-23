@@ -19,6 +19,7 @@ Bilder brauchen einen Grafiktreiber. Für Linux ohne Bildschirm eignet sich `xvf
 | Q und E | Kamera drehen |
 | N | Tag oder Nacht |
 | S | Stromversorgung umschalten |
+| 0 bis 3 | Anzahl sichtbarer Speichersegmente, auch über `--ladung=2` wählbar |
 | Esc | Beenden |
 
 `--gruppe` nimmt auch einzelne Modellschlüssel an. Bei gleichnamigen Gruppen hat die Gruppe Vorrang.
