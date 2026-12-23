@@ -111,6 +111,10 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 static var _plaene: Dictionary[String, Bauplan] = {}
 
 
+static func felder(schluessel: String) -> Array[Dictionary]:
+	return Netzbau.felder(schluessel)
+
+
 static func arten() -> PackedStringArray:
 	var alle: PackedStringArray = PackedStringArray(ORTE)
 	alle.append_array(PackedStringArray(NETZE))

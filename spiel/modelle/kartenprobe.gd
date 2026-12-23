@@ -133,6 +133,21 @@ func _setze(art: String, i: int) -> float:
 		h = maxf(h, kasten.end.y)
 		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
 			_orte._baue_sockel(sockel, m, g)
+	if Probe.parameter().has("felder"):
+		var draht := preload("res://modelle/baukasten.gd").new()
+		var felder: Array[Dictionary] = Modelle.felder(art)
+		for j: int in [0, 1, 3, 4, 6, 7]:
+			var f: Dictionary = felder[j]
+			for a: Vector3 in f.seile:
+				var vorher: Vector3 = a
+				for l: int in range(1, 7):
+					var t: float = l / 6.0
+					var q: Vector3 = a + Vector3(f.richtung.x * 5, 2 * t - 0.6, f.ort.z * 0.81) * t
+					draht.rohr(vorher, q, 0.043, preload("res://modelle/palette.gd").EISEN, 5, false)
+					vorher = q
+		var kabel := MeshInstance3D.new()
+		kabel.mesh = draht.netz()
+		sockel.add_child(kabel)
 	if _umbau and not art.begins_with("umbau"):
 		var kran := Modelle.umbau(art)
 		if not meer:

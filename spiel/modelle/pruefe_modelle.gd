@@ -95,6 +95,14 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
+	for art: String in ["uw", "uw3", "sp"]:
+		var felder: Array[Dictionary] = Modelle.felder(art)
+		_pruefe(felder.size() == 8, art + " Feldzahl")
+		var ecken: PackedVector3Array = Modelle.netz(art).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for f: Dictionary in felder:
+			_pruefe(f.seile is PackedVector3Array and f.seile.size() == 3, art + " Seilzahl")
+			for punkt: Vector3 in f.seile:
+				_pruefe(ecken.has(punkt), art + " Seil ohne Isolator")
 	for art: String in Modelle.ORTE + Modelle.SIEDLUNG.keys():
 		for stufe: int in (3 if art in Modelle.SIEDLUNG else 1):
 			var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art, stufe)
