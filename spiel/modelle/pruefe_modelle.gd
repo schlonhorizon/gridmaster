@@ -175,6 +175,9 @@ func _init() -> void:
 				_pruefe(platz.richtung.is_normalized() and platz.ort.is_finite(), art + " Anschlusslage")
 				if art.begins_with("wasser") or art in ["hafen", "kohlehafen"]:
 					_pruefe(platz.richtung.y <= 0, art + " Anschluss im Wasser")
+	for name: String in ["gaskrise", "sturm", "flaute", "hitze", "kaelte", "notfall"]:
+		var bild: Texture2D = load("res://modelle/szenen/%s.png" % name)
+		_pruefe(bild != null and bild.get_size() == Vector2(960, 540), name + " Ereignisbild")
 	for art: String in ORTE.keys() + SYMBOLE:
 		_symbol(art)
 	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [
