@@ -17,6 +17,9 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"kstadt_1": 7.5, "kstadt_2": 7.5, "kstadt_3": 7.5, "kstadt_4": 7.5,
+	"stadt_1": 11.0, "stadt_2": 11.0, "stadt_3": 11.0, "stadt_4": 11.0,
+	"gstadt_1": 15.0, "gstadt_2": 15.0, "gstadt_3": 15.0, "gstadt_4": 15.0,
 	"strassendorf_1": 5.0, "strassendorf_2": 5.0, "strassendorf_3": 5.0, "strassendorf_4": 5.0,
 	"strassendorf_5": 5.0, "strassendorf_6": 5.0, "strassendorf_7": 5.0, "strassendorf_8": 5.0,
 	"uferdorf_1": 5.0, "uferdorf_2": 5.0, "uferdorf_3": 5.0, "uferdorf_4": 5.0,
@@ -48,6 +51,9 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
+	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
+	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
 	"strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4",
 	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
 	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
@@ -115,6 +121,14 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
+	for typ: String in ["kstadt", "stadt", "gstadt"]:
+		var bestand: int = 0
+		for i: int in range(1, 5):
+			var k: String = Modelle.stadtmodell(typ, i)
+			var anzahl: int = Modelle.netz(k).surface_get_array_len(0)
+			_pruefe(anzahl > bestand, k + " wächst nicht")
+			bestand = anzahl
+			_pruefe(Modelle.anschlussplaetze(k) == Modelle.anschlussplaetze(typ + "_1"), k + " versetzt Anschluss")
 	for form: int in 3:
 		var vorher := PackedVector3Array()
 		for i: int in 8:

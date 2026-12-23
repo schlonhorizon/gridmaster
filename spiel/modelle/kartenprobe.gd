@@ -128,6 +128,8 @@ func _setze(art: String, i: int) -> float:
 	sockel.position = Vector3(p.x, y, p.y)
 	_wiese.add_child(sockel)
 	sockel.add_child(m)
+	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
+	m.scale = Vector3.ONE * faktor
 	var h: float = 0
 	for kind: Node in m.get_children():
 		if not kind is MeshInstance3D:
@@ -195,7 +197,7 @@ func _setze(art: String, i: int) -> float:
 			kind.material_override = _orte.stoff()
 			kind.set_instance_shader_parameter("strom", 1.0)
 			h = maxf(h, kran.scale.y * kind.mesh.get_aabb().end.y)
-	return h
+	return h * faktor
 
 
 func _draw() -> void:

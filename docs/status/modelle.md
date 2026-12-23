@@ -8,17 +8,20 @@
 
 - `origin/main` bis ed183c0 übernommen (3cadf96).
 - **Strommast und getrennte Pfeile für Import und Export** (2f098b0) · bereit. `import` zum Mast, `export` vom Mast weg. In der Kartenprobe mit `--handel` bei 18, 32 und 48 Pixeln verglichen. [handel](../bilder/modelle/zusatz/handel.png)
-- **Straßen- und Uferdorf mit Wasserturm und Mühle** (dieser Commit) · bereit. `Modelle.dorfmodell(einwohner, form = 0)` behält das Kirchdorf, Form 1 liefert `strassendorf_1` bis `_8`, Form 2 `uferdorf_1` bis `_8` mit Ufer nach +Z. Unveränderte Bestandsgeometrie und Anschlüsse in allen Stufen getestet. Uferformen zur Vergleichbarkeit an Land gezeigt. [dorf1](../bilder/modelle/zusatz/dorf1.png) · [dorf2](../bilder/modelle/zusatz/dorf2.png) · [strassendorf1](../bilder/modelle/zusatz/strassendorf1.png) · [strassendorf2](../bilder/modelle/zusatz/strassendorf2.png) · [uferdorf1](../bilder/modelle/zusatz/uferdorf1.png) · [uferdorf2](../bilder/modelle/zusatz/uferdorf2.png)
+- **Straßen- und Uferdorf mit Wasserturm und Mühle** (3643ce2) · bereit. `Modelle.dorfmodell(einwohner, form = 0)` behält das Kirchdorf, Form 1 liefert `strassendorf_1` bis `_8`, Form 2 `uferdorf_1` bis `_8` mit Ufer nach +Z. Unveränderte Bestandsgeometrie und Anschlüsse in allen Stufen getestet. Uferformen zur Vergleichbarkeit an Land gezeigt. [dorf1](../bilder/modelle/zusatz/dorf1.png) · [dorf2](../bilder/modelle/zusatz/dorf2.png) · [strassendorf1](../bilder/modelle/zusatz/strassendorf1.png) · [strassendorf2](../bilder/modelle/zusatz/strassendorf2.png) · [uferdorf1](../bilder/modelle/zusatz/uferdorf1.png) · [uferdorf2](../bilder/modelle/zusatz/uferdorf2.png)
+- **Vier Wachstumsstufen je Stadt mit festen Anschlüssen** (dieser Commit) · bereit. `Modelle.stadtmodell(art, stufe)` wählt `kstadt_1` bis `_4`, `stadt_1` bis `_4` oder `gstadt_1` bis `_4`. Rathaus, Konzerthaus und Fernsehturm. Alle zwölf Stufen auf Wachstum und identische Anschlussplätze pro Größe geprüft. Vergleich auf ebenem Gelände verkleinert (65, 44 und 32 Prozent), damit alle Stufen im sichtbaren Feld liegen. [kstadt](../bilder/modelle/zusatz/kstadt.png) · [stadt](../bilder/modelle/zusatz/stadt.png) · [gstadt](../bilder/modelle/zusatz/gstadt.png)
 
 ### Offen
 
-Punkte 3–7
+Punkte 4–7
 
 ### Selbst entschieden
 
 Die Kartenprobe rendert auf Buchtal mit den 76 × 64 Pixel großen Vorschaubildern des Spiels. Neue Modelle ergänzen die bisherigen Schlüssel. Keine Spielregeln geändert.
 
 ### Wünsche an andere
+
+- Welt – für gleichbleibende Anschlüsse den konkreten Stufenschlüssel übergeben. Die alten Ortsaufrufe bleiben erhalten.
 
 Keine Voraussetzung für Runde 5.
 

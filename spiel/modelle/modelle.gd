@@ -11,10 +11,14 @@ const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Gewerbe := preload("res://modelle/gewerbe.gd")
+const Stadtbild := preload("res://modelle/stadtbild.gd")
 const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
+	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
+	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
 	"strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4",
 	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
 	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
@@ -101,8 +105,14 @@ static func dorfmodell(einwohner: int, form: int = 0) -> String:
 
 
 ## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
+static func stadtmodell(art: String, stufe: int = 1) -> String:
+	return "%s_%d" % [art, clampi(stufe, 1, 4)] if art in Stadtbild.ARTEN else ""
+
+
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
+	if schluessel.get_slice("_", 0) in Stadtbild.ARTEN and schluessel in ORTE:
+		schluessel = stadtmodell(schluessel.get_slice("_", 0), 4)
 	if schluessel.get_slice("_", 0) in ["dorf", "strassendorf", "uferdorf"] and schluessel in ORTE:
 		# Auf das ausgewachsene Dorf ausrichten, damit der Anschluss stehen bleibt.
 		schluessel = schluessel.get_slice("_", 0) + "_8"
@@ -224,6 +234,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Landesnetz.baue(b, art)
 	elif art == "notstrom":
 		Markierungen.notstrom(b)
+	elif art.get_slice("_", 0) in Stadtbild.ARTEN:
+		Stadtbild.baue(b, art)
 	elif art.begins_with("strassendorf_") or art.begins_with("uferdorf_"):
 		Siedlung.zeile(b, art.get_slice("_", 1).to_int(), art.begins_with("uferdorf_"))
 	elif art.begins_with("dorf_"):
