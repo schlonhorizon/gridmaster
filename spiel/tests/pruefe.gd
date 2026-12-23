@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_pruefe_r2_entwicklung()
 	_pruefe_r2_finanzierung()
 	_pruefe_r2_verlauf_und_sturm()
+	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -896,3 +897,66 @@ func _pruefe_r2_verlauf_und_sturm() -> void:
 	var hit_liste: Array = Regeln.sturm(s2, 16.0)
 	var ber_ok: bool = not hit_liste.is_empty() and (s2["hit"]["sofort"] as Array).size() == 1 and (s2["hit"]["ids"] as Array).is_empty() and int(s2["bereitschaft"]) == 0
 	_bericht("R2 Sturm: Bautrupp-Bereitschaft faengt Treffer sofort ab", ber_ok, "treffer=%d sofort=%d" % [hit_liste.size(), (s2["hit"]["sofort"] as Array).size()])
+
+
+func _pruefe_menue_technik() -> void:
+	Regeln.lade_karte("buchtal")
+	var tmp_dir: String = ProjectSettings.globalize_path("res://.godot/test_menue")
+	if DirAccess.dir_exists_absolute(tmp_dir):
+		for f: String in DirAccess.get_files_at(tmp_dir):
+			DirAccess.remove_absolute(tmp_dir.path_join(f))
+	DirAccess.make_dir_recursive_absolute(tmp_dir)
+
+	# 1. Spielstaende: Speichern, Laden, Autosave-Rotation, defekte Datei, Altstand-Migration
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var daten: Dictionary = {"karte": "buchtal", "firmenname": "Testnetz AG", "regelwerk": 2, "schwierigkeit": "normal", "s": s2}
+	var sp_ok: bool = Spielstaende.speichere("slot_a", daten, null, false, tmp_dir)
+	var gel: Dictionary = Spielstaende.lade("slot_a", tmp_dir)
+	var auto1: String = Spielstaende.autosave(daten, null, tmp_dir)
+	var auto2: String = Spielstaende.autosave(daten, null, tmp_dir)
+	var auto3: String = Spielstaende.autosave(daten, null, tmp_dir)
+	# Defekte Datei darf nicht abstuerzen
+	var df: FileAccess = FileAccess.open(tmp_dir.path_join("kaputt.json"), FileAccess.WRITE)
+	df.store_string("{kaputtes json!!!")
+	df.close()
+	var kaputt_erg: Dictionary = Spielstaende.lade("kaputt", tmp_dir)
+	var liste_erg: Array[Dictionary] = Spielstaende.liste(tmp_dir)
+	# Altstand-Uebernahme
+	var alt_pfad: String = tmp_dir.path_join("alt_spielstand.json")
+	var af: FileAccess = FileAccess.open(alt_pfad, FileAccess.WRITE)
+	af.store_string(JSON.stringify({"karte": "buchtal", "s": s2}))
+	af.close()
+	var mig_ok: bool = Spielstaende.uebernehme_altstand(tmp_dir, alt_pfad)
+	var del_ok: bool = Spielstaende.loesche("slot_a", tmp_dir)
+	_bericht(
+		"Menue Spielstaende: Speichern/Laden/Autosave/Defekt/Migration",
+		sp_ok and String(gel.get("firmenname", "")) == "Testnetz AG" and auto1 == "auto_1" and auto2 == "auto_2" and auto3 == "auto_3" and kaputt_erg.is_empty() and liste_erg.size() == 4 and mig_ok and del_ok
+	)
+
+	# 2. Optionen: Speichern/Laden, Tonbusse, Steuerung
+	var opt_pfad: String = tmp_dir.path_join("optionen.cfg")
+	Optionen.lade(opt_pfad)
+	Optionen.setze("oberflaeche", "ui_skala", 120)
+	Optionen.setze("spiel", "autosave_abstand", 6)
+	Optionen.setze("steuerung", "bauen", KEY_G)
+	var opt_sp: bool = Optionen.speichere(opt_pfad)
+	Optionen.lade(opt_pfad)
+	Optionen.wende_an(null)
+	var busse_ok: bool = AudioServer.get_bus_index("Musik") >= 0 and AudioServer.get_bus_index("Effekte") >= 0 and AudioServer.get_bus_index("Umgebung") >= 0
+	var taste_ok: bool = int(Optionen.hole()["steuerung"]["bauen"]) == KEY_G and InputMap.has_action("bauen")
+	Optionen.steuerung_zuruecksetzen()
+	var reset_ok: bool = int(Optionen.hole()["steuerung"]["bauen"]) == KEY_B
+	_bericht(
+		"Menue Optionen: ConfigFile, Tonbusse & Tastenbelegung",
+		opt_sp and int(Optionen.hole()["oberflaeche"]["ui_skala"]) == 120 and int(Optionen.hole()["spiel"]["autosave_abstand"]) == 6 and busse_ok and taste_ok and reset_ok
+	)
+
+	# 3. Szenen laden sauber (hauptmenue.tscn und pausemenue.tscn)
+	var hm_scn: PackedScene = load("res://menue/hauptmenue.tscn")
+	var pm_scn: PackedScene = load("res://menue/pausemenue.tscn")
+	_bericht("Menue Szenen: hauptmenue.tscn & pausemenue.tscn ladbar", hm_scn != null and pm_scn != null)
+
+	# Aufraeumen
+	for f: String in DirAccess.get_files_at(tmp_dir):
+		DirAccess.remove_absolute(tmp_dir.path_join(f))
+	DirAccess.remove_absolute(tmp_dir)
