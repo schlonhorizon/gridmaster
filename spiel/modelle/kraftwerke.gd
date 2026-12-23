@@ -22,6 +22,10 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 			_grosses_solarfeld(b, art == "solar_g")
 		"solar":
 			_solarpark(b)
+		"wasser_m":
+			Wasser.laufwerk(b)
+		"wasser_g":
+			Wasser.talsperre(b)
 		"wasser":
 			Wasser.baue(b)
 		"bat":
