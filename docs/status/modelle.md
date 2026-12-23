@@ -15,10 +15,11 @@
 - [Bäume, Busch und Felsen](../bilder/modelle/natur.png). Drei gestufte Nadelbäume, drei mehrteilige Laubkronen, Busch und zwei Felsgruppen. Nach den Aufnahmen Kronen angehoben und ineinander ragende Zweige gekürzt. Bäume mit 88 bis 100 Dreiecken.
 - [Hafen](../bilder/modelle/hafen.png). Zwei Containerbrücken, ein Frachter, gestapelte Container und ein Lagerhaus in einem Mesh. Reflexe, Poller und Seitenfenster nach Sichtprüfung ergänzt. Das Becken gehört zum Modell und weist nach +Z.
 - [Stahlwerk](../bilder/modelle/stahl.png). Hochofen, Winderhitzer, Walzhalle, zwei Kamine und zwei schaltbar leuchtende Gießpfannen. Helle Kaminringe, Rohrkupplungen und Gleisenden im zweiten Bild überprüft.
+- [Stein- und Braunkohle](../bilder/modelle/kohle.png). Profilierte Kühltürme mit offener Mündung, getrennte Dampf- und Rauchmarker, Förderbänder und Kohlelager. Lagerplatte am zweiten Turm gekürzt und Übergabestellen an der Halle ergänzt.
 
 ## Offen
 
-- Weitere Gruppen ab Kohle, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Wasserkraft, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
