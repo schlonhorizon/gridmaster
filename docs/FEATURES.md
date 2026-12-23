@@ -23,16 +23,16 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | | Wunsch | Wer |
 |---|---|---|
 | 🌙 | Ein Design-System: an einer Stelle ändern, überall wirksam (`docs/DESIGN.md`) | Welt |
-| 🌙 | Weg vom KI-Baukasten-Look | Welt, morgen Codex |
+| 🌙 | Weg vom KI-Baukasten-Look, dunkle Oberfläche ohne Blau, kein Umschalter hell/dunkel | Welt, morgen Codex |
 | 🌙 | Alles kleiner und skalierbar, bei 2K ist die Schrift zu groß | Welt |
 | 🌙 | Zentrale Leiste unten Mitte für alle Menüs, „Bauen“ groß in der Mitte | Welt |
-| 🌙 | Baumenü zu, fährt links und rechts aus, Kategorien als Reiter, Größenwahl darüber, alles **aus einem Guss** und animiert | Welt |
+| 🌙 | Baumenü zu, wächst links und rechts aus der Leiste, Kategorien als Reiter, Größenwahl im Flügel, alles eine Form und animiert (Entwurf H) | Welt |
 | 🌙 | Zeit und Datum oben rechts, wichtige Zahlen oben links | Welt |
 | 🌙 | Die Leiste „Habe ich / Brauche ich“ ersetzen: klare Reserve-Anzeige | Welt |
 | 🌙 | Feste Plätze für Hinweise, nie alles gleichzeitig, nichts läuft über | Welt |
 | 🌙 | Infos zum angeklickten Ort direkt daneben, nicht oben links; ohne „Verbinden mit“ | Welt |
 | 🌙 | Anfragen oben als schöne, lebendige Symbole mit Restzeit, ohne das Wort „wartet“ | Welt |
-| 🌙 | Übersicht „Im Bau“ dauerhaft in der Spieloberfläche | Welt |
+| 🌙 | Übersicht „Im Bau“ in der zentralen Leiste, nicht oben links | Welt |
 | 🌙 | Mehr Animation, mehr Bild statt Text, es ist ein Spiel | Welt |
 | 🌙 | Netzplan wie in der Webdemo: gerade Linien, 45-Grad-Knicke, ruhig, mit guter Legende, frei zoombar | Welt |
 | 🌙 | Kartenansichten für Wind und Sonne | Welt |
@@ -79,6 +79,11 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | ⬜ | Brennstoff mit Lager und Transport | |
 | ⬜ | Netzfrequenz und Stabilität, Schwarzstart | |
 | ⬜ | Städte und Industrie verändern sich sichtbar durch deine Entscheidungen | |
+
+## Modelle
+| | Wunsch | Wer |
+|---|---|---|
+| ⬜ | Eigene Modelle für jede Kraftwerksgröße (klein, mittel, groß) mit Umbau-Stufe | Modelle, 23.12. morgens |
 
 ## Technik
 | | Wunsch | Wer |
