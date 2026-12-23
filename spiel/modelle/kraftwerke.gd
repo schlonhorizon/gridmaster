@@ -32,6 +32,8 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 			_speicher(b, plan)
 		"alt":
 			Gaskraft.dorf(b, plan)
+		"gas_m", "gas_g":
+			Gaskraft.ausbau(b, plan, art == "gas_g")
 		"gas":
 			Gaskraft.modern(b, plan)
 		"kohle", "braun":
