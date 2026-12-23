@@ -138,12 +138,16 @@ static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
 	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
 
 
+static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	return RegelnFinanz.projektangebot(s, k, x, z)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 
 
-static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
-	return RegelnBauen.baue(s, k, x, z)
+static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) -> Dictionary:
+	return RegelnBauen.baue(s, k, x, z, opt)
 
 
 static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:

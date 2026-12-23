@@ -106,7 +106,7 @@ static func baukosten_fuer(s: Dictionary, k: String) -> float:
 	var fak: float = baukosten_faktor(s)
 	if String(t.get("b", "")) == "Erneuerbar" and RegelnDaten.hat_faehigkeit(s, "foerderung_sk"):
 		fak *= 0.85
-	fak *= RegelnBaufirmen.preisfaktor(s)
+	fak *= RegelnBaufirmen.preisfaktor(s, k, false)
 	return float(RegelnLand.js_round(basis * fak / 10.0) * 10)
 
 

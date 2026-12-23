@@ -36,6 +36,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
 		return "grund.nur_regelwerk2"
+	if fuer.is_empty() and ignorier_ort.is_empty():
+		var bf_grund: String = RegelnBaufirmen.darf_bauen_mit_firma(s, k)
+		if not bf_grund.is_empty():
+			return bf_grund
 	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
 	if not (f is String) or not own.has(f):
@@ -164,7 +168,7 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 	return o
 
 
-static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) -> Dictionary:
 	var pos: Array = RegelnLand.einrasten(x, z)
 	var rx: float = float(pos[0])
 	var rz: float = float(pos[1])
@@ -173,6 +177,30 @@ static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
 		return {}
 	if not darf_bauen(s, k, rx, rz).is_empty():
 		return {}
+	var bezahlen: String = String(opt.get("bezahlen", "kasse"))
+	if bezahlen == "projekt":
+		var ang: Dictionary = RegelnFinanz.projektangebot(s, k, rx, rz)
+		if not bool(ang.get("moeglich", false)):
+			return {}
+		var eigenanteil: float = float(ang["eigenanteil"])
+		if not darf_zahlen(s, eigenanteil).is_empty():
+			return {}
+		var o_p: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
+		var n_p: int = bauzeit(s, int(t["mon"])) + 1
+		s["cash"] = float(s["cash"]) - eigenanteil
+		RegelnFinanz.projektkredit_anlegen(s, String(o_p["id"]), ang)
+		var p_proj: Dictionary = {
+			"t": "site",
+			"id": o_p["id"],
+			"left": n_p,
+			"of": n_p,
+			"c": eigenanteil,
+			"m": int(s["m"]),
+			"projekt": 1,
+		}
+		RegelnBaufirmen.markiere_projekt(s, p_proj)
+		(s["proj"] as Array).append(p_proj)
+		return o_p
 	var kosten: float = RegelnR2.baukosten_fuer(s, k)
 	if not darf_zahlen(s, kosten).is_empty():
 		return {}
@@ -206,7 +234,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s)
+		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s, "", true)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 
@@ -405,6 +433,7 @@ static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
 		if r2:
 			for l: Dictionary in RegelnDaten.leitungen_von(s, sid):
 				reisse_ab(s, l)
+			RegelnFinanz.haftung_bei_abriss(s, sid)
 		(s["sites"] as Dictionary).erase(sid)
 	elif r2 and (pt == "ausbau" or pt == "mod"):
 		var sid: String = String(p["id"])

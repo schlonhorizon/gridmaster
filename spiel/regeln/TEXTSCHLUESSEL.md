@@ -69,6 +69,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.unbekannte_faehigkeit` | – | Unbekannte Entwicklung |
 | `grund.bedingung_skill` | `art`, optional `wert` | Erfahrungsbedingung noch nicht erfüllt (`sturm_erlebt`, `alter_ort`, `co2_hoch`, `mw`, `feld_typ`) |
 | `grund.kredit_limit` | – | Maximale Anzahl laufender Kredite dieser Art erreicht |
+| `grund.deckung_zu_niedrig` | – | Erwarteter Ertrag deckt die Kreditrate nicht (mind. 1,3× nötig) |
 | `grund.ziel_fehlt` | – | Kein Kraftwerk für diesen Kredit gewählt |
 | `grund.kein_kredit_ziel` | – | Nur eigene Kraftwerke oder Speicher können als Sicherheit dienen |
 | `grund.bereits_verpfaendet` | – | Dieses Kraftwerk haftet bereits für einen Kredit |
@@ -89,6 +90,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
 | `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |
+| `grund.baufirma_kein_fossil` | – | Aktive Baufirma baut keine Gas-, Kohle- oder Ölkraftwerke |
 
 ## Runde 4: Geldlage & GuV (`geld_lage`, `guv`)
 
