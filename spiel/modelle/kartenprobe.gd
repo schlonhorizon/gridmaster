@@ -114,7 +114,7 @@ func _setze(art: String, i: int) -> float:
 	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
 	var m: Node3D = Groessen.erzeuge(art, 1)
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
-	var meer: bool = art in ["off", "off_g", "bohrinsel", "umbau_see"]
+	var meer: bool = art in ["off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
 	var sockel := Node3D.new()
 	sockel.position = Vector3(p.x, y, p.y)
