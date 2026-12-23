@@ -8,10 +8,11 @@
 - Godot 4.8 stable. Import und Projektstart mit fünf Frames erfolgreich. Eine erste Laufzeitprobe erzeugte alle 54 Modelle, prüfte die Bodenkontakte und ermittelte die Radien einschließlich der Rotorkreise. Die Grundflächen passen zu den Vorgaben aus `regeln.js`.
 - Schritt 2. [Galerie](../../spiel/modelle/README.md) mit Bildexport, Tag, Nacht, Stromausfall und Gruppenwahl. [Tag](../bilder/modelle/schlicht.png) und [Nacht](../bilder/modelle/schlicht-nacht.png) der ersten Fassung mit Godot Forward+ gerendert und angesehen. Helle Wiese gedämpft, abgeschnittene Ränder behoben und Gasfenster mit abgeschaltetem Strom geprüft.
 - [Umspannwerke und Masten](../bilder/modelle/netz.png). Trafos mit Kühlrippen, Gitterträger, Isolatoren und Seilanschlüsse ausgebaut. Nach der Bildkontrolle verdeckte Leitungen am Grenzschild tiefer gesetzt. Die sechs Einzelmeshes bleiben unter 400 Dreiecken.
+- [Windpark](../bilder/modelle/wind.png). Zwei separat drehbare Rotoren mit verwundenen Blättern, Fundamenten und Schalthaus. Nach Sichtprüfung Anfangswinkel und Wege korrigiert. Der gesamte Rotorkreis bleibt mit Radius 3,899 innerhalb von 4.
 
 ## Offen
 
-- Weitere Gruppen ab Wind, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Solar, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
