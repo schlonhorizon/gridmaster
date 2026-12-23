@@ -68,11 +68,28 @@ Die Entwürfe zeigen 2560 × 1440 bei 100 %, Fließtext 16 Pixel. Bei 1920 × 10
 
 Gleiche Probleme werden zusammengefasst: „Leitung umgestürzt, 2 Orte ohne Strom“ statt drei Meldungen. Jeder Platz wird mit 0, 1, 5 und 15 Einträgen getestet. Nichts darf überlaufen oder sich überdecken.
 
-## Leiste oben links und Liste links (Entwurf J)
-Bild: `docs/entwuerfe/J-uebersicht.jpg`, Quelltext daneben. Zahlen darin sind Beispiele. Ersetzt die getrennten Stromangaben aus Runde 3.
-- **Strom als zwei Balken auf einer Skala.** Erzeugung: voll bis „sicher“, gestreift bis „höchstens“. Verbrauch: voll bis „mindestens“, gestreift bis „höchstens“. Weißer Strich ist jetzt. Der Teil des Verbrauchs, den die sichere Erzeugung nicht deckt, ist gelb. Rot nur, wenn gerade jemand keinen Strom hat.
-- **Geld** zeigt den normalen Monat, nicht den Zufall des Tages.
-- **Liste links** am Bildrand: nächster Schritt, Aufträge, Probleme. Höchstens sechs Zeilen, einklappbar. Einzelheiten öffnen sich direkt daneben.
+## Strom zeigen (Entwurf K, von Leon abgenommen)
+Anklickbar: `docs/entwuerfe/K-strom/index.html`. Ersetzt die Leiste aus Entwurf J.
+- **Oben, was gerade passiert. Im Fenster, was eine Entscheidung auslöst.** Die Leiste muss keine Entscheidung abnehmen.
+- **Farben**, überall dieselben, im Balken, in Kurven, Fenstern und Legenden. Ersetzt `QUELLE` in `werte.gd`. Bild: `docs/entwuerfe/K-strom/farben.png`.
+
+| Gruppe | Farben |
+|---|---|
+| Brennstoff | Kernkraft `#F29AC8`, Braunkohle `#9A6540`, Steinkohle `#858B93`, Gas `#F2954B`, Öl `#8F8B3E` |
+| Erneuerbar | Wasser `#4FA3E8`, Biogas `#C3E05A`, Erdwärme `#E0BC94`, Wind `#7FE0D0`, Sonne `#FFD257` |
+| Speicher | Batterie `#7CCB77`, Pumpspeicher `#3F9468` |
+| Netz | Import `#B9A2FF`, Export `#9CC7A4`, ohne Strom `#FF7F73` |
+| Abnehmer | Städte `#E9ECEF`, Industrie `#B9C1C9` |
+
+- **Feste Reihenfolge** von links nach rechts und in Kurven von unten nach oben: Kernkraft, Braunkohle, Steinkohle, Wasser, Biogas, Erdwärme, Gas, Öl, Wind, Sonne, Batterie, Pumpspeicher, Import. Zwischen zwei Quellen eine feine dunkle Trennlinie. Nur zeigen, was gerade liefert.
+- **Farbe steht nie allein:** Im Balken Name und Wert, wo Platz ist, sonst beim Überfahren. Einige Farben sind bei Rot-Grün-Schwäche schwer zu unterscheiden.
+- **Einfarbig ist verlässlich, gestreift hängt vom Wetter ab.**
+- **Zustände immer mit Zeichen und Wort:** Haken „Genug“, Pfeil „Mit Import“, Ausrufezeichen „Zu wenig“.
+- **Feste Größen:** Kein Element ändert seine Breite, wenn sich Zahlen ändern.
+- **Erklärungen** öffnen nach 0,3 s und bleiben stehen, wenn der Ring voll ist.
+
+## Liste links (Entwurf J)
+Am Bildrand: nächster Schritt, Aufträge, Probleme. Höchstens sechs Zeilen, einklappbar. Einzelheiten öffnen sich direkt daneben. Bild: `docs/entwuerfe/J-uebersicht.jpg`.
 
 ## Texte
 Die Texte im Spiel klingen noch nach KI. Regeln:
@@ -89,6 +106,8 @@ Die Texte im Spiel klingen noch nach KI. Regeln:
 | Immer sicher / Im Schnitt mit Wetter | Gesichert / Durchschnitt |
 | Schwerste Stunde | Spitzenlast |
 | Speicher: Für den Abend / Nur im Notfall | Speicher: Abends entladen / Als Reserve |
+| Zukauf, gekauft, verkauft | Import, Export |
+| Passt, anschließen / Was hilft? | Leitung bauen, 140 Tsd. € |
 | Import: Wenn billiger / Nur wenn nötig | Import: Wenn günstiger / Nur bei Mangel |
 | Läuft, aber es kommt etwas auf dich zu. | Winterreserve zu klein |
 | Leitung umgestürzt | bleibt so, kurz und klar |
