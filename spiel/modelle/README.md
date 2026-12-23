@@ -61,3 +61,5 @@ aus `Modelle.ZUSAETZE`. Die Ergänzungen können mit `erzeuge` oder `netz` abger
 Die Gruppe `baustufen` vergleicht `baustelle_1` (Aushub), `baustelle_2` (Rohbau) und
 `baustelle_3` (Ausbau). Der bisherige Schlüssel `baustelle` steht für den Rohbau.
 Die Wahl der Stufe bleibt unabhängig von der Saat.
+
+Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit. Vorschau mit `--gruppe=dorf`.

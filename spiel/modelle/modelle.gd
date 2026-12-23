@@ -26,7 +26,10 @@ const NETZE := [
 	"busch", "fels_1", "fels_2", "mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380",
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
-const ZUSAETZE := ["baustelle_1", "baustelle_3"]
+const ZUSAETZE := [
+	"baustelle_1", "baustelle_3",
+	"dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4",
+]
 
 # Reihenfolge je Ebene entspricht den Leitungen des Prototyps, in lokalen Koordinaten.
 # Die explizite Umwandlung erzeugt schon in der Konstanten gepackte Arrays.

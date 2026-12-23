@@ -27,10 +27,11 @@
 - [Schritt 5 – Symbole](../bilder/modelle/symbole.png). 38 eigene, einfarbige SVGs. In Godot auf hellem und [dunklem Grund](../bilder/modelle/symbole-nacht.png) in 48, 32 und 20 Pixeln verglichen. Großumspannwerk, Rotoren und Sägeblatt nachgeschärft.
 - Schritt 6. [Prüfskript](../../spiel/modelle/pruefe_modelle.gd) in Godot 4.8 nach dem Import ausgeführt. Alle 54 Pflichtmodelle mit 117 Varianten, sechs Seilpunktsätzen und 38 importierten Symbolen bestehen die Prüfung. Projektstart mit fünf Frames erfolgreich. Das Skript hat einen Typfehler beim direkten Zugriff auf `SEILPUNKTE` aufgedeckt. Die Arrays sind nun bereits in der Konstanten explizit gepackt, die Netzgruppe ist nochmals gerendert und geprüft.
 - [Drei Baustufen](../bilder/modelle/baustufen.png). Bagger und abgesteckte Grube, Rohbau mit Kran, Ausbau mit Gerüst und Kabelrollen. Schaufel geöffnet und Dachzugang nach Bildkontrolle ergänzt. Alle drei Varianten passen in einen Radius von 2,2.
+- [Dorf](../bilder/modelle/dorf.png). Fachwerkhaus, Scheune, Kate und Hof. Streben aus den Fensteröffnungen in die Mitte verschoben, Hecke gekürzt und verschiedene Dachfarben auch bei gleicher Saat gewählt. Tag und Nacht geprüft.
 
 ## Offen
 
-- Varianten für Dorf, Stadt und Bergdorf sowie Verkehr.
+- Varianten für Stadt und Bergdorf sowie Verkehr.
 
 ## Selbst entschieden
 
