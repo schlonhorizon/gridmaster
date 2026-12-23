@@ -126,7 +126,7 @@ class Oekozeile:
 		var knapp := gruen and float(_o.anteil) < 0.95
 		var r := Rect2(270, m - 7.0, maxf(20.0, size.x - 270.0 - 250.0), 14)
 		draw_style_box(Stil.flaeche(Color(Werte.INNEN, 0.7), 3.0), r)
-		draw_style_box(Stil.flaeche(Werte.GUT if gruen else Werte.QUELLE.wind, 3.0), Rect2(r.position, Vector2(maxf(2.0, r.size.x * float(_o.anteil)), 14)))
+		draw_style_box(Stil.flaeche(Werte.GUT if gruen else Werte.QUELLE.wind, 3.0), Rect2(r.position, Vector2(r.size.x * float(_o.anteil), 14)))
 		Stil.schreibe(self, Texte.t("brett.prozent", [roundi(float(_o.anteil) * 100.0)]), Vector2(size.x - 186.0, m + 6.0), Werte.NORMAL, Werte.FETT, Werte.WARN if knapp else Werte.TEXT, 1.0)
 		Stil.schreibe(self, Texte.t("oeko.von", [Texte.punkte(_o.bekommt), Texte.tausend(_o.braucht)]), Vector2(size.x, m + 6.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE, 1.0)
 

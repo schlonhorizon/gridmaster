@@ -59,7 +59,8 @@ func _zahlen() -> void:
 ## Dieselbe Rechnung zwoelf Monate frueher, leer, wenn es sie nicht gibt
 static func _vorjahr(monate_: int) -> Dictionary:
 	var h: Array = Spiel.s.hist
-	if h.size() < 12 + monate_:
+	## Aeltere Spielstaende haben anfangs nur Summen, die waeren kein ganzes Vorjahr.
+	if h.size() < 12 + monate_ or not (h[h.size() - 12 - monate_] as Dictionary).has("einnahmen"):
 		return {}
 	var s := Spiel.s.duplicate()
 	s.hist = h.slice(0, h.size() - 12)
