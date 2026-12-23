@@ -2,7 +2,7 @@ class_name Leitwarte
 extends MarginContainer
 ## Der grosse Bereich, der aus der Leiste waechst. Die Reiter sitzen unten in der Leiste.
 
-const SEITEN := [["uebersicht", "uebersicht"], ["strom", "strom"], ["werke", "werk"], ["netz", "leitungen"], ["kunden", "kunden"], ["rohstoffe", "flamme"], ["geld", "geld"], ["finanzen", "bank"], ["bau", "baustellen"]]
+const SEITEN := [["uebersicht", "uebersicht"], ["strom", "strom"], ["werke", "werk"], ["netz", "leitungen"], ["kunden", "kunden"], ["rohstoffe", "flamme"], ["geld", "geld"], ["finanzen", "bank"], ["bau", "baustellen"], ["umwelt", "blatt"]]
 
 var bed: Bedienung
 var leiste: Leiste
@@ -15,7 +15,7 @@ var _alt := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for s: Seite in [SeiteUebersicht.new(), SeiteStrom.new(), SeiteWerke.new(), SeiteNetz.new(), SeiteKunden.new(), SeiteRohstoffe.new(), SeiteGeld.new(), SeiteFinanzen.new(), SeiteBau.new()]:
+	for s: Seite in [SeiteUebersicht.new(), SeiteStrom.new(), SeiteWerke.new(), SeiteNetz.new(), SeiteKunden.new(), SeiteRohstoffe.new(), SeiteGeld.new(), SeiteFinanzen.new(), SeiteBau.new(), SeiteUmwelt.new()]:
 		s.bed = bed
 		s.lw = self
 		s.visible = false

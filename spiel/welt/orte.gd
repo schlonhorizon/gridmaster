@@ -47,8 +47,11 @@ func standhoehe(x: float, z: float, r: float, art: String = "") -> float:
 	if Groessen.auf_see(art):
 		return Land.SPIEGEL
 	var y := land.boden(x, z)
-	for k in 6:
-		y = maxf(y, land.boden(x + cos(k * PI / 3.0) * r * 0.62, z + sin(k * PI / 3.0) * r * 0.62))
+	## Auch dicht an der Kante messen, sonst ragt ein kleiner Huegel durch den Sockel.
+	for e: Array in [[6, 0.62], [12, 0.9]] if r > 3.0 else [[6, 0.62]]:
+		for k: int in e[0]:
+			var w: float = TAU * k / e[0]
+			y = maxf(y, land.boden(x + cos(w) * r * e[1], z + sin(w) * r * e[1]))
 	return y
 
 
@@ -391,7 +394,7 @@ func _process(dt: float) -> void:
 		if t.t == "c":
 			var r := Spiel.versorgung(id)
 			p = 1.0 if r > 0.97 else 0.55 if r > 0.5 else 0.25 if r > 0.1 else 0.0
-		elif o.st == "ok" and Spiel.d.gen.has(id):
+		elif o.st == "ok" and (Spiel.d.gen.has(id) or t.t == "r"):
 			p = 1.0
 		var alt: float = _strom.get(id, 0.0)
 		if alt != p:
@@ -410,6 +413,8 @@ func _process(dt: float) -> void:
 			var u := 0.0
 			if t.t == "g":
 				u = Spiel.leistung(id) / float(o.get("mw", t.get("mw", 1.0)))
+			elif t.t == "r":
+				u = 0.5
 			elif o.get("on", 0):
 				u = 0.6
 			for r: GPUParticles3D in e.rauch:
@@ -460,7 +465,12 @@ func _baue_baustelle(stufe: int, o: Dictionary) -> Node3D:
 		stufe = maxi(stufe, 2)
 	var b := Modelle.erzeuge("baustelle_%d" % stufe)
 	var r := float(Spiel.arten[o.k].r)
-	if o.st == "umbau":
+	if o.st == "umbau" and o.k in Modelle.arten():
+		b.free()
+		b = Modelle.umbau(o.k)
+		if not Groessen.auf_see(o.k):
+			b.position.y = land.boden(o.x + b.position.x, o.z + b.position.z) - standhoehe(o.x, o.z, r, o.k)
+	elif o.st == "umbau":
 		var p := Vector2(r * 0.62, r * 0.78)
 		b.position = Vector3(p.x, land.boden(o.x + p.x, o.z + p.y) - standhoehe(o.x, o.z, r, o.k), p.y)
 		b.scale = Vector3.ONE * 0.8

@@ -26,7 +26,7 @@ func baue() -> void:
 	for w: Dictionary in alle:
 		var e := Spiel.ertrag(w)
 		var last := float(e.get("auslastung", 0.0))
-		var bat := str(Spiel.art(w).get("src", "")) == "bat"
+		var bat := str(Spiel.art(w).get("src", "")) in ["bat", "psw"]
 		var n := float(e.get("netto", 0.0))
 		var k := float(e.get("kosten_je_mwh", 0.0))
 		var stand: Variant = {balken = last, text = Texte.t("brett.prozent", [roundi(last * 100.0)]), ton = Werte.QUELLE.get(Spiel.art(w).src, Werte.LEISE)}
@@ -75,12 +75,12 @@ func _werk(v: VBoxContainer, w: Dictionary) -> void:
 		else:
 			v.add_child(Stil.text(Texte.t("ort.ohne_leitung" if Spiel.leitungen_von(w.id).is_empty() else "ort.leitung_im_bau"), "Fett", Werte.WARN))
 	zeile(v, "lw.strom_monat", Texte.t("brett.mwh", [roundi(float(e.get("mwh_monat", 0.0)))]))
-	if t.src != "bat":
+	if not t.src in ["bat", "psw"]:
 		zeile(v, "lw.strom_wert", Texte.geld_vz(float(e.get("einnahmen", 0.0))), Werte.GUT, Texte.t("lw.strom_wert_tipp"))
 	for x: Array in [["brennstoff", "lw.brennstoff"], ["co2", "lw.co2"], ["ppa", "brett.fremd"], ["unterhalt", "lw.unterhalt"]]:
 		if float(e.get(x[0], 0.0)) > 0.5:
 			zeile(v, x[1], Texte.geld_vz(-float(e[x[0]])), Werte.ROT)
-	if float(e.get("mwh_monat", 0.0)) > 0.5 and t.src != "bat":
+	if float(e.get("mwh_monat", 0.0)) > 0.5 and not t.src in ["bat", "psw"]:
 		zeile(v, "ort.kosten", Texte.t("lw.kosten_schnitt", [roundi(float(e.kosten_je_mwh)), roundi(Spiel.kosten_schnitt())]))
 	if Spiel.r2() and not t.get("priv", 0):
 		_zukunft(v, w, e)
@@ -102,7 +102,7 @@ func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 	if w.st != "ok":
 		return
 	var rat: String = e.get("empfehlung", "ok")
-	v.add_child(Stil.text(Texte.t("lw.rat_teuer" if rat == "ok" and float(e.get("netto", 0.0)) < 0.0 and str(Spiel.art(w).get("src", "")) != "bat" else "lw.rat_" + rat), "Leise", Color.TRANSPARENT, RECHTS))
+	v.add_child(Stil.text(Texte.t("lw.rat_teuer" if rat == "ok" and float(e.get("netto", 0.0)) < 0.0 and not str(Spiel.art(w).get("src", "")) in ["bat", "psw"] else "lw.rat_" + rat), "Leise", Color.TRANSPARENT, RECHTS))
 	var g: String = Spiel.R.darf_modernisieren(Spiel.s, w)
 	var mod: float = Spiel.R.modernisierungskosten(Spiel.s, w)
 	_weg(v, Texte.t("knopf.modernisieren"), Texte.t("lw.spart", [Texte.geld(float(e.get("ersparnis_mod", 0.0)))]) if float(e.get("ersparnis_mod", 0.0)) > 0.5 else Texte.t("lw.fast_neu"), Texte.geld(mod), g, func() -> void: Spiel.modernisiere(w), rat == "modernisieren")

@@ -34,6 +34,8 @@ var netz_bilanz: Dictionary = {}
 var schlimmste: Dictionary = {}
 ## Kauf und Verkauf ueber die Grenzleitung, siehe Regeln.stromhandel
 var stromhandel: Dictionary = {}
+## Strommix, CO2 und Grenzwert, siehe Regeln.umwelt
+var umwelt: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -56,23 +58,6 @@ var _gesichert := -1
 
 
 # ---------- Anfangen, laden, speichern ----------
-func _ready() -> void:
-	get_tree().node_added.connect(_neuer_knoten)
-
-
-## Uebergangsloesungen, bis spiel/menue/ sie selbst enthaelt: die echte Welt als Hintergrund
-## und eine Liste der Spielstaende, die breit genug fuer ihre Knoepfe ist.
-func _neuer_knoten(k: Node) -> void:
-	if k is MenueHintergrundWelt:
-		var eltern := k.get_parent()
-		k.set_script(null)
-		eltern.add_child.call_deferred(MenueWelt.new())
-	elif k is SpielstaendePanel:
-		k.ready.connect(func() -> void:
-			for c: ScrollContainer in k.find_children("*", "ScrollContainer", true, false):
-				c.custom_minimum_size.x = 860.0)
-
-
 func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
@@ -149,7 +134,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -217,6 +202,7 @@ func _uebernimm(e: Dictionary) -> void:
 	probleme = e.probleme
 	netz_bilanz = e.netz
 	stromhandel = e.handel
+	umwelt = e.umwelt
 	schlimmste = e.schlimm
 	## Was nicht durchs Netz passt, hilft auch im schlimmsten Fall nicht.
 	if netz_bilanz.get("netz_bremst", false) and not schlimmste.is_empty():
@@ -593,7 +579,7 @@ func kosten_schnitt() -> float:
 		var mwh := 0.0
 		for id: String in s.sites:
 			var w := ort(id)
-			if art(w).t == "g" and w.k != "bat" and d.gen.has(id):
+			if art(w).t == "g" and not art(w).src in ["bat", "psw"] and d.gen.has(id):
 				var e := ertrag(w)
 				geld += float(e.ausgaben)
 				mwh += float(e.mwh_monat)
@@ -617,6 +603,21 @@ func lage_jetzt() -> Dictionary:
 	var bedarf := zur_zeit(d.load)
 	var da := minf(bedarf, zur_zeit(d.srv))
 	return {bedarf = bedarf, geliefert = da, fehlt = bedarf - da if bedarf - da > 0.045 else 0.0, quellen = q}
+
+
+func bauvertrag(id: String) -> void:
+	if R.kuendige_bauvertrag(s) if id == "eigen" else R.schliesse_bauvertrag(s, id):
+		_geaendert()
+
+
+func grosskunde(id: String) -> void:
+	if R.schliesse_grosskunden_vertrag(s, id):
+		_geaendert()
+
+
+## Laufender Liefervertrag eines Kunden: Monate, die er noch gilt. 0 = keiner
+func vertrag_rest(id: String) -> int:
+	return maxi(0, int((s.get("gvertraege", {}) as Dictionary).get(id, {}).get("bis", 0)) - int(s.m))
 
 
 func praemie(w: Dictionary) -> float:

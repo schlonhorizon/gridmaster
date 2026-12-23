@@ -2,7 +2,7 @@ class_name SeiteStrom
 extends Seite
 ## Vom Jahr zum Tag zur Stunde: Monat anklicken, Stunde anklicken, rechts steht, wer dann laeuft.
 
-const FOLGE := ["atom", "braun", "kohle", "wasser", "gas", "wind", "solar", "bat", "imp"]
+const FOLGE := ["atom", "geo", "kohle", "braun", "bio", "wasser", "gas", "wind", "solar", "psw", "oel", "bat", "imp"]
 
 var _tage: Dictionary = {}
 var _tage_nr := -1

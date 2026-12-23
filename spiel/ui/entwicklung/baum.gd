@@ -11,9 +11,10 @@ const ZWEIGE := ["Bau", "Netz", "Erneuerbar", "Klassisch", "Handel"]
 const SYMBOL := {
 	fertig = "baustellen", bauplanung = "karten", umbau = "ausbau", wartung = "werkzeug", trafo = "umspannwerke", sturm = "sturm", hv = "mast", verlust = "leitungen",
 	verstaerkung = "schild", auto = "werkzeug", leittechnik = "leitwarte", smartgrid = "kurve", rotor1 = "rotor", rotor2 = "rotor", rotor3 = "rotor", rotor = "rotor",
-	abscheidung = "wolke", boerse = "kurve", vertrag = "brief", investoren = "kunden", bank = "bank", anleihe_sk = "geld", foerderung_sk = "blatt", ruf = "stern",
+	abscheidung = "wolke", boerse = "kurve", vertrag = "brief", investoren = "kunden", bank = "bank", anleihe_sk = "geld", foerderung_sk = "blatt", ruf = "stern", baufirmen_sk = "hammer", kohle_g = "kohle",
 }
-const NACH_ART := {bautrupp = "bautrupp", wind = "rotor", solar = "sonne", bat = "speicher", wasser = "tropfen", off = "seewind", gas = "flamme", kohle = "kohle", braun = "kohle", atom = "atom", uw = "umspannwerke", uw3 = "umspannwerke", leitung = "leitungen", netzplan = "netzplan", geld = "geld", sturm = "sturm"}
+const NACH_ART := {bautrupp = "bautrupp", wind = "rotor", solar = "sonne", bat = "speicher", wasser = "tropfen", off = "seewind", gas = "flamme", kohle = "kohle", braun = "kohle", atom = "atom", uw = "umspannwerke", uw3 = "umspannwerke", leitung = "leitungen", netzplan = "netzplan", geld = "geld", sturm = "sturm",
+	bio = "blatt", geo = "waerme", psw = "tropfen", oel = "fass", lager_g = "speicher", gasfeld = "flamme", tagebau = "hacke", bergwerk = "hacke", bohrinsel = "fass", kohlehafen = "kohle"}
 
 var _punkte: Dictionary = {}
 var _aeste: Array = []
@@ -269,7 +270,7 @@ func _baue_karte(id: String) -> void:
 		_bedingung(v, Texte.t("ew.erst", [Texte.t("koennen." + e)]), Spiel.hat(e))
 	var b: Dictionary = x.get("bedingung", {})
 	if not b.is_empty():
-		_bedingung(v, Texte.t("ew.bed_" + str(b.art), [b.get("v", "")]) + _stand(b), RegelnEntwicklung.bedingung_erfuellt(Spiel.s, b))
+		_bedingung(v, Texte.t("ew.bed_feld_" + str(b.v) if b.art == "feld_typ" else "ew.bed_" + str(b.art), [b.get("v", "")]) + _stand(b), RegelnEntwicklung.bedingung_erfuellt(Spiel.s, b))
 	var g: String = Spiel.R.darf_lernen(Spiel.s, id)
 	var c := int(x.c)
 	var knopf := Stil.knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.freischalten"), Texte.t("firma.kosten_1" if c == 1 else "firma.kosten_n", [c])]), _lerne.bind(id), "KnopfHaupt" if g.is_empty() else "")
@@ -282,6 +283,10 @@ func _stand(b: Dictionary) -> String:
 	match str(b.art):
 		"mw":
 			return Texte.t("ew.stand", [Texte.mw_rund(float(Spiel.s.st.mw))])
+		"monat":
+			return Texte.t("ew.stand", [mini(int(Spiel.s.m), int(b.v))])
+		"wind_monate", "solar_monate", "gas_monate", "kohle_monate", "bat_monate", "sturm_schaden":
+			return Texte.t("ew.stand", [mini(int(Spiel.s.st.get(b.art, 0)), int(b.v))])
 		"co2_hoch":
 			return Texte.t("ew.stand", [Texte.t("ort.euro", [roundi(Spiel.R.co2_preis(Spiel.s))])])
 	return ""

@@ -83,6 +83,15 @@ func _zeile_kunde(w: Dictionary) -> Dictionary:
 			lw.zeige_ruhig()}
 
 
+func _vertrag(v: VBoxContainer, w: Dictionary) -> void:
+	var rest := Spiel.vertrag_rest(w.id)
+	if rest > 0:
+		zeile(v, "ort.vertrag", Texte.t("ort.vertrag_bis", [Texte.monate(rest)]), Werte.GUT, Texte.t("ort.vertrag_tipp"))
+	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, w.id) as String).is_empty():
+		zeile(v, "ort.vertrag", Texte.t("ort.vertrag_tipp"))
+		knopf(v, Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(w.id))
+
+
 func _kunde(v: VBoxContainer, w: Dictionary) -> void:
 	var t := Spiel.art(w)
 	var an: bool = w.get("on", 0)
@@ -100,6 +109,7 @@ func _kunde(v: VBoxContainer, w: Dictionary) -> void:
 		zeile(v, "lw.betreuung", Texte.geld_vz(-float(e.unterhalt)), Werte.ROT)
 		if float(e.ausfall) > 0.5:
 			zeile(v, "brett.ausfall", Texte.geld_vz(-float(e.ausfall)), Werte.ROT)
+		_vertrag(v, w)
 		if Spiel.leitungen_von(w.id).size() == 1:
 			v.add_child(Stil.text(Texte.t("ort.eine_leitung"), "Leise"))
 	else:

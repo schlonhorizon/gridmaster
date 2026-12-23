@@ -86,7 +86,7 @@ func _ready() -> void:
 	fristen.anfrage_auf.connect(anfrage.zeige)
 	meldungen.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
-		leiste.bauen.waehle_kategorie("kraftwerke"))
+		leiste.bauen.waehle_kategorie("erneuerbar"))
 	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
 	ecken.strom_auf.connect(func(jetzt: bool) -> void: leitwarte("strom" if jetzt else "uebersicht"))
 	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
@@ -296,6 +296,20 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.krisenende"), Werte.GUT)
 			"vertrag":
 				meldungen.melde(Texte.t("meldung.vertrag"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("quelle." + e.k), "brief")
+			"umwelt_strafe":
+				meldungen.melde(Texte.t("meldung.strafe"), Werte.WARN, func() -> void: leitwarte("umwelt"), Texte.t("meldung.strafe_text", [Texte.geld(e.c)]), "blatt")
+			"bau_verzug":
+				meldungen.melde(Texte.t("meldung.verzug", [_bauname(str(e.id))]), Werte.WARN, func() -> void: leitwarte("bau"), Texte.t("meldung.verzug_text"), "baustellen")
+			"bau_nachforderung":
+				meldungen.melde(Texte.t("meldung.nachforderung", [Texte.geld(e.c)]), Werte.WARN, func() -> void: leitwarte("bau"), _bauname(str(e.id)), "baustellen")
+			"bauvertrag_ende":
+				meldungen.melde(Texte.t("meldung.bauvertrag_ende"), Werte.WARN, func() -> void: leitwarte("bau"), Texte.t("firma." + str(e.id)), "brief")
+			"wunsch_neu":
+				var w: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+				if not w.is_empty():
+					meldungen.melde(Texte.t("wunsch.kopf", [w.ort_name]), Werte.TEXT, _zeige_ort(w.ort), Fristen.wunsch_text(w), "stern")
+			"wunsch_erfuellt":
+				meldungen.melde(Texte.t("meldung.wunsch_erfuellt", [Spiel.ort(e.ort).get("n", "")]), Werte.GUT, _zeige_ort(e.ort), Texte.t("meldung.praemie", [Texte.geld_vz(e.b)]), "stern")
 			"defekt":
 				if Optionen.hole().spiel.pause_bei_ereignis:
 					Spiel.tempo = 0
@@ -312,6 +326,15 @@ func _ereignisse(liste: Array) -> void:
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
+
+
+## Name dessen, was gerade gebaut wird: Ort oder Leitung
+static func _bauname(id: String) -> String:
+	var w := Spiel.ort(id)
+	if not w.is_empty():
+		return w.n
+	var l := Spiel.leitung(int(id)) if id.is_valid_int() else {}
+	return Merkzettel.name_linie(l) if not l.is_empty() else ""
 
 
 func _sturm(ids: Array) -> void:

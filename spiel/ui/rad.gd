@@ -94,7 +94,7 @@ func zu() -> void:
 # ---------- Was geht hier? ----------
 func _sammle(boden: Vector2, von: String, nach: String) -> Array:
 	var aus: Array = []
-	var gruppen := ["Netz", "Erneuerbar", "Brennstoff"]
+	var gruppen := ["Netz", "Erneuerbar", "Brennstoff", "Rohstoffe"]
 	for g: String in gruppen:
 		for basis: String in LeisteBauen.alle():
 			## Die Groesse, die zuletzt in der Leiste gewaehlt war

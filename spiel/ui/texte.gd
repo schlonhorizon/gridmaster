@@ -40,14 +40,19 @@ func mw(v: float) -> String:
 	return t("einheit.mw", [zahl(v, 0 if absf(v) >= 100.0 else 1)])
 
 
-## Menge im Monat mit Punkt nach je drei Stellen: 12.400 MWh
+## Menge im Monat: 12.400 MWh
 func tausend(v: float) -> String:
+	return t("brett.mwh", [punkte(v)])
+
+
+## Ganze Zahl mit Punkt nach je drei Stellen
+func punkte(v: float) -> String:
 	var z := str(roundi(absf(v)))
 	var i := z.length() - 3
 	while i > 0:
 		z = z.insert(i, ".")
 		i -= 3
-	return t("brett.mwh", [z])
+	return z
 
 
 ## Feste Werte ohne ",0"
