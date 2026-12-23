@@ -12,7 +12,16 @@ static func _null_24() -> Array[float]:
 	return a
 
 
-static func _import_preis(s: Dictionary, h: int, q: int, wx: Dictionary) -> float:
+static func _import_preis(s: Dictionary, h: int, q: int, wx: Dictionary, m: int = -1) -> float:
+	if RegelnR2.ist_r2(s):
+		var tz: float = 55.0 if (h >= 16 and h <= 21) else (22.0 if (h >= 6 and h <= 9) else 0.0)
+		var m_eff: int = m if m >= 0 else int(s.get("m", 0))
+		var wi_t: float = 0.5 + 0.5 * cos((float(m_eff % 12) - 10.5) * PI / 6.0)
+		var wz: float = 12.0 * wi_t
+		var fz: float = 45.0 if bool(wx.get("calm", 0)) else 0.0
+		var gas_a: float = (float(s["px"]["gas"]) - 98.0) * 0.55
+		var br: float = 14.0 if RegelnDaten.hat_faehigkeit(s, "boerse") else 0.0
+		return maxf(165.0, 190.0 + tz + wz + fz + gas_a - br)
 	var tages_zuschlag: float = 80.0 if (h >= 16 and h <= 21) else (34.0 if (h >= 6 and h <= 9) else 0.0)
 	var winter_zuschlag: float = 22.0 if q == 3 else 0.0
 	var flaute_zuschlag: float = 60.0 if bool(wx.get("calm", 0)) else 0.0
@@ -21,8 +30,21 @@ static func _import_preis(s: Dictionary, h: int, q: int, wx: Dictionary) -> floa
 	return 84.0 + tages_zuschlag + winter_zuschlag + flaute_zuschlag + gas_anteil - boerse_rabatt
 
 
-static func _export_preis(s: Dictionary, h: int, q: int, wx: Dictionary) -> float:
+static func _export_preis(s: Dictionary, h: int, q: int, wx: Dictionary, m: int = -1) -> float:
 	var w_arr: Array = wx["wind"]
+	if RegelnR2.ist_r2(s):
+		# Exportpreis nach Runde 5 (~38-68 EUR/MWh je nach Stunde, sanfter Verlauf, unterhalb von Bio/Fossil)
+		var ab_r2: float = 12.0 if (h >= 16 and h <= 21) else 0.0
+		var m_eff: int = m if m >= 0 else int(s.get("m", 0))
+		var wi_t: float = 0.5 + 0.5 * cos((float(m_eff % 12) - 10.5) * PI / 6.0)
+		var so_t: float = 1.0 - wi_t
+		var tag_s: float = maxf(0.0, sin((float(h) + 0.5 - 6.0) / 13.0 * PI)) * (0.35 + 0.55 * so_t)
+		var bo_r2: float = 7.0 if RegelnDaten.hat_faehigkeit(s, "boerse") else 0.0
+		var ha_r2: float = 6.0 if RegelnDaten.hat_faehigkeit(s, "hafenhandel") else 0.0
+		var p_r2: float = 44.0 - 10.0 * tag_s * float(wx["sun"]) - 8.0 * float(w_arr[h]) + ab_r2 + 4.0 * so_t + bo_r2 + ha_r2
+		var pi_r2: float = _import_preis(s, h, q, wx, m_eff)
+		var obergrenze: float = 70.0 if (bo_r2 + ha_r2) > 0.0 else 58.0
+		return RegelnLand.clamp64(p_r2, 24.0, minf(obergrenze, pi_r2 - 20.0))
 	var abend: float = 24.0 if (h >= 16 and h <= 21) else 0.0
 	var boerse: float = 14.0 if RegelnDaten.hat_faehigkeit(s, "boerse") else 0.0
 	var direkt: float = 15.0 if (RegelnR2.ist_r2(s) and RegelnDaten.hat_faehigkeit(s, "grosshandel")) else 0.0
@@ -510,9 +532,15 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			be += b_mwh
 
 	# Graph einmal fuer alle Stunden dieses Tages bauen
+	var r2: bool = RegelnR2.ist_r2(s)
+	var vc_liste: Array[Dictionary] = []
+	if r2 and not ns.is_empty():
+		vc_liste = RegelnHandel.aktive_importvertraege(s)
 	var gen_orte: Array = []
 	gen_orte.append_array(gs)
 	gen_orte.append_array(ns)
+	for _vc: Dictionary in vc_liste:
+		gen_orte.append(ns[0])
 	var dem_orte: Array = []
 	dem_orte.append_array(cs)
 	dem_orte.append_array(bat)
@@ -555,7 +583,8 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	# Vorberechnete Metadaten fuer schnelle Stunden-Schleife
 	var n_gs: int = gs.size()
 	var n_ns: int = ns.size()
-	var n_gen: int = n_gs + n_ns
+	var n_vc: int = vc_liste.size()
+	var n_gen: int = n_gs + n_ns + n_vc
 	var n_cs: int = cs.size()
 	var n_bat: int = bat.size()
 	var nc: int = n_cs
@@ -567,19 +596,21 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var gs_mc: PackedFloat64Array = PackedFloat64Array()
 	var gs_fuel_mc: PackedFloat64Array = PackedFloat64Array()
 	var gs_co2_mc: PackedFloat64Array = PackedFloat64Array()
+	var gs_ab_off: PackedFloat64Array = PackedFloat64Array()
 	gs_src.resize(n_gs)
 	gs_id.resize(n_gs)
 	gs_priv.resize(n_gs)
 	gs_mc.resize(n_gs)
 	gs_fuel_mc.resize(n_gs)
 	gs_co2_mc.resize(n_gs)
-	var r2: bool = RegelnR2.ist_r2(s)
+	gs_ab_off.resize(n_gs)
 	for gi: int in range(n_gs):
 		var g_ort: Dictionary = gs[gi]
 		var t: Dictionary = RegelnDaten.ARTEN[g_ort["k"]]
 		gs_src[gi] = String(t["src"])
 		gs_id[gi] = String(g_ort["id"])
 		gs_priv[gi] = 1 if bool(t.get("priv", 0)) else 0
+		gs_ab_off[gi] = RegelnHandel.abregelung_kosten_offset(g_ort) if r2 else 0.0
 		if gs_src[gi] == "bat" or gs_src[gi] == "psw":
 			gs_mc[gi] = 0.0
 			gs_fuel_mc[gi] = 0.0
@@ -592,9 +623,33 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			gs_mc[gi] = f_mc + c_mc
 
 	var ns_id: Array[String] = []
+	var ns_imp_cap: PackedFloat64Array = PackedFloat64Array()
+	var ns_exp_cap: PackedFloat64Array = PackedFloat64Array()
 	ns_id.resize(n_ns)
+	ns_imp_cap.resize(n_ns)
+	ns_exp_cap.resize(n_ns)
+	var flaute: bool = bool(wx.get("calm", 0))
 	for ni: int in range(n_ns):
 		ns_id[ni] = String(ns[ni]["id"])
+		if r2:
+			var kap_n: Dictionary = RegelnHandel.kapazitaet_knoten(s, ns[ni], flaute, ni == 0)
+			ns_imp_cap[ni] = float(kap_n["import"])
+			ns_exp_cap[ni] = float(kap_n["export"])
+		else:
+			ns_imp_cap[ni] = grenz_mw * (0.7 if flaute else 1.0)
+			ns_exp_cap[ni] = grenz_mw
+
+	var vc_mw: PackedFloat64Array = PackedFloat64Array()
+	var vc_preis: PackedFloat64Array = PackedFloat64Array()
+	vc_mw.resize(n_vc)
+	vc_preis.resize(n_vc)
+	var min_vc_preis: float = 1e9
+	for vi: int in range(n_vc):
+		vc_mw[vi] = float(vc_liste[vi]["mw"])
+		var vp: float = float(vc_liste[vi]["preis"])
+		vc_preis[vi] = vp
+		if vp < min_vc_preis:
+			min_vc_preis = vp
 
 	var preis_fak: float = RegelnR2.kundenpreis_faktor(s) if r2 else 1.0
 	var strafe_mwh: float = float(RegelnR2.schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0
@@ -654,8 +709,6 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var rule_bat: bool = bool(rule["bat"])
 	var rule_imp: bool = bool(rule["imp"])
 	var kaelte: float = float(wx.get("cold", 1.0))
-	var flaute: bool = bool(wx.get("calm", 0))
-	var c_imp_wert: float = grenz_mw * (0.7 if flaute else 1.0)
 
 	var d_load: Array[float] = d_erg["load"]
 	var d_srv: Array[float] = d_erg["srv"]
@@ -692,6 +745,10 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		var pot: float = 0.0
 		var cp_arr: PackedFloat64Array = base_cp.duplicate()
 
+		var pi: float = _import_preis(s, h, q, wx, m)
+		var pe: float = _export_preis(s, h, q, wx, m)
+		var w_imp: float = pi if rule_imp else maxf(260.0, pi)
+
 		# Erzeuger-Kanten aktualisieren
 		for gi: int in range(n_gs):
 			var src: String = gs_src[gi]
@@ -699,30 +756,41 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var w_val: float
 			if src == "bat" or src == "psw":
 				c_val = minf(gs_bat_mw[gi], float(soc[gs_id[gi]]))
-				w_val = 75.0 if (abend and rule_bat) else 600.0
+				if r2:
+					w_val = (minf(pi - 5.0, 95.0) if abend else minf(pi - 5.0, 155.0)) if rule_bat else 600.0
+				else:
+					w_val = 75.0 if (abend and rule_bat) else 600.0
 			else:
 				c_val = RegelnDaten.leistung(s, gs[gi], h, m, wx)
-				w_val = gs_mc[gi]
+				w_val = gs_mc[gi] + gs_ab_off[gi]
 				if src == "wind" or src == "solar":
 					pot += c_val
 			gen_c_buf[gi] = c_val
-			gen_w_buf[gi] = w_val
+			gen_w_buf[gi] = gs_mc[gi] if (src != "bat" and src != "psw") else w_val
 			var e: int = ge[gi]
 			cp_arr[e] = c_val
 			co_arr[e] = w_val
 			co_arr[e ^ 1] = -w_val
 
-		var pi: float = _import_preis(s, h, q, wx)
-		var pe: float = _export_preis(s, h, q, wx)
-		var w_imp: float = pi if rule_imp else maxf(260.0, pi)
 		for ni: int in range(n_ns):
 			var idx: int = n_gs + ni
-			gen_c_buf[idx] = c_imp_wert
+			var c_n: float = ns_imp_cap[ni]
+			gen_c_buf[idx] = c_n
 			gen_w_buf[idx] = w_imp
 			var e: int = ge[idx]
-			cp_arr[e] = c_imp_wert
+			cp_arr[e] = c_n
 			co_arr[e] = w_imp
 			co_arr[e ^ 1] = -w_imp
+		for vi: int in range(n_vc):
+			var idx_v: int = n_gs + n_ns + vi
+			var c_v: float = vc_mw[vi]
+			var w_v: float = vc_preis[vi] if rule_imp else maxf(260.0, vc_preis[vi])
+			gen_c_buf[idx_v] = c_v
+			gen_w_buf[idx_v] = w_v
+			var e_v: int = ge[idx_v]
+			cp_arr[e_v] = c_v
+			co_arr[e_v] = w_v
+			co_arr[e_v ^ 1] = -w_v
 
 		# Verbraucher-, Speicherlade- und Export-Kanten aktualisieren
 		var sg_fak: float = 0.94 if (hat_smartgrid and h >= 17 and h <= 21) else 1.0
@@ -733,16 +801,18 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			cp_arr[e] = lc
 			co_arr[e] = -1500.0
 			co_arr[e ^ 1] = 1500.0
+		var v_exp_grenze: float = minf(pi - 3.0, min_vc_preis - 10.0) if (r2 and n_vc > 0) else (pi - 3.0)
+		var v_exp: float = minf(pe, v_exp_grenze)
+		var bat_lade_wert: float = maxf(v_exp + 15.0, 95.0) if r2 else 58.0
 		for bi: int in range(n_bat):
 			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / bat_eta)
 			var e: int = de[nc + bi]
 			cp_arr[e] = bc
-			co_arr[e] = -58.0
-			co_arr[e ^ 1] = 58.0
-		var v_exp: float = minf(pe, pi - 3.0)
+			co_arr[e] = -bat_lade_wert
+			co_arr[e ^ 1] = bat_lade_wert
 		for ni: int in range(n_ns):
 			var e: int = de[nb + ni]
-			cp_arr[e] = grenz_mw
+			cp_arr[e] = ns_exp_cap[ni]
 			co_arr[e] = -v_exp
 			co_arr[e ^ 1] = v_exp
 
@@ -790,10 +860,18 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var idx: int = n_gs + ni
 			var nid: String = ns_id[ni]
 			var v: float = cp_arr[ge[idx] ^ 1]
-			off_h[idx] = {"id": nid, "src": "imp", "c": c_imp_wert, "w": pi, "g": v}
+			off_h[idx] = {"id": nid, "src": "imp", "c": ns_imp_cap[ni], "w": pi, "g": v}
 			d_imp_arr[h] += v
 			(d_gen[nid] as Array[float])[h] = v
 			impc_sum += v * pi
+		for vi: int in range(n_vc):
+			var idx_v: int = n_gs + n_ns + vi
+			var v_v: float = cp_arr[ge[idx_v] ^ 1]
+			off_h[idx_v] = {"id": String(vc_liste[vi]["id"]), "src": "imp", "c": vc_mw[vi], "w": vc_preis[vi], "g": v_v}
+			d_imp_arr[h] += v_v
+			if n_ns > 0:
+				(d_gen[ns_id[0]] as Array[float])[h] += v_v
+			impc_sum += v_v * vc_preis[vi]
 		off_arr[h] = off_h
 
 		var h_load: float = 0.0
@@ -954,12 +1032,21 @@ static func ausblick(s: Dictionary) -> Dictionary:
 		q_ph[sq] = ph
 
 	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
+	var r2_aus: bool = RegelnR2.ist_r2(s)
+	var imp_sicher_sum: float = 0.0
+	if r2_aus:
+		for ni_a: int in range(ns.size()):
+			imp_sicher_sum += float(RegelnHandel.kapazitaet_knoten(s, ns[ni_a], true, ni_a == 0)["import"])
+		if not ns.is_empty():
+			imp_sicher_sum += RegelnHandel.vertrag_bonus_mw(s)
+	else:
+		imp_sicher_sum = float(ns.size()) * grenz_mw * 0.7
 	var q_sure: PackedFloat64Array = PackedFloat64Array()
 	var q_exp: PackedFloat64Array = PackedFloat64Array()
 	q_sure.resize(4)
 	q_exp.resize(4)
 	for sq: int in range(4):
-		var sure: float = float(ns.size()) * grenz_mw * 0.7
+		var sure: float = imp_sicher_sum
 		var exp_val: float = 0.0
 		var ph_q: int = q_ph[sq]
 		for g: Dictionary in gs:
@@ -1083,9 +1170,10 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 	var pi: float = _import_preis(s, h, q, wx)
 	var pe: float = _export_preis(s, h, q, wx)
 	var w_imp: float = pi if rule_imp else maxf(260.0, pi)
+	var r2_kr: bool = RegelnR2.ist_r2(s)
 	for ni: int in range(ns.size()):
 		var e: int = ge[gs.size() + ni]
-		base_cp[e] = grenz_mw
+		base_cp[e] = float(RegelnHandel.kapazitaet_knoten(s, ns[ni], false, ni == 0)["import"]) if r2_kr else grenz_mw
 		co_arr[e] = w_imp
 		co_arr[e ^ 1] = -w_imp
 
@@ -1113,7 +1201,7 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 	var v_exp: float = minf(pe, pi - 3.0)
 	for ni: int in range(ns.size()):
 		var e: int = de[n_cs + bat.size() + ni]
-		base_cp[e] = grenz_mw
+		base_cp[e] = float(RegelnHandel.kapazitaet_knoten(s, ns[ni], false, ni == 0)["export"]) if r2_kr else grenz_mw
 		co_arr[e] = -v_exp
 		co_arr[e ^ 1] = v_exp
 

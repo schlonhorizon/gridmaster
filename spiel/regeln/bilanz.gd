@@ -32,7 +32,7 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	var tt: String = String(t["t"])
 	if tt == "n":
-		var imp: float = float(t["mw"]) * 0.7
+		var imp: float = float(t["mw"]) if RegelnR2.ist_r2(s) else float(t["mw"]) * 0.7
 		return [imp, imp, imp]
 	if tt != "g":
 		return [0.0, 0.0, 0.0]
@@ -389,7 +389,7 @@ static func lage_schlimmste(s: Dictionary) -> Dictionary:
 		var t: Dictionary = RegelnDaten.ARTEN[k]
 		var tt: String = String(t["t"])
 		if tt == "n":
-			var imp_mw: float = float(t["mw"]) * 0.7
+			var imp_mw: float = float(t["mw"]) if r2 else float(t["mw"]) * 0.7
 			if imp_mw > 0.0:
 				quellen["imp"] = float(quellen.get("imp", 0.0)) + imp_mw
 				gesichert_summe += imp_mw
@@ -432,8 +432,9 @@ static func stromhandel(s: Dictionary) -> Dictionary:
 	var sites: Dictionary = s.get("sites", {})
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["k"]) == "grenz":
-			var mw_g: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
+		var ok: String = String(o["k"])
+		if ok == "grenz" or (RegelnR2.ist_r2(s) and RegelnHandel.ist_netzanschluss_art(ok)):
+			var mw_g: float = float(RegelnDaten.ARTEN[ok]["mw"])
 			if own.has(o["f"]):
 				for l: Dictionary in RegelnDaten.leitungen_von(s, id):
 					if String(l["st"]) == "ok":

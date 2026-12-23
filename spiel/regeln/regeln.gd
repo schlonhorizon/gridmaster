@@ -138,6 +138,22 @@ static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
 	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
 
 
+static func netzanschluss(s: Dictionary) -> Dictionary:
+	return RegelnHandel.netzanschluss(s)
+
+
+static func importvertraege(s: Dictionary) -> Array[Dictionary]:
+	return RegelnHandel.importvertraege(s)
+
+
+static func schliesse_importvertrag(s: Dictionary, id: String) -> bool:
+	return RegelnHandel.schliesse_importvertrag(s, id)
+
+
+static func setze_abregelung(s: Dictionary, ort_id: String, rang: String) -> bool:
+	return RegelnHandel.setze_abregelung(s, ort_id, rang)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 

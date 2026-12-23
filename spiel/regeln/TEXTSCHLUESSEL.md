@@ -91,6 +91,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
 | `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |
 | `grund.baufirma_kein_fossil` | – | Aktive Baufirma baut keine Gas-, Kohle- oder Ölkraftwerke |
+| `grund.unbekannter_vertrag` | – | Unbekannter Importvertrag |
 
 ## Runde 4: Geldlage & GuV (`geld_lage`, `guv`)
 

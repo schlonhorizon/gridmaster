@@ -1,6 +1,24 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 komplett bereit: ja** (alle Abschnitte 1–8 + Abschluss-Balancing mit beiden Spielern, 97 Prüfungen, 0 Stil-Verstöße) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitt 1 bereit: ja** (Import von Anfang an, `netzanschluss`, `importvertraege`, `schliesse_importvertrag`, `setze_abregelung`; 98 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+
+## Runde 5 – Fertig
+- **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja:**
+  - `spiel/regeln/handel.gd`:
+    - Start-Netzanschluss `netz_start` (`k: "netz"`, 4 MW Import / 5 MW Export, 20 kV) wird in Regelwerk 2 beim Spielstart (`neues_spiel`) und bei der Migration alter R2-Spielstände (`Spielstaende.lade`) automatisch am Rand des Startfelds in 20-kV-Reichweite des Startkraftwerks platziert und angeschlossen (ohne Änderung an `spiel/daten/karten/`).
+    - Ausbau-Reihe in `RegelnDaten.ARTEN`: `netz` (4/5 MW) → `netz_m` (8/10 MW, 20/110 kV) → `netz_g` (14/18 MW, 20/110 kV). `Regeln.netzanschluss(s)` liefert exakt `{import_max, export_max, wege: [{id, name, import, export}], ausbau: {moeglich, grund, kosten, import, export, ort_id, ziel}}`.
+    - `Regeln.importvertraege(s)` & `Regeln.schliesse_importvertrag(s, id)`: 3 zwölfmonatige Importverträge (`verbund_klein` 3 MW @ 165 €/MWh, `landesnetz_mittel` 6 MW @ 155 €/MWh ab `boerse`, `winter_reserve` 10 MW @ 175 €/MWh ab `vertrag`) mit monatlicher Grundgebühr in `fixkosten` und Auslauf-Meldung (`importvertrag_ende`).
+    - `Regeln.setze_abregelung(s, ort_id, rang)` (`"zuerst"` / `"normal"` / `"zuletzt"`, Feld `o.abregeln`): wirkt über nicht-negative Solver-Offsets im Min-Cost-Flow (geprüft: `zuerst` wird auf 0 MW abgeregelt, während `zuletzt` voll einspeist).
+    - R2-Importpreis (~190–280 €/MWh, immer teurer als eigene Kraftwerke) und R2-Exportpreis (~38–70 €/MWh, strikt unter Importpreis, kein Arbitrage); R2-Reihenfolge: Wind/Solar → günstigstes eigenes Kraftwerk → Speicher → Import; Überschuss: Speicher laden → Export → Abregeln.
+    - Neue Textschlüssel (`grund.kein_ausbau`, `grund.vertrag_aktiv`, `ereignis.importvertrag_ende`, `abregeln.*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+
+## Runde 5 – Offen
+- Abschnitt 2: Zahlen für die Anzeige (`strom_jetzt`, `typtage`, `reserve`, `anschlussvorschau`, `aussenhandel`, `ortsdaten`, Ertrags-Doppelzählung beheben)
+- Abschnitt 3: Stromausfall als Notfall (`s.notfall`, `notfall_optionen`, `notfall_entscheide`, Kundenkündigung, Lizenzverlust)
+- Abschnitt 4: Geskripteter Anfang
+- Abschnitt 5: Weniger auf einmal (Anfragen-Takt, ≥ 12 erfundene Namen & eigene `modell`-Vorlagen, max. 1 Schaden/Monat)
+- Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)
+- Abschluss: Balancing mit beiden Spielern, Einführungs-Prüfung, Doku & CI
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**

@@ -152,6 +152,8 @@ static func lade(slot_id: String, basis: String = "") -> Dictionary:
 	var s: Dictionary = d["s"]
 	if not s.has("sites") or not s.has("lines") or not s.has("m"):
 		return {}
+	if RegelnR2.ist_r2(s):
+		RegelnHandel.stelle_netzanschluss_sicher(s)
 	return d
 
 
