@@ -79,14 +79,39 @@ func nimm(k: String) -> void:
 	lass_leitung()
 	werkzeug = k
 	platz = Vector2.INF
+	_baue_geist(k)
+	_geist.visible = false
+	erneuere()
+
+
+func _baue_geist(k: String) -> void:
 	_geist = Modelle.erzeuge(k, 1)
 	add_child(_geist)
 	for c in _geist.get_children():
 		if c is MeshInstance3D:
 			(c as MeshInstance3D).material_override = orte.stoff()
 			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_geist.visible = false
-	erneuere()
+
+
+func _faerbe_geist(f: Color) -> void:
+	for c in _geist.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).set_instance_shader_parameter("faerbung", f)
+			(c as MeshInstance3D).set_instance_shader_parameter("glut", 0.18)
+
+
+## Nur zeigen, wie es dort aussaehe. Fuer das Auswahlrad.
+func probe(k: String, p: Vector2) -> void:
+	if werkzeug:
+		return
+	if _geist:
+		_geist.queue_free()
+		_geist = null
+	if k.is_empty():
+		return
+	_baue_geist(k)
+	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
+	_faerbe_geist(Color(FARBE_JA, 0.28))
 
 
 func lege_weg() -> void:
@@ -185,11 +210,7 @@ func ziele(boden: Vector2) -> void:
 	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() else {}
 	_geist.visible = true
 	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
-	var f := FARBE_JA if grund.is_empty() else FARBE_NEIN
-	for c in _geist.get_children():
-		if c is MeshInstance3D:
-			(c as MeshInstance3D).set_instance_shader_parameter("faerbung", Color(f, 0.28 if grund.is_empty() else 0.6))
-			(c as MeshInstance3D).set_instance_shader_parameter("glut", 0.18)
+	_faerbe_geist(Color(FARBE_JA, 0.28) if grund.is_empty() else Color(FARBE_NEIN, 0.6))
 
 
 # ---------- Leitung ziehen ----------
@@ -251,13 +272,20 @@ func zieh(boden: Vector2, ueber: String) -> void:
 	var f := Color(1, 0.98, 0.92, 0.9)
 	if ueber:
 		f = FARBE_JA if str(zug.plan.get("e", "")).is_empty() else FARBE_NEIN
-	_band_stoff.set_shader_parameter("farbe", f)
-	var linie := PackedVector2Array()
-	var teile := maxi(2, int(von.distance_to(bis) / 2.0))
-	for i in teile + 1:
-		linie.append(von.lerp(bis, float(i) / teile))
+	zeige_weg([von, bis], f)
+
+
+func zeige_weg(punkte: Array, farbe: Color) -> void:
+	_band_stoff.set_shader_parameter("farbe", farbe)
+	var linie := PackedVector2Array([punkte[0]])
+	for i in punkte.size() - 1:
+		var a: Vector2 = punkte[i]
+		var b: Vector2 = punkte[i + 1]
+		var teile := maxi(2, int(a.distance_to(b) / 2.0))
+		for k in range(1, teile + 1):
+			linie.append(a.lerp(b, float(k) / teile))
 	_band.mesh = band(linie, clampf(kamera.weite * 0.0045, 0.25, 1.1), 1.4)
-	_band.visible = von.distance_to(bis) > 0.5
+	_band.visible = linie[0].distance_to(linie[-1]) > 0.5
 
 
 func plane_neu() -> void:

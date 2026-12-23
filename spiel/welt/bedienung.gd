@@ -3,8 +3,8 @@ extends Node
 ## Maus und Tasten in der Welt: treffen, waehlen, bauen, Leitungen ziehen, Karte schieben.
 
 signal auswahl_neu
-## Auswahlrad oeffnen. von ist leer oder der Ort, an dem die Leitung beginnt.
-signal rad_auf(maus: Vector2, boden: Vector2, von: String)
+## Auswahlrad oeffnen. von ist leer oder der Ort, an dem die Leitung beginnt, nach ein Ziel ausser Reichweite.
+signal rad_auf(maus: Vector2, boden: Vector2, von: String, nach: String)
 signal rad_zu
 signal anfrage_auf(id: String)
 signal meldung(text: String, farbe: Color)
@@ -233,13 +233,16 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 	if not frei or nach == von:
 		bauen.lass_leitung()
 		return
+	if nach and not bauen.zug.plan.has("d") and str(bauen.zug.plan.get("e", "")).get_slice("|", 0) in ["grund.zu_weit", "grund.spannung_ungleich"]:
+		rad_auf.emit(p, Vector2(Spiel.ort(nach).x, Spiel.ort(nach).z), von, nach)
+		return
 	if nach:
 		verbinde(von, nach, bauen.zug.wunsch)
 		bauen.lass_leitung()
 		return
 	var b := kamera.auf_boden(p, land)
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
-		rad_auf.emit(p, b, von)
+		rad_auf.emit(p, b, von, "")
 	else:
 		meldung.emit(Texte.t("grund.feld_fremd"), Thema.ROT)
 		bauen.lass_leitung()
@@ -287,4 +290,4 @@ func _klick(p: Vector2) -> void:
 		waehle("", "")
 		return
 	if f:
-		rad_auf.emit(p, b, "")
+		rad_auf.emit(p, b, "", "")

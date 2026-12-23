@@ -48,6 +48,7 @@ func _ready() -> void:
 	add_child(bed)
 	ui.bed = bed
 	ui.fahnen = fahnen
+	ui.land = land
 	add_child(ui)
 	Spiel.spiel_neu.connect(_alles_neu)
 	Spiel.tempo_neu.connect(func() -> void:
@@ -57,6 +58,8 @@ func _ready() -> void:
 	probe.start = self
 	add_child(probe)
 	probe.laufe(p)
+	if (not p.has("tu") or p.has("willkommen")) and int(Spiel.s.m) == 0 and (Spiel.s.lines as Array).is_empty():
+		ui.willkommen()
 
 
 func _alles_neu() -> void:

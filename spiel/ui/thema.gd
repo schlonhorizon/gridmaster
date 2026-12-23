@@ -79,8 +79,21 @@ static func thema() -> Theme:
 	t.set_stylebox("slider", "HSlider", kasten(GRAU_AN, 3, Vector2(0, 3)))
 	t.set_stylebox("grabber_area", "HSlider", kasten(TINTE, 3, Vector2(0, 3)))
 	t.set_stylebox("grabber_area_highlight", "HSlider", kasten(TINTE, 3, Vector2(0, 3)))
+	var griff := _griff()
+	for z: String in ["grabber", "grabber_highlight"]:
+		t.set_icon(z, "HSlider", griff)
 	_thema = t
 	return t
+
+
+## Runder Griff fuer Schieberegler.
+static func _griff() -> Texture2D:
+	var b := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	for y in 18:
+		for x in 18:
+			var d := Vector2(x - 8.5, y - 8.5).length()
+			b.set_pixel(x, y, Color(TINTE, clampf(9.0 - d, 0.0, 1.0)))
+	return ImageTexture.create_from_image(b)
 
 
 # ---------- Bausteine ----------

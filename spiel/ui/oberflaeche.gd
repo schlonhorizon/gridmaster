@@ -15,6 +15,14 @@ var nachrichten := Nachrichten.new()
 var fenster := Fenster.new()
 var anfrage := Anfragefenster.new()
 var bilder := Modellbilder.new()
+var rad := Rad.new()
+var firma := Firma.new()
+var brett := Klemmbrett.new()
+var lehre := Einfuehrung.new()
+var netzplan := Netzplan.new()
+var legende := Legende.new()
+var land: Land
+var _aktion_rad: Dictionary = {}
 var _links := Thema.stapel(8)
 var _aktion_baumenue := ""
 var _aktion_fenster: Dictionary = {}
@@ -30,6 +38,9 @@ func _ready() -> void:
 	flaeche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flaeche.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(flaeche)
+	netzplan.bed = bed
+	netzplan.land = land
+	flaeche.add_child(netzplan)
 	schilder.bed = bed
 	schilder.fahnen = fahnen
 	flaeche.add_child(schilder)
@@ -44,7 +55,9 @@ func _ready() -> void:
 	_links.position = Vector2(12, Kopf.HOCH + 10)
 	flaeche.add_child(_links)
 	tafel.bed = bed
+	_links.add_child(lehre)
 	_links.add_child(tafel)
+	schilder.lehre = lehre
 	tafel.bauen_gewuenscht.connect(nimm)
 
 	flaeche.add_child(baumenue)
@@ -55,6 +68,17 @@ func _ready() -> void:
 	baumenue.ueber.connect(_ueber_baumenue)
 	flaeche.add_child(infokarte)
 
+	flaeche.add_child(legende)
+	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	legende.offset_top -= 128
+	legende.offset_bottom -= 128
+
+	rad.bed = bed
+	flaeche.add_child(rad)
+	rad.ueber.connect(func(a: Dictionary) -> void: _aktion_rad = a)
+	bed.rad_auf.connect(rad.auf)
+	bed.rad_zu.connect(rad.zu)
+
 	merkzettel.bed = bed
 	flaeche.add_child(merkzettel)
 
@@ -63,14 +87,19 @@ func _ready() -> void:
 	anfrage.ueber.connect(func(a: Dictionary) -> void: _aktion_fenster = a)
 	anfrage.entschieden.connect(_entschieden)
 	flaeche.add_child(anfrage)
+	flaeche.add_child(firma)
+	brett.bed = bed
+	flaeche.add_child(brett)
 	flaeche.add_child(fenster)
-	for f: Fenster in [fenster, anfrage]:
+	for f: Fenster in [fenster, anfrage, firma, brett]:
 		f.zu_gemacht.connect(_naechstes.call_deferred)
 
 	flaeche.add_child(kopf)
 	kopf.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	kopf.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	kopf.menue.connect(menue)
+	kopf.firma.connect(_oeffne.bind(firma))
+	kopf.klemmbrett.connect(_oeffne.bind(brett))
 
 	add_child(bilder)
 	bilder.fertig.connect(func(k: String) -> void:
@@ -119,8 +148,14 @@ func _ueber_baumenue(k: String) -> void:
 
 ## Esc: eins nach dem anderen schliessen, zuletzt das Menue.
 func zurueck() -> void:
-	if anfrage.visible:
+	if rad.visible:
+		rad.zu()
+	elif anfrage.visible:
 		anfrage.schliesse()
+	elif firma.visible:
+		firma.schliesse()
+	elif brett.visible:
+		brett.schliesse()
 	elif fenster.visible:
 		if fenster.weg_klickbar:
 			fenster.schliesse()
@@ -141,6 +176,12 @@ func _process(_dt: float) -> void:
 	## Umbrechende Texte kennen ihre Hoehe erst im naechsten Bild, darum laufend anpassen.
 	_links.size = _links.get_combined_minimum_size()
 	schilder.gesperrt.assign([kopf.get_global_rect(), nachrichten.symbolflaeche(), baumenue.get_global_rect()])
+	if k.plan > 0.95:
+		lehre.merke_plan()
+	legende.visible = k.plan > 0.5
+	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
+	netzplan.gesperrt.assign(schilder.gesperrt)
+	netzplan.gesperrt.append(legende.get_global_rect())
 	_bilanz()
 
 
@@ -149,6 +190,8 @@ func _process(_dt: float) -> void:
 func _aktion() -> Dictionary:
 	if not _aktion_fenster.is_empty():
 		return _aktion_fenster
+	if not _aktion_rad.is_empty():
+		return _aktion_rad
 	if _aktion_baumenue:
 		return {art = "bauen", k = _aktion_baumenue}
 	if not _aktion_symbol.is_empty():
@@ -236,11 +279,11 @@ func _ereignisse(liste: Array) -> void:
 				nachrichten.melde(Texte.t("meldung.vertrag", [Texte.t("quelle." + e.k)]), Thema.GELB)
 			"warn":
 				if int(Spiel.s.m) < 12:
-					_zeige_bald(func() -> void: _hinweis("fenster.sturm", "fenster.sturm_text", []))
+					_zeige_bald(func() -> void: _hinweis("fenster.sturm", "fenster.sturm_text", [], "fenster.netz_pruefen", "netz"))
 				else:
 					nachrichten.melde(Texte.t("meldung.warnung"), Thema.GELB)
 			"krise":
-				_zeige_bald(func() -> void: _hinweis("fenster.krise", "fenster.krise_text", [int(Spiel.s.px.gas)]))
+				_zeige_bald(func() -> void: _hinweis("fenster.krise", "fenster.krise_text", [int(Spiel.s.px.gas)], "fenster.werke_ansehen", "werke"))
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
@@ -269,15 +312,17 @@ func _zeige_bald(f: Callable) -> void:
 
 
 func _naechstes() -> void:
-	if not _warten.is_empty() and not fenster.visible and not anfrage.visible:
+	if not _warten.is_empty() and not _fenster_offen():
 		(_warten.pop_front() as Callable).call()
 
 
-func _hinweis(kopf_: String, text_: String, werte: Array) -> void:
+func _hinweis(kopf_: String, text_: String, werte: Array, knopf_: String, reiter: String) -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t(kopf_))
 	fenster.satz(Texte.t(text_, werte))
-	fenster.knoepfe([[Texte.t("knopf.verstanden"), fenster.schliesse, true]])
+	fenster.knoepfe([[Texte.t(knopf_), func() -> void:
+		fenster.schliesse()
+		brett.zeige(reiter)], [Texte.t("knopf.verstanden"), fenster.schliesse, true]])
 
 
 func _pleite() -> void:
@@ -292,10 +337,30 @@ func _pleite() -> void:
 func _neues_spiel() -> void:
 	fenster.schliesse()
 	Spiel.neues_spiel()
+	willkommen()
+
+
+func _fenster_offen() -> bool:
+	return fenster.visible or anfrage.visible or firma.visible or brett.visible
+
+
+func _oeffne(f: Fenster) -> void:
+	if not _fenster_offen():
+		bed.brich_ab()
+		rad.zu()
+		f.call("zeige")
+
+
+func willkommen() -> void:
+	_zeige_bald(func() -> void:
+		fenster.oeffne(500)
+		fenster.titel(Texte.t("fenster.willkommen"), "", false)
+		fenster.satz(Texte.t("fenster.willkommen_text"))
+		fenster.knoepfe([[Texte.t("knopf.los"), fenster.schliesse, true]]))
 
 
 func menue() -> void:
-	if fenster.visible or anfrage.visible:
+	if _fenster_offen():
 		return
 	fenster.oeffne(300)
 	fenster.titel(Texte.t("spiel.name"))

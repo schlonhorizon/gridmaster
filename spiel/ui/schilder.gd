@@ -7,6 +7,7 @@ const GROSS := 13
 
 var bed: Bedienung
 var fahnen: Fahnen
+var lehre: Einfuehrung
 ## Bereiche, unter denen keine Schilder liegen sollen
 var gesperrt: Array[Rect2] = []
 var _belegt: Array[Rect2] = []
@@ -47,7 +48,8 @@ func _draw() -> void:
 	var plan := bed.kamera.plan
 	_felder(1.0)
 	_fahnen()
-	if plan > 0.98:
+	_wink()
+	if plan > 0.4:
 		return
 	var liste: Array = []
 	for id: String in Spiel.s.sites:
@@ -72,7 +74,24 @@ func _draw() -> void:
 			continue
 		p.y += float(Spiel.art(w).r) * bed.kamera.massstab() * 0.62 + 6.0
 		var text_: String = w.n if z.is_empty() else Texte.t("schild." + z, [w.n])
-		_schild(p, text_, z, h, 1.0 - plan)
+		_schild(p, text_, z, h, 1.0 - smoothstep(0.0, 0.4, plan))
+
+
+## In der Einfuehrung: gestrichelte Linie von Ort zu Ort mit wanderndem Punkt.
+func _wink() -> void:
+	if lehre.zeig.is_empty() or not lehre.visible or not bed.bauen.zug.is_empty() or Spiel.halt > 0:
+		return
+	var a := Spiel.ort(lehre.zeig[0])
+	var b := Spiel.ort(lehre.zeig[1])
+	if a.is_empty() or b.is_empty():
+		return
+	var p := bed.ort_im_bild(a) - Vector2(0, 14)
+	var q := bed.ort_im_bild(b) - Vector2(0, 14)
+	draw_dashed_line(p, q, Color(1, 0.98, 0.93, 0.9), 4.0, 11.0, true, true)
+	var t := fposmod(Time.get_ticks_msec() * 0.0006, 1.25)
+	var m := p.lerp(q, smoothstep(0.0, 1.0, minf(t, 1.0)))
+	draw_circle(m, 13.0, Color(Thema.TINTE, 0.9), true, -1.0, true)
+	draw_circle(m, 10.0, Thema.GELB, true, -1.0, true)
 
 
 ## Buchstabe und Name ueber jeder Fahne, in Welt und Netzplan.
