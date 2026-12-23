@@ -41,6 +41,10 @@ func mw_rund(v: float) -> String:
 	return t("einheit.mw", [zahl(v, 0 if absf(v - roundf(v)) < 0.05 else 1)])
 
 
+func mw_vz(v: float) -> String:
+	return ("−" if v < -0.05 else "+" if v > 0.05 else "") + mw(absf(v))
+
+
 func geld(v: float) -> String:
 	if absf(v) >= 1000.0:
 		return t("einheit.mio", [zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2)])
@@ -71,3 +75,8 @@ func jahreszeit(m: int) -> String:
 ## Name einer Faehigkeit aus der Entwicklung.
 func koennen(id: String) -> String:
 	return t("koennen." + id)
+
+
+## Wie gut Wind oder Sonne an einer Stelle sind, in einem Wort.
+func guete(q: float) -> String:
+	return t("guete.%d" % (4 if q > 1.35 else 3 if q > 1.15 else 2 if q > 0.95 else 1 if q > 0.8 else 0))

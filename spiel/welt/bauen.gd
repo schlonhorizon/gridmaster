@@ -275,7 +275,7 @@ func _ring(i: int, stoff: Material, w: Dictionary, mehr: float) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_ringe.append(m)
-	_ringe[i].mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.6 + mehr), 0.35, 0.5)
+	_ringe[i].mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.6 + mehr), 0.2, 0.5)
 	_ringe[i].material_override = stoff
 	_ringe[i].visible = true
 
@@ -344,7 +344,7 @@ func zeige_wahl(id: String) -> void:
 	_wahl.visible = not id.is_empty()
 	if id:
 		var w := Spiel.ort(id)
-		_wahl.mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.9), 0.28, 0.5)
+		_wahl.mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.9), 0.16, 0.5)
 
 
 ## Flaches Band, das dem Boden folgt.

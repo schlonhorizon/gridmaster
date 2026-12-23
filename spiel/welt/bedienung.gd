@@ -86,7 +86,8 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 
 func triff_leitung(p: Vector2) -> int:
 	var best := -1
-	var nah := 9.0
+	## Auch zwischen den drei Seilen gilt als getroffen.
+	var nah := maxf(9.0, kamera.massstab() * 0.9)
 	for l: Dictionary in Spiel.s.lines:
 		var v := leitungen.verlauf(int(l.id))
 		var alt := Vector2.INF
@@ -246,14 +247,14 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
 		rad_auf.emit(p, b, von, "")
 	else:
-		meldung.emit(Texte.t("grund.feld_fremd"), Thema.ROT)
+		meldung.emit(Texte.t("grund.feld_fremd"), Werte.ROT)
 		bauen.lass_leitung()
 
 
 func verbinde(von: String, nach: String, wunsch: int = -1) -> bool:
 	var plan := Spiel.plane(von, nach, wunsch)
 	if plan.get("e", ""):
-		meldung.emit(Texte.grund(plan.e), Thema.ROT)
+		meldung.emit(Texte.grund(plan.e), Werte.ROT)
 		return false
 	return Spiel.baue_leitung(von, nach, wunsch) >= 0
 
@@ -263,7 +264,7 @@ func _klick(p: Vector2) -> void:
 	if bauen.werkzeug:
 		bauen.ziele(b)
 		if bauen.grund:
-			meldung.emit(Texte.grund(bauen.grund), Thema.ROT)
+			meldung.emit(Texte.grund(bauen.grund), Werte.ROT)
 			return
 		var k := bauen.werkzeug
 		var w := bauen.platz

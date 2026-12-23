@@ -9,6 +9,7 @@
 ### Fertig
 - **Leiste nach Entwurf H.** Eine gezeichnete Form (`spiel/ui/leiste.gd`, Umriss in `ui/stil/form.gd`), aus der Kategorien, Bauwerke, Größenwahl, Karten und Baustellen wachsen. Alle Maße laufen mit derselben Trägheit. Taste `B` öffnet, Esc oder Rechtsklick geht eine Stufe zurück. Geprüft bei 2560 × 1440 [neben dem Entwurf](../bilder/godot/r2/leiste-neben-entwurf.jpg) und [in der Bewegung, alle 40 ms ein Bild](../bilder/godot/r2/leiste-bewegung.jpg). Bei 1920 × 1080 ist sie 0,8-mal so groß.
 - **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Die alten Fenster der Welt verstoßen noch dagegen, sie werden in den nächsten Schritten ersetzt.
+- **Spielbildschirm mit festen Plätzen** (`ecken.gd`, `fristen.gd`, `sturmkarte.gd`, `meldungen.gd`, `ortskarte.gd`, `einfuehrung.gd`). Oben links Geld, Stromreserve, Trupps, oben rechts die Zeit, oben Mitte alles mit Frist (höchstens fünf, dann „+n“), unten rechts Meldungen (höchstens vier, Probleme zuerst, nach Ursache zusammengefasst und dort lösbar), am Ort eine kleine Karte mit Zeiger. Die Stromreserve ist eine Zahl statt „Habe ich/Brauche ich“. Beim Bauen steht die Folge am Mauszeiger, oben ändert sich nichts. Sturm: Klick auf das Symbol zeigt die gefährdeten Leitungen in der Welt, Verstärken und Trupps in Bereitschaft. Angesehen mit 0, 1, 5 und 15 Einträgen je Platz: [Tag](../bilder/godot/r2/spiel-tag.jpg), [Karte](../bilder/godot/r2/ortskarte.jpg), [Sturm](../bilder/godot/r2/sturm.jpg), [Anfrage](../bilder/godot/r2/anfrage.jpg), [15 Einträge](../bilder/godot/r2/voll-15.jpg).
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
 ### Für das Menü (`agent/regeln`)
@@ -19,6 +20,8 @@
 - Leitungen in der Leiste wählen die Spannung vor, gezogen wird wie bisher von Ort zu Ort. Ohne Wahl nimmt das Spiel wie bisher die passende.
 - Neben den kleinen Flügeln (Karten, Baustellen) heißt der Knopf weiter „Bauen“, „Fertig“ steht nur beim Bauen und in den großen Bereichen.
 - Gibt es von einem Bauwerk nur zwei Größen, heißen sie „Klein“ und „Groß“.
+- Das Anfragefenster steht mittig über der Leiste statt genau in der Bildmitte, sonst verdeckt es die Plätze, um die es geht.
+- Klemmbrett und Firma sind entfernt. Leitwarte und Entwicklung folgen in den nächsten Schritten, bis dahin öffnen ihre Symbole eine leere Fläche.
 - Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
 
 ---

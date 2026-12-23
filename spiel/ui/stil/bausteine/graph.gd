@@ -69,7 +69,7 @@ func _balken() -> bool:
 
 func _feld() -> Rect2:
 	if klein:
-		return Rect2(0, 3, size.x, size.y - 6.0)
+		return Rect2(7, 7, size.x - 14.0, size.y - 9.0)
 	return Rect2(62, 30.0 if legende else 8.0, size.x - 74.0, size.y - (56.0 if legende else 34.0))
 
 
@@ -166,7 +166,14 @@ func _draw() -> void:
 	for r: Dictionary in reihen:
 		if r.art in ["linie", "flaeche"]:
 			_male_linie(r)
-	if marke >= 0.0:
+	if marke >= 0.0 and klein:
+		## Punkt auf der ersten Reihe: hier stehen wir gerade.
+		var w: Array = reihen[0].werte
+		var i := clampi(int(marke), 0, w.size() - 1)
+		var q := Vector2(_x(clampf(marke, 0.0, n - 1.0)), _y(lerpf(float(w[i]), float(w[mini(i + 1, w.size() - 1)]), marke - i)))
+		draw_circle(q, 6.0, Werte.TEXT, true, -1.0, true)
+		draw_circle(q, 4.2, Werte.STROM, true, -1.0, true)
+	elif marke >= 0.0:
 		var x := _x(clampf(marke, 0.0, n - 1.0))
 		draw_line(Vector2(x, f.position.y), Vector2(x, f.end.y), Color(Werte.TEXT, 0.75), 1.5)
 	if _ueber >= 0 and _ueber < n:

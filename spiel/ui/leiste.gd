@@ -135,6 +135,11 @@ func _fertig() -> bool:
 	return bereich == "bauen" or gross_offen()
 
 
+## Rechteck eines Symbols oder des Knopfs, fuer die Einfuehrung.
+func symbolstelle(n: String) -> Rect2:
+	return _knopf.get_global_rect() if n == "bauen" else (_k[n] as Control).get_global_rect()
+
+
 func gross_offen() -> bool:
 	return grosse.has(bereich)
 

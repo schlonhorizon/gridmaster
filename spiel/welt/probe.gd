@@ -144,12 +144,30 @@ func _tu(befehl: String) -> void:
 			x.execute([start, Spiel], self)
 			print("%s: %.1f ms" % [" ".join(w.slice(1)), (Time.get_ticks_usec() - t0) / 1000.0])
 			await _bilder(2)
+		"fuelle":
+			## Jeden Platz mit so vielen Eintraegen fuellen, um Ueberlauf zu finden.
+			_fuelle(int(z.call(1)))
+			await _bilder(2)
 		"tempo_messen":
 			await _miss(z.call(1) if w.size() > 1 else 4.0)
 		"ende":
 			get_tree().quit()
 		_:
 			push_error("Unbekannter Befehl: " + befehl)
+
+
+func _fuelle(n: int) -> void:
+	var s := Spiel.s
+	s.ask = []
+	s.proj = []
+	start.ui.meldungen.leere()
+	for i in n:
+		var w: Dictionary = Spiel.ort((s.sites as Dictionary).keys()[i % (s.sites as Dictionary).size()])
+		s.ask.append({id = "t%d" % i, k = ["fabrik", "ps", "dorf", "kuehl", "pw"][i % 5], mw = 3.2 + i, n = "Anfrage %d" % (i + 1), until = int(s.m) + 1 + i % 3,
+			spots = [{f = s.own[0], x = w.x + 6.0, z = w.z + 6.0, d = 9.0, q = 1.1, pr = 180, b = 400}]})
+		s.proj.append({t = "site", id = w.id, left = 1 + i % 4, of = 4, m = 0, c = 0.0})
+		start.ui.meldungen.melde("Meldung %d" % (i + 1), Werte.GUT, Callable(), w.n)
+	Spiel.stand_neu.emit()
 
 
 func _miss(sekunden: float) -> void:

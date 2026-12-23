@@ -1,23 +1,24 @@
 class_name Anfragefenster
 extends Fenster
-## Eine Entscheidung: wer fragt, was er braucht und welche Plaetze es gibt.
+## Eine Entscheidung: wer fragt, was er braucht, was es bringt und welche Plaetze es gibt.
 
-signal ueber(aktion: Dictionary)
 signal entschieden(name: String, id: String, platz: int)
 
 var bed: Bedienung
 var fahnen: Fahnen
 var offen := ""
-var _karten: Array[PanelContainer] = []
+var _spalten: Array[PanelContainer] = []
 var _platz := -1
+var _folge := Stil.text("", "Fett")
+var _ja: Button
 
 
 func _ready() -> void:
 	super()
+	frei_unten = 172.0
 	zu_gemacht.connect(func() -> void:
 		offen = ""
-		fahnen.hervor = ""
-		ueber.emit({}))
+		fahnen.hervor = "")
 
 
 static func frage(id: String) -> Dictionary:
@@ -35,70 +36,96 @@ func zeige(id: String) -> void:
 	bed.waehle("", "")
 	var t: Dictionary = Spiel.arten[q.k]
 	var spots: Array = q.spots
-	oeffne(760.0 if spots.size() > 1 else 560.0, 0.0, 0.94)
+	oeffne(maxf(500.0, 250.0 * spots.size() + 60.0), false, 1.0)
 	offen = id
 	_fliege(spots)
-	titel(q.n, "%s, %s" % [Texte.t("art." + q.k), Texte.t("anfrage.rest", [Texte.monate(int(q.until) - int(Spiel.s.m))])])
-	var kunde: bool = t.t == "c"
-	if kunde:
-		satz(Texte.t("anfrage.kunde" if spots.size() > 1 else "anfrage.kunde_fest", [q.n, Texte.mw(q.mw)]))
+	var kopf := Stil.reihe(18)
+	var b := TextureRect.new()
+	b.texture = Modellbilder.bild(q.k)
+	b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.custom_minimum_size = Vector2(112, 92)
+	kopf.add_child(b)
+	var v := Stil.stapel(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_child(Stil.text(q.n, "Titel"))
+	var breit := kasten.custom_minimum_size.x - 230.0
+	if t.t == "c":
+		v.add_child(Stil.text(Texte.t("anfrage.kunde" if spots.size() > 1 else "anfrage.kunde_fest", [Texte.mw_rund(q.mw)]), "Leise", Color.TRANSPARENT, breit))
 	else:
-		satz(Texte.t("anfrage.wind" if t.src == "wind" else "anfrage.sonne", [q.n, Texte.mw(q.mw), int(t.mc)]))
-	var h := Thema.reihe(10)
-	_karten.clear()
+		v.add_child(Stil.text(Texte.t("anfrage.wind" if t.src == "wind" else "anfrage.sonne", [Texte.mw_rund(q.mw), int(t.mc)]), "Leise", Color.TRANSPARENT, breit))
+	v.add_child(_folge_neu())
+	kopf.add_child(v)
+	var x := Symbolknopf.neu("kreuz", Texte.t("knopf.spaeter"), schliesse, Vector2(36, 32), 20.0)
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kopf.add_child(x)
+	inhalt.add_child(kopf)
+	var h := Stil.reihe(8)
+	_spalten.clear()
 	for i in spots.size():
-		var k := _karte(q, t, i)
-		_karten.append(k)
+		var k := _spalte(q, t, i)
+		_spalten.append(k)
 		h.add_child(k)
 	inhalt.add_child(h)
-	var u := Thema.reihe(10)
-	var l := Thema.text(Texte.t("anfrage.frist"), 14, 500, Thema.LEISE, true)
+	var u := Stil.reihe(8)
+	var l := Stil.text(Texte.t("anfrage.rest", [Texte.monate(int(q.until) - int(Spiel.s.m))]), "Klein")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	u.add_child(l)
-	for e: Array in [["knopf.absagen", func() -> void: _antworte(-1)], ["knopf.spaeter", schliesse]]:
-		var b := Thema.knopf(Texte.t(e[0]), e[1])
-		b.custom_minimum_size.x = 104
-		u.add_child(b)
+	var nein := Stil.knopf(Texte.t("knopf.absagen"), _antworte.bind(-1))
+	_ja = Stil.knopf(Texte.t("knopf.zusagen"), func() -> void: _antworte(maxi(0, _platz)), "KnopfHaupt")
+	for k: Button in [nein, _ja]:
+		k.custom_minimum_size = Vector2(120, 38)
+		u.add_child(k)
 	inhalt.add_child(u)
-	_zeig_platz(0 if spots.size() == 1 else -1)
+	_zeig_platz(0)
 
 
-func _karte(q: Dictionary, t: Dictionary, i: int) -> PanelContainer:
+func _folge_neu() -> Label:
+	_folge = Stil.text("", "Fett")
+	return _folge
+
+
+## Ein moeglicher Platz. Klick waehlt ihn, zugesagt wird unten.
+func _spalte(q: Dictionary, t: Dictionary, i: int) -> PanelContainer:
 	var p: Dictionary = q.spots[i]
 	var viele: bool = (q.spots as Array).size() > 1
 	var k := PanelContainer.new()
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	k.mouse_filter = Control.MOUSE_FILTER_PASS
-	var v := Thema.stapel(5)
-	k.add_child(v)
-	var kopf := Thema.reihe(8)
+	k.mouse_filter = Control.MOUSE_FILTER_STOP if viele else Control.MOUSE_FILTER_IGNORE
 	if viele:
-		var b := Thema.text(Fahnen.BUCHSTABEN[i], 16, 700)
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(28, 26)
-		b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		b.add_theme_stylebox_override("normal", Thema.kasten(Thema.GELB, 3, Vector2(4, 0)))
-		kopf.add_child(b)
-	kopf.add_child(Thema.text(Spiel.felder()[p.f].n, 16, 700))
-	v.add_child(kopf)
-	var d := float(p.d)
-	v.add_child(Thema.zeile(Texte.t("anfrage.umspannwerk"), Texte.km(d) if d < 200.0 else Texte.t("anfrage.keins"), Thema.TINTE if d <= 20.0 else Thema.ROT))
+		k.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		k.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				k.accept_event()
+				_zeig_platz(i))
+	var v := Stil.stapel(2)
+	k.add_child(v)
+	var ort: String = Spiel.felder()[p.f].n
+	v.add_child(Stil.text("%s  %s" % [Fahnen.BUCHSTABEN[i], ort] if viele else ort, "Fett"))
 	if t.t == "c":
-		v.add_child(Thema.zeile(Texte.t("tafel.zahlt"), Texte.t("tafel.euro", [int(p.pr)])))
-		v.add_child(Thema.zeile(Texte.t("tafel.praemie"), Texte.geld(Spiel.praemie(p)), Thema.GRUEN))
+		var g := Spiel.erwartet({id = "?", k = q.k, mw = q.mw, pr = p.pr, st = "ok"})
+		v.add_child(Zeile.neu(Texte.t("ort.im_monat"), Texte.t("ort.etwa", [Texte.geld(g)]), Werte.GUT if g >= 0.0 else Werte.ROT, Texte.t("ort.je_mwh", [int(p.pr)])))
+		v.add_child(Zeile.neu(Texte.t("ort.praemie"), Texte.geld(Spiel.praemie(p)), Werte.GUT))
 	else:
-		v.add_child(Thema.zeile(Texte.t("tafel.wind" if t.src == "wind" else "tafel.sonne"), Thema.guete(p.q)))
-	v.add_child(Thema.knopf(Texte.t("anfrage.platz", [Fahnen.BUCHSTABEN[i]]) if viele else Texte.t("knopf.zusagen"), func() -> void: _antworte(i), true))
-	k.mouse_entered.connect(func() -> void: _zeig_platz(i))
+		v.add_child(Zeile.neu(Texte.t("tafel.wind" if t.src == "wind" else "tafel.sonne"), Texte.guete(p.q), Werte.GUT if float(p.q) > 1.0 else Werte.TEXT))
+	var d := float(p.d)
+	v.add_child(Zeile.neu(Texte.t("anfrage.umspannwerk"), Texte.km(d) if d < 200.0 else Texte.t("anfrage.keins"), Werte.TEXT if d <= 20.0 else Werte.WARN))
 	return k
 
 
 func _zeig_platz(i: int) -> void:
 	_platz = i
 	fahnen.hervor = "%s:%d" % [offen, i] if i >= 0 else ""
-	for j in _karten.size():
-		_karten[j].add_theme_stylebox_override("panel", Thema.kasten(Color("#fff0c9") if i == j and _karten.size() > 1 else Color("#f3eee3"), 5, Vector2(12, 10), Thema.GELB if i == j else Color.TRANSPARENT, 2))
-	ueber.emit({art = "anfrage", id = offen, platz = maxi(0, i)})
+	for j in _spalten.size():
+		_spalten[j].add_theme_stylebox_override("panel", Stil.flaeche(Werte.INNEN if i == j and _spalten.size() > 1 else Color(Werte.INNEN, 0.0), Werte.RUND_INNEN, Vector2(12, 8) if _spalten.size() > 1 else Vector2.ZERO, Werte.STROM if i == j and _spalten.size() > 1 else Color.TRANSPARENT, 2))
+	var f := Merkzettel.zeile_folge({art = "anfrage", id = offen, platz = maxi(0, i)})
+	_folge.text = f[0] if not f.is_empty() else ""
+	_folge.visible = not f.is_empty()
+	if not f.is_empty():
+		Stil.faerbe(_folge, f[1])
 
 
 func _antworte(i: int) -> void:
@@ -134,8 +161,4 @@ func _gui_input(e: InputEvent) -> void:
 			accept_event()
 			_zeig_platz(f.platz)
 			return
-	elif e is InputEventMouseMotion:
-		var f := bed.triff_fahne((e as InputEventMouseMotion).global_position)
-		if f.get("id") == offen and f.platz != _platz:
-			_zeig_platz(f.platz)
 	super(e)

@@ -8,6 +8,8 @@ var kasten := Stil.panel("Fenster")
 var inhalt := Stil.stapel(12)
 ## Klick daneben schliesst
 var weg_klickbar := true
+## So viel bleibt unten frei, etwa fuer die Leiste
+var frei_unten := 8.0
 var _grund := ColorRect.new()
 var _anker := 0.5
 var _auf := 0.0
@@ -52,7 +54,7 @@ func _process(dt: float) -> void:
 	_auf = lerpf(_auf, 1.0, Stil.weich(dt)) if _auf < 0.997 else 1.0
 	kasten.size = kasten.get_combined_minimum_size()
 	var frei := size - kasten.size
-	kasten.position = Vector2(frei.x * 0.5, clampf(frei.y * _anker, 8.0, maxf(8.0, frei.y - 8.0)) + (1.0 - _auf) * 14.0).round()
+	kasten.position = Vector2(frei.x * 0.5, clampf(frei.y * _anker, 8.0, maxf(8.0, frei.y - frei_unten)) + (1.0 - _auf) * 14.0).round()
 	kasten.modulate.a = _auf
 	_grund.modulate.a = _auf
 

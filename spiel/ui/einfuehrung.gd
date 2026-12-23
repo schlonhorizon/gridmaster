@@ -1,24 +1,22 @@
 class_name Einfuehrung
-extends PanelContainer
-## Die ersten Schritte, einer nach dem anderen. Verschwindet, sobald alles einmal getan ist.
+extends Zeigerkarte
+## Die ersten Schritte. Jeder Hinweis haengt mit einem Zeiger an der Stelle, um die es geht.
 
 const PLAN_GESEHEN := 1
 
-var _v := Thema.stapel(3)
-var _schritt := "?"
-var _takt := 0.0
-## Von wo nach wo die Hilfslinie zeigt: [ort, ort] oder leer
+var bed: Bedienung
+## Name des Ziels in der Oberflaeche -> Rechteck, von der Oberflaeche beantwortet
+var stelle_von: Callable
+## Von wo nach wo gezogen werden soll: [ort, ort] oder leer
 var zeig: Array = []
+var schritt := "?"
+var _takt := 0.0
+var _auf := 0.0
+var _puls := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var k := Thema.karte(Vector2(14, 11), 5)
-	k.border_color = Thema.GELB
-	k.border_width_left = 4
-	add_theme_stylebox_override("panel", k)
-	custom_minimum_size.x = Tafel.BREITE
-	add_child(_v)
 
 
 ## [Schluessel, erledigt, schon an der Reihe]
@@ -53,27 +51,66 @@ func merke_plan() -> void:
 		Spiel.s.tut = int(Spiel.s.get("tut", 0)) | PLAN_GESEHEN
 
 
-func _process(dt: float) -> void:
+## Wohin der Zeiger zeigt: [Mitte, Abstand] oder leer, wenn die Stelle gerade nicht da ist.
+func _wohin() -> Array:
+	match schritt:
+		"leitung":
+			return _ort("alt" if not Spiel.s.sites.has("akw") else "akw")
+		"muehl":
+			return _ort("muehl")
+		"uw":
+			return _ort("alt")
+		"hoch":
+			for id: String in Spiel.s.sites:
+				if Spiel.ort(id).k == "uw":
+					return _ort(id)
+		"feld":
+			for id: String in Spiel.felder():
+				if Spiel.am_rand(id) and Spiel.R.darf_feld(Spiel.s, id).get_slice("|", 0) in ["", "grund.kein_geld"]:
+					var f: Dictionary = Spiel.felder()[id]
+					return [bed.im_bild(f.x, f.z), 70.0]
+			return []
+	var r: Rect2 = stelle_von.call(schritt)
+	return [r.get_center(), maxf(r.size.x, r.size.y) * 0.5] if r.has_area() else []
+
+
+func _ort(id: String) -> Array:
+	var w := Spiel.ort(id)
+	return [] if w.is_empty() else [bed.ort_im_bild(w) - Vector2(0, 14), clampf(float(Spiel.art(w).r) * bed.kamera.massstab() * 0.8, 24.0, 160.0)]
+
+
+func folge(dt: float, belegt: Array[Rect2], still: bool) -> void:
 	_takt -= dt
-	if _takt > 0.0:
+	if _takt <= 0.0:
+		_takt = 0.25
+		var jetzt := ""
+		for e: Array in _schritte():
+			if not e[1] and e[2]:
+				jetzt = e[0]
+				break
+		if jetzt != schritt:
+			schritt = jetzt
+			_auf = 0.0
+			zeig = {leitung = ["akw", "alt"], muehl = ["alt", "muehl"]}.get(jetzt, [])
+			Stil.leere(inhalt)
+			if jetzt:
+				inhalt.add_child(Stil.text(Texte.t("lehre." + jetzt), "Zahl"))
+				inhalt.add_child(Stil.text(Texte.t("lehre." + jetzt + "_text"), "Leise", Color.TRANSPARENT, 236))
+	var p := _wohin() if schritt and not still else []
+	visible = not p.is_empty()
+	if not visible:
+		_auf = 0.0
 		return
-	_takt = 0.25
-	var jetzt := ""
-	for e: Array in _schritte():
-		if not e[1] and e[2]:
-			jetzt = e[0]
-			break
-	visible = not jetzt.is_empty()
-	if jetzt == _schritt:
-		return
-	_schritt = jetzt
-	Thema.leere(_v)
-	zeig = {leitung = ["akw", "alt"], muehl = ["alt", "muehl"]}.get(jetzt, [])
-	if jetzt.is_empty():
-		return
-	_v.add_child(Thema.text(Texte.t("lehre." + jetzt), 16, 700))
-	var t := Thema.text(Texte.t("lehre." + jetzt + "_text"), 14, 500, Thema.LEISE, true)
-	t.custom_minimum_size.x = Tafel.BREITE - 32.0
-	_v.add_child(t)
-	modulate = Color(1, 1, 1, 0)
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
+	_auf = lerpf(_auf, 1.0, Stil.weich(dt, 0.12)) if _auf < 0.997 else 1.0
+	_puls += dt
+	modulate.a = _auf
+	## Liegt die Stelle ausserhalb, zeigt die Karte vom Rand aus dorthin.
+	var bild := get_viewport_rect().size
+	var m: Vector2 = (p[0] as Vector2).clamp(Vector2(20, 60), bild - Vector2(20, 60))
+	## Den vorgemachten Weg nicht zudecken.
+	if zeig.size() == 2 and not Spiel.ort(zeig[0]).is_empty() and not Spiel.ort(zeig[1]).is_empty():
+		var a := bed.ort_im_bild(Spiel.ort(zeig[0]))
+		var b := bed.ort_im_bild(Spiel.ort(zeig[1]))
+		for i in 6:
+			belegt.append(Rect2(a.lerp(b, i / 5.0), Vector2.ZERO).grow(26.0))
+	stelle(m, float(p[1]) + (4.0 + 4.0 * sin(_puls * 3.0) if Stil.bewegt else 4.0), belegt)

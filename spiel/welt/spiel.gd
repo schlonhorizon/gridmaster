@@ -375,6 +375,32 @@ func vertrag(k: String) -> bool:
 	return true
 
 
+func baue_aus(w: Dictionary) -> bool:
+	if not R.baue_aus(s, w):
+		return false
+	_geaendert()
+	return true
+
+
+func modernisiere(w: Dictionary) -> bool:
+	if not R.modernisiere(s, w):
+		return false
+	_geaendert()
+	return true
+
+
+func verstaerke(id: int) -> bool:
+	if not R.verstaerke_leitung(s, leitung(id)):
+		return false
+	_geaendert()
+	return true
+
+
+func bereitschaft(n: int) -> void:
+	if R.sturm_bereitschaft(s, n):
+		_geaendert()
+
+
 func setze_regel(k: String, wert: int) -> void:
 	s.rule[k] = wert
 	_geaendert()
@@ -477,6 +503,51 @@ func zahlbar(betrag: float) -> String:
 ## Was ein Bauwerk heute kostet, mit Teuerung und Rabatten.
 func kosten(k: String) -> float:
 	return R.baukosten_fuer(s, k)
+
+
+## Was ein Ort im Monat bringt und kostet, siehe Regeln.ertrag. Leer, solange die Tagesrechnung ihn nicht kennt.
+func ertrag(w: Dictionary) -> Dictionary:
+	return {} if d.is_empty() else R.ertrag(s, w, d)
+
+
+## Monatsergebnis eines Kunden, der noch nicht am Netz ist, im Mittel ueber das Jahr und voll versorgt.
+func erwartet(w: Dictionary) -> float:
+	var o := w.duplicate()
+	o["on"] = 1
+	var summe := 0.0
+	for q in 4:
+		var l: Array = []
+		for h in 24:
+			l.append(RegelnDaten.bedarf(s, o, q * 3 + 1, h))
+		summe += float(R.ertrag(s, o, {cust = {o.id: {l = l, s = l}}}).netto)
+	return summe / 4.0
+
+
+var _schnitt := {nr = -1, wert = 0.0}
+
+
+## Was eine MWh aus den eigenen Kraftwerken heute im Durchschnitt kostet.
+func kosten_schnitt() -> float:
+	if _schnitt.nr != _nr:
+		var geld := 0.0
+		var mwh := 0.0
+		for id: String in s.sites:
+			var w := ort(id)
+			if art(w).t == "g" and w.k != "bat" and d.gen.has(id):
+				var e := ertrag(w)
+				geld += float(e.ausgaben)
+				mwh += float(e.mwh_monat)
+		_schnitt = {nr = _nr, wert = geld * 1000.0 / mwh if mwh > 0.0 else 0.0}
+	return _schnitt.wert
+
+
+## Gesichert minus gebraucht in der haertesten Stunde des Jahres. Zaehlt, was das Netz durchlaesst.
+func reserve(b: Dictionary = {}) -> float:
+	var x := bilanz() if b.is_empty() else b
+	var r := float(x.sicher) - float(x.bedarf_max)
+	if b.is_empty() and netz_bilanz.get("netz_bremst", false):
+		r = minf(r, float(netz_bilanz.kommt_an) - float(x.bedarf_max))
+	return r
 
 
 func praemie(w: Dictionary) -> float:

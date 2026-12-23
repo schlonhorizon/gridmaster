@@ -87,6 +87,16 @@ static func _groessen(e: String) -> Array[String]:
 	return (Spiel.R.groessen_fuer(e) as Array[String]).filter(func(k: String) -> bool: return erlaubt.has(k))
 
 
+## Jedes Bauwerk einmal, in der Reihenfolge der Leiste.
+static func alle() -> Array[String]:
+	var l: Array[String] = []
+	for k: String in INHALT:
+		for e: Variant in INHALT[k]:
+			if e is String:
+				l.append(e)
+	return l
+
+
 static func gesperrt(e: Variant) -> bool:
 	return not faehigkeit(e).is_empty()
 

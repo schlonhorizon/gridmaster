@@ -1,112 +1,76 @@
 class_name Oberflaeche
 extends CanvasLayer
-## Alle Leisten und Fenster ueber der Welt.
+## Setzt den Spielbildschirm zusammen. Jeder Platz hat eine Aufgabe:
+## oben links Geld, Strom, Trupps. Oben Mitte alles mit Frist. Oben rechts die Zeit.
+## Unten Mitte die Leiste. Unten rechts Meldungen. In der Bildmitte nur Entscheidungen.
 
 var bed: Bedienung
 var fahnen: Fahnen
+var land: Land
 var flaeche := Control.new()
-var kopf := Kopf.new()
 var schilder := Schilder.new()
-var leiste := Leiste.new()
-var tipp := Tipp.new()
-var tafel := Tafel.new()
-var merkzettel := Merkzettel.new()
-var nachrichten := Nachrichten.new()
-var fenster := Fenster.new()
-var anfrage := Anfragefenster.new()
-var bilder := Modellbilder.new()
-var rad := Rad.new()
-var firma := Firma.new()
-var brett := Klemmbrett.new()
+var karte := Ortskarte.new()
 var lehre := Einfuehrung.new()
+var ecken := Ecken.new()
+var fristen := Fristen.new()
+var meldungen := Meldungen.new()
+var leiste := Leiste.new()
+var merkzettel := Merkzettel.new()
+var rad := Rad.new()
+var anfrage := Anfragefenster.new()
+var fenster := Fenster.new()
+var tipp := Tipp.new()
 var netzplan := Netzplan.new()
 var legende := Legende.new()
-var land: Land
-var _aktion_rad: Dictionary = {}
-var _links := Thema.stapel(8)
-var _aktion_fenster: Dictionary = {}
-var _aktion_symbol: Dictionary = {}
-var _bilanz_schluessel := ""
+var bilder := Modellbilder.new()
 var _werkzeug := ""
 ## Fenster, die nacheinander aufgehen sollen
 var _warten: Array[Callable] = []
 
 
 func _ready() -> void:
-	flaeche.theme = Thema.thema()
+	flaeche.theme = Stil.thema()
 	flaeche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flaeche.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(flaeche)
 	netzplan.bed = bed
 	netzplan.land = land
-	flaeche.add_child(netzplan)
 	schilder.bed = bed
 	schilder.fahnen = fahnen
-	flaeche.add_child(schilder)
-
-	nachrichten.bed = bed
-	flaeche.add_child(nachrichten)
-	nachrichten.anfrage_auf.connect(anfrage.zeige)
-	nachrichten.ueber.connect(func(a: Dictionary) -> void: _aktion_symbol = a)
-	bed.anfrage_auf.connect(anfrage.zeige)
-	bed.meldung.connect(nachrichten.melde)
-
-	_links.position = Vector2(12, Kopf.HOCH + 10)
-	flaeche.add_child(_links)
-	tafel.bed = bed
-	_links.add_child(lehre)
-	_links.add_child(tafel)
-	schilder.lehre = lehre
-	tafel.bauen_gewuenscht.connect(nimm)
-
-	leiste.bed = bed
-	leiste.theme = Stil.thema()
-	flaeche.add_child(leiste)
-	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
-	leiste.menue.connect(menue)
-
-	flaeche.add_child(legende)
+	for c: Control in [karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage]:
+		c.set("bed", bed)
+	anfrage.fahnen = fahnen
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, fenster, tipp]:
+		flaeche.add_child(c)
 	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
-	legende.offset_top -= 128
-	legende.offset_bottom -= 128
 
-	rad.bed = bed
-	flaeche.add_child(rad)
-	rad.ueber.connect(func(a: Dictionary) -> void: _aktion_rad = a)
+	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))
+	bed.anfrage_auf.connect(anfrage.zeige)
 	bed.rad_auf.connect(rad.auf)
 	bed.rad_zu.connect(rad.zu)
-
-	merkzettel.bed = bed
-	flaeche.add_child(merkzettel)
-
-	anfrage.bed = bed
-	anfrage.fahnen = fahnen
-	anfrage.ueber.connect(func(a: Dictionary) -> void: _aktion_fenster = a)
+	bed.zurueck.connect(zurueck.bind(false))
+	bed.auswahl_neu.connect(frische_auf)
+	fristen.anfrage_auf.connect(anfrage.zeige)
+	meldungen.kraftwerk_bauen.connect(func() -> void:
+		leiste.oeffne("bauen")
+		leiste.bauen.waehle_kategorie("kraftwerke"))
+	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
+	ecken.strom_auf.connect(func() -> void: leitwarte("strom"))
+	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
+	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
+	leiste.menue.connect(menue)
+	rad.groesse = leiste.bauen.bauart
+	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)
-	flaeche.add_child(anfrage)
-	flaeche.add_child(firma)
-	brett.bed = bed
-	flaeche.add_child(brett)
-	flaeche.add_child(fenster)
-	for f: Fenster in [fenster, anfrage, firma, brett]:
+	for f: Fenster in [fenster, anfrage]:
 		f.zu_gemacht.connect(_naechstes.call_deferred)
 
-	flaeche.add_child(kopf)
-	kopf.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	kopf.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
-	kopf.menue.connect(menue)
-	kopf.firma.connect(_oeffne.bind(firma))
-	kopf.klemmbrett.connect(_oeffne.bind(brett))
-
-	tipp.theme = Stil.thema()
-	flaeche.add_child(tipp)
-	bed.zurueck.connect(zurueck.bind(false))
 	Stil.passe_an(get_window())
 	get_window().size_changed.connect(func() -> void: Stil.passe_an(get_window()))
 	add_child(bilder)
-	bilder.fertig.connect(func(k: String) -> void:
+	bilder.fertig.connect(func(_k: String) -> void:
 		leiste.bauen.frische_auf()
-		nachrichten.frische_auf())
+		fristen.frische_auf())
 	var alle: Array[String] = []
 	for k: String in Spiel.arten:
 		alle.append(k)
@@ -118,7 +82,6 @@ func _ready() -> void:
 		bed.waehle("", ""))
 	Spiel.ereignisse.connect(_ereignisse)
 	Spiel.sturm_los.connect(_sturm)
-	bed.auswahl_neu.connect(frische_auf)
 	frische_auf()
 
 
@@ -132,22 +95,40 @@ func nimm(k: String) -> void:
 	leiste.bauen.nimm(k)
 
 
+## Leitwarte auf einer bestimmten Seite aufschlagen.
+func leitwarte(seite: String) -> void:
+	if _fenster_offen():
+		return
+	leiste.oeffne("leitwarte")
+	if leiste.grosse.has("leitwarte"):
+		leiste.grosse.leitwarte.gehe(seite)
+
+
+func _stelle_von(schritt: String) -> Rect2:
+	match schritt:
+		"zeit":
+			return ecken.tempo_stelle()
+		"punkt":
+			return leiste.symbolstelle("entwicklung")
+		"strom":
+			return leiste.symbolstelle("bauen")
+		"plan":
+			return leiste.symbolstelle("netzplan")
+	return Rect2()
+
+
 ## Esc: eins nach dem anderen schliessen, zuletzt das Menue.
 func zurueck(mit_menue: bool = true) -> void:
 	if rad.visible:
 		rad.zu()
 	elif anfrage.visible:
 		anfrage.schliesse()
-	elif firma.visible:
-		firma.schliesse()
-	elif brett.visible:
-		brett.schliesse()
 	elif fenster.visible:
 		if fenster.weg_klickbar:
 			fenster.schliesse()
 	elif bed.bauen.werkzeug or not bed.bauen.zug.is_empty():
 		bed.brich_ab()
-	elif leiste.zurueck():
+	elif fristen.zurueck() or leiste.zurueck():
 		pass
 	elif not bed.auswahl.is_empty():
 		bed.waehle("", "")
@@ -164,68 +145,41 @@ func _input(e: InputEvent) -> void:
 			zurueck(false)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _werkzeug != bed.bauen.werkzeug:
 		_werkzeug = bed.bauen.werkzeug
 		frische_auf()
 	var k := bed.kamera
-	kopf.setze_plan(k.plan_an)
-	## Umbrechende Texte kennen ihre Hoehe erst im naechsten Bild, darum laufend anpassen.
-	_links.size = _links.get_combined_minimum_size()
-	schilder.gesperrt.assign([kopf.get_global_rect(), nachrichten.symbolflaeche(), leiste.flaeche()])
+	var gross := leiste.gross_offen()
+	meldungen.schmal = gross
+	var belegt: Array[Rect2] = []
+	belegt.append_array(ecken.flaechen())
+	belegt.append_array(fristen.flaechen())
+	belegt.append(meldungen.flaeche())
+	belegt.append(leiste.flaeche())
 	if k.plan > 0.95:
 		lehre.merke_plan()
-	legende.visible = k.plan > 0.5
+	legende.visible = k.plan > 0.5 and not gross
 	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
-	netzplan.gesperrt.assign(schilder.gesperrt)
-	netzplan.gesperrt.append(legende.get_global_rect())
-	_bilanz()
-
-
-# ---------- Bilanz mit Vorschau ----------
-## Woran die Maus gerade ist und was es an der Bilanz aendern wuerde.
-func _aktion() -> Dictionary:
-	if not _aktion_fenster.is_empty():
-		return _aktion_fenster
-	if not _aktion_rad.is_empty():
-		return _aktion_rad
-	if not _aktion_symbol.is_empty():
-		return _aktion_symbol
-	if bed.bauen.werkzeug:
-		var a := {art = "bauen", k = bed.bauen.werkzeug}
-		if bed.bauen.platz != Vector2.INF and bed.bauen.grund.is_empty():
-			a.x = bed.bauen.platz.x
-			a.z = bed.bauen.platz.y
-		return a
-	if not bed.bauen.zug.is_empty():
-		## Beim Ziehen zaehlt, wer am anderen Ende noch wartet.
-		for id: String in [bed.bauen.zug.nach, bed.bauen.zug.von]:
-			if id and Spiel.leitungen_von(id).is_empty():
-				return {art = "ort", id = id}
-		return {}
-	match str(bed.unter.get("art", "")):
-		"ort":
-			return {art = "ort", id = bed.unter.id}
-		"anfrage":
-			return {art = "anfrage", id = bed.unter.id, platz = bed.unter.platz}
-	return {}
-
-
-func _bilanz() -> void:
-	var a := _aktion()
-	var schluessel := "%s|%d|%d" % [a, int(Spiel.zeit * 4.0), Spiel.stand_nummer()]
-	if schluessel == _bilanz_schluessel:
-		return
-	_bilanz_schluessel = schluessel
-	var jetzt := Spiel.bilanz()
-	var danach := Spiel.vorschau(a) if not a.is_empty() else {}
-	if not danach.is_empty():
-		var anders := false
-		for z: String in ["sicher", "mittel", "bedarf_max"]:
-			anders = anders or absf(float(danach[z]) - float(jetzt[z])) > 0.04
-		if not anders:
-			danach = {}
-	kopf.bilanz.setze(jetzt, danach)
+	if legende.visible:
+		belegt.append(legende.get_global_rect())
+	karte.folge(dt, belegt)
+	if gross and karte.visible:
+		karte.modulate.a = 0.0
+	if karte.visible:
+		belegt.append(karte.get_global_rect())
+	## Hinweise auf die Leiste selbst duerfen dicht an ihr stehen.
+	var fuer_lehre := belegt.duplicate()
+	if lehre.schritt in ["punkt", "strom", "plan"]:
+		var l := leiste.flaeche()
+		fuer_lehre.assign([Rect2(l.position.x, l.end.y - 62.0, l.size.x, 62.0), Rect2(l.get_center().x - 92.0, l.end.y - 154.0, 184.0, 154.0)])
+	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
+	if lehre.visible:
+		belegt.append(lehre.get_global_rect())
+	schilder.gesperrt.assign(belegt)
+	schilder.gefahr = fristen.gefahr()
+	schilder.weg = lehre.zeig if lehre.visible else []
+	netzplan.gesperrt.assign(belegt)
 
 
 # ---------- Ereignisse ----------
@@ -240,63 +194,67 @@ func _ereignisse(liste: Array) -> void:
 		match str(e.t):
 			"done":
 				var p: Dictionary = e.p
-				if p.t == "site":
-					var w := Spiel.ort(str(p.id))
-					if not w.is_empty():
-						nachrichten.melde(Texte.t("meldung.fertig", [w.n]), Thema.GRUEN, _zeige_ort(w.id))
-				else:
+				if p.t in ["line", "fix"]:
 					var l := Spiel.leitung(int(p.id))
 					if not l.is_empty():
-						nachrichten.melde(Texte.t("meldung.fertig" if p.t == "line" else "meldung.repariert", [Merkzettel.name_linie(l)]), Thema.GRUEN, func() -> void:
+						meldungen.melde(Texte.t("meldung.fertig" if p.t == "line" else "meldung.repariert"), Werte.GUT, func() -> void:
 							if not Spiel.leitung(int(p.id)).is_empty():
-								bed.zeige("linie", int(p.id)))
+								bed.zeige("linie", int(p.id)), Merkzettel.name_linie(l), "mast")
+				else:
+					var w := Spiel.ort(str(p.id))
+					if not w.is_empty():
+						meldungen.melde(Texte.t("meldung.fertig"), Werte.GUT, _zeige_ort(w.id), w.n)
 			"join":
 				var b := float(e.get("b", 0.0))
-				nachrichten.melde(Texte.t("meldung.anschluss_geld", [Spiel.ort(e.id).n, Texte.geld_vz(b)]) if b > 0.0 else Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Thema.GRUEN, _zeige_ort(e.id))
+				meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker")
 			"feed":
-				nachrichten.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Thema.GRUEN, _zeige_ort(e.id))
+				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom")
 			"ask":
-				nachrichten.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Thema.GELB, _zeige_ort(e.id))
+				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker")
 			"anfrage":
 				var id: String = e.id
 				_zeige_bald(func() -> void: anfrage.zeige(id))
 			"ziel":
-				nachrichten.melde(Texte.t("meldung.ziel", [Texte.t("ziel." + e.id)]), Thema.GELB)
+				meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt"), "entwicklung")
 			"weg":
-				nachrichten.melde(Texte.t("meldung.weg", [e.n]), Thema.ROT)
+				meldungen.melde(Texte.t("meldung.weg", [e.n]), Werte.ROT, Callable(), Texte.t("meldung.weg_text"))
 			"hitze":
-				nachrichten.melde(Texte.t("meldung.hitze"), Thema.GELB)
+				meldungen.melde(Texte.t("meldung.hitze"), Werte.WARN, Callable(), Texte.t("meldung.hitze_text"), "sonne")
 			"wachs":
-				nachrichten.melde(Texte.t("meldung.wachstum"), Thema.GELB)
+				meldungen.melde(Texte.t("meldung.wachstum"), Werte.WARN, Callable(), Texte.t("meldung.wachstum_text"), "kurve")
 			"krisend":
-				nachrichten.melde(Texte.t("meldung.krisenende"), Thema.GRUEN)
+				meldungen.melde(Texte.t("meldung.krisenende"), Werte.GUT)
 			"vertrag":
-				nachrichten.melde(Texte.t("meldung.vertrag", [Texte.t("quelle." + e.k)]), Thema.GELB)
+				meldungen.melde(Texte.t("meldung.vertrag"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("quelle." + e.k), "brief")
+			"defekt":
+				meldungen.melde(Texte.t("meldung.defekt", [Spiel.ort(e.id).n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.defekt_text", [Texte.geld(float(e.get("c", 0.0)))]), "werkzeug")
+			"warn_nah":
+				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":
 				if int(Spiel.s.m) < 12:
-					_zeige_bald(func() -> void: _hinweis("fenster.sturm", "fenster.sturm_text", [], "fenster.netz_pruefen", "netz"))
+					_zeige_bald(_sturmhinweis)
 				else:
-					nachrichten.melde(Texte.t("meldung.warnung"), Thema.GELB)
+					meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
 			"krise":
-				_zeige_bald(func() -> void: _hinweis("fenster.krise", "fenster.krise_text", [int(Spiel.s.px.gas)], "fenster.werke_ansehen", "werke"))
+				_zeige_bald(_krise)
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
 
 
 func _sturm(ids: Array) -> void:
-	var l := Spiel.leitung(ids[0])
-	nachrichten.melde(Texte.t("meldung.sturm_1", [Merkzettel.name_linie(l)]) if ids.size() == 1 else Texte.t("meldung.sturm_n", [ids.size()]), Thema.ROT)
 	bed.zeige("linie", ids[0])
 
 
 func _entschieden(name_: String, id: String, platz: int) -> void:
 	if platz < 0:
-		nachrichten.melde(Texte.t("meldung.abgesagt", [name_]), Thema.LEISE)
+		meldungen.melde(Texte.t("meldung.abgesagt", [name_]), Werte.LEISE)
 	elif id.is_empty():
-		nachrichten.melde(Texte.t("meldung.platz_weg"), Thema.ROT)
+		meldungen.melde(Texte.t("meldung.platz_weg"), Werte.ROT)
 	else:
-		nachrichten.melde(Texte.t("meldung.zusage", [name_]), Thema.GRUEN, _zeige_ort(id))
+		var w := Spiel.ort(id)
+		var frist := int(w.get("due", 0)) - int(Spiel.s.m)
+		meldungen.melde(Texte.t("meldung.zusage", [name_]), Werte.GUT, _zeige_ort(id), Texte.t("meldung.zusage_text", [Texte.monate(frist)]) if frist > 0 else "")
 		bed.zeige("ort", id)
 
 
@@ -311,18 +269,28 @@ func _naechstes() -> void:
 		(_warten.pop_front() as Callable).call()
 
 
-func _hinweis(kopf_: String, text_: String, werte: Array, knopf_: String, reiter: String) -> void:
+func _sturmhinweis() -> void:
 	fenster.oeffne(480)
-	fenster.titel(Texte.t(kopf_))
-	fenster.satz(Texte.t(text_, werte))
-	fenster.knoepfe([[Texte.t(knopf_), func() -> void:
+	fenster.titel(Texte.t("fenster.sturm"))
+	fenster.satz(Texte.t("fenster.sturm_text"))
+	fenster.knoepfe([[Texte.t("knopf.verstanden"), fenster.schliesse], [Texte.t("fenster.gefahr_zeigen"), func() -> void:
 		fenster.schliesse()
-		brett.zeige(reiter)], [Texte.t("knopf.verstanden"), fenster.schliesse, true]])
+		leiste.oeffne("")
+		fristen.zeige_sturm(), true]])
+
+
+func _krise() -> void:
+	fenster.oeffne(480)
+	fenster.titel(Texte.t("fenster.krise"))
+	fenster.satz(Texte.t("fenster.krise_text", [int(Spiel.s.px.gas)]))
+	fenster.knoepfe([[Texte.t("fenster.werke_ansehen"), func() -> void:
+		fenster.schliesse()
+		leitwarte("werke")], [Texte.t("knopf.verstanden"), fenster.schliesse, true]])
 
 
 func _pleite() -> void:
 	Spiel.tempo = 0
-	fenster.oeffne(480, 0.55)
+	fenster.oeffne(480)
 	fenster.weg_klickbar = false
 	fenster.titel(Texte.t("fenster.pleite"), "", false)
 	fenster.satz(Texte.t("fenster.pleite_text"))
@@ -336,14 +304,7 @@ func _neues_spiel() -> void:
 
 
 func _fenster_offen() -> bool:
-	return fenster.visible or anfrage.visible or firma.visible or brett.visible
-
-
-func _oeffne(f: Fenster) -> void:
-	if not _fenster_offen():
-		bed.brich_ab()
-		rad.zu()
-		f.call("zeige")
+	return fenster.visible or anfrage.visible
 
 
 ## Ein Spielstand kann schon verloren sein, wenn er geladen wird.
@@ -364,8 +325,8 @@ func menue() -> void:
 		return
 	fenster.oeffne(300)
 	fenster.titel(Texte.t("spiel.name"))
-	fenster.inhalt.add_child(Thema.knopf(Texte.t("knopf.weiter"), fenster.schliesse, true))
-	var neu := Thema.knopf(Texte.t("knopf.neues_spiel"), Callable())
+	fenster.inhalt.add_child(Stil.knopf(Texte.t("knopf.weiter"), fenster.schliesse, "KnopfHaupt"))
+	var neu := Stil.knopf(Texte.t("knopf.neues_spiel"), Callable())
 	neu.pressed.connect(func() -> void:
 		if neu.has_meta("sicher"):
 			_neues_spiel()
@@ -373,6 +334,6 @@ func menue() -> void:
 			neu.set_meta("sicher", true)
 			neu.text = Texte.t("knopf.sicher_neu"))
 	fenster.inhalt.add_child(neu)
-	fenster.inhalt.add_child(Thema.knopf(Texte.t("knopf.beenden"), func() -> void:
+	fenster.inhalt.add_child(Stil.knopf(Texte.t("knopf.beenden"), func() -> void:
 		Spiel.speichere()
 		get_tree().quit()))
