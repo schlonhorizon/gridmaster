@@ -5,6 +5,9 @@ extends Node2D
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
+var _vergleich: bool = false
+var _versorgung: ShaderMaterial
+var _haeuser: ShaderMaterial
 var _kamera := Spielkamera.new()
 var _land := Land.new()
 var _orte := Orte.new()
@@ -39,6 +42,10 @@ func _ready() -> void:
 	Spiel.tempo = 0
 	_liste.assign(str(p.get("reihe", "wind,solar,gas")).split(",", false))
 	_umbau = p.has("umbau")
+	_vergleich = p.has("vergleich")
+	if _vergleich:
+		_versorgung = Modelle.versorgungsstoff()
+		_haeuser = Modelle.versorgungsstoff(true)
 	_pfad = p.get("bild", "")
 	_winkel = deg_to_rad(float(p.get("winkel", 0)))
 	_abstand = float(p.get("abstand", 12))
@@ -125,8 +132,21 @@ func _setze(art: String, i: int) -> float:
 		if not kind is MeshInstance3D:
 			continue
 		var g := kind as MeshInstance3D
-		g.material_override = _orte.stoff()
-		g.set_instance_shader_parameter("strom", 1.0)
+		if _vergleich and "haus_" in art:
+			var gruppe := MultiMeshInstance3D.new()
+			var menge := MultiMesh.new()
+			menge.transform_format = MultiMesh.TRANSFORM_3D
+			menge.use_custom_data = true
+			menge.mesh = g.mesh
+			menge.instance_count = 1
+			menge.set_instance_transform(0, g.transform)
+			menge.set_instance_custom_data(0, Color(0.0 if i % 2 else 1.0, 0.5, 0, 0))
+			gruppe.multimesh = menge
+			gruppe.material_override = _haeuser
+			sockel.add_child(gruppe)
+			g.hide()
+		g.material_override = _versorgung if _vergleich else _orte.stoff()
+		g.set_instance_shader_parameter("strom", 0.0 if _vergleich and i % 2 else 1.0)
 		if g.name.begins_with("Ladung") or g.name.begins_with("Licht"):
 			g.set_instance_shader_parameter("glut", 0.58)
 		var kasten: AABB = g.transform * g.mesh.get_aabb()
@@ -192,7 +212,20 @@ func _draw() -> void:
 			continue
 		var x: float = groesse.x * 0.5 + (i - (_liste.size() - 1) * 0.5) * breite
 		var lage: Vector2 = Vector2(x - VORSCHAU.x * 0.5, y + Werte.ABSTAND).round()
-		draw_texture_rect(bild, Rect2(lage, VORSCHAU), false)
+		if _vergleich and i % 2:
+			if not has_node("Ausfall%d" % i):
+				var klein := TextureRect.new()
+				klein.name = "Ausfall%d" % i
+				klein.texture = bild
+				klein.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				klein.size = VORSCHAU
+				klein.position = lage
+				var stoff := ShaderMaterial.new()
+				stoff.shader = preload("res://modelle/ausfallbild.gdshader")
+				klein.material = stoff
+				add_child.call_deferred(klein)
+		else:
+			draw_texture_rect(bild, Rect2(lage, VORSCHAU), false)
 		draw_string(ThemeDB.fallback_font, Vector2(x - breite * 0.5, groesse.y - Werte.RAND), art,
 				HORIZONTAL_ALIGNMENT_CENTER, breite, Werte.NORMAL, Werte.TEXT)
 

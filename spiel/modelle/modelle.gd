@@ -130,6 +130,14 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 static var _plaene: Dictionary[String, Bauplan] = {}
 
 
+## Je ein Material für einzelne Verbraucher und für ganze Häusergruppen teilen.
+static func versorgungsstoff(menge: bool = false) -> ShaderMaterial:
+	var stoff := ShaderMaterial.new()
+	stoff.shader = preload("res://modelle/versorgung.gdshader")
+	stoff.set_shader_parameter("menge", menge)
+	return stoff
+
+
 static func aussenanschluss(schluessel: String) -> Dictionary:
 	return Landesnetz.aussen(schluessel)
 
