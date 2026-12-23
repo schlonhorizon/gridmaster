@@ -74,7 +74,7 @@ func _werk(v: VBoxContainer, w: Dictionary) -> void:
 			v.add_child(Stil.text(Texte.t("ort.defekt"), "Fett", Werte.ROT))
 		else:
 			v.add_child(Stil.text(Texte.t("ort.ohne_leitung" if Spiel.leitungen_von(w.id).is_empty() else "ort.leitung_im_bau"), "Fett", Werte.WARN))
-	zeile(v, "lw.strom_monat", Texte.t("brett.mwh", [roundi(float(e.get("mwh_monat", 0.0)))]))
+	zeile(v, "lw.strom_monat", Texte.tausend(float(e.get("mwh_monat", 0.0))))
 	if not t.src in ["bat", "psw"]:
 		zeile(v, "lw.strom_wert", Texte.geld_vz(float(e.get("einnahmen", 0.0))), Werte.GUT, Texte.t("lw.strom_wert_tipp"))
 	for x: Array in [["brennstoff", "lw.brennstoff"], ["co2", "lw.co2"], ["ppa", "brett.fremd"], ["unterhalt", "lw.unterhalt"]]:

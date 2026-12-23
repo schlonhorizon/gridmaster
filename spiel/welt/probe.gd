@@ -56,6 +56,9 @@ func _taste(name: String, unten: bool) -> void:
 	e.keycode = OS.find_keycode_from_string(name)
 	e.physical_keycode = e.keycode
 	e.pressed = unten
+	## Buchstaben brauchen ein Zeichen, sonst schreibt kein Textfeld etwas.
+	if name.length() == 1:
+		e.unicode = name.to_lower().unicode_at(0)
 	Input.parse_input_event(e)
 
 

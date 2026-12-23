@@ -121,7 +121,7 @@ func _symbol(e: Dictionary) -> Fristsymbol:
 			f.symbol = "stecker"
 			f.zahl = str((e.ids as Array).size())
 		"wunsch":
-			f = Fristsymbol.neu([[Texte.t("wunsch.kopf", [e.w.ort_name]), "Fett"], [wunsch_text(e.w), "Klein"], [wunsch_stand(e.w), "Klein", Werte.STROM], [Texte.t("wunsch.praemie", [Texte.geld(e.w.belohnung)]), "Klein"], [Texte.t("wunsch.frist", [e.text]), "Klein"]], func() -> void: bed.zeige("ort", e.w.ort))
+			f = Fristsymbol.neu([[Texte.t("wunsch.kopf", [e.w.ort_name]), "Fett"], [wunsch_text(e.w), "Klein"]] + ([[wunsch_stand(e.w), "Klein", Werte.STROM]] if int(e.w.ziel) > 1 else []) + [[Texte.t("wunsch.praemie", [Texte.geld(e.w.belohnung)]), "Klein"], [Texte.t("wunsch.frist", [e.text]), "Klein"]], func() -> void: bed.zeige("ort", e.w.ort))
 			f.symbol = "stern"
 		"anfrage":
 			f = Fristsymbol.neu([[e.n, "Fett"], [Texte.t("frist.anfrage", [e.text]), "Klein"]], func() -> void: anfrage_auf.emit(e.id))

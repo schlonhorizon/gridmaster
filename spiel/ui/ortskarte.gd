@@ -359,7 +359,7 @@ func _rohstoff(w: Dictionary, t: Dictionary) -> void:
 		var drin := 0.0
 		for r: String in ["braunkohle", "steinkohle"] if w.k == "lager_k" else ["gas", "oel"]:
 			drin += float(alle[r].vorrat) if r != "oel" else 0.0
-		_zeile("ort.lagert", Texte.t("ort.lagert_wert", [Texte.tausend(drin).trim_suffix("MWh").strip_edges(), Texte.tausend(t.kap)]))
+		_zeile("ort.lagert", Texte.t("ort.lagert_wert", [Texte.punkte(drin), Texte.tausend(t.kap)]))
 	else:
 		_zeile("ort.foerdert", Texte.t("rohstoff." + str(w.get("roh", t.roh))))
 		_zeile("lw.foerderung", Texte.t("ort.foerdert_wert", [Texte.tausend(float(t.foerd) * float(w.get("q", 1.0)))]))

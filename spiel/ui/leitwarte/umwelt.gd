@@ -47,6 +47,7 @@ func _verlauf(v: VBoxContainer, grenze: float) -> void:
 	var q := graph(v, [{name = Texte.t("lw.erneuerbar"), werte = h.map(func(e: Dictionary) -> float: return float(e.umwelt.anteil_erneuerbar) * 100.0), ton = Werte.GUT, art = "flaeche"}])
 	SeiteGeld.monate(q, h)
 	q.legende = false
+	q.mindestens = 100.0
 	q.y_text = func(x: float) -> String: return Texte.t("brett.prozent", [roundi(x)])
 
 
