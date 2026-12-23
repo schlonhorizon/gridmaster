@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–7 bereit: ja** (96 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–8 bereit: ja** (97/97 Funktionsprüfungen OK) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -35,8 +35,13 @@
   - Vier erfundene, im Netz auf Kollisionsfreiheit geprüfte Firmennamen: `firma_1` **Kempfer & Söhne Netzbau** (früh ohne Skill verfügbar, pünktlich, −15 % bei Leitungen, 1 Baustelle gleichzeitig), `firma_2`/`rundum` **Hagenberg Kraftwerksbau** (12 Mon. Festpreis, ohne eigenen Trupp, −10 % bei Großkraftwerken), `firma_3`/`projekt` **Briesental Wind & Solar** (1 Mon. schneller bei Erneuerbaren, lehnt Gas/Kohle/Öl mit `grund.baufirma_kein_fossil` ab), `firma_4`/`billig` **Billig-Bau Zwickler** (−16 %, 30 % Risiko für Verzug/Nachforderung).
   - Ruf (`0–100`) steigt bei pünktlich abgeschlossenen Baustellen (+3) und fällt bei Verzug/Nachforderung (−8); Stammkunden-Rabatt (−5 % ab 3, −10 % ab 8 abgeschlossenen Aufträgen).
 
+- **Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche):**
+  - `Regeln.spannweite(s)` (`spiel/regeln/bilanz.gd`): liefert `{erzeugung: {sicher, schnitt, hoechst}, verbrauch: {mindest, schnitt, hoechst}, orte: [{id, art, mindest, schnitt, hoechst}]}` exakt nach `docs/auftraege/runde4-absprache.md`; `erzeugung.sicher` schließt Speicher aus und stimmt damit sauber mit `lage_schlimmste().gesichert` überein.
+  - Alle 58 Fähigkeiten in `spiel/regeln/entwicklung.gd` tragen einen zweiten, einfachen Erklärsatz (`wirkung`, u. a. `smartgrid` / Laststeuerung), zusätzlich vollständig unter `skill.<id>.wirkung` in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+  - `Regeln.meilensteine(s)` / `ziele_pruefen` filtern kartenabhängig (`min_felder <= feld_anzahl`), sodass unerreichbare Meilensteine (`f7`, `f12`) auf der 5-Felder-Karte Buchtal nicht mehr erscheinen. `name_fuer` und `anfrage_erzeugen` schließen doppelte Orts- und Kundennamen auch nach Abriss aus.
+  - Alle Menü-Wünsche aus `docs/status/welt.md` geprüft und erfüllt (`MenueWelt`, 860 px Spielständeliste + `expand_mode` + formatiertes Geld/Kartenname, Standard `"randlos"`, `Stil.thema()` / `Stil.groesse` / `Stil.passe_an()` / `Stil.bewegt`; `pruefe_stil.gd`: 54 Dateien, 0 Verstöße).
+
 ## Runde 4 – Offen
-- Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
 - Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
 
 ## Runde 3 – Fertig
