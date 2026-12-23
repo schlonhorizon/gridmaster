@@ -1,34 +1,61 @@
 # Feature-Liste
 
-Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-23, 18 Uhr, nach Leons Probespiel der Runde 3.
+Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-23, 22 Uhr, nach Leons Probespiel der Runde 4.
 
 **Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 Runde 3 · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
 
 **Pflege:** Jeder Agent meldet erledigte Punkte in seiner Statusdatei. Eigene Ideen kommen dort unter „💡 Eigene Ideen“: was, warum, wie man es abschaltet. In diese Liste trägt sie ein, wer zusammenführt.
 
+## Neu aus Leons Probespiel (Runde 5): Strom verstehen
+Vorlage: `docs/entwuerfe/K-strom/`
+
+| | Wunsch | Wer |
+|---|---|---|
+| 🔵 | Durchgehende Leiste oben mit Quellen, Abnehmern, Import oder Export, Reserve, Speicher, feste Größen | Welt, Regeln |
+| 🔵 | Tafel mit sechs Tagen und Tageskurve für neue Kunden, Kraftwerke und die Übersicht | Welt, Regeln |
+| 🔵 | Eigener Strom bei jedem Wetter und der Wert mit Import getrennt | Welt, Regeln |
+| 🔵 | Import ab Spielbeginn über einen Netzanschluss, auf mehreren Wegen erweiterbar | Regeln, Modelle, Welt |
+| 🔵 | Außenhandel über alle Jahre mit Mengen, Kosten und Erlös | Regeln, Welt |
+| 🔵 | Abregeln, vom Spieler steuerbar | Regeln, Welt |
+| 🔵 | Stromausfall als seltener Notfall mit Entscheidung | Regeln, Welt, Modelle |
+| 🔵 | Ortsfenster größer, mit Einwohnern, Kurve und Achsen | Welt, Regeln |
+| 🔵 | Gebäude zeigen Zahlen, die zusammen das Monatsergebnis ergeben | Regeln, Welt |
+| 🔵 | Erklärungen beim Überfahren, die stehen bleiben | Welt |
+| 🔵 | Geführter Anfang, in dem jeder Schritt den nächsten begründet, alles in € je MWh | Regeln, Welt |
+| 🔵 | Umspannwerke früh einführen | Regeln, Welt |
+| 🔵 | Nur eine Anfrage im ersten Jahr, keine doppelten Firmennamen | Regeln |
+| 🔵 | Auftrag „Leitungen verstärken“ zeigt die Leitungen und führt hin | Welt |
+| 🔵 | Entwicklung wieder auf einer Ansicht, Namen nur im Fenster | Welt |
+| 🔵 | Übersicht ohne Karte, erledigte Aufträge eingeklappt | Welt |
+| 🔵 | Gaskrise und andere Ereignisse erklären: Kosten, Dauer, Möglichkeiten | Regeln, Welt |
+| 🔵 | Weicher Übergang um 0 Uhr | Welt |
+| 🔵 | Eigene Gebäude für Molkerei, Bäckerei, Tischlerei und andere | Modelle, Regeln |
+| 🔵 | Fahrzeuge, Schiffe und Züge fahren | Welt |
+| ⬜ | Mehrere getrennte Stromnetze bequem verwalten, sobald die Karten größer sind (Grundlage in Runde 5) | Regeln, Welt |
+
 ## Neu aus Leons Probespiel (Runde 4): Übersicht
 | | Wunsch | Wer |
 |---|---|---|
-| 🔵 | Geld springt nicht mehr, jede Abweichung hat einen genannten Grund | Regeln, Welt |
-| 🔵 | Weniger Anfragen, mehr Zeit | Regeln |
-| 🔵 | Aufträge an einem Ort: feste Liste links und eigene Seite, mit Fabriken und Wünschen | Welt, Regeln |
-| 🔵 | Ökostrom gezielt einzelnen Orten zuteilen | Regeln, Welt |
-| 🔵 | Echte Anschlusspunkte an Gebäuden, Kraftwerken und Umspannwerken | Modelle, Welt |
-| 🔵 | Leitungen teilen sich Masten, kreuzen sauber und können abzweigen | Welt, Regeln, Modelle |
-| 🔵 | Umspannwerk auch bei wenig Platz, Schaltpunkt umwandeln | Regeln, Welt |
-| 🔵 | Hafen und andere Bauwerke stehen richtig herum am Wasser | Welt, Modelle |
-| 🔵 | Alles jederzeit abreißbar, auch im Bau | Regeln, Welt |
-| 🔵 | Leiste oben breiter: Erzeugung und Verbrauch mit Schwankungsbereich | Welt, Regeln |
-| 🔵 | Seite Strom: wo wird erzeugt, wo verbraucht, wie stark schwankt es | Welt, Regeln |
-| 🔵 | Gewinn- und Verlustrechnung und kleine Bilanz statt Flussdiagramm | Welt, Regeln |
-| 🔵 | Projektkredit gehört zu genau einem neuen Projekt | Regeln, Welt |
-| 🔵 | Baufirmen mit Namen, Eigenheiten und Ruf | Regeln, Welt, Modelle |
-| 🔵 | Ausführliche Einführung, die Geld und Strom erklärt, abschaltbar | Welt |
-| 🔵 | Ruhigerer Anfang, zweites Feld später | Regeln |
-| 🔵 | Entwicklung entzerren, Äste laufen unten sauber zusammen | Welt |
-| 🔵 | Symbol für Rohstoffe | Modelle, Welt |
-| 🔵 | Wetterbericht mit Vorausblick auf Engpässe | Welt |
-| 🔵 | Leitwarte weniger wie ein Web-Dashboard | Welt |
+| 🔧 | Geld springt nicht mehr, jede Abweichung hat einen genannten Grund – ruhiger, Gebäude und Ergebnis passen nicht zusammen | Regeln, Welt |
+| 🔧 | Weniger Anfragen, mehr Zeit – immer noch zu viele am Anfang | Regeln |
+| ✅ | Aufträge an einem Ort: feste Liste links und eigene Seite, mit Fabriken und Wünschen | Welt, Regeln |
+| ✅ | Ökostrom gezielt einzelnen Orten zuteilen | Regeln, Welt |
+| ✅ | Echte Anschlusspunkte an Gebäuden, Kraftwerken und Umspannwerken | Modelle, Welt |
+| 🔧 | Leitungen teilen sich Masten, kreuzen sauber und können abzweigen – teils noch unordentlich, vorerst in Ordnung | Welt, Regeln, Modelle |
+| ✅ | Umspannwerk auch bei wenig Platz, Schaltpunkt umwandeln | Regeln, Welt |
+| ✅ | Hafen und andere Bauwerke stehen richtig herum am Wasser | Welt, Modelle |
+| ✅ | Alles jederzeit abreißbar, auch im Bau | Regeln, Welt |
+| 🔧 | Leiste oben breiter: Erzeugung und Verbrauch mit Schwankungsbereich – „hilft mir nicht wirklich“, neu nach Entwurf K | Welt, Regeln |
+| ✅ | Seite Strom: wo wird erzeugt, wo verbraucht, wie stark schwankt es | Welt, Regeln |
+| ✅ | Gewinn- und Verlustrechnung und kleine Bilanz statt Flussdiagramm | Welt, Regeln |
+| ✅ | Projektkredit gehört zu genau einem neuen Projekt – von Leon noch nicht ausprobiert | Regeln, Welt |
+| ✅ | Baufirmen mit Namen, Eigenheiten und Ruf – sieht gut aus, noch nicht ausprobiert | Regeln, Welt, Modelle |
+| 🔧 | Ausführliche Einführung, die Geld und Strom erklärt, abschaltbar – besser, aber noch nicht gut | Welt |
+| 🔧 | Ruhigerer Anfang, zweites Feld später – ruhiger, aber die Schritte greifen nicht ineinander | Regeln |
+| 🔧 | Entwicklung entzerren, Äste laufen unten sauber zusammen – entzerrt, das Verschieben stört | Welt |
+| ✅ | Symbol für Rohstoffe | Modelle, Welt |
+| ✅ | Wetterbericht mit Vorausblick auf Engpässe | Welt |
+| 🔧 | Leitwarte weniger wie ein Web-Dashboard – besser, die Karte in der Übersicht muss weg | Welt |
 
 ## Neu aus Leons Probespiel (Runde 3)
 | | Wunsch | Wer |
@@ -66,6 +93,8 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 💡 | Bauwerke Biogas, Geothermie, Ölkraftwerk, Pumpspeicher | Claude (Aufträge) |
 | 💡 | Vier Arten von Baufirmen, wie im Auftrag beschrieben | Claude (Aufträge) |
 | 💡 | Ökostrom über Herkunftsnachweise statt über das ganze Netz | Claude (Aufträge) |
+| 💡 | Projektkredit mit P90-Ertrag bei Wind und Sonne | Claude (Aufträge) |
+| 💡 | Importverträge mit festem Preis und fester Menge | Claude (Aufträge) |
 | 💡 | Abzweigen aus Leitungen, gemeinsame Masten | Claude (Aufträge) |
 | 💡 | Beim Ziehen neben einer umgestürzten Leitung Reparieren anbieten | Claude (Aufträge) |
 
