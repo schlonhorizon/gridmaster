@@ -16,9 +16,10 @@ const KURZNAME: Dictionary = {
 
 
 static func bauzeit(s: Dictionary, monate: int) -> int:
-	if RegelnDaten.hat_faehigkeit(s, "fertig") and monate > 1:
-		return monate - 1
-	return monate
+	var m: int = monate
+	if RegelnDaten.hat_faehigkeit(s, "fertig") and m > 1:
+		m -= 1
+	return RegelnBaufirmen.bauzeit_anpassen(s, m)
 
 
 static func darf_zahlen(s: Dictionary, kosten: float) -> String:
@@ -175,14 +176,16 @@ static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
 	var o: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
 	var n: int = bauzeit(s, int(t["mon"]))
 	s["cash"] = float(s["cash"]) - kosten
-	(s["proj"] as Array).append({
+	var p_site: Dictionary = {
 		"t": "site",
 		"id": o["id"],
 		"left": n,
 		"of": n,
 		"c": kosten,
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_site)
+	(s["proj"] as Array).append(p_site)
 	return o
 
 
@@ -200,7 +203,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		roh *= RegelnR2.baukosten_faktor(s)
+		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 
@@ -312,14 +315,16 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 		l["weg"] = (p["weg"] as Array).duplicate(true)
 	s["cash"] = float(s["cash"]) - float(p["c"])
 	(s["lines"] as Array).append(l)
-	(s["proj"] as Array).append({
+	var p_line: Dictionary = {
 		"t": "line",
 		"id": nl,
 		"left": int(p["mon"]),
 		"of": int(p["mon"]),
 		"c": float(p["c"]),
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_line)
+	(s["proj"] as Array).append(p_line)
 	return l
 
 

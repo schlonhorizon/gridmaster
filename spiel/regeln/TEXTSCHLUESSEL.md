@@ -86,3 +86,4 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_hochtal` | – | Nur im Hochtal möglich |
 | `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
+| `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |

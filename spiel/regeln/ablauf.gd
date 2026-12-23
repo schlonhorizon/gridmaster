@@ -256,9 +256,19 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var sm: int = int(s["m"])
 
 	var proj: Array = s["proj"]
-	var aktive_trupps: int = mini(RegelnDaten.bautrupps(s), proj.size())
-	for pi: int in range(aktive_trupps):
-		proj[pi]["left"] = int(proj[pi]["left"]) - 1
+	if RegelnR2.ist_r2(s):
+		RegelnBaufirmen.pruefe_monat(s, ev)
+		var freie_trupps: int = RegelnDaten.bautrupps(s)
+		for p_akt: Dictionary in proj:
+			if int(p_akt.get("truppfrei", 0)) != 0:
+				p_akt["left"] = int(p_akt["left"]) - 1
+			elif freie_trupps > 0:
+				p_akt["left"] = int(p_akt["left"]) - 1
+				freie_trupps -= 1
+	else:
+		var aktive_trupps: int = mini(RegelnDaten.bautrupps(s), proj.size())
+		for pi: int in range(aktive_trupps):
+			proj[pi]["left"] = int(proj[pi]["left"]) - 1
 	var proj_neu: Array = []
 	var sites: Dictionary = s["sites"]
 	var lines_arr: Array = s["lines"]

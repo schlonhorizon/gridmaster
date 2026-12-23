@@ -106,6 +106,7 @@ static func baukosten_fuer(s: Dictionary, k: String) -> float:
 	var fak: float = baukosten_faktor(s)
 	if String(t.get("b", "")) == "Erneuerbar" and RegelnDaten.hat_faehigkeit(s, "foerderung_sk"):
 		fak *= 0.85
+	fak *= RegelnBaufirmen.preisfaktor(s)
 	return float(RegelnLand.js_round(basis * fak / 10.0) * 10)
 
 
@@ -336,7 +337,7 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 	var dauer: int = ausbauzeit(s, o)
 	s["cash"] = float(s["cash"]) - kosten
 	o["st"] = "umbau"
-	(s["proj"] as Array).append({
+	var p_aus: Dictionary = {
 		"t": "ausbau",
 		"id": String(o["id"]),
 		"ziel": ziel_k,
@@ -344,7 +345,9 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 		"of": dauer,
 		"c": kosten,
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_aus)
+	(s["proj"] as Array).append(p_aus)
 	return true
 
 

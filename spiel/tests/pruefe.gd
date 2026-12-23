@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_pruefe_r3_fehler_und_anzeige()
 	_pruefe_r3_rohstoffe_und_bauwerke()
 	_pruefe_r3_umwelt_und_szenarien()
+	_pruefe_r3_baufirmen()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1306,3 +1307,67 @@ func _pruefe_r3_umwelt_und_szenarien() -> void:
 	var sz: Array = Regeln.szenarien()
 	var sz_ok: bool = sz.size() >= 3 and String((sz[0] as Dictionary).get("id", "")) == "nur_erneuerbar"
 	_bericht("R3 Umwelt: Szenarien aus szenarien.json geladen", sz_ok, "%d Szenarien" % sz.size())
+
+
+func _pruefe_r3_baufirmen() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	var ang0: Array = Regeln.baufirmen(s)
+	var felder_ok: bool = ang0.size() == 4
+	for a: Dictionary in ang0:
+		for k: String in ["id", "name", "preisfaktor", "tempo", "risiko", "laufzeit", "text"]:
+			if not a.has(k):
+				felder_ok = false
+		if String(a["name"]).find("EPC") >= 0 or String(a["text"]).find("EPC") >= 0:
+			felder_ok = false
+
+	# Ohne Skill baufirmen_sk blockiert
+	var blockiert: bool = not Regeln.schliesse_bauvertrag(s, "rundum")
+	s["sk"]["baufirmen_sk"] = 1
+
+	# Rundum-Paket: teurer (1.32x), baut ohne eigenen Trupp parallel
+	var c_eigen: float = Regeln.baukosten_fuer(s, "wind")
+	var rund_ok: bool = Regeln.schliesse_bauvertrag(s, "rundum")
+	var c_rund: float = Regeln.baukosten_fuer(s, "wind")
+	# Freie Bauplaetze im Startfeld suchen
+	var plaetze: Array = []
+	for gx: int in range(-18, 22, 6):
+		for gz: int in range(-18, 22, 6):
+			if Regeln.darf_bauen(s, "sp", float(gx), float(gz)).is_empty():
+				plaetze.append([float(gx), float(gz)])
+				if plaetze.size() >= 4:
+					break
+		if plaetze.size() >= 4:
+			break
+	var p1: Dictionary = Regeln.baue(s, "sp", float(plaetze[0][0]), float(plaetze[0][1]))
+	var p2: Dictionary = Regeln.baue(s, "sp", float(plaetze[1][0]), float(plaetze[1][1]))
+	var p3: Dictionary = Regeln.baue(s, "sp", float(plaetze[2][0]), float(plaetze[2][1]))
+	Regeln.monat_weiter(s)
+	# Alle 3 Baustellen mit 1 Monat Bauzeit trotz nur 1 Bautrupp gleichzeitig fertig!
+	var alle_fertig: bool = String(p1.get("st", "")) == "ok" and String(p2.get("st", "")) == "ok" and String(p3.get("st", "")) == "ok"
+	var kuend_ok: bool = Regeln.kuendige_bauvertrag(s)
+
+	# Projektfirma: 1 Monat schneller, gilt fuer 1 Bauwerk
+	var proj_ok: bool = Regeln.schliesse_bauvertrag(s, "projekt")
+	var mon_proj: int = RegelnBauen.bauzeit(s, 3)
+	var p_schnell: Dictionary = {}
+	for gx: int in range(-18, 22, 4):
+		for gz: int in range(-18, 22, 4):
+			if Regeln.darf_bauen(s, "wind", float(gx), float(gz)).is_empty():
+				p_schnell = Regeln.baue(s, "wind", float(gx), float(gz))
+				break
+		if not p_schnell.is_empty():
+			break
+	var zurueck_eigen: bool = RegelnBaufirmen.aktiv_id(s) == "eigen"
+
+	# Billiganbieter: guenstiger (0.84x) & markiert Baustelle mit Risiko
+	var billig_ok: bool = Regeln.schliesse_bauvertrag(s, "billig")
+	var c_billig: float = Regeln.baukosten_fuer(s, "wind")
+	_bericht(
+		"R3 Baufirmen: 4 Vertragsarten, Freischaltung, Rundum-Paket, Projektfirma & Billiganbieter",
+		felder_ok and blockiert and rund_ok and c_rund > c_eigen * 1.25 and alle_fertig and kuend_ok
+		and proj_ok and mon_proj == 2 and not p_schnell.is_empty() and zurueck_eigen
+		and billig_ok and c_billig < c_eigen * 0.90,
+		"eigen=%.0f rundum=%.0f billig=%.0f" % [c_eigen, c_rund, c_billig]
+	)
