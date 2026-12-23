@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_pruefe_r4_auftraege()
 	_pruefe_r4_oekostrom()
 	_pruefe_r4_abzweig_umwandeln_abriss()
+	_pruefe_r4_ruhiger_anfang()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1689,4 +1690,39 @@ func _pruefe_r4_abzweig_umwandeln_abriss() -> void:
 		"R4 Leitungen: Abzweigen (abzw), Umwandeln (-> uw) & Abreissen (100% / anteilig)",
 		abzw_ok and darf_u.is_empty() and umw_ok and nach_umw and refund_100 and refund_anteil,
 		"e=%s umw=%s erst=%.0f/%.0f" % [String(plan.get("e", "")), String(s["sites"].get(abzw_id, {}).get("k", "")), erstattung2, kosten_g2]
+	)
+
+
+func _pruefe_r4_ruhiger_anfang() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	s["st"]["orte"] = 5
+	s["st"]["mw"] = 20.0
+	# Im ersten Jahr (m < 12) ist das zweite Feld sichtbar gesperrt
+	s["m"] = 5
+	var grund_j1: String = Regeln.darf_feld(s, "kueste")
+	var kauf_j1: bool = Regeln.kaufe_feld(s, "kueste")
+	# Ab Monat 12 darf das zweite Feld gekauft werden
+	s["m"] = 12
+	var grund_j2: String = Regeln.darf_feld(s, "kueste")
+	var kauf_j2: bool = Regeln.kaufe_feld(s, "kueste")
+	# Direkt danach (m=15) gilt der Feldkauf-Abstand (10 Mon. auf Normal)
+	s["m"] = 15
+	var grund_abstand: String = Regeln.darf_feld(s, "revier")
+	var kauf_frueh: bool = Regeln.kaufe_feld(s, "revier")
+	# Nach 10 Monaten (m=22) ist das naechste Feld wieder frei
+	s["m"] = 22
+	var grund_frei: String = Regeln.darf_feld(s, "revier")
+	var kauf_frei: bool = Regeln.kaufe_feld(s, "revier")
+	# Regelwerk 1 bleibt unveraendert (kein Jahr-2-Zwang)
+	var s1: Dictionary = Regeln.neues_spiel(77, 1, "normal")
+	s1["cash"] = 30000.0
+	s1["st"]["orte"] = 5
+	s1["m"] = 3
+	var r1_frei: bool = Regeln.darf_feld(s1, "kueste").is_empty()
+	_bericht(
+		"R4 Anfang: Erstes Jahr auf Startfeld, danach Feldkauf-Abstand (R1 unveraendert)",
+		grund_j1 == "grund.feld_erstes_jahr|7" and not kauf_j1 and grund_j2.is_empty() and kauf_j2 and grund_abstand == "grund.feld_abstand|7" and not kauf_frueh and grund_frei.is_empty() and kauf_frei and r1_frei,
+		"j1=%s abst=%s" % [grund_j1, grund_abstand]
 	)

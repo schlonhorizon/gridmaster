@@ -501,6 +501,15 @@ static func bedingung_wert(s: Dictionary, cond: Dictionary) -> float:
 			return 0.0
 
 
+static func feld_kauf_abstand(s: Dictionary) -> int:
+	var schw: String = String(s.get("schwierigkeit", "normal"))
+	if schw == "entspannt":
+		return 8
+	if schw == "hart":
+		return 12
+	return 10
+
+
 static func darf_feld(s: Dictionary, f: String) -> String:
 	var own: Array = s["own"]
 	if own.has(f):
@@ -516,6 +525,15 @@ static func darf_feld(s: Dictionary, f: String) -> String:
 	var cond: Dictionary = feld["cond"]
 	if bedingung_wert(s, cond) < float(cond["v"]):
 		return "grund.bedingung_offen"
+	if RegelnR2.ist_r2(s):
+		var m_jetzt: int = int(s["m"])
+		if own.size() <= 1 and m_jetzt < 12:
+			return "grund.feld_erstes_jahr|%d" % (12 - m_jetzt)
+		if own.size() >= 2 and s.has("letzter_feldkauf"):
+			var abstand: int = feld_kauf_abstand(s)
+			var seit: int = m_jetzt - int(s["letzter_feldkauf"])
+			if seit < abstand:
+				return "grund.feld_abstand|%d" % (abstand - seit)
 	return darf_zahlen(s, float(feld["preis"]))
 
 
@@ -525,6 +543,8 @@ static func kaufe_feld(s: Dictionary, f: String) -> bool:
 	var feld: Dictionary = RegelnLand.karte()["felder"][f]
 	s["cash"] = float(s["cash"]) - float(feld["preis"])
 	(s["own"] as Array).append(f)
+	if RegelnR2.ist_r2(s):
+		s["letzter_feldkauf"] = int(s["m"])
 	RegelnAuftraege.staffele_feld_kunden(s, f)
 	return true
 

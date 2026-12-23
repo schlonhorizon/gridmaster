@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–4 bereit: ja** (93 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–5 bereit: ja** (94 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -21,8 +21,11 @@
   - Kompakterer Abstand für Umspannwerke und Schaltpunkte in R2 (0,70× statt 0,94×), damit sie auch bei wenig Platz passen.
   - Abreißen (`reisse_ab`, `nimm_zurueck`) geht in R2 immer (auch im Bau/Umbau und mit Leitungen dran): im selben Monat 100 % Erstattung, danach anteilig nach verbleibender Bauzeit.
 
+- **Abschnitt 5 (Ruhigerer Anfang):**
+  - Erstes Jahr (`m < 12`) in Regelwerk 2 spielt auf dem Startfeld (`alt` mit Altdorf, Mühlbach, Sägewerk, eigenem Windpark und erster Anfrage); `Regeln.darf_feld` sperrt das zweite Feld sichtbar mit `grund.feld_erstes_jahr|<monate>`.
+  - Nach jedem weiteren Feldkauf gilt ein Feldkauf-Abstand (`letzter_feldkauf`: 8 Mon. Entspannt, 10 Mon. Normal, 12 Mon. Hart), sichtbar über `grund.feld_abstand|<monate>`. Alte Spielstände ohne `letzter_feldkauf` und Regelwerk 1 bleiben unverändert.
+
 ## Runde 4 – Offen
-- Abschnitt 5 (Ruhigerer Anfang)
 - Abschnitt 6 (Echter Projektkredit beim Bauen)
 - Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
 - Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)

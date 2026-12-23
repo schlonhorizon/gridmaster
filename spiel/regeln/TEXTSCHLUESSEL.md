@@ -43,6 +43,8 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.feld_eigen` | – | Gehört dir |
 | `grund.kein_nachbar` | – | Grenzt noch nicht an dein Gebiet |
 | `grund.bedingung_offen` | – | Bedingung noch nicht erfüllt |
+| `grund.feld_erstes_jahr` | `monate` | Zweites Feld erst ab Jahr 2 (noch {0} Mon.) |
+| `grund.feld_abstand` | `monate` | Nächstes Feld erst in {0} Monaten verfügbar |
 
 ## Firma (`darf_lernen`)
 
