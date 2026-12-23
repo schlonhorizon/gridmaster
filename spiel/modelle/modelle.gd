@@ -90,12 +90,12 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	return punkte
 
 
-## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 ## Nur die Darstellung. Die Einwohnerzahl liefert das Regelwerk.
 static func dorfmodell(einwohner: int) -> String:
 	return "dorf_%d" % clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)
 
 
+## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
 	if schluessel.begins_with("dorf_") and schluessel in ORTE:

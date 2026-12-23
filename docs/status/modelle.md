@@ -12,11 +12,12 @@
 - **Dieselaggregat im Notstromcontainer** (10b39ed) · bereit. `notstrom` mit Lüftungsgitter, Auspuff, Dachlüfter und Blitz. Freistehend, Radius 1,9. Größenvergleich neben dem Kühlhaus. [notstrom](../bilder/modelle/r5/notstrom.png)
 - **Stromausfall an Fassaden, Dächern und Fenstern zeigen** (474dd6a) · bereit. Kaltes, abgedunkeltes Material bei Ausfall. Tag mit Dorf- und Stadthaus als MultiMesh und Fabrik geprüft, Nacht mit Kirche, Rathaus und Molkerei. In der Kartenprobe `--vergleich` steht rechts im Paar der Ausfall. Die kleine Vorschau nutzt eine eigene Farbkorrektur. [strom](../bilder/modelle/r5/strom.png) · [nacht](../bilder/modelle/r5/nacht.png)
 - **Acht Stromsymbole bis 18 Pixel** (1017e48) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
-- **Acht Dorfstufen um einen festen Kirchplatz** (dieser Commit) · bereit. `dorf_1` bis `dorf_8` als zusammenhängende Modelle mit 3 bis 10 Häusern. `Modelle.dorfmodell(einwohner)` wählt die Stufe. Selbst gewählte Bildschwellen ab 500 in Hunderterschritten bis 1100. Vorhandene Geometrie und Anschlüsse bleiben bei allen Stufen identisch, Radius unter 5. [dorf1](../bilder/modelle/r5/dorf1.png) · [dorf2](../bilder/modelle/r5/dorf2.png)
+- **Acht Dorfstufen um einen festen Kirchplatz** (f1f64a9) · bereit. `dorf_1` bis `dorf_8` als zusammenhängende Modelle mit 3 bis 10 Häusern. `Modelle.dorfmodell(einwohner)` wählt die Stufe. Selbst gewählte Bildschwellen ab 500 in Hunderterschritten bis 1100. Vorhandene Geometrie und Anschlüsse bleiben bei allen Stufen identisch, Radius unter 5. [dorf1](../bilder/modelle/r5/dorf1.png) · [dorf2](../bilder/modelle/r5/dorf2.png)
+- **Verkehrsmodelle auf Buchtal prüfen und Einbau dokumentieren** (dieser Commit) · bereit. `lieferwagen`, `lastwagen`, `kohlezug`, `frachter`, `kutter` unverändert ab `6b66935`. Der Welt-Status auf `f777a54` enthält keinen weiteren Fahrzeugwunsch. Neue Sichtproben an Land und auf See. Fahrtrichtung und Bezugshöhen in der [Anleitung](../../spiel/modelle/README.md). [fahrzeuge](../bilder/modelle/r5/fahrzeuge.png) · [schiffe](../bilder/modelle/r5/schiffe.png) · [zug](../bilder/modelle/r5/zug.png)
 
 ### Offen
 
-Punkt 7
+Alle sieben Modellpunkte abgeschlossen. Die Fahrwege und die Einbindung in die Spielwelt liegen bei Welt. Godot 4.8 Standard auf Windows hat Import und fünf Frames ohne Fehler ausgeführt. Die Prüfung umfasst 130 Modelle, 223 Varianten, 15 Seilsätze und 52 Symbole mit 0 Fehlern.
 
 ### Selbst entschieden
 
