@@ -14,10 +14,11 @@
 - [Häuser, Kirche und Rathaus](../bilder/modelle/haeuser.png). Sechs Landhäuser, vier Stadthäuser und drei Hochhäuser mit Dachvarianten und Fenstern an allen Seiten. Hauseingänge und Kirchentür nachgeschärft. Alle Wohnhäuser liegen bei 110 bis 150 Dreiecken. [Nachtansicht](../bilder/modelle/haeuser-nacht.png) kontrolliert.
 - [Bäume, Busch und Felsen](../bilder/modelle/natur.png). Drei gestufte Nadelbäume, drei mehrteilige Laubkronen, Busch und zwei Felsgruppen. Nach den Aufnahmen Kronen angehoben und ineinander ragende Zweige gekürzt. Bäume mit 88 bis 100 Dreiecken.
 - [Hafen](../bilder/modelle/hafen.png). Zwei Containerbrücken, ein Frachter, gestapelte Container und ein Lagerhaus in einem Mesh. Reflexe, Poller und Seitenfenster nach Sichtprüfung ergänzt. Das Becken gehört zum Modell und weist nach +Z.
+- [Stahlwerk](../bilder/modelle/stahl.png). Hochofen, Winderhitzer, Walzhalle, zwei Kamine und zwei schaltbar leuchtende Gießpfannen. Helle Kaminringe, Rohrkupplungen und Gleisenden im zweiten Bild überprüft.
 
 ## Offen
 
-- Weitere Gruppen ab Stahlwerk, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Kohle, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 

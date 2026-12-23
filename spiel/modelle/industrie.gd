@@ -6,7 +6,7 @@ const P := preload("res://modelle/palette.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 
 
-static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float, wand: Color = P.BETON) -> void:
+static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float, wand: Color = P.BETON, streifen: Color = P.ROT) -> void:
 	var basis := Vector3(x, 0.15, z)
 	var oben := Vector3(x, h, z)
 	b.zylinder(x, 0.15, z, 1.28 * r, 1.18 * r, 0.84, P.ASPHALT, 12)
@@ -14,7 +14,7 @@ static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float, w
 	for i: int in 2:
 		var y: float = h * (0.73 + i * 0.148)
 		var radius: float = r * (0.84 - 0.04 * i)
-		b.rund(Vector3(x, y, z), Vector3(x, y + h * 0.078, z), radius, radius - r * 0.022, P.ROT, 12, false)
+		b.rund(Vector3(x, y, z), Vector3(x, y + h * 0.078, z), radius, radius - r * 0.022, streifen, 12, false)
 	b.zylinder(x, h - 0.11, z, 0.79 * r, 0.79 * r, 0.12, P.ASPHALT, 12)
 	b.zylinder(x, h + 0.01, z, 0.626 * r, 0.626 * r, 0.014, P.KOHLE, 12)
 	plan.rauch.append(Vector3(x, h + 0.032, z))
