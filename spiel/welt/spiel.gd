@@ -30,6 +30,10 @@ var probleme: Array = []
 var ergebnis := 0.0
 ## Bilanz mit der Frage, wie viel das Netz am kaeltesten Abend durchlaesst.
 var netz_bilanz: Dictionary = {}
+## Haerteste Stunde des Jahres, siehe Regeln.lage_schlimmste
+var schlimmste: Dictionary = {}
+## Kauf und Verkauf ueber die Grenzleitung, siehe Regeln.stromhandel
+var stromhandel: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -145,7 +149,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), probleme = _suche_probleme(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -212,6 +216,11 @@ func _uebernimm(e: Dictionary) -> void:
 	ergebnis = e.ergebnis
 	probleme = e.probleme
 	netz_bilanz = e.netz
+	stromhandel = e.handel
+	schlimmste = e.schlimm
+	## Was nicht durchs Netz passt, hilft auch im schlimmsten Fall nicht.
+	if netz_bilanz.get("netz_bremst", false) and not schlimmste.is_empty():
+		schlimmste.uebrig = minf(schlimmste.uebrig, float(netz_bilanz.kommt_an) - float(schlimmste.bedarf))
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
 		_linie_nr[e.linien[i]] = i
@@ -348,7 +357,7 @@ func repariere(ids: Array) -> bool:
 	var ja := false
 	for id: int in ids:
 		var l := leitung(id)
-		if not l.is_empty() and l.st == "aus" and R.repariere(s, l):
+		if not l.is_empty() and str(reparatur(l).grund).is_empty() and R.repariere(s, l):
 			ja = true
 	if ja:
 		_geaendert()
@@ -451,6 +460,12 @@ func setze_regel(k: String, wert: int) -> void:
 	_geaendert()
 
 
+## regel: nichts, ueberschuss oder alles
+func setze_rohstoffhandel(rohstoff: String, regel: String) -> void:
+	if R.setze_rohstoffhandel(s, rohstoff, regel):
+		_geaendert()
+
+
 ## Einen Auftrag eins nach vorn.
 func zieh_vor(i: int) -> void:
 	var p: Dictionary = s.proj[i]
@@ -511,7 +526,7 @@ func leitungen_von(id: String) -> Array:
 
 func auftrag(was: String, id: Variant) -> Dictionary:
 	for p: Dictionary in s.proj:
-		if p.t == was and str(p.id) == str(id) or (was == "line" and p.t == "line" and int(p.id) == int(id)):
+		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix"] and p.t == was and int(p.id) == int(id)):
 			return p
 	return {}
 
@@ -588,11 +603,20 @@ func kosten_schnitt() -> float:
 
 ## Gesichert minus gebraucht in der haertesten Stunde des Jahres. Zaehlt, was das Netz durchlaesst.
 func reserve(b: Dictionary = {}) -> float:
-	var x := bilanz() if b.is_empty() else b
-	var r := float(x.sicher) - float(x.bedarf_max)
-	if b.is_empty() and netz_bilanz.get("netz_bremst", false):
-		r = minf(r, float(netz_bilanz.kommt_an) - float(x.bedarf_max))
-	return r
+	if b.is_empty():
+		return float(schlimmste.get("uebrig", 0.0))
+	return float(b.sicher) - float(b.bedarf_max)
+
+
+## Was gerade gebraucht wird und was ankommt: {bedarf, geliefert, fehlt, quellen}
+func lage_jetzt() -> Dictionary:
+	var q := {}
+	for k: String in Werte.QUELLE:
+		if d.has(k):
+			q[k] = maxf(0.0, zur_zeit(d[k]))
+	var bedarf := zur_zeit(d.load)
+	var da := minf(bedarf, zur_zeit(d.srv))
+	return {bedarf = bedarf, geliefert = da, fehlt = bedarf - da if bedarf - da > 0.045 else 0.0, quellen = q}
 
 
 func praemie(w: Dictionary) -> float:
@@ -630,6 +654,22 @@ func liegt(l: Dictionary) -> bool:
 		return true
 	var hit: Variant = s.get("hit")
 	return hit is Dictionary and zeit >= float(hit.h) - 0.5 and _in(hit.ids, int(l.id))
+
+
+## Was Reparieren kostet und warum es gerade nicht geht. Gilt auch im Sturmmonat selbst.
+func reparatur(l: Dictionary) -> Dictionary:
+	var g := RegelnBauen.darf_reparieren(s, l)
+	if l.st != "aus" and hat("auto"):
+		g = "grund.repariert_selbst"
+	return {preis = RegelnBauen.reparaturkosten(l, s), laeuft = not auftrag("fix", l.id).is_empty() or g == "grund.repariert_selbst", grund = g}
+
+
+## Umgestuerzte Leitung zwischen zwei Orten, die noch niemand repariert. Leer, wenn es keine gibt.
+func kaputte(a: String, b: String) -> Dictionary:
+	for l: Dictionary in s.lines:
+		if (l.a == a and l.b == b or l.a == b and l.b == a) and liegt(l) and not reparatur(l).laeuft:
+			return l
+	return {}
 
 
 static func _in(ids: Array, id: int) -> bool:

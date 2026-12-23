@@ -137,14 +137,17 @@ func _antworte(i: int) -> void:
 
 ## Alle Plaetze in die obere Bildhaelfte holen, darunter liegt das Fenster.
 func _fliege(spots: Array) -> void:
-	var r := Rect2(spots[0].x, spots[0].z, 0, 0)
+	## So gemessen, wie es im Bild liegt, auch wenn die Karte gedreht ist.
+	var w0 := bed.kamera.ziel_dreh
+	var r := Rect2(Vector2(spots[0].x, spots[0].z).rotated(w0), Vector2.ZERO)
 	for p: Dictionary in spots:
-		r = r.expand(Vector2(p.x, p.z))
+		r = r.expand(Vector2(p.x, p.z).rotated(w0))
 	var w := clampf(maxf(r.size.x * 1.25, r.size.y * 3.0) + 66.0, 84.0, 225.0)
 	var y := 0.0
 	for i in spots.size():
 		y = maxf(y, fahnen.hoehe("%s:%d" % [offen, i]))
-	bed.kamera.fliege_zu(Vector3(r.get_center().x, y + 5.0, r.get_center().y + w * (0.13 if spots.size() > 1 else 0.05)), w)
+	var m := (r.get_center() + Vector2(0, w * (0.13 if spots.size() > 1 else 0.05))).rotated(-w0)
+	bed.kamera.fliege_zu(Vector3(m.x, y + 5.0, m.y), w)
 
 
 func _process(dt: float) -> void:

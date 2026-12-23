@@ -5,14 +5,14 @@ extends RefCounted
 
 # ---------- Flaechen und Text ----------
 ## Der Grundton. Steht nur hier, damit er sich spaeter mit einer Zeile aendern laesst.
-const FLAECHE := Color("#3a4542")
-const INNEN := Color("#4a5652")
-const KONTUR := Color("#76847e")
+const FLAECHE := Color("#393e43")
+const INNEN := Color("#4a5056")
+const KONTUR := Color("#7b838b")
 const TEXT := Color("#ffffff")
-const LEISE := Color("#dde4e0")
-const SCHATTEN := Color("#142428")
+const LEISE := Color("#dde1e5")
+const SCHATTEN := Color("#14181c")
 ## Legt sich hinter Entscheidungsfenstern ueber die Welt.
-const SCHLEIER := Color("#14201e66")
+const SCHLEIER := Color("#14181c66")
 
 # ---------- Bedeutung ----------
 const STROM := Color("#ffc933")
@@ -33,21 +33,22 @@ const QUELLE := {
 }
 
 # ---------- Netzplan ----------
-const PLAN_GRUND := Color("#d9dcd8")
+const PLAN_GRUND := Color("#d8dadc")
 const PLAN_FELD := Color("#ffffff")
-const PLAN_FREMD := Color("#e6e8e4")
-const PLAN_KANTE := Color("#b4bcb6")
+const PLAN_FREMD := Color("#e5e7e9")
+const PLAN_KANTE := Color("#b3b8bd")
 const PLAN_WASSER := Color("#c4d5da")
-const PLAN_LINIE := Color("#2c3835")
-const PLAN_BAU := Color("#9aa5a0")
+const PLAN_LINIE := Color("#2c3136")
+const PLAN_BAU := Color("#9aa1a7")
 const PLAN_KNAPP := Color("#e88a12")
 const PLAN_VOLL := Color("#d63a26")
 const PLAN_KUNDE := Color("#ffffff")
 
 ## Dunkler Verlauf hinter dem Hauptmenue
-const SCHATTEN_MENUE := Color("#1c2422")
+const SCHATTEN_MENUE := Color("#1c2024")
 ## Licht fuer die Bilder der Bauwerke
 const LICHT_HIMMEL := Color("#dfe8f2")
+const LICHT_MAST := Color(1.75, 1.75, 1.75)
 const LICHT_SONNE := Color("#fff1d8")
 
 # ---------- Schrift ----------
@@ -72,9 +73,11 @@ const RAND := 16
 const RUND_AUSSEN := 18.0
 const RUND_INNEN := 12.0
 const RUND_KNOPF := 9.0
-## Die zweite Linie laeuft so weit innen mit.
-const VERSATZ := 6.0
 const STRICH := 1.5
+## Der Umriss liegt mit seiner Aussenseite genau auf der Kante.
+const VERSATZ := STRICH * 0.5
+## Zusaetzliche Luft an Seiten mit Umriss
+const KANTE := 5.0
 const SYMBOL_STRICH := 2.2
 
 # ---------- Zeiten in Sekunden ----------
@@ -85,5 +88,5 @@ const KURZ := 0.12
 const LANG := 0.25
 
 # ---------- Deckkraft ----------
-const GESPERRT := 0.32
+const GESPERRT := 0.42
 const AUS := 0.5

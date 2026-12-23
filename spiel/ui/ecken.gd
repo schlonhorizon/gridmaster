@@ -1,10 +1,10 @@
 class_name Ecken
 extends Control
-## Oben links Geld, Stromreserve und freie Bautrupps, oben rechts Datum, Uhr, Wetter und Tempo.
+## Oben links Geld, Strom jetzt und im schlimmsten Fall, freie Bautrupps, oben rechts Datum, Uhr, Wetter und Tempo.
 ## Nur Symbol und Zahl, Erklaerung beim Ueberfahren.
 
 signal geld_auf
-signal strom_auf
+signal strom_auf(jetzt: bool)
 signal bau_auf
 
 const HOCH := 52.0
@@ -13,6 +13,7 @@ var _links := Stil.panel("EckeLinks")
 var _rechts := Stil.panel("EckeRechts")
 var _geld: Eckwert
 var _strom: Eckwert
+var _hart: Eckwert
 var _trupps: Eckwert
 var _datum := Stil.text("", "Zahl")
 var _uhr := Stil.text("", "Leise")
@@ -20,6 +21,8 @@ var _wetter: Eckwert
 var _tempo: Array[Tempotaste] = []
 var _geld_zeig := 0.0
 var _strom_zeig := 0.0
+var _hart_zeig := 0.0
+var _hart_monat := false
 var _takt := 0.0
 
 
@@ -31,9 +34,10 @@ func _ready() -> void:
 	var l := Stil.reihe(38)
 	_links.add_child(l)
 	_geld = Eckwert.neu("geld", _tipp_geld, func() -> void: geld_auf.emit())
-	_strom = Eckwert.neu("strom", _tipp_strom, func() -> void: strom_auf.emit())
+	_strom = Eckwert.neu("strom", _tipp_strom, func() -> void: strom_auf.emit(true))
+	_hart = Eckwert.neu("schnee", _tipp_hart, func() -> void: strom_auf.emit(false))
 	_trupps = Eckwert.neu("bautrupp", _tipp_trupps, func() -> void: bau_auf.emit())
-	for w: Eckwert in [_geld, _strom, _trupps]:
+	for w: Eckwert in [_geld, _strom, _hart, _trupps]:
 		l.add_child(w)
 	var r := Stil.reihe(20)
 	_rechts.add_child(r)
@@ -50,7 +54,6 @@ func _ready() -> void:
 		t.add_child(k)
 	r.add_child(t)
 	_geld_zeig = Spiel.s.cash
-	_strom_zeig = Spiel.reserve()
 	Spiel.stand_neu.connect(func() -> void: _takt = 0.0)
 	Spiel.rechnung_neu.connect(func() -> void: _takt = 0.0)
 
@@ -78,13 +81,32 @@ func _process(dt: float) -> void:
 		var alle: int = Spiel.R.bautrupps(Spiel.s)
 		var frei := maxi(0, alle - (Spiel.s.proj as Array).size())
 		_trupps.setze(Texte.t("ecke.von", [frei, alle]))
-	var r := Spiel.reserve()
-	_strom_zeig = _hin(_strom_zeig, r, dt, 0.02)
-	_strom.setze(Texte.mw_vz(_strom_zeig), Werte.ROT if r < -0.05 else Werte.TEXT)
+	_zeig_strom(dt)
 	_links.size = Vector2(_links.get_combined_minimum_size().x, HOCH)
 	_rechts.size = Vector2(_rechts.get_combined_minimum_size().x, HOCH)
 	_links.position = Vector2.ZERO
 	_rechts.position = Vector2(size.x - _rechts.size.x, 0)
+
+
+## Rot nur, wenn gerade jemand keinen Strom hat. Die Vorschau daneben wird hoechstens gelb.
+func _zeig_strom(dt: float) -> void:
+	var l := Spiel.lage_jetzt()
+	_strom_zeig = _hin(_strom_zeig, l.bedarf, dt, 0.02)
+	if l.bedarf <= 0.0:
+		_strom.setze(Texte.mw(0.0), Werte.TEXT, Texte.t("ecke.kein_kunde"), Werte.LEISE)
+	elif l.fehlt > 0.0:
+		_strom.setze(Texte.mw(_strom_zeig), Werte.TEXT, Texte.t("ecke.fehlen", [Texte.zahl(l.fehlt)]), Werte.ROT)
+	else:
+		_strom.setze(Texte.mw(_strom_zeig), Werte.TEXT, Texte.t("ecke.versorgt"), Werte.GUT)
+	var h := Spiel.schlimmste
+	_hart.visible = not h.is_empty() and float(h.bedarf) > 0.0
+	if not _hart.visible:
+		return
+	_hart_zeig = _hin(_hart_zeig, h.uebrig, dt, 0.02) if _hart_monat else float(h.uebrig)
+	_hart_monat = true
+	var knapp := _hart_zeig < -0.05
+	_hart.symbol = "sonne" if int(h.monat) % 12 in [5, 6, 7, 8] else "schnee"
+	_hart.setze(Texte.t("ecke.knapp" if knapp else "ecke.uebrig", [Texte.mw(absf(_hart_zeig))]), Werte.WARN if knapp else Werte.TEXT, Texte.t("ecke.im_monat", [Texte.monat(h.monat)]), Werte.LEISE)
 
 
 static func _hin(a: float, b: float, dt: float, nah: float) -> float:
@@ -108,13 +130,23 @@ func _tipp_geld() -> Variant:
 
 
 func _tipp_strom() -> Variant:
-	var b := Spiel.bilanz()
-	if float(b.bedarf_max) <= 0.0:
-		return [[Texte.t("ecke.reserve"), "Fett"], [Texte.t("ecke.kein_kunde"), "Klein"]]
-	var z: Array = [[Texte.t("ecke.reserve"), "Fett"],
-		[Texte.t("ecke.wann", [Texte.monat(b.monat), int(b.stunde)]), "Klein"],
-		[Texte.t("ecke.gesichert", [Texte.mw(b.sicher)]), "Klein"],
-		[Texte.t("ecke.gebraucht", [Texte.mw(b.bedarf_max)]), "Klein"]]
+	var l := Spiel.lage_jetzt()
+	if l.bedarf <= 0.0:
+		return [[Texte.t("ecke.jetzt"), "Fett"], [Texte.t("ecke.kein_kunde"), "Klein"]]
+	return [[Texte.t("ecke.jetzt"), "Fett"], ["", "Lage", _lage(l.geliefert, l.bedarf, l.quellen)]]
+
+
+## Gerundet, damit sich das Bild nur aendert, wenn man es auch sieht.
+static func _lage(hat: float, braucht: float, quellen: Dictionary) -> Array:
+	var q := {}
+	for k: String in quellen:
+		q[k] = snappedf(quellen[k], 0.1)
+	return [snappedf(hat, 0.1), snappedf(braucht, 0.1), q]
+
+
+func _tipp_hart() -> Variant:
+	var h := Spiel.schlimmste
+	var z: Array = [[Texte.t("ecke.wann", [Texte.monat(h.monat), int(h.stunde)]), "Fett"], ["", "Lage", _lage(h.gesichert, h.bedarf, h.quellen)]]
 	if Spiel.netz_bilanz.get("netz_bremst", false):
 		z.append([Texte.t("ecke.netz_bremst", [Texte.mw(Spiel.netz_bilanz.kommt_an)]), "Klein", Werte.WARN])
 	return z
@@ -178,7 +210,7 @@ class Eckwert:
 		if _t:
 			var x := 33.0 + Stil.schreibe(self, _t, Vector2(33, 29), Werte.GROSS, Werte.FETT, _ton)
 			if _dazu:
-				Stil.schreibe(self, _dazu, Vector2(x + 9.0, 29), Werte.NORMAL, Werte.FETT, _dazu_ton)
+				Stil.schreibe(self, _dazu, Vector2(x + 9.0, 29), Werte.NORMAL, Werte.MITTEL if _dazu_ton == Werte.LEISE else Werte.FETT, _dazu_ton)
 
 
 class Tempotaste:

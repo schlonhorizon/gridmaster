@@ -7,11 +7,25 @@ signal fertig(art: String)
 const GROSS := Vector2i(304, 256)
 
 static var _bilder: Dictionary = {}
+## Hoehe des Ausschnitts in Metern, um Groessen zu vergleichen
+static var _mass: Dictionary = {}
 var _offen: Array[String] = []
 
 
 static func bild(art: String) -> Texture2D:
 	return _bilder.get(art)
+
+
+## Wie gross ein Bauwerk neben einem anderen wirkt, 0,72 bis 1
+static func verhaeltnis(art: String, zu: String) -> float:
+	return clampf(pow(float(_mass.get(art, 1.0)) / float(_mass.get(zu, 1.0)), 0.6), 0.72, 1.0)
+
+
+## Das Modell, das fuer eine Art steht. Doerfer zeigen ihre Kirche, Staedte ihr Rathaus.
+static func modell(art: String) -> Node3D:
+	if art.begins_with("leitung_"):
+		return Groessen.leitung(int(art.trim_prefix("leitung_")))
+	return Groessen.erzeuge("kirche" if art == "dorf" else "rathaus" if art in ["kstadt", "stadt", "gstadt"] else art, 1)
 
 
 static func anzahl() -> int:
@@ -51,7 +65,7 @@ func male(arten: Array[String]) -> void:
 	stoff.vertex_color_is_srgb = true
 	stoff.roughness = 0.9
 	for art in _offen:
-		var m := Groessen.erzeuge("kirche" if art == "dorf" else "rathaus" if art in ["kstadt", "stadt", "gstadt"] else art, 1)
+		var m := modell(art)
 		if m == null:
 			continue
 		var kasten := AABB()
@@ -63,8 +77,11 @@ func male(arten: Array[String]) -> void:
 				var a := g.transform * g.mesh.get_aabb()
 				kasten = a if erst else kasten.merge(a)
 				erst = false
+		## Das dunkle Metall der Masten braucht vor der dunklen Leiste mehr Licht.
+		stoff.albedo_color = Werte.LICHT_MAST if art.begins_with("leitung_") else Color.WHITE
 		v.add_child(m)
 		_stelle(k, kasten)
+		_mass[art] = k.size
 		for i in 2:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

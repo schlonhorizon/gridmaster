@@ -1,10 +1,10 @@
 class_name Doppelkasten
 extends StyleBox
-## Flaeche mit weichem Schatten und der feinen zweiten Linie innen. Grundform von allem ausser der Leiste.
+## Flaeche mit weichem Schatten und einem feinen Umriss auf der Kante. Grundform von allem ausser der Leiste.
 
 ## Radius je Ecke: oben links, oben rechts, unten rechts, unten links. 0 am Bildschirmrand.
 var ecken := Vector4.ONE * Werte.RUND_AUSSEN
-## Welche Seiten eine Innenlinie haben: links, oben, rechts, unten
+## Welche Seiten einen Umriss haben: links, oben, rechts, unten
 var seiten: Array[bool] = [true, true, true, true]
 var _grund := StyleBoxFlat.new()
 
@@ -23,10 +23,10 @@ static func neu(ecken_: Vector4 = Vector4.ONE * Werte.RUND_AUSSEN, seiten_: Arra
 	g.shadow_color = Color(Werte.SCHATTEN, 0.17)
 	g.shadow_size = 14
 	g.shadow_offset = Vector2(0, 2)
-	d.content_margin_left = innen.x + (Werte.VERSATZ if seiten_[0] else 0.0)
-	d.content_margin_top = innen.y + (Werte.VERSATZ if seiten_[1] else 0.0)
-	d.content_margin_right = innen.z + (Werte.VERSATZ if seiten_[2] else 0.0)
-	d.content_margin_bottom = innen.w + (Werte.VERSATZ if seiten_[3] else 0.0)
+	d.content_margin_left = innen.x + (Werte.KANTE if seiten_[0] else 0.0)
+	d.content_margin_top = innen.y + (Werte.KANTE if seiten_[1] else 0.0)
+	d.content_margin_right = innen.z + (Werte.KANTE if seiten_[2] else 0.0)
+	d.content_margin_bottom = innen.w + (Werte.KANTE if seiten_[3] else 0.0)
 	return d
 
 

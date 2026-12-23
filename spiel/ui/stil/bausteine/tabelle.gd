@@ -4,7 +4,8 @@ extends ScrollContainer
 ##
 ## spalten: [[Name, Anteil der Breite, rechtsbuendig]]
 ## zeilen:  [{zellen: [...], tat: Callable, hell: bool, sortier: [...]}]
-## Zwischenzeile: {kopf: Text, rechts: Text}, sortiert wird nur innerhalb ihres Abschnitts
+## Zwischenzeile: {kopf: Text, dazu: Text, rechts: Text, ton: Farbe}, sortiert wird nur innerhalb ihres Abschnitts.
+##   Mit gruppe: Name laesst sie sich zuklappen, zu: true heisst anfangs zu.
 ## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton} | {bild, text} | {symbol, text}
 
 const HOCH := 40.0
@@ -55,17 +56,53 @@ func _baue() -> void:
 	if _spalten.any(func(s: Array) -> bool: return s[0] != ""):
 		_v.add_child(Reihe.neu(self, {}))
 	var teil: Array = []
+	var oben := {}
 	for z: Dictionary in _zeilen + [{kopf = ""}]:
 		if not z.has("kopf"):
 			teil.append(z)
 			continue
-		if _nach >= 0:
-			teil.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _wert(a) > _wert(b) if _ab else _wert(a) < _wert(b))
-		for x: Dictionary in teil:
-			_v.add_child(Reihe.neu(self, x))
-		teil.clear()
-		if z.kopf:
-			_v.add_child(Reihe.neu(self, z))
+		_abschnitt(oben, teil)
+		teil = []
+		oben = z
+
+
+func _abschnitt(oben: Dictionary, teil: Array) -> void:
+	var such := str(_merk.get("such", "")).strip_edges().to_lower()
+	if such:
+		teil = teil.filter(func(z: Dictionary) -> bool: return _name(z).contains(such))
+		if teil.is_empty():
+			return
+	if _nach >= 0:
+		teil.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _wert(a) > _wert(b) if _ab else _wert(a) < _wert(b))
+	if oben:
+		_v.add_child(Reihe.neu(self, oben))
+		if zu(oben) and such.is_empty():
+			return
+	for x: Dictionary in teil:
+		_v.add_child(Reihe.neu(self, x))
+
+
+func suche(t: String) -> void:
+	_merk.such = t
+	_baue()
+
+
+## Klick auf den Kopf einer Gruppe
+func klappe(oben: Dictionary) -> void:
+	var m: Dictionary = _merk.get_or_add("zu", {})
+	m[oben.gruppe] = not zu(oben)
+	_baue.call_deferred()
+
+
+func zu(oben: Dictionary) -> bool:
+	return oben.has("gruppe") and (_merk.get("zu", {}) as Dictionary).get(oben.gruppe, oben.get("zu", false))
+
+
+static func _name(z: Dictionary) -> String:
+	var t := ""
+	for c: Variant in z.zellen:
+		t += (c if c is String else c[0] if c is Array else str((c as Dictionary).get("text", ""))) + " "
+	return t.to_lower()
 
 
 func _wert(z: Dictionary) -> Variant:
@@ -101,7 +138,7 @@ class Reihe:
 		r.mouse_filter = Control.MOUSE_FILTER_PASS
 		r.clip_contents = true
 		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		if z_.is_empty() or z_.has("tat"):
+		if z_.is_empty() or z_.has("tat") or z_.has("gruppe"):
 			r.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		r.pressed.connect(r._klick)
 		if z_.has("tipp"):
@@ -111,6 +148,8 @@ class Reihe:
 	func _klick() -> void:
 		if z.has("tat"):
 			(z.tat as Callable).call()
+		elif z.has("gruppe"):
+			t.klappe(z)
 		elif z.is_empty():
 			var g := t.grenzen(size.x)
 			var x := get_local_mouse_position().x
@@ -124,7 +163,7 @@ class Reihe:
 					return
 
 	func _process(dt: float) -> void:
-		var h := move_toward(_hell, 1.0 if is_hovered() and z.has("tat") else 0.0, dt / Werte.KURZ)
+		var h := move_toward(_hell, 1.0 if is_hovered() and (z.has("tat") or z.has("gruppe")) else 0.0, dt / Werte.KURZ)
 		if h != _hell:
 			_hell = h
 			queue_redraw()
@@ -144,8 +183,15 @@ class Reihe:
 			draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
 			return
 		if z.has("kopf"):
-			Stil.schreibe(self, z.kopf, Vector2(12, size.y - 10.0), Werte.NORMAL, Werte.FETT)
-			Stil.schreibe(self, z.get("rechts", ""), Vector2(size.x - 12.0, size.y - 10.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE, 1.0)
+			var x := 12.0
+			if z.has("gruppe"):
+				if _hell > 0.0:
+					draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))
+				Symbole.zeichne(self, "weiter" if t.zu(z) else "runter", Vector2(20, size.y * 0.5), 15, Werte.LEISE, 3.0)
+				x = 38.0
+			x += Stil.schreibe(self, z.kopf, Vector2(x, y), Werte.NORMAL, Werte.FETT) + 12.0
+			Stil.schreibe(self, z.get("dazu", ""), Vector2(x, y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+			Stil.schreibe(self, z.get("rechts", ""), Vector2(size.x - 12.0, y), Werte.NORMAL, Werte.FETT, z.get("ton", Werte.LEISE), 1.0)
 			draw_line(Vector2(12, size.y - 0.5), Vector2(size.x - 12.0, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
 			return
 		if _hell > 0.0 or z.get("hell", false):

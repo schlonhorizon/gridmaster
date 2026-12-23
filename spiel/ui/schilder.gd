@@ -53,6 +53,7 @@ func _draw() -> void:
 	_fahnen()
 	_gefahr()
 	_wink()
+	_liegende()
 	if plan > 0.4:
 		return
 	var deckt := 1.0 - smoothstep(0.0, 0.4, plan)
@@ -122,6 +123,29 @@ func _gefahr() -> void:
 		_marke(p[p.size() >> 1], Texte.t("brett.prozent", [roundi(float(g.risiko) * 100.0)]), ton)
 
 
+## Umgestuerzte Leitungen: rundes Zeichen, aus jeder Hoehe gleich gross. Klick repariert.
+func _liegende() -> void:
+	for l: Dictionary in Spiel.s.lines:
+		if not Spiel.liegt(l):
+			continue
+		var p := bed.zeichen_stelle(l)
+		if not Rect2(Vector2.ZERO, size).grow(30.0).has_point(p):
+			continue
+		var laeuft: bool = Spiel.reparatur(l).laeuft
+		var h: bool = bed.unter.get("zeichen", false) and bed.unter.id == int(l.id)
+		var ton := Werte.WARN if laeuft else Werte.ROT
+		var r := 24.0 if h else 21.0
+		_frei(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0), true)
+		if not laeuft and Stil.bewegt:
+			var t := fposmod(Time.get_ticks_msec() * 0.0007 + float(l.id) * 0.3, 1.0)
+			draw_arc(p, r + t * 16.0, 0, TAU, 40, Color(ton, 0.7 * (1.0 - t)), 3.0, true)
+		if bed.kamera.plan < 0.4:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-8, r - 3.0), p + Vector2(8, r - 3.0), p + Vector2(0, r + 9.0)]), ton)
+		draw_circle(p, r, ton, true, -1.0, true)
+		draw_arc(p, r, 0, TAU, 48, Werte.FLAECHE, 2.5, true)
+		Symbole.zeichne(self, "hammer" if laeuft or h else "umgestuerzt", p, 26, Werte.AUF_STROM, 2.8)
+
+
 func _marke(p: Vector2, t: String, ton: Color) -> void:
 	var b := Stil.schrift(Werte.FETT).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 16.0
 	var r := Rect2(p.x - b * 0.5, p.y - 13.0, b, 26.0)
@@ -147,7 +171,7 @@ func _wink() -> void:
 	draw_circle(m, 9.0, Werte.STROM, true, -1.0, true)
 
 
-## Buchstabe oder Name ueber jeder Fahne, in Welt und Netzplan.
+## Buchstabe oder Name ueber jedem Bauplatz, in Welt und Netzplan.
 func _fahnen() -> void:
 	for e: Dictionary in Fahnen.plaetze():
 		var p := bed.im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
@@ -161,7 +185,7 @@ func _fahnen() -> void:
 		var grund := Werte.STROM if an else Werte.FLAECHE
 		draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, r.end.y - 1), Vector2(p.x + 6, r.end.y - 1), Vector2(p.x, r.end.y + 7)]), grund)
 		draw_style_box(_kasten(grund), r)
-		Stil.schreibe(self, t, Vector2(p.x, r.position.y + 22.0), Werte.GROSS, Werte.STARK, Werte.AUF_STROM if an else Werte.STROM, 0.5)
+		Stil.schreibe(self, t, Vector2(p.x, r.position.y + 22.0), Werte.GROSS, Werte.STARK, Werte.AUF_STROM if an else Werte.TEXT, 0.5)
 
 
 func _schild(p: Vector2, text_: String, z: String, h: bool, deckt: float) -> void:

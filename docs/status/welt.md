@@ -1,8 +1,44 @@
 # Status: welt
 
-**Runde 2 ist fertig**, alle Schritte 0 bis 9. Runde 1 steht unten.
+**Runde 3 läuft.** Runde 2 und 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Commit `e0cc3db` · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 2 ja (`e0cc3db`), Runde 3 Abschnitt 1 ja · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 3
+
+### Fertig
+- **1. Fehler bei Leitungen**
+  - Umgestürzte Leitungen [sieht man](../bilder/godot/r3/umgestuerzt.jpg): gerissene Seile und Masten liegen am Boden, dazu Funken, Rauch und ein rotes Zeichen, das [von weit weg](../bilder/godot/r3/umgestuerzt-fern.jpg) gleich groß bleibt. Klick auf das Zeichen repariert, danach wird es gelb mit Hammer.
+  - Reparieren geht sofort im Sturmmonat: Zeichen, Karte am Ort, Netzplan, Meldung, Leitwarte. Geht es nicht, steht der Grund daneben. Geprüft: im Sturm repariert, nach dem Monatswechsel steht die Leitung.
+  - Wer neben einer umgestürzten Leitung neu zieht, [wird gefragt](../bilder/godot/r3/doppelte-leitung.jpg), ob er lieber reparieren will.
+  - Portale stehen außerhalb der wirklichen Häuser und Gebäude und verteilen sich um den Ort, auch wenn er wächst. Leitungen gehen um fremde Gebäude herum ([dichtes Netz](../bilder/godot/r3/trassen-spaet.jpg)). `l.weg` aus den Regeln wird benutzt, sobald es da ist, bis dahin sucht `welt/trassen.gd` selbst einen Weg, nur fürs Bild. Ein neues Bauwerk kostet dabei 16 ms bei 200 Orten.
+- **2. Bedienung**
+  - Rechte Maustaste: auf freier Fläche [das Bau-Rad](../bilder/godot/r3/rad-rechts.jpg), auf einem Ort oder einer Leitung ein Rad mit Taten (Leitung ziehen, Ausbauen, Modernisieren, Reparieren, zweite Leitung, Verstärken, Ansehen, Abreißen mit Rückfrage). Ist etwas in der Hand oder offen, bricht sie ab. Links wählt nur noch aus, zieht und schiebt.
+  - Karte [drehen](../bilder/godot/r3/gedreht.jpg): Mausrad halten und ziehen, `Q` und `E`. Oben rechts erscheint dann ein Kompass, Klick stellt zurück. Netzplan bleibt genordet. Spannung wechseln liegt jetzt auf `V`.
+  - Klick neben Pausemenü, Leitwarte und Entwicklung schließt sie.
+  - Meldungen sind alle 340 × 56, Klick klappt Einzelheiten und die Lösung auf.
+- **3. Aussehen**
+  - Neues Grau und ein einfacher Umriss auf der Kante, überall aus `Werte.FLAECHE` und `Doppelkasten`. Die zweite Linie innen ist weg.
+  - [Stromanzeige](../bilder/godot/r3/strom-jetzt.jpg): Blitz für jetzt (grün oder rot), Schneeflocke oder Sonne für den schlimmsten Fall (weiß oder gelb, nie rot). Überfahren zeigt zwei Balken mit Quellen, Klick öffnet Strom oder Übersicht.
+  - Bauen-Knopf mit Schaufel.
+  - [Größenwahl mit Bildern](../bilder/godot/r3/groessen.jpg), darunter MW und Preis. Leitungen als Bild mit Masten und Seilen. Kommt `leitung_20/110/380` von Codex, gilt das.
+  - [Mögliche Bauplätze](../bilder/godot/r3/bauplaetze.jpg) zeigen das Gebäude, das kommt, hell in einem ruhigen Ring. Ausgewählt wird er gelb. Rot gibt es dort nicht mehr.
+- **4. Leitwarte** (Umwelt und Baufirmen fehlen noch, die Regeln liefern sie noch nicht)
+  - Reiter unten mit Namen neben dem Symbol.
+  - [Strom](../bilder/godot/r3/lw-strom.jpg): Rechts steht je Quelle eine Zeile, günstig zuerst, mit Leistung, Auslastung und Preis. Was im Tagesbild fehlt, ist eine gestreifte Fläche „Fehlt“. Dazu Import und Verkauf über die Grenzleitung.
+  - [Netz](../bilder/godot/r3/lw-netz.jpg): oben Leitungen, voll, umgestürzt, ohne zweiten Weg (Klick zeigt die Gruppe). Gruppiert nach Problem, Feld oder Spannung, Gruppen klappen zu und zeigen eine Summe, dazu Suche und Sortierung. Kunden genauso, nach Art, Feld oder Versorgung.
+  - [Geld](../bilder/godot/r3/lw-geld.jpg): Geldfluss als Bild, links Einnahmen, rechts Ausgaben, für den Monat oder die letzten zwölf.
+  - [Finanzierung](../bilder/godot/r3/lw-finanzierung.jpg): Bewertung oben, vier Angebote nebeneinander mit gleichen Zeilen, der niedrigste Zins ist grün. Laufende Kredite mit Restschuld, Rate und Restlaufzeit.
+  - [Rohstoffe](../bilder/godot/r3/lw-rohstoffe.jpg): Förderung, Einkauf, Verbrauch, Verkauf, Vorrat und Preise je Rohstoff, Verkaufsregel und Festpreis.
+
+### Selbst entschieden (Runde 3)
+- Ausgaben sind grau statt rot, denn Rot steht nur noch für Probleme. Rot sind Entschädigungen und ein Verlust. Brennstoffe haben ihre Quellenfarbe.
+- Im Netzplan gibt es kein Bau-Rad auf freier Fläche, weil der Plan die Orte verschoben zeigt.
+- Kurze Leitungen haben keinen Mast. Fallen sie um, liegt trotzdem einer da, sonst sieht man zu wenig.
+
+### Offen, Wünsche und nicht getestet (Runde 3)
+- Regeln: Bei alten Ständen ist das Monatsergebnis jetzt negativ (Stand Monat 64: vorher +2,71 Mio. €, mit den neuen Regeln −358 Tsd. €). Bitte prüfen, ob das so gewollt ist.
+- Regeln: `lage_schlimmste` zählt Speicher nicht mit, `bilanz().sicher` schon (Stand Monat 64: 50,0 gegen 54,1 MW). Oben links steht jetzt der Wert ohne Speicher.
 
 ## Runde 2
 

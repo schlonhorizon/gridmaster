@@ -8,7 +8,11 @@ signal rad_auf(maus: Vector2, boden: Vector2, von: String, nach: String)
 signal rad_zu
 ## Rechtsklick ohne etwas in der Hand: eine Stufe zurueck.
 signal zurueck
+## Rechtsklick auf einen Ort oder eine Leitung: was man damit machen kann
+signal taten_auf(maus: Vector2, art: String, id: Variant)
 signal anfrage_auf(id: String)
+## Zwischen den beiden Orten liegt schon eine umgestuerzte Leitung.
+signal liegt_schon(l: Dictionary, neu: Callable)
 signal meldung(text: String, farbe: Color)
 
 const SCHWELLE := 6.0
@@ -28,6 +32,11 @@ var unter: Dictionary = {}
 var maus := Vector2.INF
 var boden := Vector2.ZERO
 var rad_offen := false
+## Steht gerade etwas offen, das ein Rechtsklick schliessen soll?
+var offen: Callable = func() -> bool: return false
+## Klick neben ein grosses Fenster schliesst es. Liefert, ob etwas zuging.
+var daneben: Callable = func() -> bool: return false
+var _dreht := false
 
 var _druck := Vector2.INF
 var _druck_ort := ""
@@ -162,11 +171,32 @@ func triff_leitung(p: Vector2) -> int:
 	return best
 
 
-## Fahne unter der Maus: {id, platz, schluessel}
+## Zeichen ueber einer umgestuerzten Leitung, im Bild immer gleich gross
+func zeichen_stelle(l: Dictionary) -> Vector2:
+	if kamera.plan > 0.4:
+		var p := linie_im_bild(l)
+		return p[p.size() >> 1] if p.size() > 1 else Vector2.INF
+	var w := leitungen.trassen.weg(int(l.id))
+	if w.size() < 2:
+		return Vector2.INF
+	var m := (w[w.size() >> 1] + w[(w.size() >> 1) - 1]) * 0.5
+	return im_bild(m.x, m.y, land.boden(m.x, m.y)) - Vector2(0, 44)
+
+
+func triff_zeichen(p: Vector2) -> int:
+	for l: Dictionary in Spiel.s.lines:
+		if Spiel.liegt(l) and zeichen_stelle(l).distance_to(p) < 24.0:
+			return int(l.id)
+	return -1
+
+
+## Bauplatz unter der Maus: {id, platz, schluessel}
 func triff_fahne(p: Vector2) -> Dictionary:
 	for e: Dictionary in Fahnen.plaetze():
-		var q := im_bild(e.x, e.z, fahnen.hoehe(e.schluessel) + 4.0)
-		if Rect2(q.x - 24, q.y - 48, 48, 84).has_point(p):
+		var u := im_bild(e.x, e.z, fahnen.hoehe(e.schluessel))
+		var o := im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
+		var halb := maxf(24.0, float(Spiel.arten[e.k].r) * kamera.massstab() * 0.7)
+		if Rect2(u.x - halb, o.y - 38.0, halb * 2.0, u.y - o.y + 38.0 + halb * 0.5).has_point(p):
 			return e
 	return {}
 
@@ -177,6 +207,7 @@ func brich_ab() -> void:
 	_druck = Vector2.INF
 	_druck_ort = ""
 	_schiebt = false
+	_dreht = false
 	kamera.lass_los()
 
 
@@ -196,7 +227,10 @@ func _process(_dt: float) -> void:
 		elif not _schiebt:
 			var o := triff_ort(maus)
 			var q := triff_fahne(maus)
-			if not q.is_empty():
+			var k := triff_zeichen(maus)
+			if k >= 0:
+				unter = {art = "linie", id = k, zeichen = true}
+			elif not q.is_empty():
 				unter = {art = "anfrage", id = q.id, platz = q.platz, schluessel = q.schluessel}
 			elif o:
 				unter = {art = "ort", id = o}
@@ -226,9 +260,14 @@ func _process(_dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		maus = (e as InputEventMouse).position
+	if _dreht:
+		if e is InputEventMouseMotion:
+			kamera.drehe(-(e as InputEventMouseMotion).relative.x * 0.006)
+		elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE and not e.is_pressed():
+			_dreht = false
 	## Loslassen zaehlt auch ueber der Oberflaeche.
 	if e is InputEventMouseButton and not e.is_pressed() and _druck != Vector2.INF:
-		if (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+		if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_los((e as InputEventMouseButton).position, get_viewport().gui_get_hovered_control() == null)
 
 
@@ -246,19 +285,25 @@ func _unhandled_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				rad_zu.emit()
 				kamera.zoome(maxf(b.factor, 1.0), b.position)
-			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
+			MOUSE_BUTTON_MIDDLE:
+				_dreht = not kamera.plan_an
+			MOUSE_BUTTON_LEFT:
 				if rad_offen:
 					rad_zu.emit()
 					return
+				if daneben.call():
+					return
 				_druck = b.position
-				_druck_ort = triff_ort(b.position, true) if b.button_index == MOUSE_BUTTON_LEFT and bauen.werkzeug.is_empty() else ""
+				_druck_ort = triff_ort(b.position, true) if bauen.werkzeug.is_empty() else ""
 				_schiebt = false
 			MOUSE_BUTTON_RIGHT:
 				if rad_offen or bauen.werkzeug or not bauen.zug.is_empty():
 					rad_zu.emit()
 					brich_ab()
-				else:
+				elif offen.call():
 					zurueck.emit()
+				else:
+					_rechts(b.position)
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
 		if _schiebt:
@@ -271,7 +316,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				kamera.ziehe_an(_druck)
 				kamera.ziehe(p)
 	elif e is InputEventKey and e.is_pressed() and not e.is_echo():
-		if (e as InputEventKey).keycode == KEY_Q:
+		if (e as InputEventKey).keycode == KEY_V:
 			bauen.wechsle_spannung()
 
 
@@ -300,8 +345,13 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		rad_auf.emit(p, Vector2(Spiel.ort(nach).x, Spiel.ort(nach).z), von, nach)
 		return
 	if nach:
-		verbinde(von, nach, bauen.zug.wunsch)
+		var wunsch: int = bauen.zug.wunsch
+		var alt := Spiel.kaputte(von, nach)
 		bauen.lass_leitung()
+		if alt.is_empty():
+			verbinde(von, nach, wunsch)
+		else:
+			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch))
 		return
 	var b := kamera.auf_boden(p, land)
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
@@ -333,6 +383,15 @@ func _klick(p: Vector2) -> void:
 		if id:
 			waehle("ort", id)
 		return
+	var z := triff_zeichen(p)
+	if z >= 0:
+		var r := Spiel.reparatur(Spiel.leitung(z))
+		if r.grund:
+			waehle("linie", z)
+			meldung.emit(Texte.grund(r.grund), Werte.WARN if r.laeuft else Werte.ROT)
+		else:
+			Spiel.repariere([z])
+		return
 	var q := triff_fahne(p)
 	if not q.is_empty():
 		anfrage_auf.emit(q.id)
@@ -349,8 +408,28 @@ func _klick(p: Vector2) -> void:
 	if f and not Spiel.gehoert(f):
 		waehle("feld", f)
 		return
-	if not auswahl.is_empty():
+	waehle("", "")
+
+
+func _rechts(p: Vector2) -> void:
+	var q := triff_fahne(p)
+	var o := triff_ort(p)
+	var z := triff_zeichen(p)
+	var l := triff_leitung(p) if z < 0 and o.is_empty() else z
+	if not q.is_empty():
+		anfrage_auf.emit(q.id)
+	elif l >= 0:
 		waehle("", "")
-		return
-	if f:
-		rad_auf.emit(p, b, "", "")
+		taten_auf.emit(p, "linie", l)
+	elif o:
+		waehle("", "")
+		taten_auf.emit(p, "ort", o)
+	elif not auswahl.is_empty():
+		waehle("", "")
+	elif kamera.plan < 0.5:
+		var b := kamera.auf_boden(p, land)
+		var f := Spiel.feld_bei(b.x, b.y)
+		if f and Spiel.gehoert(f):
+			rad_auf.emit(p, b, "", "")
+		elif f:
+			waehle("feld", f)

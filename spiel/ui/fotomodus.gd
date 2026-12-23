@@ -50,7 +50,7 @@ func oeffne() -> void:
 	Spiel.halt += 1
 	var k := bed.kamera
 	_zeit = Spiel.zeit
-	_davor = [k.ziel, k.ziel_weite]
+	_davor = [k.ziel, k.ziel_weite, k.ziel_dreh]
 	_regler.set_value_no_signal(_zeit)
 	_uhr.text = Texte.t("foto.uhr", [int(_zeit)])
 	_hinweis.text = Texte.t("foto.hinweis")
@@ -64,7 +64,7 @@ func schliesse() -> void:
 	Spiel.halt = maxi(0, Spiel.halt - 1)
 	Spiel.zeit = _zeit
 	var k := bed.kamera
-	k.dreh = 0.0
+	k.ziel_dreh = _davor[2]
 	k.kipp = 0.0
 	k.lass_los()
 	k.ziel = _davor[0]
@@ -113,5 +113,5 @@ func _gui_input(e: InputEvent) -> void:
 		if _knopf == MOUSE_BUTTON_LEFT:
 			k.ziehe(m.global_position)
 		elif _knopf == MOUSE_BUTTON_RIGHT:
-			k.dreh = wrapf(k.dreh - m.relative.x * 0.005, -PI, PI)
+			k.drehe(-m.relative.x * 0.005)
 			k.kipp = clampf(k.kipp + m.relative.y * 0.003, -0.7, 0.6)

@@ -15,7 +15,9 @@ var _bilder: Dictionary[String, Texture2D] = {}
 func _ready() -> void:
 	size = get_viewport_rect().size
 	for art: String in Modelle.ORTE + BEDIENUNG:
-		_bilder[art] = load("res://modelle/symbole/%s.svg" % art)
+		var pfad: String = "res://modelle/symbole/%s.svg" % art
+		if ResourceLoader.exists(pfad):
+			_bilder[art] = load(pfad)
 
 
 func _draw() -> void:
