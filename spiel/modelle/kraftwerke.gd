@@ -39,6 +39,8 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 			Gaskraft.ausbau(b, plan, art == "gas_g")
 		"gas":
 			Gaskraft.modern(b, plan)
+		"kohle_g", "braun_g":
+			Kohle.ausbau(b, plan, art == "braun_g")
 		"kohle", "braun":
 			Kohle.baue(b, plan, art == "braun")
 		"atom":

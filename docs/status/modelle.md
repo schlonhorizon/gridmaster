@@ -11,7 +11,8 @@
 - **1b · Solar** (`b7c809e`) · bereit `solar_m`, `solar_g`. Zwei getrennte Felder mit Wechselrichtern, dann ein gestaffelter Park mit eigenem Trafo. Die Modulreihen bleiben auch von schräg oben einzeln lesbar. [solar](../bilder/modelle/r3/solar.png)
 - **1c · Wasser** (`c489c9c`) · bereit `wasser_m`, `wasser_g`. Vier Wehrfelder unter dem Rechenkran und eine Bogenstaumauer mit Schieberhäusern und Druckrohren. Alle drei Ausläufe zeigen nach +Z. [wasser](../bilder/modelle/r3/wasser.png)
 - **1d · Gas** (`8308a1f`) · bereit `gas_m`, `gas_g`. Zwei Turbinen mit gelber Regelstrecke, drei Kessel mit Doppeltank. Jede Esse hat einen eigenen Rauchpunkt. Die Verbindungen zu den Kaminen sind nach der Bildprüfung mit Manschetten gefasst. [gas](../bilder/modelle/r3/gas.png)
-- **1e · Batterien** (dieser Commit) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
+- **1e · Batterien** (`24108ad`) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
+- **1f · Stein- und Braunkohle** (dieser Commit) · bereit `kohle_g`, `braun_g`. Versetzte Kessel mit zwei Schornsteinen, Filterhaus und breitem Kühlturm bei Steinkohle, drei verbundene Kühltürme bei Braunkohle. Beide Förderbänder führen nach vorn. [kohle](../bilder/modelle/r3/kohle.png) · [braun](../bilder/modelle/r3/braun.png)
 
 ### Offen
 
