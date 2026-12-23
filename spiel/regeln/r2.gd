@@ -350,7 +350,7 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 
 # --- Preise, Verlauf und Ertrag je Ort/Kraftwerk (B6) ---
 
-static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, tilgung: float, roh_monat: Dictionary = {}) -> Dictionary:
+static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, tilgung: float, roh_monat: Dictionary = {}, umw_monat: Dictionary = {}) -> Dictionary:
 	var srv_arr: Array = d["srv"]
 	var imp_arr: Array = d["imp"]
 	var exp_arr: Array = d["exp"]
@@ -382,7 +382,8 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var roh_verk: float = float(roh_monat.get("verkauf_erloes", 0.0))
 	var roh_ersp: float = float(roh_monat.get("ersparnis", 0.0))
 	var roh_transp: float = float(roh_monat.get("transport", 0.0))
-	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - fix_ges
+	var umw_strafe: float = float(umw_monat.get("strafe", 0.0))
+	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - fix_ges
 	var steuer: float = gewinnsteuer(s, pf_vor)
 
 	var kw_up: float = 0.0
@@ -417,12 +418,20 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 			"ausfall": RegelnLand.runde_stellen(comp, 2),
 			"verlust": RegelnLand.runde_stellen(lossc, 2),
 			"transport": RegelnLand.runde_stellen(roh_transp, 2),
+			"umwelt": RegelnLand.runde_stellen(umw_strafe, 2),
 			"unterhalt": RegelnLand.runde_stellen(unterhalt, 2),
 			"zinsen": RegelnLand.runde_stellen(zinsen, 2),
 			"tilgung": RegelnLand.runde_stellen(tilgung, 2),
 			"steuer": RegelnLand.runde_stellen(steuer, 2),
 		},
 		"rohstoffe": roh_monat.get("details", {}),
+		"umwelt": {
+			"co2_monat": float(umw_monat.get("co2_monat", 0.0)),
+			"co2_je_mwh": float(umw_monat.get("co2_je_mwh", 0.0)),
+			"anteil_erneuerbar": float(umw_monat.get("anteil_erneuerbar", 0.0)),
+			"luft": float(umw_monat.get("luft", 100.0)),
+			"grenzwert": float(umw_monat.get("grenzwert", 0.0)),
+		},
 		"preise": {
 			"kunde_avg": RegelnLand.runde_stellen(kunde_avg, 1),
 			"einkauf_avg": RegelnLand.runde_stellen(einkauf_avg, 1),

@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_pruefe_r2_ideen()
 	_pruefe_r3_fehler_und_anzeige()
 	_pruefe_r3_rohstoffe_und_bauwerke()
+	_pruefe_r3_umwelt_und_szenarien()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1257,3 +1258,51 @@ func _pruefe_r3_rohstoffe_und_bauwerke() -> void:
 		and lg["st"] == "ok"
 	)
 	_bericht("R3 Rohstoffe: Foerderung/Lager/Verkauf, Transport & Dorfunzufriedenheit", flow_ok, "foerd=%.0f vorr=%.0f verk=%.0f transp=%.1f->%.1f" % [float(br_det["foerderung"]), float(br_det["vorrat"]), float(br_det["verkauf"]), transp_nah, transp_fern])
+
+
+func _pruefe_r3_umwelt_und_szenarien() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Grenzwerte nach Schwierigkeit & Zeitverlauf
+	var s_e: Dictionary = Regeln.neues_spiel(77, 2, "entspannt")
+	var s_n: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var s_h: Dictionary = Regeln.neues_spiel(77, 2, "hart")
+	var gw_e: float = float(Regeln.umwelt(s_e)["grenzwert"])
+	var gw_n0: float = float(Regeln.umwelt(s_n)["grenzwert"])
+	var gw_h0: float = float(Regeln.umwelt(s_h)["grenzwert"])
+	s_n["m"] = 60
+	var gw_n60: float = float(Regeln.umwelt(s_n)["grenzwert"])
+	var gw_ok: bool = gw_e == 0.0 and gw_n0 > gw_h0 and gw_h0 > 0.0 and gw_n60 < gw_n0
+	_bericht("R3 Umwelt: Grenzwerte nach Schwierigkeit & sinkend", gw_ok, "ent=%.2f norm=%.2f->%.2f hart=%.2f" % [gw_e, gw_n0, gw_n60, gw_h0])
+
+	# 2. Ueberschreitung kostet Strafe, senkt Ansehen & steht im Verlauf s.hist
+	var s_u: Dictionary = Regeln.neues_spiel(77, 2, "hart")
+	s_u["cash"] = 30000.0
+	s_u["own"] = RegelnLand.feld_ids()
+	s_u["m"] = 36
+	var l0: Dictionary = Regeln.baue_leitung(s_u, "akw", "alt", 0)
+	l0["st"] = "ok"
+	s_u["sites"]["alt"]["on"] = 1
+	s_u["proj"] = []
+	var u_vor: Dictionary = Regeln.umwelt(s_u)
+	var ans_vor: float = float(u_vor["ansehen"])
+	var ev_u: Array = Regeln.monat_weiter(s_u)
+	var u_nach: Dictionary = Regeln.umwelt(s_u)
+	var hat_ev: bool = false
+	for e: Dictionary in ev_u:
+		if String(e.get("t", "")) == "umwelt_strafe":
+			hat_ev = true
+			break
+	var h_last: Dictionary = (s_u["hist"] as Array)[-1]
+	var hist_ok: bool = h_last.has("umwelt") and float((h_last["ausgaben"] as Dictionary).get("umwelt", 0.0)) > 0.0
+	var felder_ok: bool = u_vor.has("co2_monat") and u_vor.has("co2_je_mwh") and u_vor.has("anteil_erneuerbar") and u_vor.has("luft") and u_vor.has("grenzwert") and u_vor.has("ziel")
+	_bericht(
+		"R3 Umwelt: Strafe, Ansehen & Verlauf in s.hist",
+		felder_ok and float(u_vor["strafe"]) > 0.0 and float(u_nach["ansehen"]) < ans_vor and hat_ev and hist_ok,
+		"co2=%.2f gw=%.2f strafe=%.1f ans=%.0f->%.0f" % [float(u_vor["co2_je_mwh"]), float(u_vor["grenzwert"]), float(u_vor["strafe"]), ans_vor, float(u_nach["ansehen"])]
+	)
+
+	# 3. Szenarien laden sauber aus spiel/regeln/szenarien.json
+	var sz: Array = Regeln.szenarien()
+	var sz_ok: bool = sz.size() >= 3 and String((sz[0] as Dictionary).get("id", "")) == "nur_erneuerbar"
+	_bericht("R3 Umwelt: Szenarien aus szenarien.json geladen", sz_ok, "%d Szenarien" % sz.size())

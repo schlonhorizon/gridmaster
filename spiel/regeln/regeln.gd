@@ -68,6 +68,14 @@ static func vorkommen(x: float, z: float) -> Dictionary:
 	return RegelnLand.vorkommen(x, z)
 
 
+static func umwelt(s: Dictionary) -> Dictionary:
+	return RegelnUmwelt.berechne(s)
+
+
+static func szenarien() -> Array:
+	return RegelnUmwelt.szenarien()
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 

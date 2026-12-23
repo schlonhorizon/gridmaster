@@ -1200,6 +1200,7 @@ static func ergebnis(s: Dictionary, d: Dictionary) -> float:
 	)
 	if RegelnR2.ist_r2(s):
 		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
-		vor_steuer += float(roh_res["netto"])
+		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d)
+		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"])
 		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
 	return vor_steuer

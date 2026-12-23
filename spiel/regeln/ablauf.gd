@@ -105,6 +105,10 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 				o["on"] = 1
 				o["since"] = sm
 				var b: float = float(o.get("b", 0.0)) * ruf_fak
+				if RegelnR2.ist_r2(s):
+					var ans_f: float = float(st.get("ansehen", 100.0))
+					if ans_f < 100.0:
+						b *= 0.70 + 0.30 * RegelnLand.clamp64(ans_f / 100.0, 0.0, 1.0)
 				s["cash"] = float(s["cash"]) + b
 				if o.has("due") and int(o["due"]) != 0:
 					o.erase("due")
@@ -155,8 +159,10 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var d: Dictionary = RegelnNetz.heute(s)
 	var pf: float = RegelnNetz.ergebnis(s, d)
 	var roh_monat: Dictionary = {}
+	var umw_monat: Dictionary = {}
 	if RegelnR2.ist_r2(s):
 		roh_monat = RegelnRohstoffe.berechne_monat(s, d, true)
+		umw_monat = RegelnUmwelt.buche_monat(s, d, ev)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -205,7 +211,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		"pk": RegelnLand.runde_stellen(pk, 1),
 	}
 	if RegelnR2.ist_r2(s):
-		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat)
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
 		for rk: String in r2_hist:
 			hist_eintrag[rk] = r2_hist[rk]
 	(s["hist"] as Array).append(hist_eintrag)
