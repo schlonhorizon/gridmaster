@@ -19,14 +19,14 @@ static func baue(b: B, plan: Bauplan, braun: bool) -> void:
 		b.fundament(10.8, 9.2, 1.1, P.ERDE.lerp(P.BETON, 0.41))
 		I.kamin(b, plan, 0.46, -3.27, 10.37, 0.6)
 		I.leitung(b, [Vector3(-0.74, 3.59, -3.27), Vector3(0.46, 3.59, -3.27)], 0.42, P.ASPHALT)
-		_turm(b, plan, 3.07, -2.13, 1.03)
-		_turm(b, plan, 3.07, 2.13, 1.03)
+		I.kuehlturm(b, plan, 3.07, -2.13, 1.03)
+		I.kuehlturm(b, plan, 3.07, 2.13, 1.03)
 	else:
 		b.fundament(9.2, 7.3, 0.93)
 		I.kamin(b, plan, 0.05, -2.56, 9.14, 0.51)
 		I.leitung(b, [Vector3(-1.22, 3.06, -2.16), Vector3(0.05, 3.06, -2.16),
 				Vector3(0.05, 3.06, -2.56)], 0.34, P.EISEN)
-		_turm(b, plan, 2.39, -0.57, 1.025)
+		I.kuehlturm(b, plan, 2.39, -0.57, 1.025)
 	var vorn: float = z + t * 0.5
 	var rechts: float = x + w * 0.5
 	b.quader(x, 0.15, z, w, h, t, wand)
@@ -51,11 +51,6 @@ static func baue(b: B, plan: Bauplan, braun: bool) -> void:
 		for i: int in [-1, 1]:
 			I.luefter(b, x + 0.72 * i, h + 0.585, z, 1.09)
 	_lager(b, braun, h, vorn)
-
-
-static func _turm(b: B, plan: Bauplan, x: float, z: float, s: float) -> void:
-	b.kuehlturm(x, 0.15, z, s)
-	plan.rauch.append(Vector3(x, 0.15 + 5.7 * s, z))
 
 
 static func _lager(b: B, braun: bool, h: float, vorn: float) -> void:

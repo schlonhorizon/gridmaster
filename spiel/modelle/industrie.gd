@@ -52,3 +52,8 @@ static func tank(b: B, x: float, y: float, z: float, r: float, h: float, band: C
 	b.rund(Vector3(x, y + 0.57 * h, z), Vector3(x, y + 0.69 * h, z), 1.012 * r, 1.012 * r, band, n, false)
 	b.zylinder(x, y + 0.9 * h, z, 1.03 * r, 0.72 * r, h * 0.1, P.BETON, n)
 	b.zylinder(x + r * 0.31, y + h, z, 0.21 * r, 0.21 * r, 0.055 * h, P.STAHL, 8)
+
+
+static func kuehlturm(b: B, plan: Bauplan, x: float, z: float, s: float) -> void:
+	b.kuehlturm(x, 0.15, z, s)
+	plan.rauch.append(Vector3(x, 0.15 + 5.7 * s, z))
