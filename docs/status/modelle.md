@@ -7,17 +7,20 @@
 ### Fertig
 
 - `origin/main` und `origin/agent/regeln` übernommen (9572b18, e5a5300).
-- **Netzanschluss in drei Stufen mit eigenem Außenabgang** (dieser Commit) · bereit. `netz`, `netz_m`, `netz_g` mit 2, 4 und 6 regionalen Feldern und je einem Außenabgang. Alle 45 Seilpunkte am Mesh geprüft, alle Felder in der Probe belegt. [netz](../bilder/modelle/r5/netz.png)
+- **Netzanschluss in drei Stufen mit eigenem Außenabgang** (a65d8b2) · bereit. `netz`, `netz_m`, `netz_g` mit 2, 4 und 6 regionalen Feldern und je einem Außenabgang. Alle 45 Seilpunkte am Mesh geprüft, alle Felder in der Probe belegt. [netz](../bilder/modelle/r5/netz.png)
+- **Sechs Industriebauten mit eigenen Silhouetten** (dieser Commit) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
 
 ### Offen
 
-Punkte 2–7
+Punkte 3–7
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Spielvorschau mit 76 × 64 Pixeln. Für den Netzanschluss fehlen in diesem Regelstand feste Maße. Vorläufige Radien 2,5 / 3,5 / 4,6. Pro Ausbaustufe kommen zwei Felder der nächsthöheren Spannung dazu, beginnend bei 20 kV.
 
 ### Wünsche an andere
+
+- Welt – für Modell und Anschlussplätze den Schlüssel aus `modell` der Anfrage nutzen.
 
 - Welt – `Modelle.aussenanschluss(k)` liefert den mittleren Aufhängepunkt `ort`, die Richtung −Z und drei lokale `seile`. Diesen Abgang zum Kartenrand drehen, die regionalen `felder(k)` zeigen nach +Z.
 
