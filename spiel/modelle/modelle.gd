@@ -15,6 +15,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"notstrom",
 	"molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad",
 	"netz", "netz_m", "netz_g",
 	"bauplatz",
@@ -60,6 +61,7 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+
 
 
 
@@ -197,6 +199,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif art in Landesnetz.STUFEN:
 		Landesnetz.baue(b, art)
+	elif art == "notstrom":
+		Markierungen.notstrom(b)
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):

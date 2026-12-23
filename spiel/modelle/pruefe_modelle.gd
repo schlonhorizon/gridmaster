@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"notstrom": 1.9,
 	"molkerei": 4.0, "baeckerei": 4.0, "tischlerei": 4.0, "papier": 5.0, "moebel": 5.0, "fahrrad": 5.0,
 	"netz": 2.5, "netz_m": 3.5, "netz_g": 4.6,
 	"lieferwagen": 2.0, "lastwagen": 2.2, "kohlezug": 8.2, "frachter": 4.3, "kutter": 2.5,

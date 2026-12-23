@@ -278,3 +278,28 @@ static func bauplatz(b: B) -> void:
 		for seite: float in [-1, 1]:
 			b.balken(Vector3(seite * 0.714, 2.028, z), Vector3(0, 2.547, z), 0.074, 0.167, P.KALK)
 		b.quader(0, 1.553, z * 1.381, 0.263, 0.428, 0.063, P.PETROL)
+
+
+static func notstrom(b: B) -> void:
+	b.quader(0, 0, 0, 3.26, 0.19, 1.52, P.EISEN)
+	b.quader(0, 0.19, 0, 3.12, 1.37, 1.41, P.GELB)
+	b.quader(0, 1.56, 0, 3.19, 0.1, 1.48, P.SCHIEFER)
+	for s: float in [-1, 1]:
+		b.quader(-0.74, 0.39, s * 0.715, 1.23, 0.98, 0.048, P.KOHLE)
+		for i: int in 5:
+			b.quader(-0.74, 0.5 + 0.18 * i, s * 0.747, 1.12, 0.057, 0.06, P.STAHL)
+		b.quader(0.61, 0.27, s * 0.714, 1.06, 1.19, 0.044, P.ORANGE)
+		b.quader(0.61, 0.89, s * 0.742, 0.69, 0.39, 0.04, P.EISEN)
+		b.quader(0.47, 0.96, s * 0.771, 0.24, 0.23, 0.04, P.MINT)
+		for x: float in [-1.46, 1.46]:
+			b.quader(x, 0.19, s * 0.71, 0.12, 1.37, 0.1, P.KALK)
+	b.zylinder(-1.19, 1.66, -0.29, 0.17, 0.17, 0.89, P.KOHLE)
+	b.zylinder(-1.19, 2.55, -0.29, 0.26, 0.08, 0.14, P.STAHL)
+	b.zylinder(-0.34, 1.66, 0, 0.56, 0.56, 0.09, P.EISEN, 12)
+	for i: int in 3:
+		var v: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 3)
+		b.balken(Vector3.UP * 1.77 + Vector3.LEFT * 0.34, Vector3.UP * 1.77 + Vector3.LEFT * 0.34 + v * 0.49, 0.14, 0.056, P.SILBER)
+	b.zylinder(-0.34, 1.76, 0, 0.14, 0.14, 0.11, P.STAHL)
+	b.balken(Vector3(1.17, 1.71, -0.55), Vector3(0.63, 1.71, 0.04), 0.19, 0.07, P.GELB)
+	b.quader(0.9, 1.68, 0, 0.65, 0.07, 0.16, P.GELB)
+	b.balken(Vector3(1.17, 1.71, -0.04), Vector3(0.63, 1.71, 0.55), 0.19, 0.07, P.GELB)

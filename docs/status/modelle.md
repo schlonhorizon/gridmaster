@@ -8,11 +8,12 @@
 
 - `origin/main` und `origin/agent/regeln` übernommen (9572b18, e5a5300).
 - **Netzanschluss in drei Stufen mit eigenem Außenabgang** (a65d8b2) · bereit. `netz`, `netz_m`, `netz_g` mit 2, 4 und 6 regionalen Feldern und je einem Außenabgang. Alle 45 Seilpunkte am Mesh geprüft, alle Felder in der Probe belegt. [netz](../bilder/modelle/r5/netz.png)
-- **Sechs Industriebauten mit eigenen Silhouetten** (dieser Commit) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
+- **Sechs Industriebauten mit eigenen Silhouetten** (ad9666e) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
+- **Dieselaggregat im Notstromcontainer** (dieser Commit) · bereit. `notstrom` mit Lüftungsgitter, Auspuff, Dachlüfter und Blitz. Freistehend, Radius 1,9. Größenvergleich neben dem Kühlhaus. [notstrom](../bilder/modelle/r5/notstrom.png)
 
 ### Offen
 
-Punkte 3–7
+Punkte 4–7
 
 ### Selbst entschieden
 
