@@ -1,35 +1,59 @@
 # Feature-Liste
 
-Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-23, 13:30 Uhr, nach Leons Probespiel der Runde 2.
+Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-23, 18 Uhr, nach Leons Probespiel der Runde 3.
 
 **Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 Runde 3 · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
 
 **Pflege:** Jeder Agent meldet erledigte Punkte in seiner Statusdatei. Eigene Ideen kommen dort unter „💡 Eigene Ideen“: was, warum, wie man es abschaltet. In diese Liste trägt sie ein, wer zusammenführt.
 
+## Neu aus Leons Probespiel (Runde 4): Übersicht
+| | Wunsch | Wer |
+|---|---|---|
+| 🔵 | Geld springt nicht mehr, jede Abweichung hat einen genannten Grund | Regeln, Welt |
+| 🔵 | Weniger Anfragen, mehr Zeit | Regeln |
+| 🔵 | Aufträge an einem Ort: feste Liste links und eigene Seite, mit Fabriken und Wünschen | Welt, Regeln |
+| 🔵 | Ökostrom gezielt einzelnen Orten zuteilen | Regeln, Welt |
+| 🔵 | Echte Anschlusspunkte an Gebäuden, Kraftwerken und Umspannwerken | Modelle, Welt |
+| 🔵 | Leitungen teilen sich Masten, kreuzen sauber und können abzweigen | Welt, Regeln, Modelle |
+| 🔵 | Umspannwerk auch bei wenig Platz, Schaltpunkt umwandeln | Regeln, Welt |
+| 🔵 | Hafen und andere Bauwerke stehen richtig herum am Wasser | Welt, Modelle |
+| 🔵 | Alles jederzeit abreißbar, auch im Bau | Regeln, Welt |
+| 🔵 | Leiste oben breiter: Erzeugung und Verbrauch mit Schwankungsbereich | Welt, Regeln |
+| 🔵 | Seite Strom: wo wird erzeugt, wo verbraucht, wie stark schwankt es | Welt, Regeln |
+| 🔵 | Gewinn- und Verlustrechnung und kleine Bilanz statt Flussdiagramm | Welt, Regeln |
+| 🔵 | Projektkredit gehört zu genau einem neuen Projekt | Regeln, Welt |
+| 🔵 | Baufirmen mit Namen, Eigenheiten und Ruf | Regeln, Welt, Modelle |
+| 🔵 | Ausführliche Einführung, die Geld und Strom erklärt, abschaltbar | Welt |
+| 🔵 | Ruhigerer Anfang, zweites Feld später | Regeln |
+| 🔵 | Entwicklung entzerren, Äste laufen unten sauber zusammen | Welt |
+| 🔵 | Symbol für Rohstoffe | Modelle, Welt |
+| 🔵 | Wetterbericht mit Vorausblick auf Engpässe | Welt |
+| 🔵 | Leitwarte weniger wie ein Web-Dashboard | Welt |
+
 ## Neu aus Leons Probespiel (Runde 3)
 | | Wunsch | Wer |
 |---|---|---|
-| 🔵 | Umgestürzte Leitungen sind auf der Karte zu sehen und sofort reparierbar, überall | Welt, Regeln, Modelle |
-| 🔵 | Masten nicht in Häusern, Leitungen nicht durch Gebäude | Welt, Regeln, Modelle |
-| 🔵 | Auswahlrad auf die rechte Maustaste | Welt |
-| 🔵 | Kamera drehen mit gedrücktem Mausrad, Winkel bleibt gleich | Welt |
-| 🔵 | Klick neben das Pausemenü schließt es | Welt |
-| 🔵 | Strom oben links: jetzt und schlimmster Fall getrennt, Rot nur bei echtem Mangel | Welt, Regeln |
-| 🔵 | Kälteres Grau, einfacher Umriss am Rand | Welt, Regeln (Menü) |
-| 🔵 | Alle Texte überarbeiten | Welt |
-| 🔵 | Leitwarte: Namen bei den Symbolen, Netz gruppiert nach Feld, Spannung, Problem | Welt |
-| 🔵 | Seiten Geld und Finanzierung neu gestalten | Welt |
-| 🔵 | Größen und Leitungen im Baumenü als Bild | Welt, Modelle |
-| 🔵 | Bauen-Knopf mit klarer Schaufel | Welt |
-| 🔵 | Freundlichere Markierung für neue Bauplätze statt roter Fahne | Welt, Modelle |
-| 🔵 | Import und Export erklären (Grenzleitung im Kesselrevier) | Welt |
-| 🔵 | Entwicklung deutlich langsamer | Regeln |
-| 🔵 | Mehr Bauwerke zur Auswahl | Regeln, Modelle, Welt |
-| 🔵 | Rohstoffe: Bergwerk, Tagebau, Gas- und Ölförderung, Bohrinsel, Kohlehafen, Lager | Regeln, Modelle, Welt |
-| 🔵 | Handel mit Rohstoffen: Überschuss verkaufen, Kohle über den Hafen ein- und ausführen | Regeln, Welt |
-| 🔵 | Neue Bauwerke und Rohstoffe werden in der Entwicklung freigeschaltet | Regeln, Welt |
-| 🔵 | Umwelt, Anteil Erneuerbare und Strommix als Werte mit Grenzen, strenger auf Hart | Regeln, Welt |
-| 🔵 | Verträge mit Baufirmen, die sich im Charakter unterscheiden | Regeln, Welt |
+| ✅ | Umgestürzte Leitungen sind auf der Karte zu sehen und sofort reparierbar, überall | Welt, Regeln, Modelle |
+| 🔧 | Masten nicht in Häusern, Leitungen nicht durch Gebäude – Leitungen immer noch ein Knäuel, siehe Runde 4 | Welt, Regeln, Modelle |
+| ✅ | Auswahlrad auf die rechte Maustaste – gefällt | Welt |
+| ✅ | Kamera drehen mit gedrücktem Mausrad, Winkel bleibt gleich | Welt |
+| ✅ | Klick neben das Pausemenü schließt es | Welt |
+| 🔧 | Strom oben links: jetzt und schlimmster Fall getrennt, Rot nur bei echtem Mangel – „wir nähern uns“, Schwankungsbereich fehlt | Welt, Regeln |
+| ✅ | Kälteres Grau, einfacher Umriss am Rand | Welt, Regeln (Menü) |
+| 🔧 | Alle Texte überarbeiten – Leons Urteil fehlt noch | Welt |
+| 🔧 | Leitwarte: Namen bei den Symbolen, Netz gruppiert nach Feld, Spannung, Problem – gut, wirkt noch wie ein Web-Dashboard | Welt |
+| 🔧 | Seiten Geld und Finanzierung neu gestalten – Finanzierung gut, Flussdiagramm muss weg | Welt |
+| ✅ | Größen und Leitungen im Baumenü als Bild | Welt, Modelle |
+| ✅ | Bauen-Knopf mit klarer Schaufel | Welt |
+| 🔧 | Freundlichere Markierung für neue Bauplätze statt roter Fahne – Modell fehlt noch | Welt, Modelle |
+| ✅ | Import und Export erklären (Grenzleitung im Kesselrevier) | Welt |
+| ✅ | Entwicklung deutlich langsamer – Leons Urteil zum Tempo fehlt noch | Regeln |
+| ✅ | Mehr Bauwerke zur Auswahl – einige Modelle fehlen noch | Regeln, Modelle, Welt |
+| 🔧 | Rohstoffe: Bergwerk, Tagebau, Gas- und Ölförderung, Bohrinsel, Kohlehafen, Lager – im Spiel, Modelle fehlen noch | Regeln, Modelle, Welt |
+| ✅ | Handel mit Rohstoffen: Überschuss verkaufen, Kohle über den Hafen ein- und ausführen – Leon hat es noch nicht ausprobiert | Regeln, Welt |
+| ✅ | Neue Bauwerke und Rohstoffe werden in der Entwicklung freigeschaltet | Regeln, Welt |
+| ✅ | Umwelt, Anteil Erneuerbare und Strommix als Werte mit Grenzen, strenger auf Hart | Regeln, Welt |
+| 🔧 | Verträge mit Baufirmen, die sich im Charakter unterscheiden – gut, braucht mehr Charakter | Regeln, Welt |
 
 ## 💡 Ideen der Agenten, Leon entscheidet
 | | Idee | Von |
@@ -37,11 +61,12 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 💡 | Jahreszeitung „Buchtaler Anzeiger“, im Spiel | Claude Code |
 | 💡 | Lichter gehen Haus für Haus an, im Spiel | Claude Code |
 | 💡 | Fotomodus (Taste P), im Spiel | Claude Code |
-| 💡 | Wetterbericht für drei Monate, gerechnet, noch nicht zu sehen | Antigravity |
 | 💡 | Lieferverträge mit Großkunden, gerechnet, noch nicht zu sehen | Antigravity |
-| 💡 | Wünsche der Bürgermeister, gerechnet, noch nicht zu sehen | Antigravity |
+| ✅ | Wünsche der Bürgermeister, gefällt Leon, wird in Runde 4 ausgebaut | Antigravity |
 | 💡 | Bauwerke Biogas, Geothermie, Ölkraftwerk, Pumpspeicher | Claude (Aufträge) |
 | 💡 | Vier Arten von Baufirmen, wie im Auftrag beschrieben | Claude (Aufträge) |
+| 💡 | Ökostrom über Herkunftsnachweise statt über das ganze Netz | Claude (Aufträge) |
+| 💡 | Abzweigen aus Leitungen, gemeinsame Masten | Claude (Aufträge) |
 | 💡 | Beim Ziehen neben einer umgestürzten Leitung Reparieren anbieten | Claude (Aufträge) |
 
 ## Spielrahmen
