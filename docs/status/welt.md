@@ -1,6 +1,6 @@
 # Status: welt
 
-**Bereit zum Einbauen:** ja, `3f986ec` auf `agent/welt`. Alle 12 Schritte sind gebaut. Enthält `agent/regeln` bis `ab16c89` und `agent/modelle` bis `2d2a84b`.
+**Bereit zum Einbauen:** ja, `d716d27` auf `agent/welt`. Alle 12 Schritte sind gebaut. Enthält `agent/regeln` bis `ab16c89` und `agent/modelle` bis `7abab3e`.
 
 ## Fertig
 - Schritt 1 (Land und Kamera): Gelände als ein Mesh aus `hoehe`, Farben nach Feldart, Wasser mit Ufersaum, Fluss. Fremde Felder liegen blass im Dunst mit weichem Rand. Kamera mit WASD oder Pfeiltasten, Ziehen, Mausrad zum Mauszeiger.
@@ -34,6 +34,7 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 
 ## Offen
 - In `texte.json` stehen rund 35 Schlüssel, die nichts mehr benutzt.
+- Steht ein großes Kraftwerk direkt an der Feldgrenze, läuft die weiße Grenzlinie sichtbar über seinen Sockel.
 - Die Knöpfe haben noch keine Symbole, `spiel/modelle/symbole/` gibt es noch nicht.
 
 ## Selbst entschieden
@@ -50,6 +51,6 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 
 ## Nicht getestet
 - Eine lange Partie von Hand. Durchgespielt sind die ersten Monate, spätere Lagen (Sturm, Anfragen, Pleite, volles Netz) mit vorbereiteten Spielständen.
-- Alle Felder gekauft, Kernkraft und Wind auf See im laufenden Spiel
+- Alle Felder gekauft und Wind auf See im laufenden Spiel. Kernkraft nur mit einem vorbereiteten Stand angesehen.
 - Schwächere Rechner. Die Messung sagt nichts darüber, wie es auf einem Laptop läuft.
 - Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer
