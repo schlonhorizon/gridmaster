@@ -23,10 +23,11 @@
 - [Sägewerk, Kühlhaus, Fabrik und Rechenzentrum](../bilder/modelle/gewerbe.png). Holzlager, Lieferwagen, Sägezahndach und Serverhallen gebaut. Dachneigung, Fenster und Laderampe korrigiert, Leuchten bei Nacht geprüft.
 - [Chemiepark](../bilder/modelle/chemie.png). Kugeltank, Tanklager und drei Destillationskolonnen an einer Rohrbrücke. Rohr am vorderen Tank umgelegt und Kanten reduziert. 2.996 Dreiecke bei Radius 9,553.
 - [Flughafen](../bilder/modelle/flug.png). Piste, Tower, Vorfeld und Terminal. Halle verkürzt, Flieger gedreht und seitliche Fenster am Baukörper ausgerichtet. In der [Nachtansicht](../bilder/modelle/flug-nacht.png) sind Befeuerung und rotes Warnlicht getrennt schaltbar.
+- [Baustelle und Fahne](../bilder/modelle/markierungen.png). Kran mit Laufkatze und Stahlträger, Rohbau, Absperrung und gewellter Stoff mit Blitz. Von beiden Seiten geprüft, Streben abgesetzt und flackernde Warnstreifen korrigiert. Damit sind die Schritte 3 und 4 für alle Pflichtmodelle abgeschlossen.
 
 ## Offen
 
-- Weitere Gruppen ab Baustelle und Fahne, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
@@ -37,7 +38,7 @@
 
 ## Wünsche an andere
 
-- Keine Änderung am Vertrag nötig. Der Bereich Welt kann den schlichten Stand bereits einbauen.
+- Keine Änderung am Vertrag nötig. Der Bereich Welt kann die ausgearbeiteten Gruppen einbauen.
 
 ## Nicht getestet
 

@@ -6,6 +6,7 @@ extends RefCounted
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const Netzbau := preload("res://modelle/netzbau.gd")
+const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Gewerbe := preload("res://modelle/gewerbe.gd")
 const Siedlung := preload("res://modelle/siedlung.gd")
@@ -80,8 +81,10 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Gewerbe.baue(b, plan, art, variante)
 	elif art in NETZE:
 		Landschaft.baue(b, art)
-	elif art in ["baustelle", "fahne"]:
-		Netzbau.markierung(b, art)
+	elif art == "baustelle":
+		Markierungen.baustelle(b)
+	elif art == "fahne":
+		Markierungen.fahne(b)
 	else:
 		Kraftwerke.baue(b, plan, art)
 	plan.rumpf = b.netz()
