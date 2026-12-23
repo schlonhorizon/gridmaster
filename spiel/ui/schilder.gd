@@ -35,7 +35,7 @@ func _frei(r: Rect2, trotzdem: bool = false) -> bool:
 
 
 static func zustand(w: Dictionary) -> String:
-	if Spiel.wartet(w) and not Fristen._im_bau(w.id):
+	if Spiel.wartet(w) and not Auftragsblatt.im_bau(w.id):
 		return "will"
 	if w.get("on", 0) and Spiel.fehlt_strom(w.id):
 		return "fehlt"
@@ -81,7 +81,7 @@ func _draw() -> void:
 			_zeichen(p - Vector2(0, r * 0.75 + 26.0), w, z, deckt)
 		if bed.gewaehlt("ort", w.id):
 			continue
-		if not h and z.is_empty() and ((e[4] == "k" and fern > 85.0) or (e[4] == "g" and fern > 140.0)):
+		if not h and z.is_empty() and (w.k == "abzw" or (e[4] == "k" and fern > 85.0) or (e[4] == "g" and fern > 140.0)):
 			continue
 		_schild(p + Vector2(0, r * 0.62 + 6.0), w.n, z, h, deckt)
 

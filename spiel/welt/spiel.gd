@@ -36,6 +36,14 @@ var schlimmste: Dictionary = {}
 var stromhandel: Dictionary = {}
 ## Strommix, CO2 und Grenzwert, siehe Regeln.umwelt
 var umwelt: Dictionary = {}
+## Erzeugung und Verbrauch mit Schwankungsbereich, siehe Regeln.spannweite
+var spanne: Dictionary = {}
+## Aussichten der naechsten drei Monate mit dem, was dann fehlt
+var wetter: Array = []
+## Normaler Monat, letzter Monat und warum er anders war, siehe Regeln.geld_lage
+var geld: Dictionary = {}
+## Oekostrom: was da ist und wer ihn bekommt, siehe Regeln.gruenstrom
+var oeko: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -134,7 +142,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -200,12 +208,17 @@ func _uebernimm(e: Dictionary) -> void:
 	o = e.o
 	ergebnis = e.ergebnis
 	probleme = e.probleme
+	spanne = e.spanne
+	wetter = e.wetter
+	geld = e.geld
+	oeko = e.oeko
 	netz_bilanz = e.netz
 	stromhandel = e.handel
 	umwelt = e.umwelt
 	schlimmste = e.schlimm
 	## Was nicht durchs Netz passt, hilft auch im schlimmsten Fall nicht.
 	if netz_bilanz.get("netz_bremst", false) and not schlimmste.is_empty():
+		spanne.erzeugung.sicher = minf(spanne.erzeugung.sicher, float(netz_bilanz.kommt_an))
 		schlimmste.uebrig = minf(schlimmste.uebrig, float(netz_bilanz.kommt_an) - float(schlimmste.bedarf))
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
@@ -323,8 +336,9 @@ func _geaendert() -> void:
 	rechne_neu()
 
 
-func baue(k: String, x: float, z: float) -> String:
-	var n: Dictionary = R.baue(s, k, x, z)
+## bezahlen: "kasse" oder "projekt"
+func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
+	var n: Dictionary = R.baue(s, k, x, z, {bezahlen = bezahlen})
 	if n.is_empty():
 		return ""
 	_geaendert()
@@ -337,6 +351,22 @@ func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
 		return -1
 	_geaendert()
 	return int(l.id)
+
+
+## Neue Leitung von einer Stelle auf einer bestehenden zu einem Ort. Gibt die Nummer der neuen Leitung, -1 wenn es nicht geht.
+func baue_abzweig(id: int, stelle: Vector2, nach: String) -> int:
+	var e: Dictionary = R.baue_abzweig(s, id, stelle.x, stelle.y, nach)
+	if e.is_empty():
+		return -1
+	_geaendert()
+	return int(e.id)
+
+
+func wandle_um(id: String, ziel: String) -> bool:
+	if not R.wandle_um(s, id, ziel):
+		return false
+	_geaendert()
+	return true
 
 
 func repariere(ids: Array) -> bool:
@@ -357,8 +387,16 @@ func nimm_zurueck(auftrag: Dictionary) -> bool:
 	return true
 
 
+## Alles laesst sich jederzeit abreissen, auch mitten im Bau.
+## Die Regel raeumt Modernisierungen und Ausbauten nicht mit weg und kann beim Abriss einer Leitung
+## die eines anderen Bauwerks treffen. Darum hier aufraeumen: Es bleibt, was zu einem Bauwerk gehoert.
 func reisse_ab(was: Dictionary) -> void:
+	var vorher := (s.proj as Array).duplicate()
 	R.reisse_ab(s, was)
+	s.proj = vorher.filter(func(p: Dictionary) -> bool:
+		if str(p.t) in ["mod", "ausbau"]:
+			return (s.sites as Dictionary).has(str(p.id))
+		return p in (s.proj as Array))
 	_geaendert()
 
 
@@ -373,6 +411,28 @@ func antworte(id: String, platz: int) -> String:
 	var n: Dictionary = R.antworte(s, id, platz)
 	_geaendert()
 	return n.get("id", "")
+
+
+## Einen Auftrag annehmen. Bei einer Standortfrage entscheidet das Fenster mit den Plaetzen.
+func nimm_an(id: String) -> bool:
+	if not R.nimm_an(s, id):
+		return false
+	_geaendert()
+	return true
+
+
+func lehne_ab(id: String) -> bool:
+	if not R.lehne_ab(s, id):
+		return false
+	_geaendert()
+	return true
+
+
+func setze_tarif(id: String, tarif: String) -> bool:
+	if not R.setze_tarif(s, id, tarif):
+		return false
+	_geaendert()
+	return true
 
 
 func lerne(k: String) -> bool:
@@ -610,6 +670,23 @@ func bauvertrag(id: String) -> void:
 		_geaendert()
 
 
+## Laufender Projektkredit eines Kraftwerks, leer ohne
+func projektkredit(ort_id: String) -> Dictionary:
+	for x: Dictionary in s.loans:
+		if x.get("art", "") == "projekt" and str(x.get("ziel", "")) == ort_id:
+			return x
+	return {}
+
+
+## Die Firma unter Vertrag, leer bei eigenen Trupps
+func baufirma() -> Dictionary:
+	if r2():
+		for f: Dictionary in R.baufirmen(s):
+			if f.aktiv and f.id != "eigen":
+				return f
+	return {}
+
+
 func grosskunde(id: String) -> void:
 	if R.schliesse_grosskunden_vertrag(s, id):
 		_geaendert()
@@ -722,6 +799,20 @@ func baufortschritt_i(i: int) -> float:
 # ---------- Planen, ohne etwas zu aendern ----------
 func plane(a: String, b: String, wunsch: int = -1) -> Dictionary:
 	return R.plane_leitung(s, a, b, wunsch)
+
+
+func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
+	return R.plane_abzweig(s, id, stelle.x, stelle.y, nach)
+
+
+## Wozu man einen Knoten umwandeln kann: [{ziel, preis, grund}]
+func umwandlungen(id: String) -> Array:
+	var aus: Array = []
+	for ziel: String in RegelnAbzweig.UMWANDELBAR.get(ort(id).get("k", ""), []) if r2() else []:
+		var g: String = R.darf_umwandeln(s, id, ziel)
+		if not g.get_slice("|", 0) in ["grund.braucht_faehigkeit", "grund.kein_ausbau", "grund.nur_regelwerk2", "grund.spannung_passt_nicht"]:
+			aus.append({ziel = ziel, preis = RegelnAbzweig.umwandlungskosten(s, ort(id), ziel), grund = g})
+	return aus
 
 
 ## Spielstand mit einem gedachten Bauwerk "?", um Leitungen dorthin zu planen.

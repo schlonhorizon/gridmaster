@@ -90,6 +90,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
 | `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |
+| `grund.baufirma_kein_fossil` | – | Aktive Baufirma baut keine Gas-, Kohle- oder Ölkraftwerke |
 
 ## Runde 4: Geldlage & GuV (`geld_lage`, `guv`)
 
@@ -123,3 +124,66 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `guv.zinsen` | – | Zinsen |
 | `guv.tilgung` | – | Tilgung |
 | `guv.steuer` | – | Steuer |
+
+## Runde 4: Fähigkeits-Erklärungen (`skill.<id>.wirkung`, auch direkt im Feld `wirkung` von `Regeln.entwicklung()`)
+
+| Schlüssel | Einfache Erklärung (2. Satz) |
+|---|---|
+| `skill.crew2.wirkung` | Du kannst ein Kraftwerk und eine Leitung parallel bauen, statt auf eins warten zu müssen. |
+| `skill.fertig.wirkung` | Jedes neue Kraftwerk und jede lange Leitung geht einen Monat früher ans Netz. |
+| `skill.bauplanung.wirkung` | Neue Kraftwerke, Umspannwerke und Leitungen kosten dich von nun an ein Zehntel weniger. |
+| `skill.crew3.wirkung` | Drei Baustellen laufen parallel — wichtig, wenn du ein neues Gebiet schnell anschließen willst. |
+| `skill.umbau.wirkung` | Bestehende Anlagen stehen kürzer still, wenn du sie vergrößerst oder überholst. |
+| `skill.crew4.wirkung` | Vier Baustellen gleichzeitig halten auch ein großes Landesnetz ohne Stau am Laufen. |
+| `skill.wartung.wirkung` | Deine Kraftwerke behalten länger ihre volle Leistung und müssen seltener modernisiert werden. |
+| `skill.baufirmen_sk.wirkung` | Schaltet Großanlagenbauer, Erneuerbaren-Spezialisten und Billig-Bau für Engpässe frei. |
+| `skill.trafo.wirkung` | Jedes 110-kV-Umspannwerk überträgt 37,5 MW statt 25 MW — du sparst dir zusätzliche Umspannwerke. |
+| `skill.hv.wirkung` | Trägt bis zu 160 MW über weite Strecken mit kaum Verlusten — nötig für Großkraftwerke. |
+| `skill.verlust.wirkung` | Weniger Strom geht auf langen Leitungen als Wärme verloren, du bezahlst jeden Monat weniger Verlustkosten. |
+| `skill.sturm.wirkung` | Bei jedem Herbststurm fallen halb so viele Leitungen aus, und du kannst kritische Trassen einzeln verstärken. |
+| `skill.leittechnik.wirkung` | Bestehende Hochspannungsleitungen transportieren sofort mehr Strom ohne Neubau. |
+| `skill.verstaerkung.wirkung` | Leitungen, die du gegen Sturm verstärkst, schaffen zusätzlich 15 % mehr Megawatt. |
+| `skill.auto.wirkung` | Nach einem Sturm richten Bereitschaftstrupps kaputte Leitungen automatisch auf, du zahlst nur die Reparatur. |
+| `skill.smartgrid.wirkung` | Abends zwischen 17 und 21 Uhr verbrauchen Kunden 6 % weniger Spitzenstrom — du brauchst weniger Reservekraftwerke. |
+| `skill.rotor1.wirkung` | Alle eigenen Windparks holen aus demselben Wind spürbar mehr Megawatt heraus. |
+| `skill.solar_m.wirkung` | Du kannst kleine Solarparks vor Ort vergrößern oder größere Solarfelder an 110 kV bauen. |
+| `skill.bat.wirkung` | Nimmt mittags überschüssigen Wind- und Solarstrom auf und gibt ihn abends wieder ins Netz ab. |
+| `skill.wind_m.wirkung` | Nutzt gute Windplätze fast dreimal so stark aus und lässt bestehende Windparks vor Ort wachsen. |
+| `skill.solar_g.wirkung` | Große 110-kV-Solarparks plus 12 % mehr Strom bei allen eigenen Solaranlagen. |
+| `skill.wasser_m.wirkung` | Verlässliche, CO₂-freie Dauerleistung am Bergfluss ohne Brennstoffkosten. |
+| `skill.bat_m.wirkung` | Speichert genug Strom, um eine ganze Stadt sicher durch die abendliche Spitze zu bringen. |
+| `skill.rotor2.wirkung` | Steigert den Ertrag jedes eigenen Windparks noch einmal, ohne neuen Platz zu brauchen. |
+| `skill.off.wirkung` | Auf dem Meer weht der Wind stetiger als an Land — ideal für große Erneuerbare-Anteile. |
+| `skill.wasser_g.wirkung` | Sichert den Grundbedarf eines ganzen Gebiets sauber und dauerhaft ab. |
+| `skill.bat_g.wirkung` | Großspeicher für 110/380 kV und weniger Ladeverlust bei jedem einzelnen deiner Speicher. |
+| `skill.wind_g.wirkung` | Viel Windleistung auf einer einzigen Fläche zu deutlich geringeren Kosten je Megawatt. |
+| `skill.rotor3.wirkung` | Schöpft den Höhenwind voll aus und macht bestehende Windparks deutlich stärker. |
+| `skill.off_g.wirkung` | Versorgt ganze Industrieregionen mit grünem Strom vom Meer. |
+| `skill.bio_sk.wirkung` | Läuft auch bei Flaute und Dunkelheit, zählt als Ökostrom und leistet nahe Dörfern mehr. |
+| `skill.bio_m.wirkung` | Verlässliche erneuerbare Reserve ohne CO₂ für mittlere Orte und 110-kV-Netze. |
+| `skill.geo_sk.wirkung` | Erzeugt Tag und Nacht sauberen Strom ohne Wind, Sonne oder Brennstoff — nur im Hochtal. |
+| `skill.geo_g.wirkung` | Ersetzt ein ganzes Kohlekraftwerk mit 100 % Ökostrom rund um die Uhr. |
+| `skill.psw_sk.wirkung` | Pumpt günstigen Überschussstrom den Berg hoch und liefert 6 Stunden lang starke Reserve. |
+| `skill.gasturbine1.wirkung` | Jedes eigene Gaskraftwerk gibt mehr Strom ab und senkt deine Kosten je MWh. |
+| `skill.gas_m.wirkung` | Schnelle Reserve für ganze Städte, auch direkt aus kleinen Gaskraftwerken ausbaubar. |
+| `skill.gasturbine2.wirkung` | Spart jeden Monat bares Geld beim Gas-Einkauf und schützt vor steigenden CO₂-Abgaben. |
+| `skill.kohle_g.wirkung` | Liefert riesige Dauerleistung bei wenig Platzbedarf, verursacht aber hohe CO₂-Werte. |
+| `skill.atom.wirkung` | Teuer und lang im Bau, liefert danach aber 90 MW CO₂-freien Strom rund um die Uhr. |
+| `skill.gas_g.wirkung` | Große, schnell regelbare Kraftwerke als Rückgrat für ein starkes Wind- und Solarnetz. |
+| `skill.abscheidung.wirkung` | Hält Gas- und Kohlekraftwerke trotz strengerer Umwelt-Grenzwerte und hoher CO₂-Preise rentabel. |
+| `skill.atom_g.wirkung` | Deckt den gesamten Grundbedarf großer Karten aus einem einzigen CO₂-freien Standort. |
+| `skill.oel_sk.wirkung` | In einem Monat gebaut und billig in der Anschaffung — springt nur an, wenn sonst Strom fehlen würde. |
+| `skill.oel_g.wirkung` | Große Notfallreserve für Flauten, solange sie nur wenige Stunden im Monat läuft. |
+| `skill.lager_sk.wirkung` | Kauft automatisch ein, wenn Gas oder Kohle billig sind, und rettet dich durch eine Gaskrise. |
+| `skill.gasfeld_sk.wirkung` | Macht deine Gaskraftwerke unabhängig vom Weltmarktpreis, senkt aber die Zufriedenheit naher Dörfer. |
+| `skill.tagebau_sk.wirkung` | Versorgt Braunkohlekraftwerke direkt vor Ort, belastet aber Luftqualität und Nachbardörfer. |
+| `skill.bergwerk_sk.wirkung` | Fördert eigene Steinkohle mit weniger Umweltbelastung als ein Tagebau. |
+| `skill.bohrinsel_sk.wirkung` | Fördert große Mengen Gas oder Öl weit draußen im Meer, ohne Dörfer zu verärgern. |
+| `skill.boerse.wirkung` | An der Grenzleitung zahlst du weniger für zugekauften Strom und bekommst mehr für Überschüsse. |
+| `skill.bank.wirkung` | Verbessert deine Bewertung bei der Bank und verschafft dir schneller Liquidität für große Ausbauten. |
+| `skill.vertrag.wirkung` | Schützt dich 12 Monate lang vor Preissprüngen und bringt höhere Projektkredite für Gaskraftwerke. |
+| `skill.investoren.wirkung` | Fremde Betreiber bauen Parks auf eigene Kosten — du schließt sie an und kaufst ihren günstigen Strom. |
+| `skill.anleihe_sk.wirkung` | Du bekommst 6 Mio. € sofort und zahlst 5 Jahre lang nur Zinsen — am Laufzeitende wird alles auf einmal fällig. |
+| `skill.foerderung_sk.wirkung` | Wind, Solar, Wasser, Biogas, Geothermie und Speicher werden dauerhaft billiger und staatlich bezuschusst. |
+| `skill.ruf.wirkung` | Jeder neu angeschlossene Ort und jede erfüllte Anfrage bringt dir doppelt so viel Startprämie in die Kasse. |
+| `skill.hafenhandel.wirkung` | Senkt Steinkohle-Einkaufspreise um 15 % und erlaubt den Verkauf überschüssiger Kohle über See. |

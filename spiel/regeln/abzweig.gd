@@ -152,8 +152,8 @@ static func baue_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nac
 	var v: int = int(plan["v"])
 	var orig_b: String = String(l_orig["b"])
 
-	# 1. Abzweig-Knoten setzen (sofort betriebsbereit, damit Bestandsfluss nicht abreisst)
-	var abzw: Dictionary = RegelnBauen.ort_setzen(s, "abzw", px, pz, {"st": "ok"})
+	# 1. Abzweig-Knoten setzen (sofort betriebsbereit, an Spannung v gebunden)
+	var abzw: Dictionary = RegelnBauen.ort_setzen(s, "abzw", px, pz, {"st": "ok", "v": v})
 	var abzw_id: String = String(abzw["id"])
 
 	# 2. Bestehende Leitung teilen: l_orig wird a -> abzw, neue l_rest wird abzw -> orig_b

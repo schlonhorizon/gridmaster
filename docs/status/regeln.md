@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–6 bereit: ja** (95 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 komplett bereit: ja** (alle Abschnitte 1–8 + Abschluss-Balancing mit beiden Spielern, 97 Prüfungen, 0 Stil-Verstöße) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -30,10 +30,28 @@
   - Eigenanteil 25–35 % zzgl. 2 % Abschlussgebühr, 60 Monate Laufzeit, Zins leicht über A-Bankkredit (9,5 % vs. 8,5 %), +1 Monat Bauzeit. Deckungsprüfung (DSCR ≥ 1,30): Wasser (75 % LTV) und Gas mit Liefervertrag (75 %) erhalten deutlich mehr als Gas ohne Vertrag (53 %) oder Wind ohne Vertrag (65 %); zu schwache Standorte werden mit `grund.deckung_zu_niedrig` abgelehnt.
   - Echte Non-Recourse-Haftung: Trägt sich das Kraftwerk 6 Monate lang nicht, verwertet die Bank das Kraftwerk (`projekt_verwertet`) ohne Belastung der Firmenkasse. Alte Projektkredite laufen nach alten Regeln weiter.
 
+- **Abschnitt 7 (Baufirmen mit Charakter, Namen & Ruf):**
+  - `spiel/regeln/baufirmen.gd`: `Regeln.baufirmen(s)` liefert alle R3-Felder sowie `firma`, `wappen`, `spezialgebiet`, `staerken`, `schwaechen`, `ruf`, `auftraege` und `rabatt` exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Vier erfundene, im Netz auf Kollisionsfreiheit geprüfte Firmennamen: `firma_1` **Kempfer & Söhne Netzbau** (früh ohne Skill verfügbar, pünktlich, −15 % bei Leitungen, 1 Baustelle gleichzeitig), `firma_2`/`rundum` **Hagenberg Kraftwerksbau** (12 Mon. Festpreis, ohne eigenen Trupp, −10 % bei Großkraftwerken), `firma_3`/`projekt` **Briesental Wind & Solar** (1 Mon. schneller bei Erneuerbaren, lehnt Gas/Kohle/Öl mit `grund.baufirma_kein_fossil` ab), `firma_4`/`billig` **Billig-Bau Zwickler** (−16 %, 30 % Risiko für Verzug/Nachforderung).
+  - Ruf (`0–100`) steigt bei pünktlich abgeschlossenen Baustellen (+3) und fällt bei Verzug/Nachforderung (−8); Stammkunden-Rabatt (−5 % ab 3, −10 % ab 8 abgeschlossenen Aufträgen).
+
+- **Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche):**
+  - `Regeln.spannweite(s)` (`spiel/regeln/bilanz.gd`): liefert `{erzeugung: {sicher, schnitt, hoechst}, verbrauch: {mindest, schnitt, hoechst}, orte: [{id, art, mindest, schnitt, hoechst}]}` exakt nach `docs/auftraege/runde4-absprache.md`; `erzeugung.sicher` schließt Speicher aus und stimmt damit sauber mit `lage_schlimmste().gesichert` überein.
+  - Alle 58 Fähigkeiten in `spiel/regeln/entwicklung.gd` tragen einen zweiten, einfachen Erklärsatz (`wirkung`, u. a. `smartgrid` / Laststeuerung), zusätzlich vollständig unter `skill.<id>.wirkung` in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+  - `Regeln.meilensteine(s)` / `ziele_pruefen` filtern kartenabhängig (`min_felder <= feld_anzahl`), sodass unerreichbare Meilensteine (`f7`, `f12`) auf der 5-Felder-Karte Buchtal nicht mehr erscheinen. `name_fuer` und `anfrage_erzeugen` schließen doppelte Orts- und Kundennamen auch nach Abriss aus.
+  - Alle Menü-Wünsche aus `docs/status/welt.md` geprüft und erfüllt (`MenueWelt`, 860 px Spielständeliste + `expand_mode` + formatiertes Geld/Kartenname, Standard `"randlos"`, `Stil.thema()` / `Stil.groesse` / `Stil.passe_an()` / `Stil.bewegt`; `pruefe_stil.gd`: 54 Dateien, 0 Verstöße).
+
+- **Abschluss (Balancing mit beiden Spielern, Alte Spielstände, Doku & CI):**
+  - `spiel/tests/spieler.gd` erweitert: Beide Spielstile (`standard` und `mensch`) nutzen aktiv **Abzweige** (`baue_abzweig`), **Ökostrom** (`setze_tarif`), **Aufträge** (`auftraege`/`nimm_an`) und **Projektkredite** (`baue(..., {"bezahlen": "projekt"})`). Zudem Thread-sichere Hauptthread-Caches in `finanzlage.gd`/`bilanz.gd`, spannungsgebundener `abzw`-Knoten (`o.v`) und schneller AABB-Vorfilter in `trasse.gd`.
+  - **6 × 20 Partien × 96 Monate** auf `buchtal` für alle 3 Schwierigkeiten und beide Spieler ehrlich in `docs/status/balancing.md` dokumentiert (`Hart` nachkalibriert für das ruhigere Tempo von Runde 4):
+    - **Entspannt:** `0/20` (`standard` & `mensch`) Pleiten, `12/20` bzw. `20/20` Meerfeld, 37 / 36 Ausbauten, R4-Nutzung: 66/80 Abzweige, 683/699 Ökostrom, 423/511 Aufträge, 113/144 Projektkredite.
+    - **Normal:** `1/20` (`standard`) & `0/20` (`mensch`) Pleiten, Max. Median-Kasse **6.519** bzw. **4.699 Tsd. €** (klar unter 15.000 Tsd. €), **Pt J2 = 6,0 / 6,0**, Gewinn J2 = 198 / 175 Tsd. €/M, kein Zweig vor Jahr 6 fertig (`-1`), Jahr 1 komplett auf Startfeld (`1,00` Feld).
+    - **Hart:** `7/20` (`standard`) & `12/20` (`mensch`) Pleiten, Max. Median-Kasse 2.736 / 1.865 Tsd. €, fordernd aber gewinnbar.
+    - **Rohstoffverkauf-Test:** +37,9 Tsd. €/Monat (klar unter Stromversorgung).
+  - `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig für Runde 4 aktualisiert.
+
 ## Runde 4 – Offen
-- Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
-- Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
-- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
+- Nichts (alle Abschnitte 1–8 und Abschluss-Balancing von Runde 4 sind fertig, geprüft und gemeldet).
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**

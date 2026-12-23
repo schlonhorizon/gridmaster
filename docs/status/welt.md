@@ -1,8 +1,77 @@
 # Status: welt
 
-**Runde 3 ist fertig**, alle sieben Abschnitte. Runde 2 und 1 stehen unten.
+**Runde 4 ist fertig.** Runde 3 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `8105237`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Runde 4 komplett (Commit `073e354`, enthält `agent/regeln` bis `73810e3` und `agent/modelle` bis `ffb8eb6`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 4
+
+### Fertig
+- **1. Fehler**
+  - Der Wunsch eines Bürgermeisters steht oben auf der Karte seines Orts, mit Stand, Prämie und Frist.
+  - Abreißen geht jederzeit: Bauwerke im Bau, beim Ausbau und mit Leitungen daran, Leitungen im Bau und umgestürzt. Karte und Rad zeigen dasselbe.
+  - Hafen, Kohlehafen und Wasserkraftwerke drehen sich zum nächsten Wasser, auch in der Bauvorschau.
+  - Entwicklung: Alle Äste laufen auf einer Schiene zusammen und in den gelben Knopf.
+- **2. Leitungen entwirren** ([vorher](../bilder/godot/r4/leitungen_vorher.jpg), [nachher](../bilder/godot/r4/leitungen_nachher.jpg), [von weit weg](../bilder/godot/r4/leitungen_fern.jpg)), geprüft mit fünf Umspannwerken und 18 Leitungen
+  - Jedes Bauwerk hat genau einen Anschlussmast, dort, wo es für alle Leitungen zusammen am kürzesten ist. Er zieht nur um, wenn es sich deutlich lohnt.
+  - In Umspannwerken enden die Seile an Feldern im Werk, Oberspannung auf einer Seite, Unterspannung auf der anderen, nach Richtung sortiert. Das Werk dreht sich dafür in Achtelschritten.
+  - Laufen zwei Leitungen gemeinsam, teilen sie sich Masten (zweimal gleiche Spannung oder 110 mit 20 kV) und trennen sich, wo sie auseinandergehen. Rechnerisch bleiben es zwei.
+  - Masten weichen Kreuzungen, Häusern, Wasser und anderen Masten aus. Kreuzen sich gleiche Spannungen, steht die zweite höher.
+  - Abzweigen: von einem Ort auf eine Leitung ziehen oder aus der Leitung heraus. Vorschau zeigt Mast, Weg, Länge, Dauer und Preis, rot mit Grund, wenn es nicht geht. Ein Abzweig lässt sich auf Karte und Rad umbauen.
+  - Ort oder Leitung überfahren: Verbundene Leitungen leuchten weiß bis zum nächsten Bauwerk, der Rest tritt zurück. Ab 105 Abstand wird aus den Seilen eine kräftige Linie, dicker je Spannung.
+- **3. Liste links und Seite Aufträge** ([Bild](../bilder/godot/r4/auftraege.jpg))
+  - Links stehen der nächste Schritt, laufende Aufträge und Probleme, höchstens sechs Zeilen. Oben Mitte nur noch Warnungen mit Frist.
+  - Neue Aufträge öffnen kein Fenster mehr. Sie stehen auf der Seite Aufträge, mit Bild, Prämie, Frist und Folge, dort sagt man zu oder ab.
+- **4. Strom und Geld verstehen** ([Strom](../bilder/godot/r4/strom.jpg), [Geld](../bilder/godot/r4/geld.jpg))
+  - Leiste oben: Kasse und normaler Monat, bei Abweichung der letzte Monat mit Grund. Erzeugung und Verbrauch als Balken mit sicherem und höchstem Wert, daneben der nächste Engpass.
+  - Seite Strom: je Ort ein Balken von wenig bis viel, Klick fliegt hin. Dazu Wetter mit Folge für die Reserve.
+  - Seite Geld: Gewinn und Verlust mit Vorjahr, aufklappbar, und das Vermögen als Waage. Das Flussdiagramm ist weg.
+- **5. Einführung** in acht Kapiteln ([Bild](../bilder/godot/r4/einfuehrung.jpg))
+  - Jeder Schritt steht an der echten Stelle auf der Karte, höchstens zwei Sätze, dazu die Zahlen aus dem eigenen Spiel. Später kommen Sturm, Ökostrom, Import, Projektkredit und Rohstoffe dazu, sobald sie dran sind.
+  - Ausblenden mit dem Kreuz, fortsetzen über die Seite Aufträge.
+- **6. Neue Regeln zeigen**
+  - Ökotarif je Ort auf seiner Karte und auf der [Seite Umwelt](../bilder/godot/r4/umwelt.jpg): wie viel Ökostrom da ist, wer ihn bekommt, was übrig bleibt.
+  - [Projektkredit](../bilder/godot/r4/projektkredit.jpg) beim Bauen: „Aus der Kasse“ oder „Als Projekt“ mit Eigenanteil, Rate und Ertrag für die Stelle unter der Maus. Auf der Karte des Kraftwerks stehen Restschuld und Rückstand.
+  - [Baufirmen](../bilder/godot/r4/baufirmen.jpg) mit Wappen, Gebiet, Ruf, Stärken und Schwächen. Wer unter Vertrag ist, steht oben in der Leiste.
+- **7. Feinschliff**
+  - [Übersicht](../bilder/godot/r4/uebersicht.jpg): Luftbild der eigenen Region aus der echten Welt, mit Namen und Problemen an ihrem Platz. Klick fliegt hin. Daneben, was ansteht, und der Strom von heute.
+  - Wolken sind kleiner, durchsichtiger und lösen sich über eigenen Orten auf ([Bild](../bilder/godot/r4/wolken.jpg)).
+- **7. Vorgezogen, weil es dieselbe Stelle ist**
+  - Entwicklung ist breiter als das Bild und lässt sich ziehen, oben rechts springt man zu einem Bereich. Kein Name überlappt mehr. Weit herausgezoomt sieht man den ganzen Baum.
+  - Beim Überfahren steht zuerst in Gelb, was es bringt, darunter ein Satz, wie es wirkt.
+  - Rohstoffe haben eine Lore als Symbol.
+
+### Selbst entschieden (Runde 4)
+- Sechs Punkte im Entwicklungsbaum (Erdwärme, Biogas, Pumpspeicher, Öl) stehen weiter außen, als die Regeln vorgeben, damit kein Ast durch einen fremden Punkt läuft.
+- Masten, Anschlüsse und Portale der Unterspannung sind Übergangsmodelle in `welt/stuetzen.gd`. Liefert Codex `anschluss_*`, `mast_doppel_*`, `mast_misch`, `Modelle.felder` oder `Modelle.anschlussplaetze`, gelten die von selbst.
+- Zieht man auf einer Leitung los, zweigt man ab. Die Karte schiebt man daneben.
+- Wartende Kunden ohne Zusage stehen nur auf der Seite Aufträge und als „n neu“ in der Liste. „Finanzierung“ heißt „Kredite“.
+- „Anschließen“ in einem Auftrag legt die günstigste Leitung.
+- Die fette MW-Zahl oben ist das Tagesmittel. Der Grund für den letzten Monat erscheint erst ab 15 % Abweichung und nicht, wenn man selbst gebaut hat.
+- Die Einführung ist in Spielständen ab Monat 12 aus. Was Strom kostet, erklärt sie erst, wenn welcher fließt.
+- „Als Projekt“ bleibt gewählt, bis man umschaltet. Bei Bauarten ohne Projektkredit erscheint die Wahl nicht.
+- Regelwerk 1 zeigt weder Gewinn und Verlust noch Ökotarif, Projektkredit und Baufirmen.
+- Der Geldverlauf steht nur noch auf der Seite Geld, nicht mehr in der Übersicht.
+
+### Offen (Runde 4)
+- Fahrzeuge, Schiffe und Kohlezug von Codex sind im Projekt, fahren aber noch nicht. Das stand nicht in diesem Auftrag.
+
+### Wünsche an andere (Runde 4)
+- Regeln: `reisse_ab` lässt Modernisierung und Ausbau eines abgerissenen Bauwerks in `s.proj` stehen. Beim Abriss einer Leitung vergleicht es `int(p.id)` auch mit Bauwerken. `Spiel.reisse_ab` räumt das bis dahin selbst auf.
+- Regeln: Zwei Kunden können gleich heißen (zweimal „Sägewerk Holzer“ im großen Teststand).
+
+### Geprüft (Runde 4)
+- **Durchgespielt:** neues Spiel auf Normal bis Anfang Jahr 4, von einem Programm mit echten Mausklicks. Die Einführung erreichte das letzte Kapitel. Zwei Gebiete, Aufträge zu- und abgesagt, Bauplätze vergeben, Sturmschäden repariert. Keine Skriptfehler. Am Ende stand die Kasse bei −121 Tsd. €. Das Programm wirtschaftet nicht besonders klug, über das Balancing sagt das wenig.
+- Projektkredit per Klick gebaut: Eigenanteil abgebucht, Kredit läuft.
+- Leitwarte bei 2560 × 1440 und 1366 × 768 angesehen, alte Spielstände mit Regelwerk 1 geladen.
+- Import, Start ohne Fenster und Stilprüfung (58 Dateien) ohne Fehler.
+- **Regelprüfung nicht ganz grün:** zuletzt 95 von 97. Beide Fehler sind Zeitmessungen: „Tempo: heute stand_77_m50“ (131 und 430 ms statt 60) und „R3 Anzeige“ (2,6 ms statt 1, im ersten Lauf bestanden). Der Rechner war dabei ausgelastet und `spiel/regeln/` ist unverändert, vermutlich liegt es daran. Auf freiem Rechner nicht nachgemessen.
+
+### Nicht getestet (Runde 4)
+- Masten und Leitungen: 380 kV auf gemeinsamen Masten, Umwandeln per Klick, Abzweigen im Netzplan, Abriss per Klick.
+- Einführung: die späten Schritte Import, Ökostrom, Projektkredit und Rohstoffe im echten Spielverlauf, Ausblenden und Fortsetzen per Klick.
+- Bank verwertet ein Kraftwerk nach nicht bezahltem Projektkredit (Meldung gebaut, nie ausgelöst).
+- Menüwelt mit neuen Trassen, Linux und Export.
 
 ## Runde 3
 

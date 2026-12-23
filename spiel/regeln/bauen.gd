@@ -36,6 +36,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
 		return "grund.nur_regelwerk2"
+	if fuer.is_empty() and ignorier_ort.is_empty():
+		var bf_grund: String = RegelnBaufirmen.darf_bauen_mit_firma(s, k)
+		if not bf_grund.is_empty():
+			return bf_grund
 	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
 	if not (f is String) or not own.has(f):
@@ -101,8 +105,18 @@ static func name_fuer(s: Dictionary, k: String, f: String) -> String:
 	var felder: Dictionary = RegelnLand.karte()["felder"]
 	var art_name: String = String(KURZNAME[k]) if KURZNAME.has(k) else String(RegelnDaten.ARTEN[k]["art"])
 	var basis: String = "%s %s" % [String(felder[f]["n"]), art_name]
-	var n: int = 0
 	var sites: Dictionary = s["sites"]
+	if RegelnR2.ist_r2(s):
+		var vorhanden: Dictionary = {}
+		for id: String in sites:
+			vorhanden[String(sites[id].get("n", ""))] = true
+		if not vorhanden.has(basis):
+			return basis
+		var nr: int = 2
+		while vorhanden.has("%s %d" % [basis, nr]):
+			nr += 1
+		return "%s %d" % [basis, nr]
+	var n: int = 0
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		if String(o["k"]) == k and String(o["f"]) == f:
@@ -217,8 +231,8 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 
 
 static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
-	var lva: Array = RegelnDaten.ARTEN[a["k"]]["lv"]
-	var lvb: Array = RegelnDaten.ARTEN[b["k"]]["lv"]
+	var lva: Array = [int(a["v"])] if (String(a.get("k", "")) == "abzw" and a.has("v")) else RegelnDaten.ARTEN[a["k"]]["lv"]
+	var lvb: Array = [int(b["v"])] if (String(b.get("k", "")) == "abzw" and b.has("v")) else RegelnDaten.ARTEN[b["k"]]["lv"]
 	var erg: Array[int] = []
 	for v: int in lva:
 		if lvb.has(v):
@@ -230,7 +244,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s)
+		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s, "", true)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 

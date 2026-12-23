@@ -33,6 +33,12 @@ const QUELLE := {
 	bio = Color("#a5cf4f"), geo = Color("#d4568c"), oel = Color("#8f7350"), psw = Color("#1f93a6"),
 }
 
+## Wappen der Baufirmen: Grund und Zeichen
+const FIRMA := {
+	firma_1 = [Color("#2f6b57"), Color("#f4e7c3")], firma_2 = [Color("#8c3a2e"), Color("#f7dcc8")],
+	firma_3 = [Color("#2d6f8f"), Color("#e3f4ef")], firma_4 = [Color("#c98a1b"), Color("#2c2417")],
+}
+
 # ---------- Netzplan ----------
 const PLAN_GRUND := Color("#d8dadc")
 const PLAN_FELD := Color("#ffffff")

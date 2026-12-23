@@ -119,6 +119,7 @@ func _gleiche_ab() -> void:
 
 func _process(dt: float) -> void:
 	wetter.stelle(dt, kamera)
+	leitungen.weite = kamera.weite
 	licht.stelle(dt, kamera, wetter.sturm)
 	## Der fertige Netzplan verdeckt die Welt ganz, dann muss sie niemand zeichnen.
 	get_viewport().disable_3d = kamera.plan >= 1.0

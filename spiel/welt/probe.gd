@@ -18,7 +18,8 @@ static func parameter() -> Dictionary:
 
 func laufe(p: Dictionary) -> void:
 	if p.has("rahmenlos"):
-		## Genau so gross wie verlangt, ohne Titelleiste.
+		## Genau so gross wie verlangt, ohne Titelleiste. Echte Maus und Tastatur sollen nicht dazwischenfunken.
+		get_window().unfocusable = true
 		var g := (p.rahmenlos as String).split("x")
 		get_window().mode = Window.MODE_WINDOWED
 		get_window().borderless = true
@@ -31,6 +32,7 @@ func laufe(p: Dictionary) -> void:
 	elif p.has("bild"):
 		folge = ["warte 1.5", "bild " + str(p.bild), "ende"]
 	for b in folge:
+		start.bed.kamera.am_rand = false
 		await _tu(b.strip_edges())
 
 
@@ -93,6 +95,14 @@ func _tu(befehl: String) -> void:
 			## Nur fuer Bilder: Jahreszeit umstellen, ohne zu rechnen.
 			Spiel.s.m = int(z.call(1))
 			await _bilder(2)
+		"weiter":
+			## So viele Monate wirklich weiterrechnen.
+			for i in maxi(1, int(z.call(1))):
+				Spiel.ereignisse.emit(Spiel.R.monat_weiter(Spiel.s))
+				Spiel._geaendert()
+				while Spiel.rechnet():
+					await _bilder(1)
+				await _bilder(2)
 		"tempo":
 			Spiel.tempo = int(z.call(1))
 		"zeig":
@@ -107,9 +117,10 @@ func _tu(befehl: String) -> void:
 			await _bilder(2)
 			_maus(p, t, false)
 			await _bilder(3)
-		"zieh":
-			var a := Vector2(z.call(1), z.call(2))
-			var b := Vector2(z.call(3), z.call(4))
+		"zieh", "ziehe":
+			## zieh x y x y im Bild. ziehe a b mit Orten oder Leitungen (Nummer), Leitungen fasst es in der Mitte an.
+			var a := Vector2(z.call(1), z.call(2)) if w[0] == "zieh" else _punkt(w[1])
+			var b := Vector2(z.call(3), z.call(4)) if w[0] == "zieh" else _punkt(w[2])
 			_zeige(a)
 			await _bilder(2)
 			_maus(a, MOUSE_BUTTON_LEFT, true)
@@ -168,6 +179,13 @@ func _tu(befehl: String) -> void:
 			get_tree().quit()
 		_:
 			push_error("Unbekannter Befehl: " + befehl)
+
+
+func _punkt(was: String) -> Vector2:
+	if not was.is_valid_int():
+		return start.bed.ort_im_bild(Spiel.ort(was))
+	var p: PackedVector2Array = start.bed.linie_im_bild(Spiel.leitung(int(was)))
+	return p[p.size() >> 1]
 
 
 func _fuelle(n: int) -> void:

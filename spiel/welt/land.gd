@@ -118,6 +118,21 @@ func hoehe(x: float, z: float) -> float:
 	return lerpf(lerpf(hoehen[k], hoehen[k + 1], a), lerpf(hoehen[k + nx], hoehen[k + nx + 1], a), b)
 
 
+## Richtung zum naechsten Wasser, als Drehung um die Hochachse: So dreht man +Z dorthin.
+## NAN, wenn weit und breit keines ist.
+func zum_wasser(x: float, z: float) -> float:
+	for stufe in range(2, 41):
+		var w := stufe * 0.8
+		var summe := Vector2.ZERO
+		for i in 48:
+			var r := Vector2.from_angle(TAU * i / 48.0)
+			if hoehe(x + r.x * w, z + r.y * w) < SPIEGEL - 0.05:
+				summe += r
+		if summe.length() > 0.3:
+			return atan2(summe.x, summe.y)
+	return NAN
+
+
 ## Wie hoehe, aber nie unter dem Wasserspiegel.
 func boden(x: float, z: float) -> float:
 	return maxf(SPIEGEL, hoehe(x, z))

@@ -50,7 +50,7 @@ func gleiche_ab() -> void:
 func _baue(p: Dictionary) -> Dictionary:
 	var m := Modellbilder.modell(p.k)
 	if m == null:
-		m = Modelle.erzeuge("fahne", 1)
+		m = Modelle.erzeuge("bauplatz", 1)
 	var hoch := 1.0
 	for c in m.get_children():
 		if c is MeshInstance3D and (c as MeshInstance3D).mesh:

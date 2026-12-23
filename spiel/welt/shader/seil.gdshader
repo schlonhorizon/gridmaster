@@ -2,12 +2,14 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 #include "welt.gdshaderinc"
 instance uniform vec4 farbe : source_color = vec4(0.25, 0.30, 0.35, 1.0);
+// Mindestbreite in Bildpunkten
+instance uniform float mindest = 1.25;
 varying vec3 ort;
 
 void vertex() {
 	vec3 zu = CAMERA_POSITION_WORLD - VERTEX;
-	float punkt = 2.0 * length(zu) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	VERTEX += normalize(cross(NORMAL, zu)) * UV.x * max(UV2.x, punkt * 1.25) * 0.5;
+	float punkt = 2.0 * length(zu) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	VERTEX += normalize(cross(NORMAL, zu)) * UV.x * max(UV2.x, punkt * mindest) * 0.5;
 	ort = VERTEX;
 }
 

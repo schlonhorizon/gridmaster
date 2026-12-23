@@ -134,7 +134,7 @@ static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
 	var ms: Dictionary = s["ms"]
 	var feld_anzahl: int = RegelnLand.feld_ids().size()
 	var r2: bool = RegelnR2.ist_r2(s)
-	var liste: Array = RegelnEntwicklung.MEILENSTEINE_R2 if r2 else RegelnDaten.MEILENSTEINE
+	var liste: Array = RegelnEntwicklung.meilensteine_fuer_karte(feld_anzahl) if r2 else RegelnDaten.MEILENSTEINE
 	for g: Dictionary in liste:
 		var gid: String = String(g["id"])
 		if not bool(ms.get(gid, 0)):
@@ -318,6 +318,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 					if int(l["id"]) == pid_i:
 						l["st"] = "ok"
 						break
+			if RegelnR2.ist_r2(s):
+				RegelnBaufirmen.baustelle_fertig(s, p)
 			ev.append({"t": "done", "p": p})
 		else:
 			proj_neu.append(p)

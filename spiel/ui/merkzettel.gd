@@ -142,6 +142,9 @@ func _bau(b: Bauen) -> Array:
 	if b.grund:
 		return [[Texte.grund(b.grund), Werte.ROT]]
 	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + b.werkzeug), Texte.geld(c)])]]
+	if not b.angebot.is_empty():
+		c = float(b.angebot.eigenanteil)
+		z = [[Texte.t("projekt.anteil", [Texte.t("art." + b.werkzeug), Texte.geld(c)])], [Texte.t("projekt.rate", [Texte.geld(b.angebot.rate), Texte.geld(b.angebot.ertrag)]), Werte.GUT]]
 	if t.has("vork"):
 		z.append([Texte.t("leitung.vorkommen", [roundi(b.guete * 100.0)]), Werte.GUT if b.guete > 0.7 else Werte.LEISE])
 	elif b.guete > 0.0:
@@ -167,6 +170,8 @@ func _bau(b: Bauen) -> Array:
 
 
 func _zug(b: Bauen) -> Array:
+	if b.zug.linie >= 0:
+		return _abzweig(b)
 	var von := Spiel.ort(b.zug.von)
 	if b.zug.nach.is_empty():
 		var d := Vector2(von.x, von.z).distance_to(b.zug.punkt)
@@ -190,6 +195,17 @@ func _zug(b: Bauen) -> Array:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
 	return z
+
+
+func _abzweig(b: Bauen) -> Array:
+	var x := Spiel.leitung(b.zug.linie)
+	var p: Dictionary = b.zug.plan
+	var name_ := Texte.t("leitung.abzweig", [Spiel.ort(x.a).n, Spiel.ort(x.b).n])
+	if p.is_empty():
+		return [[name_], [Texte.km((b.zug.stelle as Vector2).distance_to(b.zug.punkt)), Werte.LEISE]]
+	if p.get("e", ""):
+		return [[name_], [Texte.grund(p.e), Werte.ROT]]
+	return [[name_], [Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])], [Texte.geld(p.c)]]
 
 
 static func zeile_ort(w: Dictionary) -> Array:

@@ -316,6 +316,9 @@ static func _zustand_signatur(s: Dictionary) -> String:
 
 
 static func _heute_gecached(s: Dictionary) -> Dictionary:
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	if not haupt:
+		return RegelnNetz.heute(s)
 	var sig: String = _zustand_signatur(s)
 	if sig == _cache_heute_sig and not _cache_heute_erg.is_empty():
 		return _cache_heute_erg
@@ -356,8 +359,9 @@ static func lage_jetzt(s: Dictionary, h: float) -> Dictionary:
 
 
 static func lage_schlimmste(s: Dictionary) -> Dictionary:
-	var sig: String = _zustand_signatur(s)
-	if sig == _cache_schlimm_sig and not _cache_schlimm_erg.is_empty():
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var sig: String = _zustand_signatur(s) if haupt else ""
+	if haupt and sig == _cache_schlimm_sig and not _cache_schlimm_erg.is_empty():
 		return _cache_schlimm_erg
 
 	var grund: Dictionary = _grundbilanz(s, 12.0, [], [])
@@ -415,8 +419,9 @@ static func lage_schlimmste(s: Dictionary) -> Dictionary:
 		"uebrig": RegelnLand.runde_stellen(gesichert_summe - bedarf, 2),
 		"quellen": quellen,
 	}
-	_cache_schlimm_sig = sig
-	_cache_schlimm_erg = erg
+	if haupt:
+		_cache_schlimm_sig = sig
+		_cache_schlimm_erg = erg
 	return erg
 
 
@@ -466,4 +471,143 @@ static func stromhandel(s: Dictionary) -> Dictionary:
 		"export_mwh": RegelnLand.runde_stellen(export_mwh, 1),
 		"kosten": RegelnLand.runde_stellen(kosten, 2),
 		"erloes": RegelnLand.runde_stellen(erloes, 2),
+	}
+
+
+static func spannweite(s: Dictionary) -> Dictionary:
+	var hat_leitung: Dictionary = {}
+	for l: Dictionary in s["lines"]:
+		if String(l["st"]) == "ok":
+			hat_leitung[String(l["a"])] = true
+			hat_leitung[String(l["b"])] = true
+
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_smart: bool = r2 and RegelnDaten.hat_faehigkeit(s, "smartgrid")
+	var sm: int = int(s.get("m", 0))
+	var erz_sicher: float = 0.0
+	var erz_schnitt: float = 0.0
+	var erz_hoechst: float = 0.0
+	var orte: Array[Dictionary] = []
+
+	# 4 Jahreszeiten x 24 Stunden fuer gleichzeitigen Gesamtverbrauch
+	var ges_last: PackedFloat64Array = PackedFloat64Array()
+	ges_last.resize(96)
+	ges_last.fill(0.0)
+	var hat_kunden: bool = false
+
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) != "ok":
+			continue
+		var k: String = String(o["k"])
+		var t: Dictionary = RegelnDaten.ARTEN[k]
+		var tt: String = String(t["t"])
+		if tt == "c":
+			if not bool(o.get("on", 0)):
+				continue
+			hat_kunden = true
+			var mw_c: float = float(o["mw"])
+			var w: float = float(t["w"])
+			var prof: Array = RegelnDaten.PROFILE[t["p"]]
+			var saison_f: Array[float] = [
+				1.0 + (w - 1.0) * 0.35,
+				1.0 - (w - 1.0) * 0.35,
+				1.0 + (w - 1.0) * 0.35,
+				w,
+			]
+			var c_min: float = 1e9
+			var c_max: float = 0.0
+			var c_sum: float = 0.0
+			for qi: int in range(4):
+				var sf: float = saison_f[qi]
+				for h_i: int in range(24):
+					var v: float = mw_c * float(prof[h_i]) * sf
+					if hat_smart and h_i >= 17 and h_i <= 21:
+						v *= 0.94
+					ges_last[qi * 24 + h_i] += v
+					c_sum += v
+					if v < c_min:
+						c_min = v
+					if v > c_max:
+						c_max = v
+			orte.append({
+				"id": id,
+				"art": "kunde",
+				"mindest": RegelnLand.runde_stellen(c_min, 2),
+				"schnitt": RegelnLand.runde_stellen(c_sum / 96.0, 2),
+				"hoechst": RegelnLand.runde_stellen(c_max, 2),
+			})
+		elif (tt == "g" or tt == "n") and hat_leitung.has(id):
+			var src: String = String(t.get("src", ""))
+			if src == "bat" or src == "psw":
+				continue
+			var mw_o: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else 0.0
+			var q_o: float = float(o["q"]) if (o.has("q") and float(o["q"]) != 0.0) else 0.0
+			var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if (r2 and tt == "g") else 1.0
+			var b: Array[float] = _erzeugung_beitrag(s, k, mw_o, q_o)
+			var e_min: float = b[0] * z_fak
+			var e_mid: float = b[1] * z_fak
+			var e_max: float = b[2] * z_fak
+			if src == "wasser" and r2:
+				var mw_w: float = mw_o if mw_o > 0.0 else float(t["mw"])
+				# Jahres-Spannweite fuer Wasser: Winter/Sommer-Minimum bis Fruehling-Maximum
+				var wf_min: float = 1.0
+				var wf_max: float = 0.0
+				var wf_sum: float = 0.0
+				for wv: float in RegelnDaten.WASSER_FAKTOR:
+					wf_sum += wv
+					if wv < wf_min:
+						wf_min = wv
+					if wv > wf_max:
+						wf_max = wv
+				e_min = mw_w * float(RegelnDaten.WASSER_FAKTOR[RegelnDaten.jahreszeit(sm)]) * z_fak
+				e_mid = mw_w * (wf_sum * 0.25) * z_fak
+				e_max = mw_w * wf_max * z_fak
+			erz_sicher += e_min
+			erz_schnitt += e_mid
+			erz_hoechst += e_max
+			orte.append({
+				"id": id,
+				"art": "erzeuger",
+				"mindest": RegelnLand.runde_stellen(e_min, 2),
+				"schnitt": RegelnLand.runde_stellen(e_mid, 2),
+				"hoechst": RegelnLand.runde_stellen(e_max, 2),
+			})
+
+	var verb_min: float = 0.0
+	var verb_schnitt: float = 0.0
+	var verb_max: float = 0.0
+	if hat_kunden:
+		verb_min = 1e9
+		var v_sum: float = 0.0
+		for i: int in range(96):
+			var lv: float = ges_last[i]
+			v_sum += lv
+			if lv < verb_min:
+				verb_min = lv
+			if lv > verb_max:
+				verb_max = lv
+		verb_schnitt = v_sum / 96.0
+
+	orte.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ha: float = float(a["hoechst"])
+		var hb: float = float(b["hoechst"])
+		if absf(ha - hb) > 1e-6:
+			return ha > hb
+		return String(a["id"]) < String(b["id"])
+	)
+
+	return {
+		"erzeugung": {
+			"sicher": RegelnLand.runde_stellen(erz_sicher, 2),
+			"schnitt": RegelnLand.runde_stellen(erz_schnitt, 2),
+			"hoechst": RegelnLand.runde_stellen(erz_hoechst, 2),
+		},
+		"verbrauch": {
+			"mindest": RegelnLand.runde_stellen(verb_min, 2),
+			"schnitt": RegelnLand.runde_stellen(verb_schnitt, 2),
+			"hoechst": RegelnLand.runde_stellen(verb_max, 2),
+		},
+		"orte": orte,
 	}

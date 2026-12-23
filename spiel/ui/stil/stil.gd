@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Label:  "" (Text), Zahl, Titel, Fett, Leise (= Beschriftung), Klein, KleinFett, Fluegel
 ## Button: "" und KnopfLeise (ruhig), KnopfHaupt, KnopfFlach, KnopfWahl (umschaltbar)
-## PanelContainer: "" (Karte), Fenster, EckeLinks, EckeRechts, Lasche, Tipp, Feld und Zeile (Vertiefung), Ohne
+## PanelContainer: "" (Karte), Fenster, EckeLinks, EckeRechts, ListeLinks, Lasche, Tipp, Feld und Zeile (Vertiefung), Ohne
 
 ## Vom Spieler gewaehlte Groesse, 0,7 bis 1,5. Kommt aus den Optionen.
 static var groesse := 1.0
@@ -110,6 +110,7 @@ static func thema() -> Theme:
 			["Fenster", Doppelkasten.neu(Vector4.ONE * Werte.RUND_AUSSEN, [true, true, true, true], Vector4(24, 18, 24, 20))],
 			["EckeLinks", Doppelkasten.neu(Vector4(0, 0, Werte.RUND_AUSSEN, 0), [false, false, true, true], Vector4(24, 0, 30, 0))],
 			["EckeRechts", Doppelkasten.neu(Vector4(0, 0, 0, Werte.RUND_AUSSEN), [true, false, false, true], Vector4(26, 0, 8, 0))],
+			["ListeLinks", Doppelkasten.neu(Vector4(0, Werte.RUND_AUSSEN, Werte.RUND_AUSSEN, 0), [false, true, true, true], Vector4(0, 4, 0, 0))],
 			["Lasche", Doppelkasten.neu(Vector4(Werte.RUND_AUSSEN, 0, 0, Werte.RUND_AUSSEN), [true, true, false, true], Vector4(12, 0, 14, 0))],
 			["Tipp", _tipp()], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
 		t.set_type_variation(e[0], "PanelContainer")

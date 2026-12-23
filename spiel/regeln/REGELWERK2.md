@@ -331,15 +331,83 @@ Regeln.szenarien() -> Array
 - CO₂-Grenzwerte (t/MWh): Entspannt `0,0` (kein Grenzwert), Normal `0,68 → 0,36` über 8 Jahre, Hart `0,48 → 0,22`.
 - Überschreitung kostet eine monatliche Umweltabgabe (`ausgaben.umwelt`, Ereignis `umwelt_strafe`) und senkt `st.ansehen` (wirkt auf Bonität und Kunden-Anschlussprämien). Verlauf steht in `s["hist"][i]["umwelt"]`.
 
-### Baufirmen (Abschnitt 6)
+### Baufirmen (Abschnitt 6 & Runde 4)
 ```gdscript
 Regeln.baufirmen(s: Dictionary) -> Array
-# je Angebot: {"id", "name", "preisfaktor", "tempo", "risiko", "laufzeit", "text", "aktiv", "rest_monate", "freigeschaltet"}
+# je Angebot: {"id", "name", "firma", "wappen", "spezialgebiet", "staerken": [], "schwaechen": [], "ruf",
+#              "auftraege", "rabatt", "preisfaktor", "tempo", "risiko", "laufzeit", "text", "aktiv", "rest_monate", "freigeschaltet"}
 
 Regeln.schliesse_bauvertrag(s: Dictionary, id: String) -> bool
 Regeln.kuendige_bauvertrag(s: Dictionary) -> bool
 ```
-- Vier Vertragsarten (`eigen`, `rundum` 12 Mon. Festpreis ohne eigenen Trupp, `projekt` je Bauwerk 1 Monat schneller, `billig` 0,84× mit 30 % Risiko auf Verzug oder +15 % Nachforderung). Freischaltung über `baufirmen_sk` im Zweig Bau.
+- Fünf Einträge (`eigen` + 4 erfundene Firmen `firma_1` **Kempfer & Söhne Netzbau** früh ohne Skill verfügbar, `firma_2`/`rundum` **Hagenberg Kraftwerksbau**, `firma_3`/`projekt` **Briesental Wind & Solar** lehnt Gas/Kohle/Öl ab, `firma_4`/`billig` **Billig-Bau Zwickler**). Ruf (`0–100`) steigt bei pünktlichen Baustellen und sinkt bei Verzug/Nachforderung; Stammkunden-Rabatt (−5 % ab 3, −10 % ab 8 Aufträgen).
+
+---
+
+## 12. Runde 4: Übersicht, Aufträge, Ökostrom, Abzweige & Projektkredit
+
+### Geldlage, GuV, Vermögen & Spannweite (`finanzlage.gd`, `bilanz.gd`)
+```gdscript
+Regeln.geld_lage(s: Dictionary) -> Dictionary
+# {"erwartet": float, "schnitt_12": float, "letzter": float, "gruende": [{"schluessel": String, "betrag": float}]}
+
+Regeln.guv(s: Dictionary, monate: int = 1) -> Dictionary
+# {"einnahmen": [{"schluessel": String, "betrag": float}], "ausgaben": [...], "ergebnis": float}
+
+Regeln.vermoegen(s: Dictionary) -> Dictionary
+# {"anlagen": float, "kasse": float, "schulden": float, "eigenkapital": float}
+
+Regeln.spannweite(s: Dictionary) -> Dictionary
+# {"erzeugung": {"sicher": float, "schnitt": float, "hoechst": float},
+#  "verbrauch": {"mindest": float, "schnitt": float, "hoechst": float},
+#  "orte": [{"id": String, "art": String, "mindest": float, "schnitt": float, "hoechst": float}]}
+```
+- Monatsrechnung in R2 nutzt `RegelnFinanzlage.monatsmix`: Mehr-Tages-Durchschnitt (Flau / Normal / Windig + gezeigter Tag) und weichen saisonalen Jahresverlauf; ein Sturm zählt exakt 1/30 Monat statt 30 Tage.
+
+### Einheitliche Aufträge (`auftraege.gd`)
+```gdscript
+Regeln.auftraege(s: Dictionary) -> Array[Dictionary]
+# je Auftrag: {"id", "art", "ort", "k", "name", "status", "fortschritt", "ziel", "bis", "belohnung", "folge"}
+# art: "anschluss" | "bauplatz" | "wunsch" · status: "neu" | "laeuft" | "geschafft" | "verpasst"
+
+Regeln.nimm_an(s: Dictionary, id: String) -> bool
+Regeln.lehne_ab(s: Dictionary, id: String) -> bool
+```
+
+### Ökostrom über Herkunftsnachweise (`oekostrom.gd`)
+```gdscript
+Regeln.setze_tarif(s: Dictionary, ort_id: String, tarif: String) -> bool  # "normal" | "gruen", Feld o["tarif"]
+Regeln.gruenstrom(s: Dictionary) -> Dictionary
+# {"erzeugt": float, "vergeben": float, "uebrig": float, "orte": {id: {"anteil", "bekommt", "braucht", "tarif"}}}
+```
+- Jede erneuerbare MWh zählt nur einmal: `"gruen"`-Orte werden vorrangig bedient (+8 % Tarifaufschlag bei ≥ 95 % Deckung, bei Unterdeckung kein Aufschlag, −5 % Zufriedenheit und −2 Ansehen/Monat), der Rest geht anteilig an `"normal"`-Orte.
+
+### Leitungen abzweigen, Knoten umwandeln & immer abreißen (`abzweig.gd`, `bauen.gd`)
+```gdscript
+Regeln.plane_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary
+Regeln.baue_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary
+Regeln.darf_umwandeln(s: Dictionary, ort_id: String, ziel: String) -> String
+Regeln.wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool
+```
+- Teilt die bestehende Leitung an einem kompakten Knoten `abzw` (an die Leitungsspannung `o["v"]` gebunden); Umwandlung `abzw → sp/uw/uw3`, `sp → uw/uw3`, `uw → uw3` behält alle angeschlossenen Leitungen.
+- Abreißen (`reisse_ab`, `nimm_zurueck`) geht in R2 immer: im selben Monat 100 % Erstattung, danach anteilig nach verbleibender Bauzeit.
+
+### Echter Projektkredit beim Kraftwerksbau (`finanz.gd`, `bauen.gd`)
+```gdscript
+Regeln.projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dictionary
+# {"moeglich", "grund", "eigenanteil", "betrag", "zins", "laufzeit", "rate", "ertrag", "deckung", "gebuehr"}
+
+Regeln.baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) -> Dictionary
+# opt: {"bezahlen": "kasse" | "projekt"}
+```
+- Eigenanteil 25–35 % zzgl. 2 % Abschlussgebühr, 60 Monate Laufzeit, +1 Monat Bauzeit, DSCR ≥ 1,30 (Wasser & Gas mit Vertrag erhalten höheren Beleihungsauslauf als Wind/Solar ohne Vertrag).
+- Non-Recourse: Trägt sich das Kraftwerk 6 Monate lang nicht, verwertet die Bank die Anlage (`projekt_verwertet`) ohne Belastung der Firmenkasse. Alte Projektkredite ohne `projekt_neu` laufen nach alten Regeln weiter.
+
+### Ruhigerer Anfang, Fähigkeits-Erklärungen & kartenabhängige Meilensteine
+- Erstes Jahr (`m < 12`) in R2 auf dem Startfeld (`grund.feld_erstes_jahr|<monate>`), danach Feldkauf-Abstand (`grund.feld_abstand|<monate>`).
+- Alle 58 Fähigkeiten in `Regeln.entwicklung()` enthalten ein zusätzliches Feld `wirkung` (zweiter einfacher Erklärsatz, auch in `TEXTSCHLUESSEL.md`).
+- `Regeln.meilensteine(s)` filtert Meilensteine nach `min_felder <= feld_anzahl` (unerreichbare `f7`/`f12` erscheinen auf 5-Felder-Karten wie `buchtal` nicht).
+
 
 
 

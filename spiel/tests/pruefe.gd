@@ -31,6 +31,8 @@ func _initialize() -> void:
 	_pruefe_r4_abzweig_umwandeln_abriss()
 	_pruefe_r4_ruhiger_anfang()
 	_pruefe_r4_projektkredit()
+	_pruefe_r4_baufirmen()
+	_pruefe_r4_kleinigkeiten()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1322,7 +1324,7 @@ func _pruefe_r3_baufirmen() -> void:
 	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s["cash"] = 60000.0
 	var ang0: Array = Regeln.baufirmen(s)
-	var felder_ok: bool = ang0.size() == 4
+	var felder_ok: bool = ang0.size() >= 4
 	for a: Dictionary in ang0:
 		for k: String in ["id", "name", "preisfaktor", "tempo", "risiko", "laufzeit", "text"]:
 			if not a.has(k):
@@ -1403,7 +1405,7 @@ func _pruefe_r3_baufirmen() -> void:
 	Regeln.monat_weiter(s_alt)
 	var alt_ok: bool = (
 		d_alt.has("rev") and lj_alt.has("bedarf") and ls_alt.has("gesichert")
-		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() == 4
+		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() >= 4
 		and sh_alt.has("angeschlossen") and not l_alt.has("weg")
 	)
 	_bericht("R3 Kompatibilitaet: Alte Spielstaende ohne R3-Felder laufen fehlerfrei", alt_ok)
@@ -1811,4 +1813,129 @@ func _pruefe_r4_projektkredit() -> void:
 		"R4 Projektkredit: DSCR >= 1.3, Wasser/Gas+Vertrag > Wind, +1 Mon. & Non-Recourse-Verwertung",
 		vergleich_ok and gebaut_ok and non_recourse_ok,
 		"ltv gas+=%.0f%% gas-=%.0f%% wind=%.0f%% wasser=%.0f%% zins=%.1f%%" % [ltv_gas_mit * 100.0, ltv_gas_ohne * 100.0, ltv_wind * 100.0, ltv_wasser * 100.0, float(ang_gas_mit["zins"]) * 100.0]
+	)
+
+
+func _pruefe_r4_baufirmen() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	var firmen: Array = Regeln.baufirmen(s)
+	var wappen_gef: Dictionary = {}
+	var felder_ok: bool = true
+	var frueh_frei: bool = false
+	for f: Dictionary in firmen:
+		for pflicht: String in ["firma", "wappen", "spezialgebiet", "staerken", "schwaechen", "ruf"]:
+			if not f.has(pflicht):
+				felder_ok = false
+		if not String(f.get("wappen", "")).is_empty():
+			wappen_gef[String(f["wappen"])] = true
+			if bool(f.get("freigeschaltet", false)):
+				frueh_frei = true
+		if String(f.get("firma", "")).find("EPC") >= 0:
+			felder_ok = false
+	var alle_vier: bool = wappen_gef.has("firma_1") and wappen_gef.has("firma_2") and wappen_gef.has("firma_3") and wappen_gef.has("firma_4")
+
+	# 1. firma_1 ist frueh ohne baufirmen_sk verfuegbar und spart 15 % bei Leitungen
+	var c_leit_eigen: float = float(Regeln.plane_leitung(s, "akw", "alt", 0)["c"])
+	var f1_ok: bool = Regeln.schliesse_bauvertrag(s, "firma_1")
+	var c_leit_f1: float = float(Regeln.plane_leitung(s, "akw", "alt", 0)["c"])
+	var f1_billiger: bool = f1_ok and c_leit_f1 < c_leit_eigen * 0.90
+
+	# 2. firma_3 (Briesental Wind & Solar) lehnt fossiles Gaskraftwerk ab, erlaubt Wind
+	s["sk"]["baufirmen_sk"] = 1
+	var f3_ok: bool = Regeln.schliesse_bauvertrag(s, "firma_3")
+	var gas_gesperrt: String = Regeln.darf_bauen(s, "gas", 6.0, 12.0)
+	var wind_frei: String = Regeln.darf_bauen(s, "wind", 6.0, 12.0)
+
+	# 3. Ruf steigt nach abgeschlossenen Baustellen und schaltet Stammkunden-Rabatt frei
+	Regeln.schliesse_bauvertrag(s, "firma_1")
+	var ruf0: float = RegelnBaufirmen.ruf_von(s, "firma_1")
+	for _i: int in range(3):
+		RegelnBaufirmen.baustelle_fertig(s, {"baufirma": "firma_1"})
+	var ruf3: float = RegelnBaufirmen.ruf_von(s, "firma_1")
+	var rabatt3: float = RegelnBaufirmen.stammkunden_rabatt(s, "firma_1")
+	_bericht(
+		"R4 Baufirmen: 4 Firmen mit Wappen/Charakter, fruehe Firma, kein Fossil bei Wind-Spezialist & Ruf/Rabatt",
+		felder_ok and alle_vier and frueh_frei and f1_billiger and f3_ok and gas_gesperrt == "grund.baufirma_kein_fossil" and wind_frei.is_empty() and ruf3 > ruf0 and rabatt3 >= 0.05,
+		"leit=%.0f->%.0f ruf=%.0f->%.0f rab=%.0f%%" % [c_leit_eigen, c_leit_f1, ruf0, ruf3, rabatt3 * 100.0]
+	)
+
+
+func _pruefe_r4_kleinigkeiten() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var b1: Dictionary = RegelnBauen.ort_setzen(s, "bat", -8.0, -14.0)
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var l1: Dictionary = Regeln.baue_leitung(s, String(w1["id"]), "akw", 0)
+	var l2: Dictionary = Regeln.baue_leitung(s, String(b1["id"]), "akw", 0)
+	for lx: Dictionary in [l0, l1, l2]:
+		lx["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. spannweite(s) nach Absprache (Speicher verfaelscht sicher nicht, deckungsgleich mit lage_schlimmste)
+	var sp: Dictionary = Regeln.spannweite(s)
+	var ls: Dictionary = Regeln.lage_schlimmste(s)
+	var erz: Dictionary = sp.get("erzeugung", {})
+	var verb: Dictionary = sp.get("verbrauch", {})
+	var orte: Array = sp.get("orte", [])
+	var sp_ok: bool = (
+		erz.has("sicher") and erz.has("schnitt") and erz.has("hoechst")
+		and verb.has("mindest") and verb.has("schnitt") and verb.has("hoechst")
+		and float(erz["sicher"]) <= float(erz["schnitt"]) and float(erz["schnitt"]) <= float(erz["hoechst"])
+		and float(verb["mindest"]) <= float(verb["schnitt"]) and float(verb["schnitt"]) <= float(verb["hoechst"])
+		and absf(float(erz["sicher"]) - float(ls["gesichert"])) < 0.05
+		and orte.size() == 3
+	)
+	for oe: Dictionary in orte:
+		for pflicht: String in ["id", "art", "mindest", "schnitt", "hoechst"]:
+			if not oe.has(pflicht):
+				sp_ok = false
+
+	# 2. Jede Faehigkeit hat einen zweiten einfachen Erklaersatz (wirkung)
+	var baum: Array = Regeln.entwicklung()
+	var alle_wirkung: bool = baum.size() == 58
+	var smart_ok: bool = false
+	for sk: Dictionary in baum:
+		if String(sk.get("wirkung", "")).length() < 15:
+			alle_wirkung = false
+		if String(sk.get("id", "")) == "smartgrid" and String(sk.get("wirkung", "")).find("17") >= 0:
+			smart_ok = true
+
+	# 3. Unerreichbare Meilensteine (f7, f12) fehlen auf Buchtal (5 Felder), erscheinen aber ab 12 Feldern
+	var ms_buchtal: Array = Regeln.meilensteine(s)
+	var hat_unmoeglich: bool = false
+	for m_e: Dictionary in ms_buchtal:
+		var mid: String = String(m_e["id"])
+		if mid == "f7" or mid == "f12":
+			hat_unmoeglich = true
+	var ms_12: Array = RegelnEntwicklung.meilensteine_fuer_karte(12)
+	var hat_12: bool = false
+	for m_e2: Dictionary in ms_12:
+		if String(m_e2["id"]) == "f12":
+			hat_12 = true
+
+	# 4. Eindeutige Namen auch nach Abriss und vielen Anfragen
+	var p_a: Dictionary = RegelnBauen.ort_setzen(s, "sp", 2.0, -4.0)
+	var p_b: Dictionary = RegelnBauen.ort_setzen(s, "sp", 8.0, -4.0)
+	Regeln.reisse_ab(s, p_a)
+	var p_c: Dictionary = RegelnBauen.ort_setzen(s, "sp", 2.0, -4.0)
+	var namen_eindeutig: bool = String(p_b["n"]) != String(p_c["n"])
+	s["st"]["mw"] = 20.0
+	var gesehene_namen: Dictionary = {}
+	for _i: int in range(12):
+		var q_x: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+		if not q_x.is_empty():
+			var qn: String = String(q_x["n"])
+			if gesehene_namen.has(qn):
+				namen_eindeutig = false
+			gesehene_namen[qn] = true
+
+	_bericht(
+		"R4 Kleinigkeiten: spannweite, 58 Skill-Erklaersaetze, kartenabhaengige Meilensteine & eindeutige Namen",
+		sp_ok and alle_wirkung and smart_ok and not hat_unmoeglich and hat_12 and namen_eindeutig,
+		"erz=%.1f..%.1f verb=%.1f..%.1f ms=%d" % [float(erz["sicher"]), float(erz["hoechst"]), float(verb["mindest"]), float(verb["hoechst"]), ms_buchtal.size()]
 	)
