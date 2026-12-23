@@ -11,6 +11,7 @@ const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Gewerbe := preload("res://modelle/gewerbe.gd")
+const Wege := preload("res://modelle/wege.gd")
 const Stadtbild := preload("res://modelle/stadtbild.gd")
 const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
@@ -57,6 +58,12 @@ const NETZE := [
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
 const ZUSAETZE := [
+	"acker", "kornfeld", "hecke", "einzelhof", "bootssteg",
+	"strasse_gerade", "strasse_kurve", "strasse_abzweig",
+	"strasse_kreuzung", "strasse_ende", "strasse_bruecke",
+	"gleis_gerade", "gleis_kurve", "gleis_abzweig",
+	"gleis_kreuzung", "gleis_ende", "gleis_bruecke",
+	"bahnuebergang",
 	"lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter",
 	"baustelle_1", "baustelle_3",
 	"dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4",
@@ -104,11 +111,11 @@ static func dorfmodell(einwohner: int, form: int = 0) -> String:
 	return "%s_%d" % [typ, clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)]
 
 
-## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func stadtmodell(art: String, stufe: int = 1) -> String:
 	return "%s_%d" % [art, clampi(stufe, 1, 4)] if art in Stadtbild.ARTEN else ""
 
 
+## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
 	if schluessel.get_slice("_", 0) in Stadtbild.ARTEN and schluessel in ORTE:
@@ -153,6 +160,23 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 	return aus
 
 static var _plaene: Dictionary[String, Bauplan] = {}
+
+
+static var _alterung: ShaderMaterial
+
+
+static func alterungsstoff() -> ShaderMaterial:
+	if _alterung == null:
+		_alterung = ShaderMaterial.new()
+		_alterung.shader = preload("res://modelle/alterung.gdshader")
+	return _alterung
+
+
+static func setze_alter(werk: Node3D, wert: float) -> void:
+	for teil: Node in werk.get_children():
+		if teil is MeshInstance3D and not (teil.name.begins_with("Licht") or teil.name.begins_with("Ladung")):
+			teil.material_override = alterungsstoff()
+			teil.set_instance_shader_parameter("alter", clampf(wert, 0, 1))
 
 
 ## Je ein Material für einzelne Verbraucher und für ganze Häusergruppen teilen.
@@ -232,6 +256,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif art in Landesnetz.STUFEN:
 		Landesnetz.baue(b, art)
+	elif art.begins_with("gleis_") or art.begins_with("strasse_") or art == "bahnuebergang":
+		Wege.baue(b, art)
 	elif art == "notstrom":
 		Markierungen.notstrom(b)
 	elif art.get_slice("_", 0) in Stadtbild.ARTEN:
@@ -253,6 +279,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Siedlung.baue(b, art, variante)
 	elif art in Gewerbe.ARTEN:
 		Gewerbe.baue(b, plan, art, variante)
+	elif art in ["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]:
+		Landschaft.flur(b, art)
 	elif art in NETZE:
 		Landschaft.baue(b, art)
 	elif art == "baustelle" or art.begins_with("baustelle_"):
