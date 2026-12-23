@@ -119,16 +119,65 @@ func kuehlturm(x: float, y: float, z: float, s: float) -> void:
 
 
 func gittermast(hoehe: float, fuss: float, kopf: float) -> void:
+	# Unter dem ersten Ausleger verjüngt sich der Schaft stärker.
+	var knick: float = hoehe * 0.64
 	for i: int in 4:
 		var richtung := Vector3(1, 0, 1).rotated(Vector3.UP, PI * 0.5 * i)
-		var a: Vector3 = richtung * fuss
-		var b: Vector3 = richtung * kopf + Vector3.UP * hoehe
-		quader(a.x, 0, a.z, 0.4, 0.26, 0.4, P.BETON)
-		rohr(a + Vector3.UP * 0.01, b, 0.11, P.ASPHALT, 4)
-		for j: int in 4:
-			var u: Vector3 = a.lerp(b, j / 4.0)
-			var v: Vector3 = a.lerp(b, (j + 1) / 4.0).rotated(Vector3.UP, PI * 0.5)
-			rohr(u + Vector3.UP * 0.05, v, 0.07, P.STAHL, 4, false)
+		var a: Vector3 = richtung * fuss + Vector3.UP * 0.12
+		var b: Vector3 = richtung * kopf * 1.7 + Vector3.UP * knick
+		var c: Vector3 = richtung * kopf + Vector3.UP * hoehe
+		quader(a.x, 0, a.z, 0.4, 0.23, 0.4, P.BETON)
+		rohr(a, b, 0.115, P.ASPHALT, 4, false)
+		rohr(b, c, 0.095, P.ASPHALT, 4, false)
+		for j: int in 3:
+			var u: Vector3 = a.lerp(b, j * 0.5)
+			var v: Vector3 = a.lerp(b, (j + 1) * 0.5) if j < 2 else c
+			rohr(u, v.rotated(Vector3.UP, PI * 0.5), 0.064, P.STAHL, 3, false)
+			rohr(u.rotated(Vector3.UP, PI * 0.5), v, 0.064, P.STAHL, 3, false)
+
+
+func balken(a: Vector3, b: Vector3, breite: float, hoehe: float, farbe: Color, deckel: bool = true) -> void:
+	var achse: Vector3 = (b - a).normalized()
+	var seite: Vector3 = achse.cross(Vector3.UP if absf(achse.y) < 0.99 else Vector3.BACK).normalized()
+	var u: Vector3 = seite * breite * 0.5
+	var v: Vector3 = achse.cross(seite) * hoehe * 0.5
+	var ecken := PackedVector3Array([-u - v, u - v, u + v, -u + v])
+	for i: int in 4:
+		var s: Vector3 = ecken[i]
+		var t: Vector3 = ecken[(i + 1) % 4]
+		flaeche(a + s, a + t, b + t, b + s, farbe)
+	if deckel:
+		flaeche(a + ecken[3], a + ecken[2], a + ecken[1], a + ecken[0], farbe)
+		flaeche(b + ecken[0], b + ecken[1], b + ecken[2], b + ecken[3], farbe)
+
+
+# Konvexer Grundriss, von oben mathematisch positiv. Die ersten
+# beiden Ecken der Vorderkante liegen also links und rechts bei +Z.
+func prisma(umriss: PackedVector3Array, versatz: Vector3, farbe: Color) -> void:
+	for i: int in umriss.size():
+		var a: Vector3 = umriss[i]
+		var b: Vector3 = umriss[(i + 1) % umriss.size()]
+		flaeche(a, b, b + versatz, a + versatz, farbe)
+		if i >= 1 and i < umriss.size() - 1:
+			dreieck(umriss[0] + versatz, a + versatz, b + versatz, farbe)
+			dreieck(umriss[0], b, a, farbe)
+
+
+func platte(x: float, y: float, z: float, breite: float, hoehe: float, tiefe: float, ecke: float, farbe: Color) -> void:
+	var l: float = x - breite * 0.5
+	var r: float = x + breite * 0.5
+	var v: float = z + tiefe * 0.5
+	var h: float = z - tiefe * 0.5
+	prisma([
+		Vector3(l + ecke, y, v), Vector3(r - ecke, y, v), Vector3(r, y, v - ecke),
+		Vector3(r, y, h + ecke), Vector3(r - ecke, y, h), Vector3(l + ecke, y, h),
+		Vector3(l, y, h + ecke), Vector3(l, y, v - ecke),
+	], Vector3.UP * hoehe, farbe)
+
+
+func fundament(breite: float, tiefe: float, ecke: float = 0.4, farbe: Color = P.KIES) -> void:
+	platte(0, 0, 0, breite, 0.1, tiefe, ecke, P.STAHL)
+	platte(0, 0.1, 0, breite - 0.08, 0.05, tiefe - 0.08, ecke, farbe)
 
 
 func fenster(x: float, y: float, z: float, breite: float, hoehe: float, farbe: Color = P.GLAS) -> void:
