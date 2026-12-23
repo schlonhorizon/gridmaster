@@ -12,10 +12,11 @@
 - [Solarpark](../bilder/modelle/solar.png). Acht geneigte Tische mit insgesamt 64 Modulen, Kabelkanal und Wechselrichter. Im zweiten Render sind durch flachere Tische die drei Reihen getrennt lesbar.
 - [Gaskraftwerke](../bilder/modelle/gas.png). Klinkerhalle mit Oberlichtern und moderner Bau mit Dachlüftern, Gasleitung und Tank. Bei Tag und Nacht kontrolliert, Leitungsdurchführung aus dem Fenster ins Wandfeld verlegt.
 - [Häuser, Kirche und Rathaus](../bilder/modelle/haeuser.png). Sechs Landhäuser, vier Stadthäuser und drei Hochhäuser mit Dachvarianten und Fenstern an allen Seiten. Hauseingänge und Kirchentür nachgeschärft. Alle Wohnhäuser liegen bei 110 bis 150 Dreiecken. [Nachtansicht](../bilder/modelle/haeuser-nacht.png) kontrolliert.
+- [Bäume, Busch und Felsen](../bilder/modelle/natur.png). Drei gestufte Nadelbäume, drei mehrteilige Laubkronen, Busch und zwei Felsgruppen. Nach den Aufnahmen Kronen angehoben und ineinander ragende Zweige gekürzt. Bäume mit 88 bis 100 Dreiecken.
 
 ## Offen
 
-- Weitere Gruppen ab Bäumen und Felsen, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Hafen, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
