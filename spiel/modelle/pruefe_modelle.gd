@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"leitung_20": 4.0, "leitung_110": 7.0, "leitung_380": 10.0,
 	"umbau": 2.2, "umbau_see": 2.2,
 	"atom_g": 10.0,
 	"kohle_g": 7.2, "braun_g": 8.2,

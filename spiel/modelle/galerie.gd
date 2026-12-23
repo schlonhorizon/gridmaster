@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"leitungen": [["leitung_20", "leitung_110", "leitung_380"]],
 	"umbauten": [["umbau", "umbau_see"]],
 	"kerngroessen": [["atom", "atom_g"]],
 	"kohlegroessen": [["kohle", "kohle_g"], ["braun", "braun_g"]],

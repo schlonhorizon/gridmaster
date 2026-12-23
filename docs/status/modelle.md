@@ -14,11 +14,12 @@
 - **1e · Batterien** (`24108ad`) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
 - **1f · Stein- und Braunkohle** (`7ac9adf`) · bereit `kohle_g`, `braun_g`. Versetzte Kessel mit zwei Schornsteinen, Filterhaus und breitem Kühlturm bei Steinkohle, drei verbundene Kühltürme bei Braunkohle. Beide Förderbänder führen nach vorn. [kohle](../bilder/modelle/r3/kohle.png) · [braun](../bilder/modelle/r3/braun.png)
 - **1g · Kernkraft** (`cff5813`) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
-- **1h · Umbau-Stufe** (dieser Commit) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
+- **1h · Umbau-Stufe** (`f610b54`) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
+- **2a · Leitungen** (dieser Commit) · bereit `leitung_20`, `leitung_110`, `leitung_380`. Je ein Feld mit drei, vier oder sechs durchhängenden Leitern und versetzten Stromimpulsen. Helle Traversen, Isolatoren und Seile für die dunkle Menüleiste nachbearbeitet. [leitungen](../bilder/modelle/r3/leitungen.png)
 
 ### Offen
 
-- Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
+- Umgestürzte Masten und Seile, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
 
 ### Selbst entschieden
 
