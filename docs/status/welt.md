@@ -1,8 +1,27 @@
 # Status: welt
 
-**Runde 3 ist fertig**, alle sieben Abschnitte. Runde 2 und 1 stehen unten.
+**Runde 4 läuft.** Runde 3 bis 1 stehen unten.
 
 **Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `8105237`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 4
+
+### Fertig
+- **1. Fehler**
+  - Der Wunsch eines Bürgermeisters steht oben auf der Karte seines Orts, mit Stand, Prämie und Frist.
+  - Abreißen geht jederzeit: Bauwerke im Bau, beim Ausbau und mit Leitungen daran, Leitungen im Bau und umgestürzt. Karte und Rad zeigen dasselbe.
+  - Hafen, Kohlehafen und Wasserkraftwerke drehen sich zum nächsten Wasser, auch in der Bauvorschau.
+  - Entwicklung: Alle Äste laufen auf einer Schiene zusammen und in den gelben Knopf.
+- **7. Vorgezogen, weil es dieselbe Stelle ist**
+  - Entwicklung ist breiter als das Bild und lässt sich ziehen, oben rechts springt man zu einem Bereich. Kein Name überlappt mehr. Weit herausgezoomt sieht man den ganzen Baum.
+  - Beim Überfahren steht zuerst in Gelb, was es bringt, darunter ein Satz, wie es wirkt.
+  - Rohstoffe haben eine Lore als Symbol.
+
+### Selbst entschieden (Runde 4)
+- Sechs Punkte im Entwicklungsbaum (Erdwärme, Biogas, Pumpspeicher, Öl) stehen weiter außen, als die Regeln vorgeben, damit kein Ast durch einen fremden Punkt läuft.
+
+### Offen, Wünsche und nicht getestet (Runde 4)
+- Regeln: `reisse_ab` lässt Modernisierung und Ausbau eines abgerissenen Bauwerks in `s.proj` stehen. Beim Abriss einer Leitung vergleicht es `int(p.id)` auch mit Bauwerken. `Spiel.reisse_ab` räumt das bis dahin selbst auf.
 
 ## Runde 3
 

@@ -141,6 +141,30 @@ func _abreissen(was: Dictionary) -> void:
 	inhalt.add_child(h)
 
 
+## Will der Buergermeister hier etwas, steht es gleich unter dem Namen.
+func _wunsch(id: String) -> void:
+	var wu: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+	if wu.is_empty() or str(wu.ort) != id:
+		return
+	var vorher := inhalt.get_child_count()
+	_satz(Texte.t("wunsch.titel"), "Fett", Werte.STROM)
+	_satz(Fristen.wunsch_text(wu), "Fett")
+	if int(wu.ziel) > 1:
+		_zeile("wunsch.z_stand", Fristen.wunsch_stand(wu))
+	_zeile("wunsch.z_praemie", Texte.geld(wu.belohnung), Werte.GUT)
+	_zeile("wunsch.z_frist", Texte.monate(maxi(0, int(wu.bis) - int(Spiel.s.m))))
+	inhalt.add_child(HSeparator.new())
+	## Hinter die Kopfzeile schieben, sonst liest man es zuletzt.
+	for i in range(vorher, inhalt.get_child_count()):
+		inhalt.move_child(inhalt.get_child(i), 1 + i - vorher)
+
+
+## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird
+static func abreissbar(w: Dictionary) -> bool:
+	var t := Spiel.art(w)
+	return Spiel.meins(w) and t.has("b") and not t.get("priv", 0)
+
+
 ## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer
 static func auftrag_an(id: String) -> Dictionary:
 	for was: String in ["site", "mod", "ausbau"]:
@@ -176,6 +200,8 @@ func _ort(w: Dictionary) -> void:
 	if w.st == "bau" and not bau.is_empty():
 		_kopf(w.n)
 		_im_bau(bau, Spiel.leitungen_von(w.id).is_empty())
+		if abreissbar(w):
+			_abreissen(w)
 		return
 	match str(t.t):
 		"c":
@@ -188,11 +214,12 @@ func _ort(w: Dictionary) -> void:
 			_rohstoff(w, t)
 		_:
 			_netz(w, t)
+	_wunsch(w.id)
 	if not bau.is_empty():
-		_im_bau(bau, false)
+		_im_bau(bau, true)
 	elif t.t in ["g", "k"] and w.st == "ok":
 		_ausbauen(w)
-	if t.has("b") and w.st == "ok":
+	if abreissbar(w):
 		_abreissen(w)
 
 
@@ -378,14 +405,17 @@ func _linie(l: Dictionary) -> void:
 		var f := Spiel.auftrag("fix", id)
 		if not f.is_empty():
 			_im_bau(f, true)
+			_abreissen(l)
 			return
 		if r.grund:
 			_satz(Texte.grund(r.grund))
 		if not r.laeuft:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
+		_abreissen(l)
 		return
 	if not p.is_empty():
 		_im_bau(p, true)
+		_abreissen(l)
 		return
 	var reihe := Spiel.reihe_linie(id).map(func(x: float) -> float: return absf(x))
 	if not reihe.is_empty():

@@ -3,7 +3,7 @@ extends Control
 ## Inhalt der Leiste beim Bauen: Kategorien unten, Bauwerke darueber, Einzelheiten im Fluegel.
 
 ## Name, Platz, Symbol
-const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 178.0, "werk"], ["speicher", 290.0, "speicher"], ["rohstoffe", 402.0, "hacke"]]
+const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 178.0, "werk"], ["speicher", 290.0, "speicher"], ["rohstoffe", 402.0, "lore"]]
 const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
 ## Was in welcher Kategorie an welchem Platz liegt. Zahlen sind Spannungen.
 const INHALT := {

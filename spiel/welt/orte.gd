@@ -72,8 +72,9 @@ func grundriss(id: String) -> PackedVector2Array:
 	var m := Vector2(e.k.position.x, e.k.position.z)
 	if not e.has("riss"):
 		e.riss = _umriss(e.modell)
+	var dreh: float = -(e.modell as Node3D).rotation.y
 	for q: Vector2 in e.riss:
-		aus.append(m + q)
+		aus.append(m + q.rotated(dreh))
 	if STADT.has(e.art):
 		for h in _haeuser:
 			if h.ort == id and h.soll:
@@ -160,12 +161,21 @@ func _setze(o: Dictionary) -> Dictionary:
 		m.add_child(q)
 	k.add_child(m)
 	e.modell = m
+	m.rotation.y = drehung(o.k, o.x, o.z)
 	_richte_ein(m, e)
 	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
 		for c in m.get_children():
 			if c is MeshInstance3D and c.name.begins_with("Koerper"):
 				_baue_sockel(k, m, c)
 	return e
+
+
+## Wie ein Bauwerk an dieser Stelle steht. Alles am Wasser dreht sich zum Wasser.
+func drehung(k: String, x: float, z: float) -> float:
+	if not Groessen.am_wasser(k):
+		return 0.0
+	var w := land.zum_wasser(x, z)
+	return 0.0 if is_nan(w) else w
 
 
 func _richte_ein(m: Node3D, e: Dictionary) -> void:
@@ -191,7 +201,8 @@ func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
 	var a := g.transform * g.mesh.get_aabb()
 	var tief := 0.0
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
-		tief = maxf(tief, k.position.y - land.hoehe(k.position.x + p.x, k.position.z + p.y))
+		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)
+		tief = maxf(tief, k.position.y - land.hoehe(w.x, w.z))
 	if tief < 0.12:
 		return
 	var b := SurfaceTool.new()

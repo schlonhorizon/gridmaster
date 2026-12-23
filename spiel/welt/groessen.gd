@@ -20,6 +20,11 @@ const PLAN := {
 }
 
 
+## Modelle am Wasser haben ihre Wasserseite in Richtung +Z.
+static func am_wasser(k: String) -> bool:
+	return k == "hafen" or k == "kohlehafen" or k.begins_with("wasser")
+
+
 ## Wie Modelle.erzeuge, kennt aber auch die groesseren Arten. null, wenn es nichts gibt.
 static func erzeuge(k: String, saat: int = 0) -> Node3D:
 	if k in Modelle.ORTE:

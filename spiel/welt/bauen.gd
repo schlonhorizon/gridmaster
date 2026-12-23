@@ -112,6 +112,7 @@ func probe(k: String, p: Vector2) -> void:
 		return
 	_baue_geist(k)
 	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
+	_geist.rotation.y = orte.drehung(k, p.x, p.y)
 	_faerbe_geist(Color(FARBE_JA, 0.28))
 
 
@@ -285,6 +286,7 @@ func ziele(boden: Vector2) -> void:
 	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true
 	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
+	_geist.rotation.y = orte.drehung(werkzeug, p.x, p.y)
 	_faerbe_geist(Color(FARBE_JA, 0.28) if grund.is_empty() else Color(FARBE_NEIN, 0.6))
 
 

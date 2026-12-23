@@ -357,8 +357,16 @@ func nimm_zurueck(auftrag: Dictionary) -> bool:
 	return true
 
 
+## Alles laesst sich jederzeit abreissen, auch mitten im Bau.
+## Die Regel raeumt Modernisierungen und Ausbauten nicht mit weg und kann beim Abriss einer Leitung
+## die eines anderen Bauwerks treffen. Darum hier aufraeumen: Es bleibt, was zu einem Bauwerk gehoert.
 func reisse_ab(was: Dictionary) -> void:
+	var vorher := (s.proj as Array).duplicate()
 	R.reisse_ab(s, was)
+	s.proj = vorher.filter(func(p: Dictionary) -> bool:
+		if str(p.t) in ["mod", "ausbau"]:
+			return (s.sites as Dictionary).has(str(p.id))
+		return p in (s.proj as Array))
 	_geaendert()
 
 
