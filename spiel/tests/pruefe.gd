@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_pruefe_netz_und_tag()
 	_pruefe_verlauf()
 	_pruefe_bilanz_und_vorschau()
+	_pruefe_tempo()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -586,4 +587,29 @@ func _pruefe_bilanz_und_vorschau() -> void:
 		"Bilanz & Vorschau Tempo (< 2 ms)",
 		ms_bilanz < 2.0 and ms_vorschau < 2.0,
 		"bilanz=%.3f ms, vorschau=%.3f ms" % [ms_bilanz, ms_vorschau]
+	)
+
+
+func _pruefe_tempo() -> void:
+	Regeln.lade_karte("buchtal")
+	var s50: Dictionary = _lade_json("res://tests/pruefdaten/stand_77_m50.json")
+	# Aufwaermen
+	Regeln.heute(s50)
+	var zeiten: Array[float] = []
+	for _i: int in range(5):
+		var t0: int = Time.get_ticks_usec()
+		Regeln.heute(s50)
+		zeiten.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	zeiten.sort()
+	var ms_heute: float = zeiten[2]
+	var t1: int = Time.get_ticks_usec()
+	Regeln.ausblick(s50)
+	var ms_ausblick: float = float(Time.get_ticks_usec() - t1) / 1000.0
+	var t2: int = Time.get_ticks_usec()
+	Regeln.kritisch(s50)
+	var ms_kritisch: float = float(Time.get_ticks_usec() - t2) / 1000.0
+	_bericht(
+		"Tempo: heute stand_77_m50 (< 60 ms)",
+		ms_heute < 60.0,
+		"heute=%.2f ms (Median), ausblick=%.2f ms, kritisch=%.2f ms" % [ms_heute, ms_ausblick, ms_kritisch]
 	)
