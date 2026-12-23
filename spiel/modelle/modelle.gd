@@ -14,6 +14,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g",
 	"mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch",
 	"anschluss_mv", "anschluss_hv", "anschluss_ehv",
 	"geo", "geo_g",

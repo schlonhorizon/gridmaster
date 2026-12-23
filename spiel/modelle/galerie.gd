@@ -9,6 +9,8 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"restenergie": [["oel", "oel_g", "psw"]],
+	"rohstoffe": [["tagebau", "bergwerk", "gasfeld"], ["bohrinsel", "kohlehafen", "lager_k", "lager_g"]],
 	"gemeinsam": [["mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch"]],
 	"anschluss": [["anschluss_mv", "anschluss_hv", "anschluss_ehv"]],
 	"geothermie": [["geo", "geo_g"]],

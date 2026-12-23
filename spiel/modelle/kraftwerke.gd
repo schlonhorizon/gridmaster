@@ -14,6 +14,12 @@ const Windpark := preload("res://modelle/windpark.gd")
 
 static func baue(b: B, plan: Bauplan, art: String) -> void:
 	match art:
+		"oel", "oel_g":
+			Energie.oelkraft(b, plan, art == "oel_g")
+		"psw":
+			Energie.pumpspeicher(b, plan)
+		"tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g":
+			preload("res://modelle/rohstoffe.gd").baue(b, plan, art)
 		"geo", "geo_g":
 			Energie.erdwaerme(b, plan, art == "geo_g")
 		"bio", "bio_m":
