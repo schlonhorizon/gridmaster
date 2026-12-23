@@ -55,6 +55,16 @@ func fliege(p: Vector2, w: float = -1.0) -> void:
 		ziel_weite = clampf(w, NAH, _fern)
 
 
+func neigung(w: float) -> float:
+	return lerpf(0.62, 0.95, clampf(log(w / NAH) / log(_fern / NAH), 0.0, 1.0))
+
+
+## Wie fliege, aber der Punkt darf auf einem Berg liegen.
+func fliege_zu(p: Vector3, w: float) -> void:
+	w = clampf(w, NAH, _fern)
+	fliege(Vector2(p.x, p.z - p.y / tan(neigung(w))), w)
+
+
 ## Bildpunkte je Einheit am Boden in der Bildmitte.
 func massstab() -> float:
 	return get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5) * weite)
@@ -144,7 +154,6 @@ func _process(dt: float) -> void:
 
 func _setze() -> void:
 	plan = smoothstep(0.0, 1.0, _plan_roh)
-	var t := clampf(log(weite / NAH) / log(_fern / NAH), 0.0, 1.0)
-	var neigung := lerpf(lerpf(0.62, 0.95, t), PI * 0.5, plan)
-	position = Vector3(ort.x, weite * sin(neigung), ort.y + weite * cos(neigung))
-	rotation = Vector3(-neigung, 0.0, 0.0)
+	var n := lerpf(neigung(weite), PI * 0.5, plan)
+	position = Vector3(ort.x, weite * sin(n), ort.y + weite * cos(n))
+	rotation = Vector3(-n, 0.0, 0.0)

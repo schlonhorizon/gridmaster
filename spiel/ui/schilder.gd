@@ -6,6 +6,9 @@ const HOCH := 21.0
 const GROSS := 13
 
 var bed: Bedienung
+var fahnen: Fahnen
+## Bereiche, unter denen keine Schilder liegen sollen
+var gesperrt: Array[Rect2] = []
 var _belegt: Array[Rect2] = []
 
 
@@ -40,9 +43,10 @@ static func zustand(w: Dictionary) -> String:
 func _draw() -> void:
 	if Spiel.s.is_empty():
 		return
-	_belegt.clear()
+	_belegt.assign(gesperrt)
 	var plan := bed.kamera.plan
 	_felder(1.0)
+	_fahnen()
 	if plan > 0.98:
 		return
 	var liste: Array = []
@@ -69,6 +73,23 @@ func _draw() -> void:
 		p.y += float(Spiel.art(w).r) * bed.kamera.massstab() * 0.62 + 6.0
 		var text_: String = w.n if z.is_empty() else Texte.t("schild." + z, [w.n])
 		_schild(p, text_, z, h, 1.0 - plan)
+
+
+## Buchstabe und Name ueber jeder Fahne, in Welt und Netzplan.
+func _fahnen() -> void:
+	for e: Dictionary in Fahnen.plaetze():
+		var p := bed.im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
+		var an: bool = fahnen.hervor == e.schluessel
+		var t: String = e.buchstabe if e.buchstabe else e.name
+		var f := Thema.schrift(700)
+		var g := 22 if an else 18
+		var b := maxf(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x + 14.0, 30.0)
+		var r := Rect2(p.x - b * 0.5, p.y - 34.0, b, g + 12.0)
+		_frei(r, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(p.x - 6, r.end.y - 1), Vector2(p.x + 6, r.end.y - 1), Vector2(p.x, r.end.y + 7)]), Thema.TINTE)
+		draw_style_box(_kasten(Thema.TINTE), r.grow(2.0))
+		draw_style_box(_kasten(Color.WHITE if an else Thema.GELB), r)
+		draw_string(f, Vector2(r.position.x, r.position.y + g * 0.92 + 3.0), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, g, Thema.TINTE)
 
 
 func _schild(p: Vector2, text_: String, z: String, h: bool, deckt: float) -> void:

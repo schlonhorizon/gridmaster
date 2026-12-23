@@ -9,9 +9,11 @@ var leitungen := Leitungen.new()
 var baeume := Baeume.new()
 var wetter := Wetter.new()
 var bauen := Bauen.new()
+var fahnen := Fahnen.new()
 var bed := Bedienung.new()
 var ui := Oberflaeche.new()
 var probe := Probe.new()
+var _zuletzt := 1
 
 
 func _ready() -> void:
@@ -33,7 +35,10 @@ func _ready() -> void:
 		k.set("orte", orte)
 	bed.leitungen = leitungen
 	bed.bauen = bauen
-	for k: Node in [orte, leitungen, baeume, wetter]:
+	bed.fahnen = fahnen
+	fahnen.orte = orte
+	fahnen.kamera = kamera
+	for k: Node in [orte, leitungen, baeume, wetter, fahnen]:
 		add_child(k)
 	_alles_neu()
 	add_child(kamera)
@@ -42,8 +47,12 @@ func _ready() -> void:
 	add_child(bauen)
 	add_child(bed)
 	ui.bed = bed
+	ui.fahnen = fahnen
 	add_child(ui)
 	Spiel.spiel_neu.connect(_alles_neu)
+	Spiel.tempo_neu.connect(func() -> void:
+		if Spiel.tempo > 0:
+			_zuletzt = Spiel.tempo)
 	Spiel.stand_neu.connect(_gleiche_ab)
 	probe.start = self
 	add_child(probe)
@@ -54,6 +63,7 @@ func _alles_neu() -> void:
 	land.besitz_sofort()
 	orte.gleiche_ab(true)
 	leitungen.gleiche_ab()
+	fahnen.gleiche_ab()
 	if baeume.get_child_count() == 0:
 		baeume.baue()
 	else:
@@ -63,6 +73,7 @@ func _alles_neu() -> void:
 func _gleiche_ab() -> void:
 	orte.gleiche_ab()
 	leitungen.gleiche_ab()
+	fahnen.gleiche_ab()
 	baeume.pflanze()
 	bauen.erneuere()
 
@@ -86,7 +97,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_N:
 			kamera.plan_an = not kamera.plan_an
 		KEY_ESCAPE:
-			if bauen.werkzeug or not bauen.zug.is_empty():
-				bed.brich_ab()
-			else:
-				bed.waehle("", "")
+			ui.zurueck()
+		KEY_SPACE:
+			if Spiel.halt == 0:
+				Spiel.tempo = 0 if Spiel.tempo > 0 else _zuletzt
+		KEY_1, KEY_2, KEY_3:
+			if Spiel.halt == 0:
+				Spiel.tempo = (e as InputEventKey).keycode - KEY_0

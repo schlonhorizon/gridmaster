@@ -24,6 +24,8 @@ var o: Dictionary = {}
 ## Wer hat heute zu wenig Strom und warum: {ort, ab, fehlt, grund, leitung oder trafo}
 var probleme: Array = []
 var ergebnis := 0.0
+## Bilanz mit der Frage, wie viel das Netz am kaeltesten Abend durchlaesst.
+var netz_bilanz: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -112,7 +114,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), probleme = _suche_probleme(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), probleme = _suche_probleme(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -178,6 +180,7 @@ func _uebernimm(e: Dictionary) -> void:
 	o = e.o
 	ergebnis = e.ergebnis
 	probleme = e.probleme
+	netz_bilanz = e.netz
 	_linie_nr.clear()
 	for i in (e.linien as Array).size():
 		_linie_nr[e.linien[i]] = i
@@ -203,6 +206,11 @@ func _tag_fertig(e: Dictionary, nr: int) -> void:
 		rechne_neu()
 		return
 	_nochmal = false
+
+
+## Aendert sich mit jeder Aktion und jedem Monat.
+func stand_nummer() -> int:
+	return _nr
 
 
 func rechnet() -> bool:

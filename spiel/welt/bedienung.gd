@@ -6,6 +6,7 @@ signal auswahl_neu
 ## Auswahlrad oeffnen. von ist leer oder der Ort, an dem die Leitung beginnt.
 signal rad_auf(maus: Vector2, boden: Vector2, von: String)
 signal rad_zu
+signal anfrage_auf(id: String)
 signal meldung(text: String, farbe: Color)
 
 const SCHWELLE := 6.0
@@ -15,6 +16,7 @@ var kamera: Spielkamera
 var orte: Orte
 var leitungen: Leitungen
 var bauen: Bauen
+var fahnen: Fahnen
 
 ## {art = "ort" | "linie" | "feld", id}
 var auswahl: Dictionary = {}
@@ -43,7 +45,7 @@ func zeige(art: String, id: Variant) -> void:
 	match art:
 		"ort":
 			var w := Spiel.ort(id)
-			kamera.fliege(Vector2(w.x, w.z), clampf(kamera.ziel_weite, 40.0, 95.0))
+			kamera.fliege_zu(Vector3(w.x, orte.hoehe_von(id), w.z), clampf(kamera.ziel_weite, 40.0, 95.0))
 		"linie":
 			var l := Spiel.leitung(id)
 			var a := Spiel.ort(l.a)
@@ -97,6 +99,15 @@ func triff_leitung(p: Vector2) -> int:
 	return best
 
 
+## Fahne unter der Maus: {id, platz, schluessel}
+func triff_fahne(p: Vector2) -> Dictionary:
+	for e: Dictionary in Fahnen.plaetze():
+		var q := im_bild(e.x, e.z, fahnen.hoehe(e.schluessel) + 4.0)
+		if Rect2(q.x - 24, q.y - 48, 48, 84).has_point(p):
+			return e
+	return {}
+
+
 func brich_ab() -> void:
 	bauen.lege_weg()
 	bauen.lass_leitung()
@@ -121,7 +132,10 @@ func _process(_dt: float) -> void:
 				bauen.zieh(boden, z if z != bauen.zug.von else "")
 		elif not _schiebt:
 			var o := triff_ort(maus)
-			if o:
+			var q := triff_fahne(maus)
+			if not q.is_empty():
+				unter = {art = "anfrage", id = q.id, platz = q.platz, schluessel = q.schluessel}
+			elif o:
 				unter = {art = "ort", id = o}
 			else:
 				var l := triff_leitung(maus)
@@ -252,6 +266,10 @@ func _klick(p: Vector2) -> void:
 		var id := Spiel.baue(k, w.x, w.y)
 		if id:
 			waehle("ort", id)
+		return
+	var q := triff_fahne(p)
+	if not q.is_empty():
+		anfrage_auf.emit(q.id)
 		return
 	var o := triff_ort(p)
 	if o:

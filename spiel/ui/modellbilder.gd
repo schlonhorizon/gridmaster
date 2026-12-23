@@ -14,6 +14,10 @@ static func bild(art: String) -> Texture2D:
 	return _bilder.get(art)
 
 
+static func anzahl() -> int:
+	return _bilder.size()
+
+
 func male(arten: Array[String]) -> void:
 	_offen = arten.filter(func(a: String) -> bool: return not _bilder.has(a))
 	if _offen.is_empty() or DisplayServer.get_name() == "headless":
