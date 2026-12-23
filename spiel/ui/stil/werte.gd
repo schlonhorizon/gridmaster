@@ -7,6 +7,8 @@ extends RefCounted
 ## Der Grundton. Steht nur hier, damit er sich spaeter mit einer Zeile aendern laesst.
 const FLAECHE := Color("#393e43")
 const INNEN := Color("#4a5056")
+## Etwas tiefer als die Flaeche, fuer kleine Kaesten darin
+const MULDE := Color("#31363a")
 const KONTUR := Color("#7b838b")
 const TEXT := Color("#ffffff")
 const LEISE := Color("#dde1e5")

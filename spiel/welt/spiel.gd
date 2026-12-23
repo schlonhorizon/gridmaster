@@ -905,6 +905,11 @@ func wetterart() -> String:
 	return "sonne" if float(s.wx.sun) > 0.62 else "wolke"
 
 
+func importvertrag(id: String) -> void:
+	if R.schliesse_importvertrag(s, id):
+		_geaendert()
+
+
 ## Import und Export je Jahr, siehe Regeln.aussenhandel
 func aussenhandel() -> Array:
 	if _handel_m != int(s.m) or _handel.is_empty():
@@ -1057,6 +1062,12 @@ func frage_kritisch(nur: Array, danach: Callable) -> void:
 				l.append(x)
 		var e: Dictionary = R.kritisch(kopie, l) if not l.is_empty() else {}
 		danach.call_deferred(e)))
+
+
+## Siehe Strombild.tagesbild. Rechnet im Hintergrund und ruft danach auf.
+func rechne_tagesbild(wann: String, netz: int, danach: Callable) -> void:
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void: danach.call_deferred(Strombild.tagesbild(kopie, wann, netz))))
 
 
 func rechne_monat(m: int, danach: Callable) -> void:

@@ -53,6 +53,39 @@ func spalten(rechts: float = RECHTS) -> Array[VBoxContainer]:
 	return [a, b]
 
 
+## Gibt es getrennte Stromnetze mit Kunden, laesst sich oben eines waehlen. Sonst steht hier nichts.
+## Gibt die Nummer des Netzes zurueck, -1 fuer alle zusammen.
+func netzwahl(in_: Control) -> int:
+	var n: Array = Spiel.strom.netze.filter(func(x: Dictionary) -> bool: return int(x.kunden) > 0)
+	if n.size() < 2:
+		lw.netz = -1
+		return -1
+	if not n.any(func(x: Dictionary) -> bool: return int(x.id) == lw.netz):
+		lw.netz = -1
+	var w := Wahlschiene.neu([[Texte.t("lw.alle_netze"), "", true]] + n.slice(0, 4).map(func(x: Dictionary) -> Array: return [Texte.t("lw.netz_name", [_groesster(x.orte)]), "", true]), func(i: int) -> void:
+		lw.netz = -1 if i == 0 else int(n[i - 1].id)
+		lw.zeige_ruhig(), false)
+	for i in mini(4, n.size()):
+		if int(n[i].id) == lw.netz:
+			w.wahl = i + 1
+	w._wo = w.wahl
+	in_.add_child(w)
+	return lw.netz
+
+
+## Name des groessten Kunden, danach heisst das Netz.
+static func _groesster(orte: Array) -> String:
+	var best := ""
+	var hoch := -1.0
+	for id: String in orte:
+		var w := Spiel.ort(id)
+		var mw := float(w.get("mw", 0.0)) if Spiel.art(w).t == "c" and w.get("on", 0) else 0.0
+		if mw > hoch:
+			hoch = mw
+			best = w.n
+	return best
+
+
 func block(in_: Control, titel: String, dazu: String = "") -> HBoxContainer:
 	var h := Stil.reihe(12)
 	h.custom_minimum_size.y = 30

@@ -21,7 +21,8 @@ static func neu(links: String, rechts: String, tat: Callable, ton: Color = Werte
 	k.focus_mode = Control.FOCUS_NONE
 	k.mouse_filter = Control.MOUSE_FILTER_PASS
 	k.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	k.pressed.connect(tat)
+	if tat.is_valid():
+		k.pressed.connect(tat)
 	return k
 
 

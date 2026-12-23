@@ -14,14 +14,24 @@
   - Um 0 Uhr springt nichts mehr: Strom, Wind und Leitungen gehen über zwei Stunden davor und danach ineinander über.
 - **2. Leiste oben** über die ganze Breite mit festen Feldern: Geld, Quellen und Abnehmer, Import oder Export, Reserve, Speicher, Datum mit Tempo. Warnungen haben ihren Platz darunter. Die Bautrupps stehen jetzt bei den Baustellen.
 - **4. Erklärungen** mit Ring: nach 0,3 s offen, nach 1 s fest, Begriffe darin lassen sich weiter überfahren. Ein Baustein (`Tipp`), alle Begriffe in `ui/begriffe.gd`.
+- **3. Ortsfenster** groß, gegenüber dem Ort ([Anschließen](../bilder/godot/r5/anschliessen.jpg), [Kraftwerk](../bilder/godot/r5/kraftwerk.jpg), [Windpark bauen](../bilder/godot/r5/windpark_bauen.jpg)): Tageskurve, sechs Tage und Reserve vorher und nachher. Vor jedem Anschluss und jedem Bau dieselbe Tafel. Abregeln je Kraftwerk einstellbar.
+- **Netzanschluss** steht am Rand der Region, die Leitung führt in den Dunst ([Bild](../bilder/godot/r5/netzanschluss.jpg)).
+- **5. Leitwarte**
+  - [Übersicht](../bilder/godot/r5/uebersicht.jpg): Karte raus. Tagesverlauf mit den sechs Tagen, daneben jeder Ort als kleine Kurve, darunter, was ansteht. Klick auf einen der sechs Tage rechnet alle Kurven für diesen Tag. Ab 19 Orten in Gruppen zum Zuklappen.
+  - [Strom](../bilder/godot/r5/strom.jpg): Import und Export über alle Jahre mit Mengen, Kosten und Erlös. Netzanschluss mit Ausbau und Verträgen. Reihenfolge beim Abregeln. Jahr und Tag im zweiten Reiter.
+  - Aufträge: Erledigte sind eingeklappt. Kraftwerke ab 13 Stück gruppiert nach Art, Feld oder Zustand, ohne Einnahmen, mit Kosten je MWh.
+  - Getrennte Stromnetze mit Kunden lassen sich oben umschalten, sonst steht dort nichts. Angesehen mit 60 Orten.
+- **6. Entwicklung** auf einer Ansicht ([Bild](../bilder/godot/r5/entwicklung.jpg)), kein Ziehen, kein Zoom. Namen nur im Fenster beim Überfahren, das Symbol wird dabei größer.
 
 ### Selbst entschieden
-- Solange die Regeln die Funktionen aus der Absprache nicht liefern, rechnet `welt/strombild.gd` sie aus den vorhandenen Regeln. Gibt es eine Funktion in `Regeln`, wird automatisch die benutzt.
+- Alte Spielstände kennen beim Außenhandel nur das Geld. Dort steht bei den Mengen ein Strich.
+- Bei Abregeln heißt die mittlere Stufe „Nach Kosten“.
 - „Fehlt“ steht rot im Balken der Quellen, damit beide Balken gleich lang bleiben.
 - Speicher zeigt den mittleren Füllstand aller Batterien und Lager, je Art ein Abschnitt im Balken.
 
 ### Nicht getestet
-- Echte Runde-5-Funktionen der Regeln, sie sind noch nicht da.
+- Fernleitung mit fließendem Import im Bild, Folgezeile in Rad und Anfragefenster im Bild.
+- Umschalten zwischen getrennten Netzen per Klick (nur die Anzeige des Umschalters angesehen).
 
 ## Runde 4
 

@@ -16,6 +16,23 @@ static func berechne(s: Dictionary) -> Dictionary:
 	return {tage = R.typtage(s), reserve = reserve(s), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s)}
 
 
+## Ein Tag im Einzelnen, auch fuer ein einzelnes Netz: {d, tag, tage, reserve}. wann ist leer fuer heute oder einer aus TAGE.
+static func tagesbild(s: Dictionary, wann: String, netz: int) -> Dictionary:
+	var k := RegelnStromdaten._teilzustand_fuer_netz(s, netz)
+	var d: Dictionary
+	if wann.is_empty():
+		d = RegelnNetz.heute(k)
+	else:
+		var w := RegelnStromdaten._typtag_wetter(wann)
+		d = RegelnNetz.rechne_tag(k, int(w.m), w.wx, {soc = 0.45})
+	return {d = d, tag = form(d), tage = R.typtage(k), reserve = reserve(k)}
+
+
+## Eine Tagesrechnung in der Form von typtage
+static func form(d: Dictionary) -> Dictionary:
+	return RegelnStromdaten._baue_typtag_ergebnis(d)
+
+
 ## import_max ist hier, was davon bei den Kunden ankommt.
 static func reserve(s: Dictionary, netz: int = -1) -> Dictionary:
 	var r: Dictionary = R.reserve(s, {}, netz).duplicate()
