@@ -113,7 +113,10 @@ func _init() -> void:
 		for stufe: int in (3 if art in Modelle.SIEDLUNG else 1):
 			var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art, stufe)
 			_pruefe(plaetze.size() >= 4 and plaetze.size() <= 6, art + " Anschlusszahl")
+			var gesehen: Array[Vector3] = []
 			for platz: Dictionary in plaetze:
+				_pruefe(platz.ort not in gesehen, art + " doppelter Anschlussplatz")
+				gesehen.append(platz.ort)
 				_pruefe(platz.richtung.is_normalized() and platz.ort.is_finite(), art + " Anschlusslage")
 				if art.begins_with("wasser") or art in ["hafen", "kohlehafen"]:
 					_pruefe(platz.richtung.y <= 0, art + " Anschluss im Wasser")
