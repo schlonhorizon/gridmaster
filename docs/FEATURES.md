@@ -26,7 +26,7 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 🌙 | Weg vom KI-Baukasten-Look | Welt, morgen Codex |
 | 🌙 | Alles kleiner und skalierbar, bei 2K ist die Schrift zu groß | Welt |
 | 🌙 | Zentrale Leiste unten Mitte für alle Menüs, „Bauen“ groß in der Mitte | Welt |
-| 🌙 | Baumenü zu, fährt links und rechts aus, Kategorien als Reiter | Welt |
+| 🌙 | Baumenü zu, fährt links und rechts aus, Kategorien als Reiter, Größenwahl darüber, alles **aus einem Guss** und animiert | Welt |
 | 🌙 | Zeit und Datum oben rechts, wichtige Zahlen oben links | Welt |
 | 🌙 | Die Leiste „Habe ich / Brauche ich“ ersetzen: klare Reserve-Anzeige | Welt |
 | 🌙 | Feste Plätze für Hinweise, nie alles gleichzeitig, nichts läuft über | Welt |
@@ -44,7 +44,7 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 ## Leitwarte (bisher Klemmbrett, Name von Leon bestätigt)
 | | Wunsch | Wer |
 |---|---|---|
-| 🌙 | Komplett neu, sieht aus wie ein Gegenstand (Tablet) | Welt |
+| 🌙 | Komplett neu, wächst aus der zentralen Leiste | Welt |
 | 🌙 | Startseite als Dashboard mit interaktiven Graphen | Welt |
 | 🌙 | Eigene Seite Finanzierung mit Krediten; Einnahmen und Ausgaben getrennt | Welt, Regeln |
 | 🌙 | Seite je Kraftwerk: Was bringt es, lohnt sich Erneuern oder neu bauen? | Welt, Regeln |

@@ -2,14 +2,14 @@
 
 Branch `agent/welt`. Leon hat gespielt und ist von Welt, Leitungen, Rad, Einrasten und Nebel begeistert. Die Oberfläche findet er schlecht: zu groß, zu viel gleichzeitig, sieht nach KI-Baukasten aus. Heute Nacht wird daraus ein richtiges Spiel.
 
-Lies zuerst `docs/DESIGN.md` und `docs/FEATURES.md`. Sieh dir `docs/bilder/feedback/` und die Entwürfe in `docs/entwuerfe/` an. Der Spielbildschirm soll so aussehen wie der Entwurf der Richtung, die Leon im Startauftrag nennt. Leg dein Ergebnis bei 2560 × 1440 daneben und gleiche ab. Für alles, was der Entwurf nicht zeigt (Leitwarte, Entwicklung, Netzplan, Fenster), entwirfst du zwei, drei Aufteilungen in derselben Sprache und hältst fest, warum du dich wofür entschieden hast. Du darfst von DESIGN.md abweichen, wenn etwas nachweislich besser ist, mit Begründung.
+Lies zuerst `docs/DESIGN.md` und `docs/FEATURES.md`. Sieh dir `docs/bilder/feedback/` und die Entwürfe in `docs/entwuerfe/` an. Der Spielbildschirm soll so aussehen und sich so bewegen wie der Entwurf G „Aus einem Guss“. Leg dein Ergebnis bei 2560 × 1440 daneben und gleiche ab. Für alles, was der Entwurf nicht zeigt (Leitwarte, Entwicklung, Netzplan, Fenster), entwirfst du zwei, drei Aufteilungen in derselben Sprache und hältst fest, warum du dich wofür entschieden hast. Du darfst von DESIGN.md abweichen, wenn etwas nachweislich besser ist, mit Begründung.
 
 ## 1. Design-System
 `spiel/ui/stil/` nach `docs/DESIGN.md`: Werte, Theme mit Varianten, Bausteine, Schauszene, Prüfskript. Skalierung neu, bei 2560 × 1440 deutlich kleiner als jetzt. Früh pushen und in der Statusdatei „**Stil bereit: ja**“ melden, das Hauptmenü des anderen Agenten baut darauf auf.
 
 ## 2. Spielbildschirm neu ordnen
 - Feste Plätze aus `docs/DESIGN.md`. Alles, was heute links oben erscheint, verschwindet dort.
-- **Zentrale Leiste** unten Mitte, „Bauen“ groß in der Mitte. Taste `B` oder Klick: Die anderen Knöpfe gleiten weg, links und rechts fahren die Bauwerke aus, mit Reitern je Kategorie und Platz für viele weitere, auch für kleine, mittlere und große Ausführungen. Die Größe wählt man beim Bauen, ausbauen kann man später über die Ortskarte. Wie Größenwahl und Kennzahlen über den Bauwerken stehen, zeigen die Entwürfe. Das Menü darf komplexer werden: Es muss mit 25 Bauwerken noch übersichtlich sein. Bilder der Bauwerke bleiben. Esc, Rechtsklick oder nochmal Klick klappt zu.
+- **Zentrale Leiste** genau nach DESIGN.md, Abschnitt „aus einem Guss“: eine Fläche, die nach oben und zur Seite wächst, mit Reitern, die in die nächste Ebene übergehen. Taste `B` oder Klick öffnet das Bauen. Das ist für Leon der wichtigste Punkt der ganzen Runde: Bau erst die Leiste mit allen Übergängen fertig, prüf sie mit einer Bildfolge während der Bewegung (alle 40 ms ein Bild), und mach erst dann weiter. Das Menü muss mit 25 Bauwerken noch übersichtlich sein. Größe wählt man beim Bauen, ausbauen kann man später über die Ortskarte. Bilder der Bauwerke bleiben.
 - **Stromreserve** ersetzt „Habe ich / Brauche ich“. Zum Fehler im alten Balken: `_zeig.skala` läuft langsam nach, der rote Teil wird aber sofort mit dem Zielwert gezeichnet, darum schießt er über den Rand. Achte bei jedem neuen Instrument darauf und zeichne nie außerhalb der eigenen Fläche.
 - **Anfragen** oben Mitte als lebendige Symbole: Bild, Ring mit Restzeit, sanftes Pulsieren, kein Wort „wartet“. Neue Anfragen kommen erst groß in die Mitte. Kunden ohne Frist sind keine Entscheidung: Sie zeigen sich in der Welt mit einem Zeichen über dem Ort und zusammengefasst in einem Symbol.
 - **Meldungen** alle unten rechts. Probleme bleiben, werden zusammengefasst und lassen sich dort lösen (Reparieren).
@@ -30,7 +30,7 @@ Zurück zur Darstellung der Webdemo. Vorbild `docs/bilder/netzplan.jpg`, Code in
 Vergleiche mit `stand_77_m50` direkt neben dem Vorbild, bis es mindestens so klar ist.
 
 ## 4. Leitwarte statt Klemmbrett
-Komplett neu, als Gegenstand: ein Tablet mit Rahmen, das ins Bild gleitet. Nur Schriftgrößen und Linien aus dem System. Seiten:
+Komplett neu. Sie wächst aus der zentralen Leiste nach oben zu einem großen Bereich, die Seiten sind Reiter derselben Bauart. Kein eigenes Fenster. Nur Schriftgrößen und Linien aus dem System. Seiten:
 - **Übersicht:** Dashboard mit den wichtigsten vier bis sechs Zahlen und zwei großen Graphen, beim Überfahren mit Werten, Klick führt zur passenden Seite. Beantwortet: Wie geht es mir? Was ist das nächste Problem?
 - **Strom:** Jahr und Tag zum Durchklicken: gesichert, mit Wetter, Bedarf. Merit Order. Regeln für Speicher und Import.
 - **Kraftwerke:** Tabelle, dazu je Kraftwerk eine Seite: Ertrag, Kosten, Auslastung, Alter, „modernisieren oder neu bauen?“
@@ -41,7 +41,7 @@ Komplett neu, als Gegenstand: ein Tablet mit Rahmen, das ins Bild gleitet. Nur S
 - **Baustellen**
 
 ## 5. Entwicklung statt Firma
-Der Skilltree als echter Baum mit Ästen, gezeichneten Verbindungen, Symbolen und Zuständen, in dem man ziehen und zoomen kann. Freischalten fühlt sich gut an (kurze Animation). Gesperrtes zeigt seine Bedingung. Meilensteine als eigene, schöne Reihe von Abzeichen. Bau ihn so, dass er mit den Daten aus Regelwerk 2 wächst.
+Wächst wie die Leitwarte aus der Leiste. Der Skilltree als echter Baum mit Ästen, gezeichneten Verbindungen, Symbolen und Zuständen, in dem man ziehen und zoomen kann. Freischalten fühlt sich gut an (kurze Animation). Gesperrtes zeigt seine Bedingung. Meilensteine als eigene, schöne Reihe von Abzeichen. Bau ihn so, dass er mit den Daten aus Regelwerk 2 wächst.
 
 „Leitwarte“ und „Entwicklung“ hat Leon bestätigt. Namen stehen nur in `texte.json`.
 
