@@ -81,3 +81,60 @@ static func _zufahrt(b: B) -> void:
 		b.gelaender(Vector3(x, 0.15, -3.85), Vector3(x, 0.15, 3.85), 0.68, 8, P.STAHL)
 		b.gelaender(Vector3(x, 0.15, 3.85), Vector3(seite * 5, 0.15, 5.29), 0.68, 2, P.STAHL)
 	b.gelaender(Vector3(1.82, 0.15, 5.29), Vector3(5, 0.15, 5.29), 0.68, 4, P.STAHL)
+
+
+static func doppelblock(b: B, plan: Bauplan) -> void:
+	b.fundament(16.93, 13.41, 1.856)
+	var reaktor := B.new()
+	_reaktorgebaeude(reaktor)
+	for x: float in [-5.927, -1.242]:
+		# Der bestehende Vorbau bleibt auf der Zufahrtsseite.
+		b.einsetzen(reaktor, Vector3(x + 2.89 * 0.816, 0.15 * (1.0 - 0.816), 0.317), 0, 0.816)
+		b.quader(x, 0.15, -1.761, 2.569, 1.652, 2.502, P.BETON)
+		b.quader(x, 1.802, -1.761, 2.684, 0.249, 2.634, P.BLAU)
+	# Die gemeinsame Turbinenhalle schließt hinter beiden Reaktorblöcken an.
+	b.quader(-3.48, 0.15, -4.125, 8.263, 3.47, 3.01, P.SILBER)
+	b.quader(-3.48, 3.62, -4.125, 8.44, 0.326, 3.245, P.BLAU)
+	b.quader(-3.48, 3.946, -4.125, 8.117, 0.115, 2.913, P.BETON)
+	b.fensterband(Vector3(-7.363, 2.517, -2.607), Vector3(0.422, 2.517, -2.607), 0.774, 12, 0.155)
+	b.fensterband(Vector3(0.422, 2.517, -5.649), Vector3(-7.363, 2.517, -5.649), 0.774, 12, 0.155)
+	b.fensterband(Vector3(0.668, 2.517, -2.851), Vector3(0.668, 2.517, -5.531), 0.774, 4, 0.155)
+	for i: int in 4:
+		I.luefter(b, -6.448 + i * 1.975, 4.061, -4.043, 1.63)
+	# Vier offene Kühlschalen und die Rücklaufleitungen zwischen den Reihen.
+	for x: float in [2.83, 6.444]:
+		for z: float in [-2.434, 2.274]:
+			I.kuehlturm(b, plan, x, z, 0.891)
+	for y: float in [0.576, 1.146]:
+		I.leitung(b, [Vector3(0.44, y, -4.671), Vector3(1.379, y, -4.671),
+				Vector3(1.379, y, -0.084), Vector3(6.444, y, -0.084)], 0.211, P.STAHL)
+		for x: float in [2.83, 6.444]:
+			b.rohr(Vector3(x, y, -1.623), Vector3(x, y, 1.476), 0.211, P.BLAU)
+	for x: float in [1.379, 4.579, 6.444]:
+		b.quader(x, 0.15, -0.084, 0.463, 1.159, 0.639, P.EISEN)
+	# Beide Tore münden in dieselbe gesicherte Betriebsstraße.
+	b.platte(-0.997, 0.15, 5.388, 11.761, 0.086, 1.382, 0.276, P.ASPHALT)
+	b.quader(4.041, 0.15, 6.263, 1.683, 0.085, 0.815, P.ASPHALT)
+	for i: int in 10:
+		b.quader(-6.195 + i * 1.052, 0.236, 5.388, 0.597, 0.019, 0.089, P.KALK)
+	for x: float in [-5.519, -0.834]:
+		b.quader(x, 0.15, 4.267, 1.753, 0.081, 1.171, P.ASPHALT)
+		for s: float in [-1, 1]:
+			b.quader(x + 0.753 * s, 0.231, 4.224, 0.136, 0.537, 0.136, P.GELB)
+	b.quader(2.342, 0.15, 4.692, 1.634, 1.318, 1.095, P.BETON)
+	b.quader(2.342, 1.468, 4.692, 1.769, 0.196, 1.209, P.BLAU)
+	b.fensterband(Vector3(1.619, 0.74, 5.257), Vector3(3.045, 0.74, 5.257), 0.588, 3, 0.071)
+	b.fensterband(Vector3(3.175, 0.743, 5.106), Vector3(3.175, 0.743, 4.215), 0.586, 2, 0.071)
+	b.quader(3.221, 0.236, 5.863, 0.176, 0.812, 0.242, P.ROT)
+	b.quader(4.072, 1.048, 5.863, 1.916, 0.115, 0.101, P.WEISS)
+	for i: int in 4:
+		b.quader(3.372 + i * 0.448, 1.042, 5.863, 0.223, 0.13, 0.113, P.ROT)
+	for s: float in [-1, 1]:
+		var rand: float = 8.272 * s
+		b.gelaender(Vector3(rand, 0.15, -4.533), Vector3(rand, 0.15, 4.539), 0.676, 10, P.STAHL)
+		b.gelaender(Vector3(rand, 0.15, 4.539), Vector3(6.414 * s, 0.15, 6.397), 0.676, 3, P.STAHL)
+	b.gelaender(Vector3(-6.414, 0.15, 6.397), Vector3(3.179, 0.15, 6.397), 0.676, 12, P.STAHL)
+	b.gelaender(Vector3(4.922, 0.15, 6.397), Vector3(6.414, 0.15, 6.397), 0.676, 2, P.STAHL)
+	for i: int in 4:
+		Landschaft.busch(b, Vector3(5.329 + 0.617 * i, 0.15, 5.252 - 0.277 * i), 0.509)
+		Landschaft.busch(b, Vector3(-3.762 + 0.427 * i, 0.15, 4.052), 0.41)

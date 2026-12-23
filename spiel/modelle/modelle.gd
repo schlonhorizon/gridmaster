@@ -13,6 +13,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"atom_g",
 	"kohle_g", "braun_g",
 	"bat_m", "bat_g",
 	"gas_m", "gas_g",

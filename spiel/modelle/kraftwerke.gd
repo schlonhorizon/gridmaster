@@ -43,6 +43,8 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 			Kohle.ausbau(b, plan, art == "braun_g")
 		"kohle", "braun":
 			Kohle.baue(b, plan, art == "braun")
+		"atom_g":
+			Kernkraft.doppelblock(b, plan)
 		"atom":
 			Kernkraft.baue(b, plan)
 
