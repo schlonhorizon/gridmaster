@@ -5,6 +5,7 @@ extends Node3D
 const B := preload("res://modelle/baukasten.gd")
 const P := preload("res://modelle/palette.gd")
 const FENSTERSHADER := preload("res://modelle/galerie.gdshader")
+const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
@@ -14,7 +15,9 @@ const GRUPPEN := {
 		["kohle", "braun", "atom", "stahl", "chemie"],
 		["saege", "kuehl", "fabrik", "rz", "hafen", "flug"],
 		["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "kirche", "rathaus", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4"],
-		["hochhaus_1", "hochhaus_2", "hochhaus_3", "nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3", "busch", "fels_1", "fels_2", "baustelle", "fahne"],
+		["hochhaus_1", "hochhaus_2", "hochhaus_3", "nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3", "busch", "fels_1", "fels_2", "fahne"],
+		["baustelle_1", "baustelle", "baustelle_3"],
+		["dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4"],
 	],
 	"netz": [["sp", "uw", "uw3", "grenz"], ["mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380"]],
 	"wind": [["wind"]],
@@ -31,6 +34,10 @@ const GRUPPEN := {
 	"atom": [["atom"]],
 	"off": [["off"]],
 	"kunden": [["saege", "kuehl", "fabrik", "rz"], ["chemie", "flug"]],
+	"gewerbe": [["saege", "kuehl"], ["fabrik", "rz"]],
+	"dorf": [["dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4"]],
+	"baustufen": [["baustelle_1", "baustelle_2", "baustelle_3"]],
+	"symbole": [],
 	"markierungen": [["baustelle", "fahne"]],
 }
 
@@ -45,6 +52,10 @@ var _umgebung := Environment.new()
 var _fenster := ShaderMaterial.new()
 var _lichter: Array[MeshInstance3D] = []
 var _ausstellung := Node3D.new()
+var _grund := MeshInstance3D.new()
+var _wiesennetz: Mesh
+var _meernetz: Mesh
+var _tafel: Symboltafel
 var _reihe: String = "alle"
 var _nacht: bool = false
 var _strom: bool = true
@@ -67,7 +78,7 @@ func _ready() -> void:
 			"--ladung": _ladung = clampi(wert.to_int(), 0, 3)
 			"--saat": _saat = wert.to_int()
 			"--winkel": _winkel = wert.to_float()
-	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten():
+	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten() and _reihe != "baustelle_2":
 		push_error("Unbekannte Gruppe " + _reihe)
 		get_tree().quit(1)
 		return
@@ -113,10 +124,12 @@ func _aufbauen() -> void:
 	add_child(_sonne)
 	add_child(_ausstellung)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
-	_wiese()
+	_grund.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_grund)
+	_wiesennetz = _boden(P.WIESE, P.LIND)
 
 
-func _wiese() -> void:
+func _boden(basis: Color, akzent: Color) -> Mesh:
 	var b := B.new()
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 432
@@ -129,14 +142,14 @@ func _wiese() -> void:
 			var m: Vector3 = a + Vector3(zufall.randf_range(1, 5), 0, zufall.randf_range(1, 5))
 			var ecken := PackedVector3Array([a, v, w, u, a])
 			for i: int in 4:
-				b.dreieck(ecken[i], ecken[i + 1], m, P.WIESE.lerp(P.LIND, zufall.randf_range(0, 0.32)))
-	var wiese := MeshInstance3D.new()
-	wiese.mesh = b.netz()
-	wiese.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(wiese)
+				b.dreieck(ecken[i], ecken[i + 1], m, basis.lerp(akzent, zufall.randf_range(0, 0.32)))
+	return b.netz()
 
 
 func _beleuchten() -> void:
+	if _tafel != null:
+		_tafel.nacht = _nacht
+		_tafel.queue_redraw()
 	_sonne.light_color = Color("99b6ff") if _nacht else Color("fff1d9")
 	_sonne.light_energy = 0.36 if _nacht else 1.01
 	_umgebung.ambient_light_color = Color("7083c1") if _nacht else Color("e2efff")
@@ -149,7 +162,8 @@ func _beleuchten() -> void:
 		if ladung:
 			licht.visible = String(licht.name).right(1).to_int() <= _ladung
 		material.emission_enabled = _nacht and _strom
-		material.emission = P.MINT if ladung else P.LAMPE
+		var farben: PackedColorArray = licht.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		material.emission = farben[0]
 		material.albedo_color = Color.WHITE if _strom else P.EISEN
 
 
@@ -157,6 +171,19 @@ func _zeigen() -> void:
 	for kind: Node in _ausstellung.get_children():
 		kind.free()
 	_lichter.clear()
+	_tafel = null
+	_grund.visible = _reihe != "symbole"
+	if _reihe == "symbole":
+		_tafel = Symboltafel.new()
+		_ausstellung.add_child(_tafel)
+		_beleuchten()
+		return
+	if _reihe == "off":
+		if _meernetz == null:
+			_meernetz = _boden(P.WASSER, P.BLAU)
+		_grund.mesh = _meernetz
+	else:
+		_grund.mesh = _wiesennetz
 	_kamera.rotation_degrees = Vector3(-NEIGUNG, _winkel, 0)
 	var zeilen: Array = GRUPPEN.get(_reihe, [[_reihe]])
 	var reihen: Array[Array] = []

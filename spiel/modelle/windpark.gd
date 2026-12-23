@@ -35,6 +35,35 @@ static func land(b: B, plan: Bauplan) -> void:
 		b.zylinder(1.42 + i * 0.48, 0, -0.11, 0.31, 0.17, 0.33 - i * 0.04, P.LAUB if i % 2 == 0 else P.NADEL, 6)
 
 
+static func meer(b: B, plan: Bauplan) -> void:
+	var s: float = 1.38
+	var rotor: Mesh = _rotor(s)
+	# Die zwei vorderen Kreise teilen sich eine Ebene und haben auch bei
+	# gegenüberstehenden Blattspitzen noch über eine halbe Einheit Abstand.
+	var plaetze := PackedVector2Array([Vector2(-3.86, 1.34), Vector2(-3.04, -4.85), Vector2(3.86, 1.34)])
+	for i: int in plaetze.size():
+		var ort: Vector2 = plaetze[i]
+		var x: float = ort.x
+		var z: float = ort.y
+		b.zylinder(x, 0, z, 0.81, 0.74, 1.59, P.GELB, 10)
+		b.zylinder(x, 0, z, 0.85, 0.84, 0.26, P.EISEN, 10)
+		b.zylinder(x, 1.59, z, 1.089, 1.089, 0.18, P.ASPHALT, 10)
+		b.zylinder(x, 1.77, z, 0.61, 0.49, 0.67, P.GELB, 10)
+		b.quader(x, 1.77, z + 0.56, 0.34, 0.61, 0.11, P.EISEN)
+		for j: int in [-1, 1]:
+			b.quader(x + j * 0.21, 0.07, z + 0.879, 0.074, 1.67, 0.081, P.EISEN)
+		for j: int in 5:
+			b.quader(x, 0.22 + 0.27 * j, z + 0.879, 0.44, 0.064, 0.069, P.STAHL)
+		for j: int in range(1, 7):
+			var a: Vector3 = Vector3.BACK.rotated(Vector3.UP, j * PI * 0.25)
+			var c: Vector3 = Vector3.BACK.rotated(Vector3.UP, (j + 1) * PI * 0.25)
+			var oben := Vector3(x, 2.21, z)
+			b.quader(x + a.x, 1.77, z + a.z, 0.06, 0.45, 0.06, P.GELB)
+			b.rohr(oben + a, oben + c, 0.057, P.GELB, 3, false)
+		b.quader(x - 0.707, 1.77, z + 0.707, 0.06, 0.45, 0.06, P.GELB)
+		_turbine(b, plan, rotor, i, ort, 11.84, 2.44, s, [0.26, 0.92, 0.68][i])
+
+
 static func _turbine(b: B, plan: Bauplan, rotor: Mesh, i: int, ort: Vector2, h: float, y: float, s: float, winkel: float) -> void:
 	var x: float = ort.x
 	var z: float = ort.y

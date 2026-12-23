@@ -132,15 +132,3 @@ static func _grenze(b: B, plan: Bauplan, h: float) -> void:
 		for j: int in [-1, 1]:
 			leuchte.balken(Vector3(1.52 * i, y, 0), Vector3(1.06 * i, y + j * 0.24, 0), 0.12, 0.17, P.KALK)
 	plan.teil("Licht1", leuchte.netz(), Vector3(0, h - 0.83, -1.79))
-
-
-static func markierung(b: B, art: String) -> void:
-	if art == "fahne":
-		b.zylinder(0, 0, 0, 0.15, 0.1, 5.4, P.EISEN)
-		b.quader(1.1, 3.6, 0, 2.3, 1.6, 0.12, P.ROT)
-	else:
-		b.quader(0, 0, 0, 3.3, 0.15, 2.9, P.ERDE)
-		b.quader(-0.8, 0.15, -0.6, 0.3, 5.2, 0.3, P.GELB)
-		b.quader(0.35, 5.35, -0.6, 4.0, 0.32, 0.32, P.GELB)
-		b.quader(1.95, 3.75, -0.6, 0.07, 1.6, 0.07, P.EISEN)
-		b.quader(0.8, 0.15, 0.7, 1, 0.7, 0.9, P.ROT)

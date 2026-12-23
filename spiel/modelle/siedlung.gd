@@ -18,6 +18,9 @@ static func baue(b: B, art: String, variante: int) -> void:
 	var i: int = art.get_slice("_", 1).to_int() - 1
 	var wand: Color = WAENDE[(i + variante) % WAENDE.size()]
 	var dach: Color = DAECHER[(i + variante) % DAECHER.size()]
+	if art.begins_with("dorfhaus_"):
+		_dorfhaus(b, i, variante)
+		return
 	if art.begins_with("haus_"):
 		_landhaus(b, i, wand, dach)
 	elif art.begins_with("stadthaus"):
@@ -200,3 +203,90 @@ static func _rathaus(b: B) -> void:
 	b.walmdach(0, 4.33, 0, 1.14, 0.84, 1.12, 0, P.PETROL)
 	b.quader(0, 5.12, 0, 0.056, 0.66, 0.056, P.ASPHALT)
 	b.quader(0.21, 5.46, 0, 0.44, 0.28, 0.051, P.ROT)
+
+
+static func _dorfhaus(b: B, i: int, variante: int) -> void:
+	var putz: Color = [P.KALK, P.PUTZ, P.SAND, P.BETON][(variante + i) % 4]
+	var dach: Color = [P.ZIEGEL, P.ROTBRAUN, P.KLINKER, P.SCHIEFER][(variante + i) % 4]
+	match i:
+		0:
+			_fachwerk(b, putz, dach)
+		1:
+			_scheune(b, dach)
+		2:
+			_kate(b, putz, dach)
+		3:
+			_hof(b, putz, dach)
+
+
+# Flache, aufgesetzte Streben lassen Details an der Fassade zu,
+# ohne die Zahl der Dreiecke eines häufigen Wohnhauses zu überschreiten.
+static func _strebe(b: B, a: Vector3, c: Vector3, breite: float, farbe: Color) -> void:
+	var rand: Vector3 = (c - a).normalized().cross(Vector3.BACK) * breite * 0.5
+	b.flaeche(a + rand, c + rand, c - rand, a - rand, farbe)
+
+
+static func _fachwerk(b: B, putz: Color, dach: Color) -> void:
+	b.quader(0, 0, 0, 1.409, 0.141, 1.293, P.STEIN)
+	b.quader(0, 0.141, 0, 1.363, 1.529, 1.248, putz)
+	_giebel_vorn(b, 0, 1.67, 0, 1.593, 0.841, 1.423, dach, putz)
+	_geschoss(b, 1.363, 1.248, 0.364, 0.283, 2, 0.417)
+	_geschoss(b, 1.363, 1.248, 1.051, 0.351, 2, 0.417)
+	b.quader(0, 0, 0.653, 0.302, 0.69, 0.082, P.PETROL)
+	for x: float in [-0.633, -0.162, 0.162, 0.633]:
+		b.fenster(x, 0.142, 0.642, 0.079, 1.528, P.HOLZ)
+	for y: float in [0.755, 1.581]:
+		b.quader(0, y, 0, 1.413, 0.089, 1.313, P.HOLZ)
+	for j: int in [-1, 1]:
+		_strebe(b, Vector3(0, 1.716, 0.724), Vector3(0.397 * j, 2.048, 0.724), 0.079, P.HOLZ)
+		_strebe(b, Vector3(-0.15 * j, 0.838, 0.649), Vector3(0.15 * j, 1.586, 0.649), 0.061, P.HOLZ)
+	b.fenster(0, 1.679, 0.721, 0.108, 0.794, P.HOLZ)
+	b.fenster(0, 0.683, 0.706, 0.406, 0.073, P.HOLZ)
+	b.quader(-0.41, 1.871, -0.239, 0.159, 0.527, 0.201, P.ROTBRAUN)
+
+
+static func _scheune(b: B, dach: Color) -> void:
+	b.quader(0, 0, 0, 1.311, 0.231, 1.728, P.STEIN)
+	b.quader(0, 0.231, 0, 1.251, 1.152, 1.673, P.KLINKER)
+	_giebel_vorn(b, 0, 1.383, 0, 1.459, 0.795, 1.878, dach, P.BRETTER)
+	for j: int in [-1, 1]:
+		b.quader(j * 0.225, 0, 0.882, 0.433, 1.021, 0.101, P.HOLZ)
+		_strebe(b, Vector3(j * 0.416, 0.084, 0.944), Vector3(j * 0.039, 0.947, 0.944), 0.068, P.SAND)
+		b.fensterband(Vector3(j * 0.637, 0.651, j * 0.794), Vector3(j * 0.637, 0.651, -j * 0.794),
+				0.357, 3, 0.202)
+	b.quader(0, 1.021, 0.889, 1.111, 0.1, 0.171, P.EISEN)
+	b.fensterband(Vector3(0.536, 0.676, -0.849), Vector3(-0.536, 0.676, -0.849), 0.331, 2, 0.172)
+	b.fenster(0, 1.412, 0.952, 0.338, 0.351)
+	b.quader(0, 1.321, 0.938, 0.56, 0.083, 0.221, P.BRETTER)
+	b.quader(0, 2.123, 0, 0.116, 0.098, 1.892, P.HOLZ)
+
+
+static func _kate(b: B, putz: Color, dach: Color) -> void:
+	b.quader(0, 0, 0, 1.75, 0.937, 1.222, putz)
+	_geschoss(b, 1.75, 1.222, 0.287, 0.339, 2, 0.493)
+	b.walmdach(0, 0.937, 0, 1.934, 0.968, 1.484, 1.029, P.HOLZ)
+	b.quader(0, 0, 0.65, 0.306, 0.721, 0.114, P.PETROL)
+	_giebel_vorn(b, 0, 0.937, 0.507, 0.791, 0.539, 0.507, dach, putz)
+	b.fenster(0, 0.989, 0.773, 0.211, 0.203)
+	for j: int in [-1, 1]:
+		b.quader(j * 0.591, 1.326, -0.115, 0.183, 0.788, 0.188, P.KLINKER)
+		b.quader(j * 0.426, 0.222, 0.694, 0.471, 0.082, 0.167, P.HOLZ)
+		b.quader(j * 0.426, 0.304, 0.697, 0.419, 0.068, 0.158, P.LAUB)
+
+
+static func _hof(b: B, putz: Color, dach: Color) -> void:
+	b.quader(-0.341, 0, 0, 0.981, 1.383, 1.299, putz)
+	_giebel_vorn(b, -0.341, 1.383, 0, 1.133, 0.672, 1.512, dach, putz)
+	b.fenster(-0.341, 1.468, 0.767, 0.237, 0.249)
+	b.quader(-0.448, 0, 0.689, 0.286, 0.736, 0.097, P.HOLZ)
+	b.fensterband(Vector3(-0.806, 0.901, 0.66), Vector3(0.104, 0.901, 0.66), 0.316, 2, 0.144)
+	b.fensterband(Vector3(-0.842, 0.731, -0.548), Vector3(-0.842, 0.731, 0.548), 0.358, 2, 0.238)
+	b.fensterband(Vector3(0.104, 0.901, -0.66), Vector3(-0.806, 0.901, -0.66), 0.316, 2, 0.144)
+	b.quader(0.471, 0, -0.234, 0.669, 0.913, 0.834, P.BRETTER)
+	b.dach(0.502, 0.913, -0.234, 0.769, 0.385, 1.018, P.ROTBRAUN, P.BRETTER)
+	b.quader(0.479, 0, 0.211, 0.449, 0.726, 0.088, P.HOLZ)
+	b.fensterband(Vector3(0.817, 0.37, 0.114), Vector3(0.817, 0.37, -0.556), 0.283, 1, 0.161)
+	b.quader(-0.565, 1.647, -0.231, 0.163, 0.532, 0.17, P.ROTBRAUN)
+	b.quader(0.111, 0, 0.748, 0.471, 0.279, 0.274, P.MOOS)
+	b.quader(0.53, 0, 0.612, 0.29, 0.061, 0.292, P.STEIN)
+	b.quader(-0.442, 0.748, 0.747, 0.541, 0.074, 0.304, P.HOLZ)
