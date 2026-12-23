@@ -13,11 +13,7 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 		"off":
 			_wind(b, plan, true)
 		"solar":
-			for z: int in [-2, 0, 2]:
-				for i: int in [-1, 0, 1]:
-					var x: float = i * 1.87
-					b.quader(x, 0, z, 0.18, 0.85, 0.18, P.STAHL)
-					b.quader(x, 0.85, z, 1.74, 0.14, 1.44, P.MODUL)
+			_solarpark(b)
 		"wasser":
 			b.quader(0, 0, 0, 6.4, 2.4, 1.8, P.BETON)
 			b.quader(-2.2, 0, 1.1, 1.9, 2.7, 2.2, P.PUTZ)
@@ -97,3 +93,46 @@ static func _wind(b: B, plan: Bauplan, meer: bool) -> void:
 			b.zylinder(ort.x, 0, ort.y, 0.78, 0.78, 1.24, P.GELB)
 		b.quader(ort.x, h - 0.32 * s, ort.y, 0.64 * s, 0.64 * s, 1.15 * s, P.SILBER)
 		plan.teil("Rotor%d" % (i + 1), netz, Vector3(ort.x, h, ort.y + 0.7 * s), i * 0.84 + 0.25)
+
+
+static func _solarpark(b: B) -> void:
+	for j: int in [-1, 0, 1]:
+		for i: int in [-1, 0, 1]:
+			if i == 1 and j == 1:
+				continue
+			_modultisch(b, Vector3(i * 1.92, 0.96, j * 2.11), i + j)
+	# Kabelkanal quer durch den Park und Abzweig am Wechselrichter.
+	b.quader(0, 0, 0, 4.26, 0.09, 0.25, P.BETON)
+	b.quader(1.92, 0, 0.75, 0.25, 0.11, 1.75, P.BETON)
+	# Die vordere Ecke bleibt als Zufahrt zur Wechselrichterstation frei.
+	b.platte(1.91, 0, 2.08, 1.78, 0.13, 1.73, 0.19, P.KIES)
+	b.quader(1.92, 0.13, 1.8, 1.22, 1.08, 0.86, P.KALK)
+	b.quader(1.92, 0.13, 1.8, 1.29, 0.14, 0.94, P.ASPHALT)
+	b.quader(1.92, 1.21, 1.8, 1.34, 0.13, 0.98, P.BLAU)
+	b.quader(1.66, 0.27, 2.245, 0.41, 0.79, 0.046, P.STAHL)
+	b.quader(1.66, 0.79, 2.271, 0.15, 0.14, 0.018, P.GELB)
+	for i: int in 4:
+		b.quader(2.2, 0.58 + i * 0.116, 2.25, 0.35, 0.058, 0.07, P.ASPHALT)
+	for i: int in [-1, 1]:
+		b.quader(1.91 + i * 0.64, 0.13, 2.55, 0.105, 0.47, 0.105, P.GELB)
+		b.quader(1.91 + i * 0.64, 0.48, 2.55, 0.112, 0.06, 0.112, P.EISEN)
+
+
+static func _modultisch(b: B, mitte: Vector3, index: int) -> void:
+	var laengs := Vector3.FORWARD.rotated(Vector3.RIGHT, 0.4)
+	var hoch := Vector3.UP.rotated(Vector3.RIGHT, 0.4)
+	b.balken(mitte - laengs * 0.651, mitte + laengs * 0.651, 1.78, 0.09, P.STAHL)
+	for i: int in [-1, 1]:
+		var punkt: Vector3 = mitte + Vector3.RIGHT * i * 0.51
+		b.quader(punkt.x, 0, punkt.z, 0.25, 0.17, 0.38, P.BETON)
+		b.quader(punkt.x, 0.17, punkt.z, 0.117, 0.75, 0.113, P.ASPHALT)
+		b.balken(punkt - Vector3.UP * 0.66, punkt + laengs * 0.51, 0.065, 0.07, P.STAHL)
+		b.balken(punkt - Vector3.UP * 0.54, punkt - laengs * 0.59, 0.065, 0.07, P.STAHL)
+	for i: int in 4:
+		for j: int in 2:
+			var mitte_zelle: Vector3 = mitte + hoch * 0.053 + laengs * (j - 0.5) * 0.623
+			mitte_zelle.x += (i - 1.5) * 0.431
+			var farbe: Color = P.MODUL.lerp(P.BLAU, 0.057 * posmod(i + j + index, 4))
+			var u := Vector3.RIGHT * 0.207
+			var v: Vector3 = laengs * 0.303
+			b.flaeche(mitte_zelle - u - v, mitte_zelle + u - v, mitte_zelle + u + v, mitte_zelle - u + v, farbe)
