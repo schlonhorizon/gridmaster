@@ -290,3 +290,80 @@ static func _hof(b: B, putz: Color, dach: Color) -> void:
 	b.quader(0.111, 0, 0.748, 0.471, 0.279, 0.274, P.MOOS)
 	b.quader(0.53, 0, 0.612, 0.29, 0.061, 0.292, P.STEIN)
 	b.quader(-0.442, 0.748, 0.747, 0.541, 0.074, 0.304, P.HOLZ)
+
+
+# Die Reihenfolge ist zugleich die Baureihenfolge. Der Kirchplatz bleibt frei.
+const PLAETZE := [
+	Vector2(-2.87, 0), Vector2(2.87, 0), Vector2(-1.06, -3.03),
+	Vector2(2.92, 2.35), Vector2(-2.92, 2.35), Vector2(1.06, -3.03),
+	Vector2(-2.99, -2.29), Vector2(-1.04, 3.23), Vector2(2.99, -2.29),
+	Vector2(1.04, 3.23),
+]
+
+
+static func dorf(b: B, stufe: int) -> void:
+	var kirche := B.new()
+	_kirche(kirche)
+	b.einsetzen(kirche, Vector3.ZERO, 0, 0.79)
+	b.platte(0, 0, 0, 3.46, 0.061, 3.89, 0.65, P.KIES)
+	for i: int in stufe + 2:
+		var ort: Vector2 = PLAETZE[i]
+		var haus := B.new()
+		var form: int = [2, 0, 1, 3, 0, 2, 0, 2, 1, 3][i]
+		_dorfhaus(haus, form, i % 3)
+		var winkel: float = [0.12, -0.21, 0.04, -0.37, 0.25, -0.09, 0.27, 0.1, -0.24, -0.13][i]
+		b.einsetzen(haus, Vector3(ort.x, 0, ort.y), winkel, 0.86)
+		var rand: Vector2 = ort.normalized() * 1.53
+		b.balken(Vector3(rand.x, 0.039, rand.y), Vector3(ort.x, 0.039, ort.y), 0.48, 0.036, P.KIES)
+
+
+# Die Straße bleibt durchgängig. Am Ufer liegt die Mühle an der Seite +Z.
+static func zeile(b: B, stufe: int, ufer: bool) -> void:
+	const STRASSE := [
+		Vector2(-1.69, -1.34), Vector2(0, 1.36), Vector2(1.69, -1.34),
+		Vector2(-1.69, 1.36), Vector2(1.69, 1.36), Vector2(-3.39, -1.34),
+		Vector2(3.39, 1.36), Vector2(-3.39, 1.36), Vector2(3.39, -1.34)]
+	const UFER := [
+		Vector2(-1.96, 1.04), Vector2(1.98, 1.04), Vector2(0, -1.39),
+		Vector2(-3.52, 0.21), Vector2(3.52, 0.21), Vector2(-1.79, -1.71),
+		Vector2(1.79, -1.71), Vector2(0, -3.32), Vector2(-3.38, -1.89)]
+	if ufer:
+		_muehle(b)
+		for s: float in [-1, 1]:
+			b.balken(Vector3(0, 0.04, -0.08), Vector3(3.94 * s, 0.04, -1.05), 0.43, 0.065, P.KIES)
+			b.balken(Vector3(1.81 * s, 0.12, 2.71), Vector3(3.64 * s, 0.12, 1.52), 0.21, 0.24, P.STEIN)
+			for j: int in 3:
+				b.zylinder(s * (1.81 + 0.91 * j), 0, 2.71 - 0.59 * j, 0.14, 0.13, 0.41, P.HOLZ, 6)
+		b.quader(0, 0, 2.71, 3.72, 0.24, 0.21, P.STEIN)
+	else:
+		b.quader(0, 0, 0, 9.18, 0.059, 0.82, P.KIES)
+		b.quader(0, 0.059, 0, 9.18, 0.012, 0.57, P.STEIN)
+		b.zylinder(0, 0, -1.39, 0.69, 0.52, 2.57, P.KLINKER)
+		b.zylinder(0, 2.57, -1.39, 0.52, 0.94, 0.53, P.BETON)
+		b.zylinder(0, 3.1, -1.39, 0.94, 0.94, 1.15, P.KESSEL, 12)
+		b.zylinder(0, 4.25, -1.39, 1.01, 0.14, 0.73, P.SCHIEFER, 12)
+		b.zylinder(0, 3.32, -1.39, 0.96, 0.96, 0.13, P.PUTZ, 12)
+		b.quader(0, 0, -0.79, 0.4, 0.78, 0.22, P.HOLZ)
+	for i: int in stufe + 1:
+		var ort: Vector2 = UFER[i] if ufer else STRASSE[i]
+		var haus := B.new()
+		_dorfhaus(haus, [0, 2, 1, 3, 0, 2, 1, 2, 0][i], i % 4)
+		var drehung: float = -ort.x * 0.09 if ufer else (PI if ort.y > 0 else 0.0)
+		b.einsetzen(haus, Vector3(ort.x, 0, ort.y), drehung, 0.77 if ufer else 0.84)
+
+
+static func _muehle(b: B) -> void:
+	b.quader(0, 0, 1.06, 2.22, 2.23, 1.68, P.PUTZ)
+	b.dach(0, 2.23, 1.06, 2.47, 0.92, 1.94, P.ROTBRAUN, P.BRETTER)
+	for s: float in [-1, 1]:
+		b.quader(s, 0, 1.92, 0.12, 2.23, 0.09, P.HOLZ)
+		b.fenster(0.58 * s, 1.64, 1.92, 0.35, 0.38)
+	var achse := Vector3(0, 1.12, 2.21)
+	b.rohr(achse - Vector3.BACK * 0.43, achse + Vector3.BACK * 0.34, 0.18, P.EISEN)
+	for i: int in 12:
+		var a: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, i * TAU / 12)
+		var c: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, (i + 1) * TAU / 12)
+		b.balken(achse + a * 0.86, achse + c * 0.86, 0.4, 0.14, P.HOLZ)
+		b.rohr(achse + a - Vector3.BACK * 0.28, achse + a + Vector3.BACK * 0.28, 0.078, P.BRETTER, 4)
+		if i % 2 == 0:
+			b.rohr(achse, achse + a * 0.92, 0.069, P.HOLZ, 4)

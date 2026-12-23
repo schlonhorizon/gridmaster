@@ -80,6 +80,8 @@ func melde_gross(name_: String, c: Control) -> void:
 func _tipp(n: String) -> Variant:
 	if n == bereich:
 		return ""
+	if not Einfuehrung.frei(n):
+		return [[Texte.t("leiste." + n), "Fett"], [Texte.t("lehre.spaeter"), "Klein"]]
 	match n:
 		"entwicklung":
 			var p := int(Spiel.s.pt)
@@ -95,7 +97,8 @@ func _tipp(n: String) -> Variant:
 func _druecke(n: String) -> void:
 	match n:
 		"netzplan":
-			netzplan.emit()
+			if Einfuehrung.frei(n):
+				netzplan.emit()
 		"menue":
 			menue.emit()
 		_:
@@ -103,7 +106,7 @@ func _druecke(n: String) -> void:
 
 
 func oeffne(b: String) -> void:
-	if b == bereich:
+	if b == bereich or b and not Einfuehrung.frei(b):
 		return
 	var alt := bereich
 	bereich = b
@@ -149,9 +152,12 @@ func gross_offen() -> bool:
 
 
 func frische_auf() -> void:
+	for n: String in _k:
+		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Einfuehrung.frei(n)
+	_knopf.gesperrt = not Einfuehrung.frei("bauen")
 	_k.entwicklung.marke = "." if int(Spiel.s.pt) > 0 else ""
 	var n := (Spiel.s.proj as Array).size()
-	_k.baustellen.marke = str(n) if n > 0 else ""
+	_k.baustellen.marke = str(n) if n > 0 and Einfuehrung.frei("baustellen") else ""
 	bauen.frische_auf()
 	var weit := _fertig()
 	_knopf.symbol = "haken" if weit else "schaufel"
@@ -182,7 +188,7 @@ func reiter_an() -> void:
 
 
 # ---------- Bewegung ----------
-## Groesse des grossen Bereichs: laesst oben die Ecken und Fristen frei.
+## Groesse des grossen Bereichs: laesst oben die Leiste frei.
 func _gross_ziel() -> Dictionary:
 	var a := minf(860.0, size.x * 0.5 - 24.0)
 	return {links = a, rechts = a, hoch = minf(1120.0, size.y - 128.0), mitte = 76.0, hl = 0.0, hr = 0.0}

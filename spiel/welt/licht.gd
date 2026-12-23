@@ -76,7 +76,7 @@ func stelle(dt: float, kamera: Spielkamera, sturm: float = 0.0) -> void:
 	hoehe = lerpf(sonnenhoehe(t, q), 0.55, kamera.plan)
 	nacht = smoothstep(0.32, 0.0, hoehe)
 	var dunkel := smoothstep(0.14, -0.12, hoehe)
-	var k := 1.0 if _erst else 1.0 - exp(-dt * 1.5)
+	var k := 1.0 if _erst else 1.0 - exp(-dt * 0.5)
 	_erst = false
 	_schnee = lerpf(_schnee, 0.66 if q == 3 else 0.0, k)
 	_herbst = lerpf(_herbst, 1.0 if q == 2 else 0.0, k)

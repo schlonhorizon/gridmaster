@@ -93,6 +93,7 @@ Vorlage: `docs/entwuerfe/K-strom/`
 | 💡 | Bauwerke Biogas, Geothermie, Ölkraftwerk, Pumpspeicher | Claude (Aufträge) |
 | 💡 | Vier Arten von Baufirmen, wie im Auftrag beschrieben | Claude (Aufträge) |
 | 💡 | Ökostrom über Herkunftsnachweise statt über das ganze Netz | Claude (Aufträge) |
+| 💡 | Vorrat von Codex: Dorfformen, Stadtstufen, Straßen und Schienen, Ereignisbilder, sichtbares Alter | Claude (Aufträge) |
 | 💡 | Projektkredit mit P90-Ertrag bei Wind und Sonne | Claude (Aufträge) |
 | 💡 | Importverträge mit festem Preis und fester Menge | Claude (Aufträge) |
 | 💡 | Abzweigen aus Leitungen, gemeinsame Masten | Claude (Aufträge) |

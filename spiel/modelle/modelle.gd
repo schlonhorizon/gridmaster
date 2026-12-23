@@ -6,14 +6,28 @@ extends RefCounted
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const Freileitung := preload("res://modelle/freileitung.gd")
+const Landesnetz := preload("res://modelle/landesnetz.gd")
 const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
 const Gewerbe := preload("res://modelle/gewerbe.gd")
+const Wege := preload("res://modelle/wege.gd")
+const Stadtbild := preload("res://modelle/stadtbild.gd")
 const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
+	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
+	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
+	"strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4",
+	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
+	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
+	"uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8",
+	"dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8",
+	"notstrom",
+	"molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad",
+	"netz", "netz_m", "netz_g",
 	"bauplatz",
 	"oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g",
 	"mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch",
@@ -44,6 +58,12 @@ const NETZE := [
 ]
 # Zusätzliche Einzelmeshes. baustelle_2 ist ein Alias für baustelle.
 const ZUSAETZE := [
+	"acker", "kornfeld", "hecke", "einzelhof", "bootssteg",
+	"strasse_gerade", "strasse_kurve", "strasse_abzweig",
+	"strasse_kreuzung", "strasse_ende", "strasse_bruecke",
+	"gleis_gerade", "gleis_kurve", "gleis_abzweig",
+	"gleis_kreuzung", "gleis_ende", "gleis_bruecke",
+	"bahnuebergang",
 	"lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter",
 	"baustelle_1", "baustelle_3",
 	"dorfhaus_1", "dorfhaus_2", "dorfhaus_3", "dorfhaus_4",
@@ -57,6 +77,10 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+
+
+
+
 
 
 	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
@@ -81,9 +105,24 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	return punkte
 
 
+## Nur die Darstellung. Die Einwohnerzahl liefert das Regelwerk.
+static func dorfmodell(einwohner: int, form: int = 0) -> String:
+	var typ: String = ["dorf", "strassendorf", "uferdorf"][posmod(form, 3)]
+	return "%s_%d" % [typ, clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)]
+
+
+static func stadtmodell(art: String, stufe: int = 1) -> String:
+	return "%s_%d" % [art, clampi(stufe, 1, 4)] if art in Stadtbild.ARTEN else ""
+
+
 ## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
+	if schluessel.get_slice("_", 0) in Stadtbild.ARTEN and schluessel in ORTE:
+		schluessel = stadtmodell(schluessel.get_slice("_", 0), 4)
+	if schluessel.get_slice("_", 0) in ["dorf", "strassendorf", "uferdorf"] and schluessel in ORTE:
+		# Auf das ausgewachsene Dorf ausrichten, damit der Anschluss stehen bleibt.
+		schluessel = schluessel.get_slice("_", 0) + "_8"
 	if schluessel in SIEDLUNG:
 		var anteil: float = 0.94 if schluessel == "dorf" else 0.84
 		var r: float = SIEDLUNG[schluessel] * minf(1, anteil + 0.08 * maxi(0, stufe)) + 1.41
@@ -100,7 +139,7 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 			umriss.append(Vector2(p.x, p.z))
 		_huellen[schluessel] = Geometry2D.convex_hull(umriss)
 	var h: PackedVector2Array = _huellen[schluessel]
-	var ufer: bool = schluessel in ["hafen", "kohlehafen"] or schluessel.begins_with("wasser")
+	var ufer: bool = schluessel in ["hafen", "kohlehafen", "uferdorf_8"] or schluessel.begins_with("wasser")
 	for seite: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		if ufer and seite == Vector2.DOWN:
 			continue
@@ -123,7 +162,38 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 static var _plaene: Dictionary[String, Bauplan] = {}
 
 
+static var _alterung: ShaderMaterial
+
+
+static func alterungsstoff() -> ShaderMaterial:
+	if _alterung == null:
+		_alterung = ShaderMaterial.new()
+		_alterung.shader = preload("res://modelle/alterung.gdshader")
+	return _alterung
+
+
+static func setze_alter(werk: Node3D, wert: float) -> void:
+	for teil: Node in werk.get_children():
+		if teil is MeshInstance3D and not (teil.name.begins_with("Licht") or teil.name.begins_with("Ladung")):
+			teil.material_override = alterungsstoff()
+			teil.set_instance_shader_parameter("alter", clampf(wert, 0, 1))
+
+
+## Je ein Material für einzelne Verbraucher und für ganze Häusergruppen teilen.
+static func versorgungsstoff(menge: bool = false) -> ShaderMaterial:
+	var stoff := ShaderMaterial.new()
+	stoff.shader = preload("res://modelle/versorgung.gdshader")
+	stoff.set_shader_parameter("menge", menge)
+	return stoff
+
+
+static func aussenanschluss(schluessel: String) -> Dictionary:
+	return Landesnetz.aussen(schluessel)
+
+
 static func felder(schluessel: String) -> Array[Dictionary]:
+	if schluessel in Landesnetz.STUFEN:
+		return Landesnetz.felder(schluessel)
 	return Netzbau.felder(schluessel)
 
 
@@ -184,6 +254,18 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Markierungen.bauplatz(b)
 	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
 		preload("res://modelle/verkehr.gd").neu(b, art)
+	elif art in Landesnetz.STUFEN:
+		Landesnetz.baue(b, art)
+	elif art.begins_with("gleis_") or art.begins_with("strasse_") or art == "bahnuebergang":
+		Wege.baue(b, art)
+	elif art == "notstrom":
+		Markierungen.notstrom(b)
+	elif art.get_slice("_", 0) in Stadtbild.ARTEN:
+		Stadtbild.baue(b, art)
+	elif art.begins_with("strassendorf_") or art.begins_with("uferdorf_"):
+		Siedlung.zeile(b, art.get_slice("_", 1).to_int(), art.begins_with("uferdorf_"))
+	elif art.begins_with("dorf_"):
+		Siedlung.dorf(b, art.get_slice("_", 1).to_int())
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
@@ -197,6 +279,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Siedlung.baue(b, art, variante)
 	elif art in Gewerbe.ARTEN:
 		Gewerbe.baue(b, plan, art, variante)
+	elif art in ["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]:
+		Landschaft.flur(b, art)
 	elif art in NETZE:
 		Landschaft.baue(b, art)
 	elif art == "baustelle" or art.begins_with("baustelle_"):

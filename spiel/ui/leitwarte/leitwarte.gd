@@ -11,6 +11,8 @@ var bed: Bedienung
 var leiste: Leiste
 var probleme: Problemliste
 var _seiten: Array[Seite] = []
+## Gewaehltes Stromnetz auf Uebersicht und Strom, -1 = alle
+var netz := -1
 var _wahl := 0
 var _alt := false
 

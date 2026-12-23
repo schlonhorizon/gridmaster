@@ -1,81 +1,143 @@
 class_name SeiteUebersicht
 extends Seite
-## Wie geht es mir, was ist als Naechstes dran?
+## Reicht der Strom, heute und an sechs typischen Tagen? Daneben jeder Ort als kleine Kurve, darunter, was ansteht.
+
+const BREIT := 900.0
+## Ab so vielen Orten stehen sie in Gruppen, die sich zuklappen lassen.
+const VIELE := 18
+
+var _bilder: Dictionary = {}
+var _nr := -1
 
 
 func baue() -> void:
 	var liste := _naechstes()
 	var schlimm := liste.any(func(e: Dictionary) -> bool: return e.ton == Werte.ROT)
-	kopf(Texte.t("lw.uebersicht"), Texte.t("lw.lage_schlecht" if schlimm else "lw.lage_gut" if liste.is_empty() else "lw.lage_mittel"), Werte.ROT if schlimm else Werte.LEISE)
-	_zahlen()
-	## Links die Region von oben, rechts, was zu tun ist und der Strom von heute.
-	var h := Stil.reihe(32)
+	var o := kopf(Texte.t("lw.uebersicht"), Texte.t("lw.lage_schlecht" if schlimm else "lw.lage_gut" if liste.is_empty() else "lw.lage_mittel"), Werte.ROT if schlimm else Werte.LEISE)
+	var netz := netzwahl(o)
+	var b := _bild(merk.get("tag", ""), netz)
+	var h := Stil.reihe(40)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.size_flags_stretch_ratio = 2.2
 	add_child(h)
-	var karte := Regionsbild.neu(bed)
-	karte.geklickt.connect(lw.zur_karte)
-	h.add_child(karte)
-	var b := Stil.stapel(6)
-	b.custom_minimum_size.x = RECHTS
-	h.add_child(b)
-	block(b, Texte.t("lw.naechstes"))
+	_verlauf(h, b)
+	_orte(h, b)
+	add_child(Stil.strich())
+	block(self, Texte.t("lw.naechstes"))
 	var r := ScrollContainer.new()
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	r.size_flags_stretch_ratio = 1.7
 	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	b.add_child(r)
-	var v := Stil.stapel(2)
+	add_child(r)
+	if liste.is_empty():
+		r.add_child(Stil.text(Texte.t("lw.nichts"), "Leise"))
+		return
+	var g := GridContainer.new()
+	g.columns = 2
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 40)
+	r.add_child(g)
+	for e: Dictionary in liste:
+		var z := Hinweis.neu(e)
+		z.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(z)
+
+
+## Der gewaehlte Tag. Solange er gerechnet wird, bleibt das letzte Bild stehen.
+func _bild(tag: String, netz: int) -> Dictionary:
+	if _nr != Spiel.stand_nummer():
+		_nr = Spiel.stand_nummer()
+		_bilder.clear()
+	if tag.is_empty() and netz < 0:
+		merk.bild = {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve}
+		return merk.bild
+	var k := "%s|%d" % [tag, netz]
+	if not _bilder.has(k):
+		_bilder[k] = {}
+		var nr := _nr
+		Spiel.rechne_tagesbild(tag, netz, func(b: Dictionary) -> void:
+			if nr == _nr:
+				_bilder[k] = b
+				if is_visible_in_tree():
+					lw.zeige_ruhig())
+	if not (_bilder[k] as Dictionary).is_empty():
+		merk.bild = _bilder[k]
+	return merk.get("bild", {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
+
+
+func _verlauf(in_: Control, b: Dictionary) -> void:
+	var tag: String = merk.get("tag", "")
+	var v := Stil.stapel(10)
+	v.custom_minimum_size.x = BREIT
+	in_.add_child(v)
+	var o := block(v, Texte.t("lw.heute") if tag.is_empty() else "%s: %s" % [Texte.t("tage." + tag.left(2)), Texte.t("tage.wetter_" + tag[2])])
+	if tag:
+		o.add_child(Stil.knopf(Texte.t("lw.heute_zeigen"), func() -> void:
+			merk.tag = ""
+			lw.zeige_ruhig()))
+	var s := Sechstage.neu(BREIT, b.tage, tag)
+	s.gewaehlt.connect(func(t: String) -> void:
+		merk.tag = "" if t == tag else t
+		lw.zeige_ruhig())
+	v.add_child(s)
+	if summe(b.tag.last) <= 0.0:
+		leer(v, "lw.noch_kein_strom")
+		return
+	var k := Tageskurve.neu(BREIT, 390.0)
+	k.mit_jetzt = tag.is_empty()
+	k.zeige_tag(b.tag, b.reserve)
+	v.add_child(k)
+
+
+## [Gruppe, Name, Kennung, Reihe], in jeder Gruppe das Groesste zuerst
+static func _reihen(d: Dictionary) -> Dictionary:
+	var g := {staedte = [], betriebe = [], werke = [], netz = []}
+	for id: String in d.cust:
+		var w := Spiel.ort(id)
+		if w.is_empty():
+			continue
+		var wohnt: bool = Spiel.art(w).g == "Wohnen"
+		g["staedte" if wohnt else "betriebe"].append([w.n, id, {art = "", werte = d.cust[id].s, farbe = Werte.STAEDTE if wohnt else Werte.INDUSTRIE, verbraucht = true}])
+	for id: String in d.gen:
+		var w := Spiel.ort(id)
+		if w.is_empty():
+			continue
+		var src := str(Spiel.art(w).get("src", "imp"))
+		g["netz" if Spiel.art(w).t == "n" or src in Strombild.SPEICHER else "werke"].append([w.n, id, {art = src, werte = (d.gen[id] as Array).map(func(x: float) -> float: return maxf(0.0, x)), farbe = Werte.QUELLE.get(src, Werte.LEISE)}])
+	for k: String in g:
+		(g[k] as Array).sort_custom(func(a: Array, b: Array) -> bool: return (a[2].werte as Array).max() > (b[2].werte as Array).max())
+	return g
+
+
+func _orte(in_: Control, b: Dictionary) -> void:
+	var r := ScrollContainer.new()
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	in_.add_child(r)
+	var v := Stil.stapel(8)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(v)
-	if liste.is_empty():
-		v.add_child(Stil.text(Texte.t("lw.nichts"), "Leise"))
-	for e: Dictionary in liste:
-		v.add_child(Hinweis.neu(e))
-	b.add_child(Stil.strich())
-	block(b, Texte.t("lw.strom_heute"))
-	if summe(Spiel.d.load) > 0.0:
-		var g := graph(b, SeiteStrom.tagesreihen(Spiel.d))
-		stunden(g)
-		g.marke = clampf(Spiel.zeit - 0.5, 0.0, 23.0)
-		g.geklickt.connect(func(_i: int) -> void: lw.gehe("strom"))
-		g.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	else:
-		leer(b, "lw.noch_kein_strom")
-
-
-func _zahlen() -> void:
-	var h := Stil.reihe(8)
-	add_child(h)
-	var last := summe(Spiel.d.load)
-	var da := summe(Spiel.d.srv) / last if last > 0.0 else 1.0
-	var kunden := 0
-	var dran := 0
-	for id: String in Spiel.s.sites:
-		var w := Spiel.ort(id)
-		if Spiel.art(w).t == "c" and Spiel.meins(w) and (w.get("on", 0) or Spiel.wartet(w)):
-			kunden += 1
-			dran += 1 if w.get("on", 0) else 0
-	var r := Spiel.reserve()
-	var erg := float(Spiel.geld.get("erwartet", Spiel.ergebnis))
-	for e: Array in [
-		["geld", "kasse", func(v: float) -> String: return Texte.geld(v), float(Spiel.s.cash), Werte.ROT if float(Spiel.s.cash) < 0.0 else Werte.TEXT, "geld"],
-		["kurve", "ergebnis", func(v: float) -> String: return Texte.geld_vz(v), erg, geldton(erg), "geld"],
-		["strom", "reserve", func(v: float) -> String: return Texte.mw_vz(v), r, Werte.ROT if r < -0.05 else Werte.TEXT, "strom"],
-		["stecker", "versorgt", func(v: float) -> String: return Texte.t("brett.prozent", [Texte.zahl(floorf(v * 10.0) / 10.0, 0 if v >= 99.95 else 1)]), da * 100.0, Werte.TEXT if da > 0.9995 else Werte.ROT, "netz"],
-		["haus", "am_netz", func(v: float) -> String: return Texte.t("ecke.von", [roundi(v), kunden]), float(dran), Werte.TEXT if dran == kunden else Werte.WARN, "kunden"],
-		["wind", "gruen", func(v: float) -> String: return Texte.t("brett.prozent", [roundi(v)]), float(Spiel.umwelt.anteil_erneuerbar) * 100.0 if Spiel.umwelt.has("anteil_erneuerbar") else _gruen(), Werte.TEXT, "umwelt"],
-	]:
-		var k := Kennzahl.neu(e[0], Texte.t("lw.zahl_" + e[1]), e[2], func() -> void: lw.gehe(e[5]))
-		k.setze(e[3], e[4])
-		h.add_child(k)
-
-
-static func _gruen() -> float:
-	var alle := 0.0
-	for q: String in SeiteStrom.FOLGE:
-		if not q in ["bat", "psw", "imp"] and Spiel.d.has(q):
-			alle += summe(Spiel.d[q])
-	return float(Spiel.d.green) / alle * 100.0 if alle > 0.0 else 0.0
+	var g := _reihen(b.d)
+	var viele: bool = g.values().reduce(func(n: int, l: Array) -> int: return n + l.size(), 0) > VIELE
+	var zu: Dictionary = merk.get_or_add("zu", {})
+	var f: HFlowContainer = null
+	for k: String in g:
+		if (g[k] as Array).is_empty():
+			continue
+		if viele:
+			var kopf_ := Klappkopf.neu(Texte.t("lw.gruppe_" + k), str(g[k].size()), not zu.get(k, false), func() -> void:
+				zu[k] = not zu.get(k, false)
+				lw.zeige_ruhig())
+			v.add_child(kopf_)
+			f = null
+			if zu.get(k, false):
+				continue
+		if f == null:
+			f = HFlowContainer.new()
+			f.add_theme_constant_override("h_separation", 10)
+			f.add_theme_constant_override("v_separation", 10)
+			v.add_child(f)
+		for e: Array in g[k]:
+			f.add_child(Ortskurve.neu(e[0], e[2], lw.zur_karte.bind("ort", e[1])))
 
 
 ## Probleme von jetzt, dann was absehbar ist.
@@ -90,16 +152,18 @@ func _naechstes() -> Array:
 		l.append(e)
 	var r := Spiel.reserve()
 	var b := Spiel.schlimmste
-	if r < -0.05 and float(b.bedarf) > 0.0:
-		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.monat(b.monat), Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_text", [int(b.stunde)]), hin = func() -> void: lw.gehe("strom")})
+	if r < -0.05 and float(b.bedarf) > 0.0 and not lw.probleme.liste.any(func(p: Dictionary) -> bool: return p.schluessel == "erzeugung"):
+		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
 	var warten: Array = []
+	var genannt := 0
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
 		if Spiel.wartet(w):
 			warten.append(w)
 			var rest := int(w.get("due", 0)) - int(Spiel.s.m)
 			if int(w.get("due", 0)) > 0 and rest <= 6:
-				l.append({symbol = "uhr", ton = Werte.ROT if rest < 3 else Werte.WARN, kopf = Texte.t("lw.frist", [w.n]), text = Texte.t("lw.frist_text", [Texte.monate(maxi(0, rest))]), hin = lw.zur_karte.bind("ort", id)})
+				genannt += 1
+				l.append({symbol = "uhr", ton = Werte.ROT if rest < 3 else Werte.WARN, kopf = Texte.t("lw.frist", [w.n]), text = Texte.t("lw.frist_text", [Texte.monate(rest)]) if rest > 0 else Texte.t("lw.frist_jetzt"), hin = lw.zur_karte.bind("ort", id)})
 	if Spiel.r2():
 		var alt: Array = []
 		for id: String in Spiel.s.sites:
@@ -114,7 +178,7 @@ func _naechstes() -> Array:
 				var id: String = w.id
 				var e: String = Spiel.ertrag(w).empfehlung
 				l.append({symbol = "werkzeug", ton = Werte.WARN, kopf = Texte.t("lw.alt", [w.n]), text = Texte.t("lw.alt_" + e), hin = func() -> void: lw.gehe("werke", id)})
-	if not warten.is_empty():
+	if warten.size() > genannt:
 		l.append({symbol = "stecker", ton = Werte.LEISE, kopf = Texte.t("lw.warten_1" if warten.size() == 1 else "lw.warten_n", [warten.size()]), text = _namen(warten), hin = func() -> void: lw.gehe("kunden")})
 	return l
 

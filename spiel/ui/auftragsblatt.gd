@@ -57,7 +57,14 @@ static func unter(a: Dictionary) -> String:
 			if not p.is_empty():
 				rest = maxi(rest, ceili(float(p.get("left", 0.0))))
 		return Texte.t("auftrag.im_bau", [Texte.monate(rest)]) if rest > 0 else Texte.t("auftrag.im_bau_kurz")
-	return Texte.t("auftrag.leitung_da" if not Spiel.leitungen_von(a.ort).is_empty() else "auftrag.leitung_fehlt")
+	return leitungstext(a.ort)
+
+
+## Eine Leitung allein reicht nicht, am anderen Ende muss irgendwo ein Kraftwerk oder der Netzanschluss haengen.
+static func leitungstext(id: String) -> String:
+	if Spiel.leitungen_von(id).is_empty():
+		return Texte.t("auftrag.leitung_fehlt")
+	return Texte.t("auftrag.leitung_da" if Spiel.am_kraftwerk(id) else "auftrag.leitung_insel")
 
 
 static func symbol(a: Dictionary) -> String:
@@ -89,7 +96,7 @@ static func anteil(a: Dictionary) -> float:
 	return clampf(float(a.fortschritt) / maxf(0.001, float(a.ziel)), 0.0, 1.0)
 
 
-## Der guenstigste Anschluss ans Netz: {von, preis, grund} oder leer, wenn nichts in Reichweite ist.
+## Der guenstigste Anschluss ans Netz: {von, preis, grund, v} oder leer, wenn nichts in Reichweite ist.
 static func anschluss(id: String) -> Dictionary:
 	var w := Spiel.ort(id)
 	var netz: Dictionary = RegelnNetz.erreichbar(Spiel.s)
@@ -106,7 +113,7 @@ static func anschluss(id: String) -> Dictionary:
 		if not g in ["", "grund.kein_geld"] or not p.has("c"):
 			continue
 		if best.is_empty() or float(p.c) < float(best.preis):
-			best = {von = e[1], preis = float(p.c), grund = g}
+			best = {von = e[1], preis = float(p.c), grund = g, v = int(p.v)}
 	return best
 
 
@@ -116,7 +123,7 @@ func setze(a: Dictionary, mit_kopf: bool = true) -> void:
 	Stil.leere(self)
 	if mit_kopf:
 		add_child(Stil.text(titel(a), "Titel"))
-		if unter(a):
+		if unter(a) and a.k != "leitung_sturm":
 			add_child(Stil.text(unter(a), "Leise", Color.TRANSPARENT, BREIT))
 	if a.status in ["geschafft", "verpasst"]:
 		_zeile("auftrag.praemie", Texte.geld(a.belohnung), Werte.GUT if a.status == "geschafft" else Werte.LEISE)
@@ -216,14 +223,7 @@ func _wunsch(a: Dictionary) -> void:
 			_zeile("auftrag.windpark", Texte.tausend(je))
 		taten = [[Texte.t("auftrag.wind_bauen"), func() -> void: mach.emit("bauen", "wind"), "", true], [Texte.t("auftrag.verteilen"), func() -> void: mach.emit("seite", "umwelt"), ""]]
 	elif a.k == "leitung_sturm":
-		var beste := {}
-		for l: Dictionary in Spiel.leitungen_von(a.ort):
-			if l.st == "ok" and not l.get("verstaerkt", 0) and (beste.is_empty() or Spiel.R.verstaerken_kosten(Spiel.s, l) < Spiel.R.verstaerken_kosten(Spiel.s, beste)):
-				beste = l
-		if not beste.is_empty():
-			var id := int(beste.id)
-			_zeile("auftrag.leitung", Merkzettel.name_linie(beste))
-			taten = [[Texte.t("knopf.mit_preis", [Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, beste))]), func() -> void: Spiel.verstaerke(id), Spiel.R.darf_verstaerken(Spiel.s, beste), true]]
+		_sturmleitungen(a)
 	else:
 		taten = [[Texte.t("knopf.zeigen"), func() -> void: mach.emit("ort", a.ort), ""]]
 	_zeile("auftrag.praemie", Texte.geld(a.belohnung), Werte.GUT)
@@ -233,7 +233,25 @@ func _wunsch(a: Dictionary) -> void:
 	else:
 		if float(a.folge) > 0.0:
 			_zeile("auftrag.strafe_droht", Texte.geld(a.folge))
-		_knoepfe(taten)
+		if not taten.is_empty():
+			_knoepfe(taten)
+
+
+## Welche Leitungen gemeint sind. Klick fuehrt zur Leitung, verstaerkt wird dort.
+static func gemeinte(a: Dictionary) -> Array:
+	var ids: Array = a.get("leitungen", [])
+	return Spiel.leitungen_von(a.ort).filter(func(l: Dictionary) -> bool: return ids.is_empty() or ids.any(func(i: Variant) -> bool: return int(i) == int(l.id)))
+
+
+func _sturmleitungen(a: Dictionary) -> void:
+	var alle_ := gemeinte(a)
+	var fertig := alle_.filter(func(l: Dictionary) -> bool: return bool(l.get("verstaerkt", 0))).size()
+	add_child(Stil.text(Texte.t("auftrag.sturm_erfuellt") if fertig >= int(a.ziel) else Texte.t("auftrag.sturm_eine" if int(a.ziel) <= 1 else "auftrag.sturm_mehrere", [int(a.ziel), Spiel.ort(a.ort).get("n", "")]), "Leise", Werte.GUT if fertig >= int(a.ziel) else Color.TRANSPARENT, BREIT))
+	for l: Dictionary in alle_:
+		var id := int(l.id)
+		var fest: bool = bool(l.get("verstaerkt", 0))
+		var rechts := Texte.t("ort.sturmfest") if fest else Texte.t("auftrag.im_bau_kurz") if l.st == "bau" else Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, l))
+		add_child(Klickzeile.neu(Merkzettel.name_linie(l), rechts, func() -> void: mach.emit("linie", id), Werte.GUT if fest else Werte.TEXT, "haken" if fest else "mast", Werte.GUT if fest else Werte.LEISE))
 
 
 func _bauplatz(a: Dictionary) -> void:

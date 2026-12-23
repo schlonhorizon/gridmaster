@@ -2,7 +2,10 @@ extends Control
 ## Zeigt dieselben importierten SVG-Texturen in drei üblichen UI-Größen.
 
 const P := preload("res://modelle/palette.gd")
-const BEDIENUNG := [
+const STROM := [
+	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
+]
+const BEDIENUNG := STROM + [
 	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
@@ -16,7 +19,8 @@ var _bilder: Dictionary[String, Texture2D] = {}
 
 func _ready() -> void:
 	size = get_viewport_rect().size
-	for art: String in Modelle.ORTE + BEDIENUNG:
+	var auswahl: Array = STROM if "--stromsymbole" in OS.get_cmdline_user_args() else Modelle.ORTE + BEDIENUNG
+	for art: String in auswahl:
 		var pfad: String = "res://modelle/symbole/%s.svg" % art
 		if ResourceLoader.exists(pfad):
 			_bilder[art] = load(pfad)
@@ -42,7 +46,7 @@ func _draw() -> void:
 		draw_style_box(kachel, Rect2(ecke, fach - Vector2.ONE * 10 * skala))
 		var mitte: Vector2 = ecke + Vector2(86, 56) * skala
 		for i: int in 3:
-			var laenge: int = roundi([48, 32, 20][i] * skala)
+			var laenge: int = roundi([48, 32, 18][i] * skala)
 			var versatz: float = [-49, 8, 51][i]
 			var ort: Vector2 = mitte + Vector2.RIGHT * versatz * skala - Vector2.ONE * laenge * 0.5
 			draw_texture_rect(_bilder[art], Rect2(ort.round(), Vector2.ONE * laenge), false, tinte)

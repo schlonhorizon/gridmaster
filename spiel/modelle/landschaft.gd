@@ -113,3 +113,47 @@ static func haufen(b: B, ort: Vector3, groesse: Vector3, farbe: Color, winkel: f
 		b.dreieck(mitte[i], mitte[n], oben[i], farbe)
 		b.dreieck(mitte[n], oben[n], oben[i], farbe)
 		b.dreieck(oben[i], oben[n], spitze, farbe.lightened(0.06))
+
+
+static func flur(b: B, art: String) -> void:
+	match art:
+		"acker", "kornfeld":
+			var boden: Color = P.ERDE.lerp(P.WIESE, 0.32) if art == "acker" else P.SAND.lerp(P.LIND, 0.48)
+			b.platte(0, 0, 0, 7.46, 0.053, 5.38, 0.32, boden)
+			for i: int in 11:
+				var x: float = (i - 5) * 0.65
+				var rand: float = 0.23 if art == "kornfeld" else 0.14
+				var links := Vector3(x - rand, 0.053, 2.44)
+				var mitte := Vector3(x, 0.136 if art == "acker" else 0.21, 2.44)
+				var rechts := Vector3(x + rand, 0.053, 2.44)
+				var lang := Vector3.FORWARD * 4.88
+				b.flaeche(links, mitte, mitte + lang, links + lang, boden.darkened(0.081))
+				b.flaeche(mitte, rechts, rechts + lang, mitte + lang, boden.lightened(0.046))
+				b.dreieck(links, rechts, mitte, boden)
+				b.dreieck(links + lang, mitte + lang, rechts + lang, boden)
+		"hecke":
+			for i: int in 7:
+				var x: float = (i - 3) * 0.89
+				var gruen: Color = P.NADEL.lerp(P.LAUB, 0.42 + sin(i * 3.78) * 0.14)
+				haufen(b, Vector3(x * 0.94, 0, sin(i * 2.91) * 0.09), Vector3(0.69, 0.79 + 0.13 * cos(i * 4.0), 0.54), gruen, 0.8 * i)
+		"einzelhof":
+			b.platte(0, 0, 0, 4.97, 0.071, 3.93, 0.61, P.ERDE.lerp(P.LIND, 0.33))
+			b.quader(-0.88, 0.07, -0.61, 2.32, 1.21, 1.62, P.PUTZ)
+			b.dach(-0.88, 1.28, -0.61, 2.58, 0.85, 1.91, P.ROTBRAUN, P.SAND)
+			b.fensterband(Vector3(-1.91, 0.66, 0.212), Vector3(0.14, 0.66, 0.212), 0.37, 3, 0.22)
+			b.quader(-0.88, 0.07, 0.22, 0.52, 0.99, 0.08, P.HOLZ)
+			b.quader(-1.58, 1.73, -0.87, 0.26, 0.64, 0.28, P.KLINKER)
+			b.quader(1.33, 0.07, 0.01, 1.32, 1.43, 2.29, P.HOLZ)
+			var dach := B.new()
+			dach.dach(0, 0, 0, 2.51, 0.69, 1.53, P.SCHIEFER, P.BRETTER)
+			b.einsetzen(dach, Vector3(1.33, 1.5, 0.01), PI * 0.5)
+			b.quader(1.33, 0.07, 1.16, 1.08, 1.2, 0.09, P.BRETTER)
+			for i: int in 2:
+				b.rohr(Vector3(-1.97 + i * 0.69, 0.4, 0.87), Vector3(-1.97 + i * 0.69, 0.4, 1.48), 0.33, P.SAND, 8)
+		"bootssteg":
+			for i: int in 16:
+				b.quader(0, 0.37, -2.72 + i * 0.36, 1.23 if i < 13 else 3.26, 0.137, 0.342, P.BRETTER.lerp(P.STEIN, 0.34 + 0.12 * (i % 3)))
+			for s: float in [-1, 1]:
+				b.quader(s * 0.47, 0.19, 0, 0.14, 0.18, 5.66, P.HOLZ)
+				for z: float in [-2.46, 0, 2.46]:
+					b.zylinder(s * (1.39 if z > 1 else 0.58), 0, z, 0.111, 0.12, 0.79, P.HOLZ, 6)

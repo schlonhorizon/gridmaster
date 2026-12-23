@@ -2,9 +2,15 @@ extends Node2D
 ## Vergleicht Modelle in Buchtal und in der echten 76 × 64-Vorschau.
 ## Eigene Prüfszene, keine gespeicherten Spielstände und keine Simulationsschritte.
 
+const HANDEL := [preload("res://modelle/symbole/import.svg"), preload("res://modelle/symbole/export.svg")]
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
+var _alter: bool = false
+var _ausschnitte: Array[Texture2D] = []
+var _vergleich: bool = false
+var _versorgung: ShaderMaterial
+var _haeuser: ShaderMaterial
 var _kamera := Spielkamera.new()
 var _land := Land.new()
 var _orte := Orte.new()
@@ -39,6 +45,11 @@ func _ready() -> void:
 	Spiel.tempo = 0
 	_liste.assign(str(p.get("reihe", "wind,solar,gas")).split(",", false))
 	_umbau = p.has("umbau")
+	_alter = p.has("alter")
+	_vergleich = p.has("vergleich")
+	if _vergleich:
+		_versorgung = Modelle.versorgungsstoff()
+		_haeuser = Modelle.versorgungsstoff(true)
 	_pfad = p.get("bild", "")
 	_winkel = deg_to_rad(float(p.get("winkel", 0)))
 	_abstand = float(p.get("abstand", 12))
@@ -87,6 +98,15 @@ func _ready() -> void:
 		if Modellbilder.bild(_bildschluessel(art)) == null:
 			_ende("Vorschau fehlt für " + art)
 			return
+	if _alter:
+		await RenderingServer.frame_post_draw
+		var aufnahme: Image = get_viewport().get_texture().get_image()
+		var abstand: float = _abstand * _kamera.massstab()
+		for i: int in _liste.size():
+			var x: float = bild.x * 0.5 + (i - _liste.size() * 0.5) * abstand
+			var teil: Image = aufnahme.get_region(Rect2i(roundi(x), roundi((bild.y - LEISTE - abstand) * 0.5), roundi(abstand), roundi(abstand)))
+			teil.resize(64, 64, Image.INTERPOLATE_LANCZOS)
+			_ausschnitte.append(ImageTexture.create_from_image(teil))
 	queue_redraw()
 	for i: int in 4:
 		await RenderingServer.frame_post_draw
@@ -119,20 +139,80 @@ func _setze(art: String, i: int) -> float:
 	var sockel := Node3D.new()
 	sockel.position = Vector3(p.x, y, p.y)
 	_wiese.add_child(sockel)
+	if art == "bootssteg" and Probe.parameter().has("ufer"):
+		m.rotation.y = PI
+		for j: int in 360:
+			var z: float = -36.0 + j * 0.1
+			if _land.boden(p.x, z) > Land.SPIEGEL + 0.49:
+				print("Ufer bei ", p.x, " / ", z)
+				sockel.position.z = z - 2.68
+				break
 	sockel.add_child(m)
+	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
+	m.scale = Vector3.ONE * faktor
 	var h: float = 0
 	for kind: Node in m.get_children():
 		if not kind is MeshInstance3D:
 			continue
 		var g := kind as MeshInstance3D
-		g.material_override = _orte.stoff()
-		g.set_instance_shader_parameter("strom", 1.0)
+		if Probe.parameter().has("wege"):
+			var teil := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = g.mesh
+			mm.instance_count = 1
+			var lage := Transform3D.IDENTITY
+			var ecken := Color(0, 0, 0, 0)
+			if art.ends_with("_bruecke"):
+				if Probe.parameter().has("fluss"):
+					lage = lage.rotated(Vector3.UP, PI * 0.5)
+					var links: float = _land.boden(p.x - 6, p.y)
+					var rechts: float = _land.boden(p.x + 6, p.y)
+					sockel.position.y = maxf(links, rechts) + 0.13
+					for seite: float in [-1, 1]:
+						var stuetze := MeshInstance3D.new()
+						var block := BoxMesh.new()
+						block.size = Vector3(0.61, 1.21, 2.45)
+						stuetze.mesh = block
+						stuetze.position = Vector3(seite * 5.67, -0.59, 0)
+						sockel.add_child(stuetze)
+			else:
+				for j: int in 4:
+					ecken[j] = _land.boden(p.x + (4 if j % 2 else -4), p.y + (4 if j >= 2 else -4)) - y
+			mm.set_instance_transform(0, lage)
+			mm.set_instance_custom_data(0, ecken)
+			teil.multimesh = mm
+			var belag := ShaderMaterial.new()
+			belag.shader = preload("res://modelle/weg.gdshader")
+			teil.material_override = belag
+			sockel.add_child(teil)
+			g.hide()
+		if _vergleich and "haus_" in art:
+			var gruppe := MultiMeshInstance3D.new()
+			var menge := MultiMesh.new()
+			menge.transform_format = MultiMesh.TRANSFORM_3D
+			menge.use_custom_data = true
+			menge.mesh = g.mesh
+			menge.instance_count = 1
+			menge.set_instance_transform(0, g.transform)
+			menge.set_instance_custom_data(0, Color(0.0 if i % 2 else 1.0, 0.5, 0, 0))
+			gruppe.multimesh = menge
+			gruppe.material_override = _haeuser
+			sockel.add_child(gruppe)
+			g.hide()
+		g.material_override = _versorgung if _vergleich else _orte.stoff()
+		g.set_instance_shader_parameter("strom", 0.0 if _vergleich and i % 2 else 1.0)
 		if g.name.begins_with("Ladung") or g.name.begins_with("Licht"):
 			g.set_instance_shader_parameter("glut", 0.58)
 		var kasten: AABB = g.transform * g.mesh.get_aabb()
 		h = maxf(h, kasten.end.y)
 		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
 			_orte._baue_sockel(sockel, m, g)
+	if _alter:
+		Modelle.setze_alter(m, minf(i * 0.5, 1.0))
+		if i == 3:
+			Modelle.setze_alter(m, 0)
 	if Probe.parameter().has("anschluss"):
 		var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art)
 		var platz: Dictionary = plaetze.back()
@@ -147,13 +227,19 @@ func _setze(art: String, i: int) -> float:
 	if Probe.parameter().has("felder"):
 		var draht := preload("res://modelle/baukasten.gd").new()
 		var felder: Array[Dictionary] = Modelle.felder(art)
-		for j: int in [0, 1, 3, 4, 6, 7]:
+		var auswahl: Array = [0, 1, 3, 4, 6, 7]
+		if art.begins_with("netz"):
+			felder.append(Modelle.aussenanschluss(art))
+			auswahl = range(felder.size())
+		for j: int in auswahl:
 			var f: Dictionary = felder[j]
 			for a: Vector3 in f.seile:
 				var vorher: Vector3 = a
 				for l: int in range(1, 7):
 					var t: float = l / 6.0
 					var q: Vector3 = a + Vector3(f.richtung.x * 5, 2 * t - 0.6, f.ort.z * 0.81) * t
+					if f.richtung.y != 0:
+						q = a + Vector3(f.ort.x * 0.72, 2 * t - 0.6, f.richtung.y * 5) * t
 					draht.rohr(vorher, q, 0.043, preload("res://modelle/palette.gd").EISEN, 5, false)
 					vorher = q
 		var kabel := MeshInstance3D.new()
@@ -168,7 +254,7 @@ func _setze(art: String, i: int) -> float:
 			kind.material_override = _orte.stoff()
 			kind.set_instance_shader_parameter("strom", 1.0)
 			h = maxf(h, kran.scale.y * kind.mesh.get_aabb().end.y)
-	return h
+	return h * faktor
 
 
 func _draw() -> void:
@@ -186,7 +272,30 @@ func _draw() -> void:
 			continue
 		var x: float = groesse.x * 0.5 + (i - (_liste.size() - 1) * 0.5) * breite
 		var lage: Vector2 = Vector2(x - VORSCHAU.x * 0.5, y + Werte.ABSTAND).round()
-		draw_texture_rect(bild, Rect2(lage, VORSCHAU), false)
+		if Probe.parameter().has("handel"):
+			var zeichen: Texture2D = HANDEL[i % 2]
+			for j: int in 3:
+				var k: float = [18, 32, 48][j]
+				var mitte := Vector2(x - 62 + 62 * j, 42)
+				draw_circle(mitte, k * 0.64, Werte.FLAECHE)
+				draw_texture_rect(zeichen, Rect2(mitte - Vector2.ONE * k * 0.5, Vector2.ONE * k), false)
+			draw_texture_rect(zeichen, Rect2(lage + Vector2(90, 23), Vector2(18, 18)), false)
+		if i < _ausschnitte.size():
+			draw_texture_rect(_ausschnitte[i], Rect2(lage + Vector2(6, 0), Vector2(64, 64)), false)
+		elif _vergleich and i % 2:
+			if not has_node("Ausfall%d" % i):
+				var klein := TextureRect.new()
+				klein.name = "Ausfall%d" % i
+				klein.texture = bild
+				klein.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				klein.size = VORSCHAU
+				klein.position = lage
+				var stoff := ShaderMaterial.new()
+				stoff.shader = preload("res://modelle/ausfallbild.gdshader")
+				klein.material = stoff
+				add_child.call_deferred(klein)
+		else:
+			draw_texture_rect(bild, Rect2(lage, VORSCHAU), false)
 		draw_string(ThemeDB.fallback_font, Vector2(x - breite * 0.5, groesse.y - Werte.RAND), art,
 				HORIZONTAL_ALIGNMENT_CENTER, breite, Werte.NORMAL, Werte.TEXT)
 

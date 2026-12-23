@@ -34,9 +34,10 @@ die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schl
 
 ## Symbole
 
-Die 44 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
+Die 52 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
 48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
-Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
+Die Gruppe `symbole` zeigt die importierten Texturen in 48, 32 und 18 Pixeln.
+Mit `--stromsymbole` zeigt sie nur die acht Zeichen für die Stromübersicht.
 Mit N wechselt der Hintergrund zwischen hell und dunkel.
 
 ## Prüfung
@@ -65,6 +66,26 @@ Die Wahl der Stufe bleibt unabhängig von der Saat.
 Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit. Vorschau mit `--gruppe=dorf`.
 
 ## Kartenprobe
+
+Für den Netzanschluss dient `--reihe=netz,netz_m,netz_g --felder`.
+`Modelle.felder(k)` enthält nur regionale Felder. Bei `Modelle.aussenanschluss(k)`
+ist `ort` der mittlere Seilpunkt in der Luft, `richtung` zeigt nach −Z.
+Für die sechs Industriebetriebe den Modellschlüssel aus der Anfrage auch an
+`Modelle.anschlussplaetze` übergeben.
+
+Mit `--vergleich --reihe=dorfhaus_1,dorfhaus_1,fabrik,fabrik` ist jedes zweite
+Gebäude ohne Strom. Für eine Nachtprobe `--zeit=23` ergänzen.
+Bei Verbrauchern `Modelle.versorgungsstoff()` mit Instanzparameter `strom`
+verwenden. Bei Häusergruppen `Modelle.versorgungsstoff(true)` verwenden,
+mit Versorgung in `INSTANCE_CUSTOM.x` und Helligkeitsvariation in `.y`.
+Je ein Material für alle Instanzen teilen. Die Vorschau lässt sich mit
+`ausfallbild.gdshader` auf einem TextureRect abdunkeln.
+
+`Modelle.dorfmodell(einwohner)` liefert einen der acht Schlüssel der Gruppe
+`wachstum`. Das Modell bringt bereits Kirche und Häuser mit.
+Die fünf Modelle in `verkehr` haben die lokale Fahrtrichtung +Z. Zum Drehen
+auf der Karte dient `rotation.y = atan2(richtung.x, richtung.z)`.
+Der Ursprung liegt auf Fahrbahn, Schienenoberkante oder Wasserspiegel.
 
 ```sh
 godot --path spiel res://modelle/kartenprobe.tscn -- --reihe=wind,wind_m,wind_g --z=11 --abstand=15 --winkel=-6 --weite=46 --bild=user://wind.png
@@ -102,5 +123,60 @@ Das Kartenbild im Hauptmenü lässt sich nach Änderungen an Buchtal erneuern.
 
 ```sh
 godot --headless --path spiel --script res://modelle/menue/karte.gd
+godot --headless --path spiel --import
+```
+
+## Straßen und Schienen
+
+`Modelle.netz(k)` liefert ein geteiltes Mesh, `Modelle.Wege.punkte(k)` die lokalen
+Anschlüsse auf Höhe 0,18. Ein Rasterfeld ist 8 × 8 groß. Norden liegt bei −Z.
+Die Straße ist 2,06 breit, das Schotterbett 1,83 mit Schienenabstand 1,0.
+Straßen und Gleise verwenden `strasse_` bzw. `gleis_` vor dem jeweiligen Namen.
+
+| Teil | Verbindungspunkte in X/Z |
+| --- | --- |
+| gerade | (0,−4), (0,4) |
+| kurve | (0,−4), (4,0), Viertelkreis um (4,−4) mit Radius 4 |
+| abzweig | (0,−4), (0,4), (4,0), Weiche von −Z nach +X |
+| kreuzung | (0,−4), (0,4), (4,0), (−4,0) |
+| ende | (0,−4), vor dem Prellbock bei Z = 0 anhalten |
+| bruecke | (0,−6), (0,6), Länge 12 und Außenbreite 2,47 |
+| `bahnuebergang` ohne Präfix | Gleis (0,±4), Straße (±4,0) |
+
+Um Y in Vierteldrehungen drehen und die Punkte mit demselben Transform abbilden.
+Für Gelände pro Typ ein MultiMesh mit `use_custom_data = true` und dem Material
+`res://modelle/weg.gdshader` nutzen. In den vier Farbkanälen die relativen Höhen
+über dem Instanzursprung an den lokalen Ecken (−4,−4), (4,−4), (−4,4), (4,4)
+übergeben. Die Weltpositionen vor der Höhenabfrage mit der Instanz drehen.
+Benachbarte Teile müssen dieselben Kantenhöhen verwenden. Der Shader interpoliert
+die Höhen an den Meshpunkten. Für steile Kuppen kleinere Abschnitte skalieren
+und den Sichtbereich um die Höhendifferenz erweitern. Die Brücke bleibt waagerecht
+mit vier Nullwerten. Auflager und Rampen sind geländeabhängig und separat zu setzen.
+Die Kartenprobe zeigt `--wege` und mit `--fluss --x=27 --z=3 --winkel=87 --abstand=6`
+beispielhafte Auflager für `--reihe=strasse_bruecke,gleis_bruecke`.
+
+## Vorrat nach Runde 5
+
+`Modelle.dorfmodell(einwohner)` bleibt unverändert. Der optionale zweite Parameter
+ist 0 für das Kirchdorf, 1 für das Straßendorf oder 2 für das Uferdorf mit Mühle
+nach +Z. Die Form beim Wachsen beibehalten. `Modelle.stadtmodell(art, stufe)`
+nimmt `kstadt`, `stadt` oder `gstadt` und die Stufen 1 bis 4. Für den Anschluss
+immer den gelieferten Schlüssel verwenden. Jedes dieser Modelle enthält die
+gesamte Siedlung in einem Mesh.
+
+`Modelle.setze_alter(werk, wert)` nach dem Setzen der regulären Materialien
+aufrufen. Der Wert gehört zur Instanz. 0 zeigt den Neuzustand, 1 den höchsten
+Verschleiß. Nach Modernisierung wieder 0 setzen. Das Alterungsbild lässt sich
+mit `--reihe=gas,gas,gas,gas --alter --abstand=10 --weite=39` prüfen.
+
+Die Gruppe `flur` enthält `acker`, `kornfeld`, `hecke`, `einzelhof` und
+`bootssteg`. Der Steg liegt mit Y = 0 am Wasserspiegel, das breite Ende zeigt
+nach +Z. Die Streuung bleibt der Welt überlassen.
+
+Die Aufnahmeszene schreibt die sechs Ereignisbilder neu und erzeugt eine
+Übersicht unter `docs/bilder/modelle/zusatz/szenen.png`.
+
+```sh
+godot --path spiel --windowed --resolution 960x540 res://modelle/aufnahme.tscn
 godot --headless --path spiel --import
 ```

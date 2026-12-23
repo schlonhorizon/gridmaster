@@ -113,7 +113,7 @@ func _kunde(v: VBoxContainer, w: Dictionary) -> void:
 		if Spiel.leitungen_von(w.id).size() == 1:
 			v.add_child(Stil.text(Texte.t("ort.eine_leitung"), "Leise"))
 	else:
-		v.add_child(Stil.text(Texte.t("ort.will" if Spiel.wartet(w) else "ort.spaeter"), "Leise"))
+		v.add_child(Stil.text(Texte.t("ort.gekuendigt" if w.get("gekuendigt", 0) else "ort.will" if Spiel.wartet(w) else "ort.spaeter"), "Leise"))
 		var x := Spiel.erwartet(w)
 		zeile(v, "ort.braucht", Texte.mw_rund(Spiel.R.spitze(w)))
 		zeile(v, "ort.bringt", Texte.t("ort.etwa", [Texte.geld(x)]), geldton(x))

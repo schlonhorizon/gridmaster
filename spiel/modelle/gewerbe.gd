@@ -1,6 +1,7 @@
 extends RefCounted
 
 const P := preload("res://modelle/palette.gd")
+const Betriebe := preload("res://modelle/betriebe.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const I := preload("res://modelle/industrie.gd")
@@ -9,7 +10,7 @@ const Hafen := preload("res://modelle/hafen.gd")
 const Stahlwerk := preload("res://modelle/stahlwerk.gd")
 const Chemie := preload("res://modelle/chemie.gd")
 const Flugplatz := preload("res://modelle/flugplatz.gd")
-const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
+const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"] + Betriebe.ARTEN
 
 
 static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
@@ -31,6 +32,8 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 			Stahlwerk.baue(b, plan, akzent)
 		"chemie":
 			Chemie.baue(b, plan, akzent)
+		_:
+			Betriebe.baue(b, art, akzent)
 
 
 static func _saege(b: B, akzent: Color) -> void:

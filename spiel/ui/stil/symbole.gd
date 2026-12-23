@@ -69,6 +69,10 @@ const PFADE := {
 	fass = "M7 6 a7 2.6 0 1 0 14 0 a7 2.6 0 1 0 -14 0 M7 6 V22 a7 2.6 0 0 0 14 0 V6 M7 14 a7 2.6 0 0 0 14 0",
 	stern = "M14 4 L17 11 L24.5 11.6 L18.8 16.5 L20.6 24 L14 19.9 L7.4 24 L9.2 16.5 L3.5 11.6 L11 11 Z",
 	speichern = "M5 5 H19 L23 9 V23 H5 Z M9 5 V11 H17 V5 M9 23 V16 H19 V23",
+	import = "M13 4 H23.5 V24.5 H13 M3 14 H17 M11 8 L17 14 L11 20",
+	export = "M13 4 H23.5 V24.5 H13 M17.5 14 H3 M9 8 L3 14 L9 20",
+	zuwenig = "M14 4.5 V16.5 M14 22.4 V22.6",
+	notfall = "M3.5 23.3 H24.5 V19.8 H3.5 Z M6.4 19.8 L7.6 11.7 a6.4 6.4 0 0 1 12.8 0 L21.6 19.8 M14 10 V15 M2.3 6.4 L4.7 8.8 M25.7 6.4 L23.3 8.8 M14 1.8 V3",
 	tuer = "M7 24 V4 H19 V24 M4 24 H24 M15.5 14 V14.6",
 }
 ## Gefuellte Zeichen der Zeitsteuerung, Feld 22 x 16

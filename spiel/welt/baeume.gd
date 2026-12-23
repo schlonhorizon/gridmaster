@@ -7,6 +7,8 @@ const ANZAHL := 1700
 
 var land: Land
 var leitungen: Leitungen
+var verkehr: Verkehr
+var _wegstand := -1
 var _alle: Array[Array] = []
 var _mengen: Array[MultiMesh] = []
 ## Was gerade steht und wofuer schon Platz gemacht ist
@@ -87,6 +89,11 @@ func pflanze() -> void:
 		var w := leitungen.trassen.weg(int(l.id))
 		for i in w.size() - 1:
 			frei["l%d,%s,%s" % [int(l.id), w[i], w[i + 1]]] = [w[i], w[i + 1], [1.7, 3.0, 4.4][int(l.v)]]
+	var fern := leitungen.fernwege()
+	for id: String in fern:
+		var w: PackedVector2Array = fern[id]
+		for i in w.size() - 1:
+			frei["f%s,%s,%s" % [id, w[i], w[i + 1]]] = [w[i], w[i + 1], 3.0]
 	var weg := _frei.keys().any(func(k: String) -> bool: return not frei.has(k))
 	if weg or _stehen.is_empty():
 		_stehen = _alle.duplicate()
@@ -99,6 +106,10 @@ func pflanze() -> void:
 				orte_.append(frei[k])
 			else:
 				trassen.append(frei[k])
+	## Strassen aendern sich selten, ihr Platz wird erst beim Setzen ausgespart.
+	var wege := verkehr.nr if verkehr else 0
+	weg = weg or _wegstand != wege
+	_wegstand = wege
 	if orte_.is_empty() and trassen.is_empty() and not weg:
 		return
 	_frei = frei
@@ -106,8 +117,10 @@ func pflanze() -> void:
 		var vorher: int = _stehen[i].size()
 		var da: Array = (_stehen[i] as Array).filter(func(b: Array) -> bool: return _platz(b[0], orte_, trassen))
 		_stehen[i] = da
+		var stand := da.size()
+		da = da.filter(func(b: Array) -> bool: return verkehr == null or not verkehr.belegt(b[0]))
 		var m := _mengen[i]
-		if m.instance_count > 0 and da.size() == vorher and not weg:
+		if m.instance_count > 0 and stand == vorher and not weg:
 			continue
 		if m.instance_count < _alle[i].size():
 			m.instance_count = _alle[i].size()

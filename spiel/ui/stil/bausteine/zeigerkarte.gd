@@ -31,6 +31,8 @@ func stelle(m: Vector2, radius: float, belegt: Array[Rect2] = []) -> void:
 	var r := maxf(0.0, radius)
 	size = get_combined_minimum_size()
 	var bild := Rect2(Vector2.ZERO, get_viewport_rect().size).grow(-10.0)
+	## Die Leiste oben liegt ueber allem.
+	bild = bild.grow_side(SIDE_TOP, -Kopfleiste.HOCH)
 	var best := 1e9
 	var wahl := _seite
 	var wo := Rect2()
@@ -42,7 +44,7 @@ func stelle(m: Vector2, radius: float, belegt: Array[Rect2] = []) -> void:
 		var c := p.distance_to(q.position) + s * 6.0 - (30.0 if s == _seite else 0.0)
 		for b in belegt:
 			c += q.intersection(b).get_area() * 0.05
-		c += q.intersection(Rect2(m - Vector2.ONE * r, Vector2.ONE * r * 2.0)).get_area() * 0.03
+		c += q.intersection(Rect2(m - Vector2.ONE * r, Vector2.ONE * r * 2.0)).get_area() * 0.2
 		if c < best:
 			best = c
 			wahl = s

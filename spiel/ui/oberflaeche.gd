@@ -1,8 +1,8 @@
 class_name Oberflaeche
 extends CanvasLayer
 ## Setzt den Spielbildschirm zusammen. Jeder Platz hat eine Aufgabe:
-## oben links Geld, Strom, Trupps, darunter die Liste mit Schritt, Auftraegen und Problemen.
-## Oben Mitte Warnungen. Oben rechts die Zeit. Unten Mitte die Leiste. Unten rechts Nachrichten. In der Bildmitte nur Entscheidungen.
+## oben ueber die ganze Breite, was gerade passiert, darunter links die Liste mit Schritt, Auftraegen und Problemen.
+## Unter der Leiste in der Mitte Warnungen. Unten Mitte die Leiste. Unten rechts Nachrichten. In der Bildmitte nur Entscheidungen.
 
 var bed: Bedienung
 var fahnen: Fahnen
@@ -10,8 +10,9 @@ var land: Land
 var flaeche := Control.new()
 var schilder := Schilder.new()
 var karte := Ortskarte.new()
+var ort := Ortsfenster.new()
 var lehre := Einfuehrung.new()
-var ecken := Ecken.new()
+var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
 var probleme := Problemliste.new()
 var aufgaben := Aufgaben.new()
@@ -28,6 +29,7 @@ var netzplan := Netzplan.new()
 var legende := Legende.new()
 var bilder := Modellbilder.new()
 var zeitung := Zeitung.new()
+var notfall := Notfallfenster.new()
 var foto := Fotomodus.new()
 var kompass := Kompass.new()
 var pause: Pausemenue
@@ -56,7 +58,8 @@ func _ready() -> void:
 	add_child(probleme)
 	aufgaben.probleme = probleme
 	aufgaben.schritt = lehre.eintrag
-	for c: Control in [aufgaben, karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	lehre.schritt_neu.connect(aufgaben._bald)
+	for c: Control in [aufgaben, karte, ort, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
@@ -64,7 +67,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -94,16 +97,18 @@ func _ready() -> void:
 	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
-	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
-	ecken.strom_auf.connect(func() -> void: leitwarte("strom"))
-	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
+	kopf.geld_auf.connect(func() -> void: leitwarte("geld"))
+	kopf.strom_auf.connect(func() -> void: leitwarte("strom"))
+	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
 	leiste.kartenart.connect(bed.bauen.zeige_karte)
 	rad.groesse = leiste.bauen.bauart
 	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)
-	for f: Fenster in [fenster, anfrage, zeitung]:
+	notfall.bed = bed
+	notfall.entschieden.connect(_nach_notfall)
+	for f: Fenster in [fenster, anfrage, zeitung, notfall]:
 		f.zu_gemacht.connect(_naechstes.call_deferred)
 
 	Stil.passe_an(get_window())
@@ -166,7 +171,7 @@ func _mach(was: String, wert: Variant) -> void:
 
 ## Leitwarte auf einer bestimmten Seite aufschlagen.
 func leitwarte(seite: String) -> void:
-	if _fenster_offen():
+	if _fenster_offen() or not Einfuehrung.frei("leitwarte"):
 		return
 	leiste.oeffne("leitwarte")
 	leitstand.gehe(seite)
@@ -174,22 +179,22 @@ func leitwarte(seite: String) -> void:
 
 func _stelle_von(schritt: String) -> Rect2:
 	match schritt:
-		"zeit":
-			return ecken.tempo_stelle()
+		"zeit", "warten":
+			return kopf.tempo_stelle()
 		"punkt":
 			return leiste.symbolstelle("entwicklung")
-		"wind", "projekt":
+		"wind", "projekt", "sicher":
 			return leiste.symbolstelle("bauen")
 		"rohstoffe":
 			return leiste.symbolstelle("karten")
-		"winter":
-			return ecken.reserve_stelle()
+		"winter", "reserve":
+			return kopf.reserve_stelle()
+		"flaute":
+			return kopf.balken_stelle()
 		"auftrag":
 			return aufgaben.stelle("auftrag")
 		"sturm":
 			return aufgaben.stelle("problem")
-		"plan":
-			return leiste.symbolstelle("netzplan")
 	return Rect2()
 
 
@@ -203,6 +208,8 @@ func zurueck(mit_menue: bool = true) -> void:
 		anfrage.schliesse()
 	elif zeitung.visible:
 		zeitung.schliesse()
+	elif notfall.visible:
+		notfall.zurueck()
 	elif fenster.visible:
 		if fenster.weg_klickbar:
 			fenster.schliesse()
@@ -230,6 +237,12 @@ func _process(dt: float) -> void:
 		## Die Optionen setzen den Massstab des Fensters selbst, hier gilt der eigene.
 		Stil.groesse = clampf(float(Optionen.hole().oberflaeche.ui_skala) / 100.0, 0.7, 1.5)
 		Stil.passe_an(get_window())
+	if Spiel.notfall_offen() and not Spiel.s.over and not _fenster_offen() and not foto.visible:
+		bed.brich_ab()
+		rad.zu()
+		leiste.oeffne("")
+		bed.waehle("", "")
+		notfall.zeige()
 	if _werkzeug != bed.bauen.werkzeug:
 		_werkzeug = bed.bauen.werkzeug
 		frische_auf()
@@ -238,16 +251,13 @@ func _process(dt: float) -> void:
 	meldungen.schmal = gross
 	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
 	var belegt: Array[Rect2] = []
-	belegt.append_array(ecken.flaechen())
-	aufgaben.oben = Ecken.HOCH_LINKS + 24.0
+	belegt.append_array(kopf.flaechen())
+	aufgaben.oben = Kopfleiste.HOCH + 14.0
 	aufgaben.eng = gross and leiste.flaeche().position.x < Aufgaben.BREIT + 12.0
 	belegt.append_array(aufgaben.flaechen())
-	fristen.links = ecken.flaechen()[0].end.x
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())
-	if k.plan > 0.95:
-		lehre.merke_plan()
 	legende.visible = k.plan > 0.5 and not gross
 	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
 	if legende.visible:
@@ -255,6 +265,14 @@ func _process(dt: float) -> void:
 		var unten := flaeche.size.y - legende.size.y - 12.0
 		legende.position.y = unten - (Leiste.RUHE.hoch if legende.get_rect().end.x > leiste.flaeche().position.x - 8.0 else 0.0)
 		belegt.append(legende.get_global_rect())
+	var liste := aufgaben.flaechen()
+	ort.links = liste[0].end.x if not liste.is_empty() else 0.0
+	ort.folge(dt)
+	if gross:
+		ort.modulate.a = 0.0
+	ort.mouse_filter = Control.MOUSE_FILTER_IGNORE if gross else Control.MOUSE_FILTER_STOP
+	if ort.visible and not gross:
+		belegt.append(ort.get_global_rect())
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
 		karte.modulate.a = 0.0
@@ -262,15 +280,17 @@ func _process(dt: float) -> void:
 		belegt.append(karte.get_global_rect())
 	## Hinweise auf die Leiste selbst duerfen dicht an ihr stehen.
 	var fuer_lehre := belegt.duplicate()
-	if lehre.schritt in ["punkt", "wind", "projekt", "rohstoffe", "plan"]:
+	if lehre.schritt in ["punkt", "wind", "sicher", "projekt", "rohstoffe"]:
 		var l := leiste.flaeche()
 		fuer_lehre.assign([Rect2(l.position.x, l.end.y - 62.0, l.size.x, 62.0), Rect2(l.get_center().x - 92.0, l.end.y - 154.0, 184.0, 154.0)])
-	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
+	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or ort.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
 	if lehre.visible:
 		belegt.append(lehre.get_global_rect())
 	schilder.gesperrt.assign(belegt)
 	schilder.gefahr = fristen.gefahr()
 	schilder.weg = lehre.zeig if lehre.visible else []
+	schilder.wahl = notfall.wahl()
+	schilder.nur = lehre.ziel() if Einfuehrung.fuehrt() else null
 	netzplan.gesperrt.assign(belegt)
 
 
@@ -297,9 +317,13 @@ func _ereignisse(liste: Array) -> void:
 	if Ideen.an("zeitung"):
 		zeitung.sammle(liste)
 		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
-			var kopf := zeitung.drucke()
-			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), kopf, "brief")
+			var schlagzeile := zeitung.drucke()
+			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
+	## Im ersten Jahr gibt es keinen Sturm, und Wuensche kommen erst nach der Einfuehrung zur Sprache.
+	var still: Array = (["warn", "warn_nah"] if int(Spiel.s.m) < 12 and Spiel.r2() else []) + (["wunsch_neu", "ask"] if Einfuehrung.fuehrt() else [])
 	for e: Dictionary in liste:
+		if e.t in still:
+			continue
 		match str(e.t):
 			"done":
 				var p: Dictionary = e.p
@@ -360,7 +384,8 @@ func _ereignisse(liste: Array) -> void:
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":
-				if int(Spiel.s.m) < 12:
+				if not Spiel.s.get("lehre", {}).get("weg", {}).has("sturm_kommt"):
+					Spiel.s.lehre.weg.sturm_kommt = 1
 					_zeige_bald(_sturmhinweis)
 				else:
 					meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
@@ -385,6 +410,25 @@ static func _bauname(id: String) -> String:
 		return w.n
 	var l := Spiel.leitung(int(id)) if id.is_valid_int() else {}
 	return Merkzettel.name_linie(l) if not l.is_empty() else ""
+
+
+## Was die Wahl im Notfall bewirkt hat
+func _nach_notfall() -> void:
+	var n: Dictionary = Spiel.s.notfall
+	Einfuehrung.merke_notfall(n)
+	if n.wahl == "notstrom":
+		meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(n.notstrom_kosten)), "notfall")
+	else:
+		var a: Array = n.abgeschaltet
+		meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(a[0]).n]) if a.size() == 1 else Texte.t("meldung.abgeschaltet_n", [a.size()]), Werte.ROT, _zeige_ort(a[0]), Texte.t("meldung.entschaedigung", [Texte.geld_vz(-float(n.entschaedigung))]), "notfall")
+		for id: String in a:
+			if Spiel.ort(id).get("gekuendigt", 0):
+				meldungen.melde(Texte.t("meldung.gekuendigt", [Spiel.ort(id).n]), Werte.ROT, _zeige_ort(id), Texte.t("meldung.gekuendigt_text", [int(Spiel.ort(id).ausfaelle)]), "stecker")
+		if Spiel.s.over:
+			_warten.clear()
+			_zeige_bald(_pleite)
+		elif Spiel.s.st.get("lizenz_warnung", 0):
+			meldungen.melde(Texte.t("meldung.lizenz"), Werte.ROT, Callable(), Texte.t("meldung.lizenz_text", [int(Spiel.s.st.notfaelle_ausfall), RegelnNotfall.LIZENZ_VERLUST_HART]), "schild")
 
 
 func _sturm(ids: Array) -> void:
@@ -419,6 +463,7 @@ func _sturmhinweis() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.sturm"))
 	fenster.satz(Texte.t("fenster.sturm_text"))
+	Ereignisblatt.fuelle(fenster.inhalt, "sturm", 420.0)
 	fenster.knoepfe([[Texte.t("knopf.verstanden"), fenster.schliesse], [Texte.t("fenster.gefahr_zeigen"), func() -> void:
 		fenster.schliesse()
 		leiste.oeffne("")
@@ -463,6 +508,7 @@ func _krise() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.krise"))
 	fenster.satz(Texte.t("fenster.krise_text", [int(Spiel.s.px.gas)]))
+	Ereignisblatt.fuelle(fenster.inhalt, "krise", 420.0)
 	fenster.knoepfe([[Texte.t("fenster.werke_ansehen"), func() -> void:
 		fenster.schliesse()
 		leitwarte("werke")], [Texte.t("knopf.verstanden"), fenster.schliesse, true]])
@@ -472,8 +518,9 @@ func _pleite() -> void:
 	Spiel.tempo = 0
 	fenster.oeffne(480)
 	fenster.weg_klickbar = false
-	fenster.titel(Texte.t("fenster.pleite"), "", false)
-	fenster.satz(Texte.t("fenster.pleite_text"))
+	var lizenz: bool = Spiel.s.get("over_grund", "") == "lizenz_verlust"
+	fenster.titel(Texte.t("fenster.lizenz" if lizenz else "fenster.pleite"), "", false)
+	fenster.satz(Texte.t("fenster.lizenz_text" if lizenz else "fenster.pleite_text"))
 	fenster.knoepfe([[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, true]])
 
 
@@ -484,7 +531,7 @@ func _neues_spiel() -> void:
 
 
 func _fenster_offen() -> bool:
-	return fenster.visible or anfrage.visible or zeitung.visible
+	return fenster.visible or anfrage.visible or zeitung.visible or notfall.visible
 
 
 ## Ein Spielstand kann schon verloren sein, wenn er geladen wird.

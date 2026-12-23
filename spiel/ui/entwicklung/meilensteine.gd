@@ -92,6 +92,18 @@ func frische_auf() -> void:
 		g.add_child(a)
 
 
+static func _umbruch(t: String, breit: float) -> PackedStringArray:
+	var f := Stil.schrift(Werte.FETT)
+	var aus := PackedStringArray([""])
+	for w in t.replace("-", "- ").split(" "):
+		var neu := aus[-1] + ("" if aus[-1].is_empty() or aus[-1].ends_with("-") else " ") + w
+		if aus[-1].is_empty() or f.get_string_size(neu, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x <= breit:
+			aus[-1] = neu
+		else:
+			aus.append(w)
+	return aus
+
+
 class Abzeichen:
 	extends Control
 	var id := ""
@@ -136,7 +148,7 @@ class Abzeichen:
 			Symbole.zeichne(self, SYMBOL.get(id, "stern"), m, r * 1.0, ton)
 		var y := m.y + r + 28.0
 		Stil.schreibe(self, Texte.t("ziel." + id), Vector2(m.x, y), Werte.NORMAL, Werte.FETT, Werte.TEXT if an else Werte.LEISE, 0.5)
-		for t in Baum._umbruch(Texte.t("ziel.%s.d" % id), size.x - 26.0):
+		for t in Meilensteine._umbruch(Texte.t("ziel.%s.d" % id), size.x - 26.0):
 			y += 17.0
 			Stil.schreibe(self, t, Vector2(m.x, y), Werte.KLEIN, Werte.MITTEL, Color(Werte.LEISE, 0.85), 0.5)
 		var s := Meilensteine.stand(id)

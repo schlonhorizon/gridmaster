@@ -1,9 +1,9 @@
 class_name SeiteStrom
 extends Seite
-## Zuerst die Orte: links wo Strom herkommt, rechts wo er hingeht, alles auf einer Skala. Darunter die Aussichten.
+## Aussenhandel ueber alle Jahre, Netzanschluss mit Vertraegen und wer bei zu viel Strom zuerst heruntergefahren wird.
 ## Umgeschaltet das Jahr, der Tag und die Stunde mit allen, die dann laufen.
 
-const FOLGE := ["atom", "geo", "kohle", "braun", "bio", "wasser", "gas", "wind", "solar", "psw", "oel", "bat", "imp"]
+const FOLGE := Werte.FOLGE
 
 var _tage: Dictionary = {}
 var _tage_nr := -1
@@ -31,139 +31,148 @@ func baue() -> void:
 		_tage.clear()
 	var b := Spiel.schlimmste
 	var r := Spiel.reserve()
-	var o: HBoxContainer
-	if float(b.bedarf) <= 0.0:
-		o = kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde"))
-	elif r < -0.05:
-		o = kopf(Texte.t("lw.strom"), Texte.t("lw.strom_fehlt", [Texte.monat(b.monat), int(b.stunde), Texte.mw(-r)]), Werte.WARN)
-	else:
-		o = kopf(Texte.t("lw.strom"), Texte.t("lw.strom_reicht", [Texte.monat(b.monat), int(b.stunde), Texte.mw(r)]))
+	var o := kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde") if float(b.bedarf) <= 0.0 else Texte.t("lw.strom_fehlt" if r < -0.05 else "lw.strom_reicht", [Texte.mw(absf(r))]), Werte.WARN if r < -0.05 else Color.TRANSPARENT)
 	var verlauf: bool = merk.get("verlauf", false)
-	var wahl := Wahlschiene.neu([[Texte.t("lw.strom_orte"), "", true], [Texte.t("lw.strom_verlauf"), "", true]], func(i: int) -> void:
+	if not verlauf:
+		netzwahl(o)
+	var wahl := Wahlschiene.neu([[Texte.t("lw.strom_handel"), "", true], [Texte.t("lw.strom_verlauf"), "", true]], func(i: int) -> void:
 		merk.verlauf = i == 1
 		lw.zeige_ruhig(), false)
 	wahl.wahl = 1 if verlauf else 0
 	wahl._wo = wahl.wahl
 	o.add_child(wahl)
-	if not verlauf:
-		_orte()
-		return
-	var jetzt := int(Spiel.s.m) % 12
-	var m: int = merk.get("monat", jetzt)
-	var h: int = merk.get("stunde", int(Spiel.zeit) % 24)
 	var sp := spalten()
+	if not verlauf:
+		_handel(sp[0])
+		_abregeln(sp[0])
+		_anschluss(sp[1])
+		_vertraege(sp[1])
+		_regeln(sp[1])
+		return
 	if float(b.bedarf) > 0.0:
+		var m: int = merk.get("monat", int(Spiel.s.m) % 12)
+		var h: int = merk.get("stunde", int(Spiel.zeit) % 24)
 		_jahr(sp[0], m)
 		_tag(sp[0], m, h)
 		_stunde(sp[1], m, h)
 	else:
 		leer(sp[0], "lw.noch_kein_strom")
-	_regeln(sp[1])
 
 
-# ---------- Orte ----------
-func _orte() -> void:
-	var s := Spiel.spanne
-	var ganz := 0.1
-	for e: Dictionary in s.orte:
-		ganz = maxf(ganz, float(e.hoechst))
-	var h := Stil.reihe(48)
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(h)
-	for art: String in ["erzeugung", "verbrauch"]:
-		var v := Stil.stapel(6)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(v)
-		var w: Dictionary = s[art]
-		var tief := float(w.sicher if art == "erzeugung" else w.mindest)
-		block(v, Texte.t("ecke." + art), Texte.t("lw.spanne_" + art, [Texte.mw_rund(roundf(tief)), Texte.mw_rund(roundf(w.hoechst))]))
-		var liste_: Array = (s.orte as Array).filter(func(e: Dictionary) -> bool: return (e.art == "erzeuger") == (art == "erzeugung") and not Spiel.ort(e.id).is_empty())
-		liste_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hoechst > b.hoechst)
-		if liste_.is_empty():
-			leer(v, "lw.keine_werke" if art == "erzeugung" else "ecke.kein_kunde")
-			continue
-		var r := ScrollContainer.new()
-		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		v.add_child(r)
-		var i := Stil.stapel(0)
-		i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(i)
-		for e: Dictionary in liste_:
-			i.add_child(Ortsbalken.neu(e, ganz, lw.zur_karte.bind("ort", e.id)))
-	add_child(Stil.strich())
-	_aussichten()
+# ---------- Aussenhandel ----------
+func _handel(v: VBoxContainer) -> void:
+	var jahre: Array = Spiel.R.aussenhandel(Spiel.s, lw.netz)
+	block(v, Texte.t("lw.aussenhandel"))
+	if not jahre.any(func(j: Dictionary) -> bool: return absf(float(j.kosten)) + absf(float(j.erloes)) + float(j.import_mwh) + float(j.export_mwh) > 0.5):
+		v.add_child(Stil.text(Texte.t("lw.handel_nichts"), "Leise"))
+		return
+	var g := graph(v, [
+		{name = Texte.t("lw.erloes_export"), werte = jahre.map(func(j: Dictionary) -> float: return j.erloes), ton = Werte.EXPORT, art = "balken"},
+		{name = Texte.t("lw.kosten_import"), werte = jahre.map(func(j: Dictionary) -> float: return -float(j.kosten)), ton = Werte.QUELLE.imp, art = "balken"},
+	], 230.0)
+	g.x_text = func(i: int) -> String: return Texte.t("lw.jahr_n", [int(jahre[i].jahr)])
+	g.x_lang = g.x_text
+	g.y_text = func(x: float) -> String: return Texte.geld_kurz(x)
+	var z: Array = []
+	for j: Dictionary in jahre:
+		var e := float(j.erloes) - float(j.kosten)
+		z.append({zellen = [Texte.t("lw.jahr_n", [int(j.jahr)]), _mwh(j.import_mwh), _geld(j.kosten), _mwh(j.export_mwh), _geld(j.erloes), [Texte.geld_vz(e), geldton(e)]],
+			sortier = [j.jahr, j.import_mwh, j.kosten, j.export_mwh, j.erloes, e]})
+	var t := Tabelle.neu([[Texte.t("lw.ein_jahr"), 1.0], [Texte.t("quelle.imp"), 1.2, true], [Texte.t("lw.kosten"), 1.2, true], [Texte.t("abnehmer.export"), 1.2, true], [Texte.t("lw.erloes"), 1.2, true], [Texte.t("lw.ergebnis"), 1.2, true]], z, 0, merk.get_or_add("handel", {}))
+	t.size_flags_stretch_ratio = 1.0
+	v.add_child(t)
 
 
-func _aussichten() -> void:
-	block(self, Texte.t("lw.aussichten"))
-	var h := Stil.reihe(40)
-	add_child(h)
-	for w: Dictionary in Spiel.wetter:
-		var z := Stil.reihe(14)
+## Alte Spielstaende kennen nur das Geld, nicht die Mengen.
+static func _mwh(x: float) -> String:
+	return Texte.tausend(x) if x > 0.5 else "–"
+
+
+static func _geld(x: float) -> String:
+	return Texte.geld(x) if x > 0.5 else "–"
+
+
+# ---------- Netzanschluss ----------
+func _anschluss(v: VBoxContainer) -> void:
+	var n: Dictionary = Spiel.strom.netz
+	block(v, Texte.t("begriff.netzanschluss"))
+	if (n.wege as Array).is_empty():
+		v.add_child(Erklaertext.neu(Texte.t("begriff.netzanschluss.ohne"), RECHTS, Werte.NORMAL))
+	else:
+		zeile(v, "ort.z_import_max", Texte.mw_rund(n.import_max))
+		zeile(v, "ort.z_export_max", Texte.mw_rund(n.export_max))
+		if (n.wege as Array).size() > 1:
+			for w: Dictionary in n.wege:
+				var id: String = w.id
+				var ort_: bool = not Spiel.ort(id).is_empty()
+				v.add_child(Klickzeile.neu(w.name if ort_ else _vertragsname(w), Texte.mw_rund(w.import), lw.zur_karte.bind("ort", id) if ort_ else Callable(), Werte.TEXT, "import", Werte.IMPORT))
+	var a: Dictionary = n.ausbau
+	if str(a.grund).get_slice("|", 0) != "grund.kein_ausbau":
+		var h := Stil.reihe(12)
+		var t := Stil.text(Texte.t("lw.netz_ausbau", [Texte.mw_rund(a.import), Texte.mw_rund(a.export)]), "Leise")
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(t)
+		knopf(h, Texte.t("lw.ausbauen_fuer", [Texte.geld(a.kosten)]), a.grund, func() -> void: Spiel.baue_aus(Spiel.ort(a.ort_id)))
+		v.add_child(h)
+
+
+static func _vertragsname(w: Dictionary) -> String:
+	return Texte.t("importvertrag." + str(w.id)) if Texte.gibt_es("importvertrag." + str(w.id)) else str(w.name)
+
+
+func _vertraege(v: VBoxContainer) -> void:
+	if not Spiel.r2():
+		return
+	v.add_child(Stil.strich())
+	block(v, Texte.t("lw.importvertraege"))
+	for e: Dictionary in Spiel.R.importvertraege(Spiel.s):
+		var id: String = e.id
+		var h := Stil.reihe(12)
+		var s := Stil.stapel(0)
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.add_child(Stil.text(_vertragsname(e), "Fett"))
+		s.add_child(Stil.text(Texte.t("lw.vertrag_satz", [Texte.mw_rund(e.mw), roundi(e.preis), Texte.geld(e.grundgebuehr)]), "Klein"))
+		h.add_child(s)
+		if e.aktiv:
+			var r := Stil.text(Texte.t("lw.noch", [Texte.monate(e.rest_monate)]), "Fett", Werte.GUT)
+			r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(r)
+		else:
+			knopf(h, Texte.t("lw.abschliessen", [Texte.monate(e.laufzeit)]), RegelnHandel.darf_importvertrag(Spiel.s, id), func() -> void: Spiel.importvertrag(id)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		v.add_child(h)
+
+
+# ---------- Abregeln ----------
+func _abregeln(v: VBoxContainer) -> void:
+	var folge: Array = Spiel.strom.abregeln
+	if folge.size() < 2:
+		return
+	v.add_child(Stil.strich())
+	block(v, Texte.t("lw.abregeln"), Texte.t("lw.abregeln_satz"))
+	var r := ScrollContainer.new()
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(r)
+	var l := Stil.stapel(4)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(l)
+	var stufen := ["zuerst", "normal", "zuletzt"]
+	for i in folge.size():
+		var id: String = folge[i]
+		var h := Stil.reihe(12)
+		h.custom_minimum_size.y = 38
+		var z := Klickzeile.neu("%d.  %s" % [i + 1, Spiel.ort(id).n], Texte.mw_rund(Spiel.hoechstleistung(Spiel.ort(id))), lw.zur_karte.bind("ort", id))
 		z.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var schlecht := float(w.fehlt) > 0.0
-		z.add_child(Symbolbild.neu({sturm = "sturm", hitze = "sonne", flaute = "wolke"}.get(w.hinweis, "wind" if w.wind == "stark" else "sonne" if w.sonne == "viel" else "wolke"), 34))
-		var v := Stil.stapel(0)
-		v.add_child(Stil.text(Texte.monat(int(w.m)), "Fett"))
-		v.add_child(Stil.text(Ecken.wetterfolge(w), "", Werte.WARN if schlecht else Werte.LEISE))
-		z.add_child(v)
+		z.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(z)
-	if Spiel.wetter.is_empty():
-		h.add_child(Stil.text(Texte.t("lw.keine_aussichten"), "Leise"))
-
-
-## Ein Ort mit seinem Schwankungsbereich. Klick zeigt ihn auf der Karte.
-class Ortsbalken:
-	extends BaseButton
-	const NAME := 304.0
-	const ZAHL := 116.0
-	var _e: Dictionary
-	var _ganz := 1.0
-	var _hell := 0.0
-	var _bild: Texture2D
-	var _modell := ""
-
-	static func neu(e: Dictionary, ganz: float, tat: Callable) -> Ortsbalken:
-		var o := Ortsbalken.new()
-		o._e = e
-		o._ganz = ganz
-		o._modell = Spiel.art(Spiel.ort(e.id)).get("modell", Spiel.ort(e.id).k)
-		o.custom_minimum_size.y = 46
-		o.focus_mode = Control.FOCUS_NONE
-		o.mouse_filter = Control.MOUSE_FILTER_PASS
-		o.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		o.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		o.pressed.connect(tat)
-		Tipp.an(o, [[Spiel.ort(e.id).n, "Fett"], [Texte.t("ecke.spanne_da" if e.art == "erzeuger" else "ecke.spanne_weg", [Texte.mw(e.mindest), Texte.mw(e.schnitt), Texte.mw(e.hoechst)]), "Klein"]])
-		return o
-
-	func _process(dt: float) -> void:
-		var h := move_toward(_hell, 1.0 if is_hovered() else 0.0, dt / Werte.KURZ)
-		## Die Bilder entstehen erst nach dem Start.
-		if _bild == null:
-			_bild = Modellbilder.bild(_modell)
-			if _bild:
-				queue_redraw()
-		if h != _hell:
-			_hell = h
-			queue_redraw()
-
-	func _draw() -> void:
-		if _hell > 0.0:
-			draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell * 0.6)), Rect2(Vector2.ZERO, size))
-		var m := size.y * 0.5
-		if _bild:
-			var g := _bild.get_size()
-			var f := minf(56.0 / g.x, 42.0 / g.y)
-			draw_texture_rect(_bild, Rect2(Vector2(32, m) - g * f * 0.5, g * f), false)
-		Stil.schreibe(self, Stil.kuerze(Spiel.ort(_e.id).get("n", ""), NAME - 76.0, Werte.NORMAL, Werte.FETT), Vector2(68, m + 6.0), Werte.NORMAL, Werte.FETT)
-		var t: Dictionary = Spiel.art(Spiel.ort(_e.id))
-		var ton: Color = Werte.QUELLE.get(t.get("src", "imp"), Werte.QUELLE.wind) if _e.art == "erzeuger" else Werte.LEISE
-		Spannbalken.zeichne(self, Rect2(NAME, m - 7.0, size.x - NAME - ZAHL, 14), _ganz, _e.mindest, _e.hoechst, ton, -1.0, INF, Color(Werte.INNEN, 0.6))
-		var tief := Texte.zahl(_e.mindest, 0 if float(_e.mindest) >= 10.0 or float(_e.mindest) <= 0.0 else 1)
-		var hoch := Texte.zahl(_e.hoechst, 0 if float(_e.hoechst) >= 10.0 else 1)
-		Stil.schreibe(self, Texte.t("einheit.mw", [hoch]) if tief == hoch else Texte.t("lw.von_bis", [tief, hoch]), Vector2(size.x - 10.0, m + 6.0), Werte.NORMAL, Werte.FETT, Werte.TEXT, 1.0)
+		var w := Wahlschiene.neu(stufen.map(func(k: String) -> Array: return [Texte.t("abregeln." + k), "", true]), func(n: int) -> void: Spiel.setze_abregelung(id, stufen[n]), true, 32.0)
+		w.custom_minimum_size.x = 380
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		w.wahl = maxi(0, stufen.find(Spiel.ort(id).get("abregeln", "normal")))
+		w._wo = w.wahl
+		h.add_child(w)
+		l.add_child(h)
 
 
 # ---------- Verlauf ----------
@@ -255,31 +264,6 @@ func _regeln(v: VBoxContainer) -> void:
 		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(w)
 		v.add_child(h)
-	_grenze(v)
-
-
-## Kauf und Verkauf ueber die Grenze im letzten Monat
-func _grenze(v: VBoxContainer) -> void:
-	v.add_child(Stil.strich())
-	var g: Dictionary = Spiel.stromhandel
-	if not g.angeschlossen:
-		block(v, Texte.t("lw.grenze"), Texte.t("lw.grenze_ohne"))
-		var id := grenzort()
-		if id:
-			zeile(v, "lw.grenze_braucht", Texte.t("lw.grenze_110"))
-			knopf(v, Texte.t("lw.karte"), "", lw.zur_karte.bind("ort", id))
-		return
-	block(v, Texte.t("lw.grenze"), Texte.t("lw.bis_mw", [Texte.mw_rund(g.grenze_mw)]))
-	zeile(v, "lw.kauf", _menge(g.import_mwh, -float(g.kosten)))
-	zeile(v, "lw.export", _menge(g.export_mwh, g.erloes))
-	var e := float(g.erloes) - float(g.kosten)
-	zeile(v, "lw.ertrag", Texte.geld_vz(e), geldton(e))
-
-
-static func _menge(mwh: float, geld: float) -> String:
-	if absf(geld) < 0.5 and mwh < 0.5:
-		return "–"
-	return Texte.t("lw.menge_geld", [Texte.tausend(mwh), Texte.geld_vz(geld)]) if mwh > 0.5 else Texte.geld_vz(geld)
 
 
 static func grenzort() -> String:
