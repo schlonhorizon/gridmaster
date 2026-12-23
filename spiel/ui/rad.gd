@@ -18,6 +18,8 @@ var _halb := 110.0
 var groesse := func(k: String) -> String: return k
 var _von := ""
 var _ziel := Vector2.ZERO
+## Wo die Stelle beim Oeffnen im Bild lag
+var _anker := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func auf(maus: Vector2, boden: Vector2, von: String, nach: String = "") -> void:
 	_wahl = _sammle(boden, von, nach)
 	_von = von
 	_ziel = boden
+	_anker = bed.im_bild(boden.x, boden.y)
 	if _wahl.is_empty():
 		bed.bauen.lass_leitung()
 		bed.meldung.emit(Texte.t("rad.leer"), Werte.LEISE)
@@ -192,6 +195,10 @@ func _zeig(e: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	if visible:
+		## Ist die Karte weitergewandert, passt das Rad nicht mehr zur Stelle.
+		if bed.im_bild(_ziel.x, _ziel.y).distance_to(_anker) > 70.0:
+			zu()
+			return
 		_t = minf(1.0, _t + dt / 0.2)
 		_stelle()
 		queue_redraw()

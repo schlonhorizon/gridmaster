@@ -361,6 +361,9 @@ func _wachse(e: Dictionary, o: Dictionary, dt: float) -> void:
 
 ## Erst Aushub, dann Rohbau, dann Ausbau. Beim Umbau steht sie klein daneben.
 func _baue_baustelle(stufe: int, o: Dictionary) -> Node3D:
+	## Auf See gibt es nichts auszuheben, dort steht gleich der Kran.
+	if Groessen.auf_see(o.k):
+		stufe = maxi(stufe, 2)
 	var b := Modelle.erzeuge("baustelle_%d" % stufe)
 	var r := float(Spiel.arten[o.k].r)
 	if o.st == "umbau":

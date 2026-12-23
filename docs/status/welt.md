@@ -24,6 +24,24 @@
 - Aus den Optionen wirken: Anzeigegröße, Animationen, Kameratempo, Schieben am Bildrand, Tasten, Qualität, Schatten, Kantenglättung, SSAO, Autosave und Pause bei Ausfällen.
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
+### Lange Partie
+Gespielt über 202 Monate mit echten Mausklicks (Skript entscheidet, bedient wird nur per Maus): alle fünf Felder bis Monat 82 gekauft, Stürme mit umgestürzten Leitungen, Anfragen zugesagt und abgesagt, Wasserkraft, [Kernkraft](../bilder/godot/r2/kernkraft-baustelle.jpg), [380 kV](../bilder/godot/r2/380-kv-ziehen.jpg), [Wind auf See](../bilder/godot/r2/wind-auf-see.jpg). Getrennt davon eine [Pleite](../bilder/godot/r2/pleite.jpg) mit neuem Spiel danach.
+Einmal habe ich nachgeholfen: In Monat 156 bekam der Stand 14 Entwicklungspunkte, weil das Skript seine Punkte für anderes ausgegeben hatte. 380 kV und Wind auf See sind also nicht aus eigener Kraft erreicht.
+
+Dabei gefunden und behoben:
+- Das Auswahlrad blieb offen, wenn man die Karte wegbewegte, und verschluckte den nächsten Klick. Jetzt schließt es sich.
+- Umgestürzte Leitungen ließen sich nur dort anklicken, wo vorher die Seile hingen. Jetzt auch auf die liegenden Masten.
+- Im Entwicklungsbaum stand beim nächsten Öffnen die Karte vom letzten Mal und verdeckte Nachbarn.
+- Im Hauptmenü lag „Laden“ außerhalb der Liste, das Pausemenü saß in der Ecke.
+- Bei 1280 × 720 schob sich die Legende des Netzplans unter die Leiste.
+- Baustellen auf See zeigten einen Bagger, jetzt gleich den Kran.
+
+Aufgefallen, nicht behoben:
+- Einmal ließ sich im Hochtal eine Leitung nicht ziehen, weil ein Berg das Umspannwerk verdeckte. Näher heran oder der Netzplan hilft.
+- Ab etwa Jahr 10 ist Geld egal (Monat 109: 30 Mio. €, Monat 202: 568 Mio. €). Das ist Sache des Balancings.
+
+Jedes Fenster bei 1280 × 720 und 1920 × 1080 angesehen, die großen Bereiche auch mit dem späten Stand bei 2560 × 1440.
+
 ### Für das Menü (`agent/regeln`)
 - `Stil.thema()` liefert das Theme. Varianten für Text: `Titel`, `Zahl`, `Fett`, `Leise` oder `Beschriftung`, `Klein`, `KleinFett`. Knöpfe: `KnopfHaupt`, `KnopfLeise`, `KnopfFlach`, `KnopfWahl`. Kästen: `Fenster`, `Zeile`, `Ohne`. `LineEdit`, `OptionButton`, `CheckButton` und `HSlider` sehen von selbst richtig aus.
 - Größe: bitte nicht `content_scale_factor` direkt setzen, sondern `Stil.groesse = 0.7 bis 1.5` und danach `Stil.passe_an(get_window())`. Das rechnet die Bildschirmgröße mit ein. Animationen aus: `Stil.bewegt = false`.
@@ -101,7 +119,7 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 - Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.
 
 ## Nicht getestet
-- Eine lange Partie von Hand. Durchgespielt sind die ersten Monate, spätere Lagen (Sturm, Anfragen, Pleite, volles Netz) mit vorbereiteten Spielständen.
-- Alle Felder gekauft und Wind auf See im laufenden Spiel. Kernkraft nur mit einem vorbereiteten Stand angesehen.
+- Eine lange Partie von einem Menschen.
+- Regelwerk 1 in der neuen Leitwarte, Kredit aufnehmen und ablösen mit echten Klicks.
 - Schwächere Rechner. Die Messung sagt nichts darüber, wie es auf einem Laptop läuft.
 - Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer

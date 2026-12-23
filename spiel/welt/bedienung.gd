@@ -141,6 +141,16 @@ func triff_leitung(p: Vector2) -> int:
 	## Auch zwischen den drei Seilen gilt als getroffen.
 	var nah := maxf(9.0, kamera.massstab() * 0.9) if kamera.plan < 0.5 else 11.0
 	for l: Dictionary in Spiel.s.lines:
+		## Umgestuerzte Masten liegen am Boden, dort klickt man auch hin.
+		if kamera.plan < 0.5 and Spiel.liegt(l):
+			var a := Spiel.ort(l.a)
+			var b := Spiel.ort(l.b)
+			for i in 9:
+				var q := Vector2(a.x, a.z).lerp(Vector2(b.x, b.z), (i + 1) / 10.0)
+				var d := p.distance_to(im_bild(q.x, q.y, land.hoehe(q.x, q.y)))
+				if d < maxf(nah, kamera.massstab() * 1.6):
+					nah = minf(d, nah)
+					best = int(l.id)
 		var alt := Vector2.INF
 		for q in linie_im_bild(l):
 			if alt != Vector2.INF:

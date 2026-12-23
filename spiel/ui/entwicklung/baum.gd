@@ -64,6 +64,11 @@ func vergiss() -> void:
 
 
 func zeige() -> void:
+	## Die Karte vom letzten Mal stuende sonst ueber den Nachbarn.
+	_wahl = ""
+	_ueber = ""
+	_karte_fuer = ""
+	_karte.visible = false
 	frische_auf()
 	_fuer = Vector2.ZERO
 

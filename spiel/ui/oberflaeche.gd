@@ -190,6 +190,9 @@ func _process(dt: float) -> void:
 	legende.visible = k.plan > 0.5 and not gross
 	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
 	if legende.visible:
+		## In kleinen Fenstern reicht der Platz neben der Leiste nicht, dann steht die Legende darueber.
+		var unten := flaeche.size.y - legende.size.y - 12.0
+		legende.position.y = unten - (Leiste.RUHE.hoch if legende.get_rect().end.x > leiste.flaeche().position.x - 8.0 else 0.0)
 		belegt.append(legende.get_global_rect())
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
