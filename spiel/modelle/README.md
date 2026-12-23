@@ -34,9 +34,10 @@ die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schl
 
 ## Symbole
 
-Die 44 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
+Die 52 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
 48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
-Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
+Die Gruppe `symbole` zeigt die importierten Texturen in 48, 32 und 18 Pixeln.
+Mit `--stromsymbole` zeigt sie nur die acht Zeichen für die Stromübersicht.
 Mit N wechselt der Hintergrund zwischen hell und dunkel.
 
 ## Prüfung

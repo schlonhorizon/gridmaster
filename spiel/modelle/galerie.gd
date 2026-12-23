@@ -307,6 +307,8 @@ func _speichern(pfad: String) -> bool:
 	for i: int in 4:
 		await RenderingServer.frame_post_draw
 	var bild: Image = get_viewport().get_texture().get_image()
+	if "--stromsymbole" in OS.get_cmdline_user_args() and bild.get_width() >= 1520 and bild.get_height() >= 830:
+		bild = bild.get_region(Rect2i((bild.get_size() - Vector2i(1496, 181)) / 2, Vector2i(1496, 181)))
 	fehler = bild.save_png(ziel)
 	if fehler != OK:
 		push_error(error_string(fehler))

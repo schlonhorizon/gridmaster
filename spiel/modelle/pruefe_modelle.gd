@@ -47,6 +47,7 @@ const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
+	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
