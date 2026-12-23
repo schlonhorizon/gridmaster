@@ -28,8 +28,8 @@ const JA := Color("#1d9a6c")
 const NEIN := Color("#d0402b")
 
 const QUELLE := {
-	solar = Color("#ffcf3a"), wind = Color("#8fd3c8"), wasser = Color("#5aa9dc"), atom = Color("#e79bbb"),
-	braun = Color("#b07a56"), kohle = Color("#98a09f"), gas = Color("#e0a674"), bat = Color("#4bd0a4"), imp = Color("#b0a6f2"),
+	solar = Color("#ffcf3a"), wind = Color("#7fdcd0"), wasser = Color("#3f97d6"), atom = Color("#f7b0cf"),
+	braun = Color("#b8622e"), kohle = Color("#c3cdcb"), gas = Color("#f0914a"), bat = Color("#35b485"), imp = Color("#a78bf5"),
 }
 
 # ---------- Netzplan ----------

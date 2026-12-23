@@ -1,0 +1,161 @@
+class_name Tabelle
+extends ScrollContainer
+## Tabelle mit festen Spalten. Klick auf einen Spaltenkopf sortiert, Klick auf eine Zeile tut etwas.
+##
+## spalten: [[Name, Anteil der Breite, rechtsbuendig]]
+## zeilen:  [{zellen: [...], tat: Callable, hell: bool, sortier: [...]}]
+## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton} | {bild, text} | {symbol, text}
+
+const HOCH := 40.0
+const KOPF := 30.0
+
+var _spalten: Array = []
+var _zeilen: Array = []
+var _nach := -1
+var _ab := true
+var _v := Stil.stapel(0)
+
+
+static func neu(spalten: Array, zeilen: Array, nach: int = -1) -> Tabelle:
+	var t := Tabelle.new()
+	t._spalten = spalten
+	t._zeilen = zeilen
+	t._nach = nach
+	return t
+
+
+func _ready() -> void:
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(_v)
+	_baue()
+
+
+func _baue() -> void:
+	Stil.leere(_v)
+	if _spalten.any(func(s: Array) -> bool: return s[0] != ""):
+		_v.add_child(Reihe.neu(self, {}))
+	var l := _zeilen.duplicate()
+	if _nach >= 0:
+		l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _wert(a) > _wert(b) if _ab else _wert(a) < _wert(b))
+	for z: Dictionary in l:
+		_v.add_child(Reihe.neu(self, z))
+
+
+func _wert(z: Dictionary) -> Variant:
+	if z.has("sortier") and z.sortier[_nach] != null:
+		return z.sortier[_nach]
+	var c: Variant = z.zellen[_nach]
+	return c if c is String else c[0] if c is Array else (c as Dictionary).get("text", "")
+
+
+## Fuer jede Spalte linker und rechter Rand
+func grenzen(breit: float) -> PackedFloat32Array:
+	var summe := 0.0
+	for s: Array in _spalten:
+		summe += float(s[1])
+	var g := PackedFloat32Array([0.0])
+	for s: Array in _spalten:
+		g.append(g[-1] + breit * float(s[1]) / summe)
+	return g
+
+
+class Reihe:
+	extends BaseButton
+	var t: Tabelle
+	var z: Dictionary
+	var _hell := 0.0
+
+	static func neu(t_: Tabelle, z_: Dictionary) -> Reihe:
+		var r := Reihe.new()
+		r.t = t_
+		r.z = z_
+		r.custom_minimum_size.y = KOPF if z_.is_empty() else HOCH
+		r.focus_mode = Control.FOCUS_NONE
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		r.clip_contents = true
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if z_.is_empty() or z_.has("tat"):
+			r.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		r.pressed.connect(r._klick)
+		if z_.has("tipp"):
+			Tipp.an(r, z_.tipp)
+		return r
+
+	func _klick() -> void:
+		if z.has("tat"):
+			(z.tat as Callable).call()
+		elif z.is_empty():
+			var g := t.grenzen(size.x)
+			var x := get_local_mouse_position().x
+			for i in t._spalten.size():
+				if x >= g[i] and x < g[i + 1] and t._spalten[i][0]:
+					t._ab = not t._ab if t._nach == i else true
+					t._nach = i
+					t._baue.call_deferred()
+					return
+
+	func _process(dt: float) -> void:
+		var h := move_toward(_hell, 1.0 if is_hovered() and z.has("tat") else 0.0, dt / Werte.KURZ)
+		if h != _hell:
+			_hell = h
+			queue_redraw()
+
+	func _draw() -> void:
+		var g := t.grenzen(size.x)
+		var y := size.y * 0.5 + 6.0
+		if z.is_empty():
+			for i in t._spalten.size():
+				var s: Array = t._spalten[i]
+				var ton := Werte.TEXT if i == t._nach else Werte.LEISE
+				var rechts: bool = s.size() > 2 and s[2]
+				var x := g[i + 1] - 12.0 if rechts else g[i] + 12.0
+				var b := Stil.schreibe(self, s[0], Vector2(x, y - 1.0), Werte.KLEIN, Werte.FETT, ton, 1.0 if rechts else 0.0)
+				if i == t._nach:
+					Symbole.zeichne(self, "runter" if t._ab else "hoch", Vector2(x - b - 10.0 if rechts else x + b + 10.0, size.y * 0.5), 13, ton, 3.0)
+			draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
+			return
+		if _hell > 0.0 or z.get("hell", false):
+			draw_style_box(Stil.flaeche(Color(Werte.INNEN, 1.0 if z.get("hell", false) else _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))
+		else:
+			draw_line(Vector2(12, size.y - 0.5), Vector2(size.x - 12.0, size.y - 0.5), Color(Werte.KONTUR, 0.22), 1.0)
+		for i in mini(z.zellen.size(), t._spalten.size()):
+			_zelle(z.zellen[i], g[i] + 12.0, g[i + 1] - 12.0, y, t._spalten[i].size() > 2 and t._spalten[i][2], i == 0)
+
+	func _zelle(c: Variant, von: float, bis: float, y: float, rechts: bool, erst: bool) -> void:
+		var ton := Werte.TEXT
+		var text := ""
+		if c is String:
+			text = c
+		elif c is Array:
+			text = c[0]
+			ton = c[1]
+		else:
+			var e: Dictionary = c
+			text = e.get("text", "")
+			ton = e.get("ton_text", ton)
+			if e.has("bild") and e.bild:
+				var g: Vector2 = (e.bild as Texture2D).get_size()
+				var f := minf(38.0 / g.x, 32.0 / g.y)
+				draw_texture_rect(e.bild, Rect2(Vector2(von + 19.0, size.y * 0.5) - g * f * 0.5, g * f), false)
+				von += 48.0
+			elif e.has("symbol"):
+				Symbole.zeichne(self, e.symbol, Vector2(von + 12.0, size.y * 0.5), 22, e.get("ton", Werte.TEXT))
+				von += 34.0
+			elif e.has("balken"):
+				var b := bis - von - 58.0
+				var w := clampf(float(e.balken), 0.0, 1.0)
+				draw_style_box(Stil.flaeche(Werte.INNEN if _hell < 0.5 else Werte.KONTUR, 3.0), Rect2(von, size.y * 0.5 - 3.0, b, 6))
+				if w > 0.01:
+					draw_style_box(Stil.flaeche(e.get("ton", Werte.TEXT), 3.0), Rect2(von, size.y * 0.5 - 3.0, maxf(6.0, b * w), 6))
+				rechts = true
+		var schrift := Stil.schrift(Werte.FETT if erst else Werte.MITTEL)
+		if rechts:
+			Stil.schreibe(self, text, Vector2(bis, y), Werte.NORMAL, Werte.FETT if erst else Werte.MITTEL, ton, 1.0)
+			return
+		var passt := text
+		while passt.length() > 2 and schrift.get_string_size(passt, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x > bis - von:
+			passt = passt.substr(0, passt.length() - 2).strip_edges() + "…"
+		draw_string(schrift, Vector2(von, y), passt, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL, ton)

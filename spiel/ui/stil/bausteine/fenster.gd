@@ -1,15 +1,16 @@
 class_name Fenster
 extends Control
-## Fenster in der Bildmitte. Solange es offen ist, steht die Zeit.
+## Fenster in der Bildmitte fuer Entscheidungen. Solange eins offen ist, steht die Zeit.
 
 signal zu_gemacht
 
-var kasten := PanelContainer.new()
-var inhalt := Thema.stapel(10)
-var _grund := ColorRect.new()
-var _anker := 0.5
+var kasten := Stil.panel("Fenster")
+var inhalt := Stil.stapel(12)
 ## Klick daneben schliesst
 var weg_klickbar := true
+var _grund := ColorRect.new()
+var _anker := 0.5
+var _auf := 0.0
 
 
 func _ready() -> void:
@@ -19,23 +20,23 @@ func _ready() -> void:
 	_grund.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_grund)
 	add_child(kasten)
-	kasten.add_theme_stylebox_override("panel", Thema.karte(Vector2(22, 18), 6))
 	kasten.add_child(inhalt)
 	visible = false
 
 
-## anker: 0 oben, 1 unten. dunkel: wie stark die Welt dahinter zuruecktritt.
-func oeffne(breite: float, dunkel: float = 0.35, anker: float = 0.5) -> void:
-	Thema.leere(inhalt)
+## anker: 0 oben, 1 unten. dunkel: ob die Welt dahinter zuruecktritt.
+func oeffne(breite: float, dunkel: bool = true, anker: float = 0.5) -> void:
+	Stil.leere(inhalt)
 	kasten.custom_minimum_size.x = breite
-	_grund.color = Color(0.08, 0.12, 0.16, dunkel)
+	kasten.size = Vector2.ZERO
+	_grund.color = Werte.SCHLEIER
+	_grund.visible = dunkel
 	_anker = anker
 	weg_klickbar = true
 	if not visible:
 		visible = true
+		_auf = 0.0
 		Spiel.halt += 1
-		kasten.modulate.a = 0.0
-		create_tween().tween_property(kasten, "modulate:a", 1.0, 0.14)
 
 
 func schliesse() -> void:
@@ -45,12 +46,15 @@ func schliesse() -> void:
 		zu_gemacht.emit()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not visible:
 		return
+	_auf = lerpf(_auf, 1.0, Stil.weich(dt)) if _auf < 0.997 else 1.0
 	kasten.size = kasten.get_combined_minimum_size()
 	var frei := size - kasten.size
-	kasten.position = Vector2(frei.x * 0.5, clampf(frei.y * _anker, 8.0, maxf(8.0, frei.y - 8.0))).round()
+	kasten.position = Vector2(frei.x * 0.5, clampf(frei.y * _anker, 8.0, maxf(8.0, frei.y - 8.0)) + (1.0 - _auf) * 14.0).round()
+	kasten.modulate.a = _auf
+	_grund.modulate.a = _auf
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -61,35 +65,32 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func titel(t: String, unter: String = "", kreuz: bool = true) -> void:
-	var h := Thema.reihe(10)
-	var v := Thema.stapel(0)
+	var h := Stil.reihe(12)
+	var v := Stil.stapel(0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(Thema.text(t, 24, 700))
+	v.add_child(Stil.text(t, "Titel"))
 	if unter:
-		v.add_child(Thema.text(unter, 15, 500, Thema.LEISE))
+		v.add_child(Stil.text(unter, "Leise"))
 	h.add_child(v)
 	if kreuz:
-		var x := Thema.knopf("×", schliesse)
-		x.custom_minimum_size = Vector2(36, 36)
+		var x := Symbolknopf.neu("kreuz", "", schliesse, Vector2(36, 32), 20.0)
 		x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		x.add_theme_font_size_override("font_size", 22)
 		h.add_child(x)
 	inhalt.add_child(h)
 
 
-func satz(t: String, groesse: int = 16) -> Label:
-	var l := Thema.text(t, groesse, 500, Thema.TINTE, true)
-	l.custom_minimum_size.x = kasten.custom_minimum_size.x - 46.0
+func satz(t: String, art: String = "") -> Label:
+	var l := Stil.text(t, art, Color.TRANSPARENT, kasten.custom_minimum_size.x - 60.0)
 	inhalt.add_child(l)
 	return l
 
 
 ## Knoepfe nebeneinander, rechts der wichtigste. [[Text, Tat, haupt]]
 func knoepfe(liste: Array) -> void:
-	var h := Thema.reihe(8)
+	var h := Stil.reihe(8)
 	h.alignment = BoxContainer.ALIGNMENT_END
 	for e: Array in liste:
-		var b := Thema.knopf(e[0], e[1], e.size() > 2 and e[2])
-		b.custom_minimum_size = Vector2(120, 40)
+		var b := Stil.knopf(e[0], e[1], "KnopfHaupt" if e.size() > 2 and e[2] else "")
+		b.custom_minimum_size = Vector2(112, 38)
 		h.add_child(b)
 	inhalt.add_child(h)
