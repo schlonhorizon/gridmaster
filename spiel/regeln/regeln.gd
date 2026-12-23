@@ -122,6 +122,22 @@ static func gruenstrom(s: Dictionary) -> Dictionary:
 	return RegelnOekostrom.berechne(s)
 
 
+static func plane_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary:
+	return RegelnAbzweig.plane_abzweig(s, leitung_id, x, z, nach)
+
+
+static func baue_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary:
+	return RegelnAbzweig.baue_abzweig(s, leitung_id, x, z, nach)
+
+
+static func darf_umwandeln(s: Dictionary, ort_id: String, ziel: String) -> String:
+	return RegelnAbzweig.darf_umwandeln(s, ort_id, ziel)
+
+
+static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
+	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 

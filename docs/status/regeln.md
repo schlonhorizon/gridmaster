@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1, 2 & 3 bereit: ja** (92 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–4 bereit: ja** (93 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -16,8 +16,12 @@
   - `spiel/regeln/oekostrom.gd`: `Regeln.setze_tarif(s, ort_id, tarif)` (`"normal"` / `"gruen"`, Feld `o.tarif`) und `Regeln.gruenstrom(s)` (`{erzeugt, vergeben, uebrig, orte: {id: {anteil, bekommt, braucht, tarif}}}` in MWh/Monat) exakt nach `docs/auftraege/runde4-absprache.md`.
   - Herkunftsnachweise ohne Doppelzählung: erst `"gruen"`-Orte aus dem erneuerbaren Monatstopf, Rest anteilig an `"normal"`-Orte. +8 % Tarifaufschlag bei voller Deckung (≥ 95 %), bei Unterdeckung entfällt der Aufschlag, −5 % Zufriedenheitsabzug und −2 Ansehen/Monat. Rollierendes 12-Monats-Mittel je Ort (`o.gruen_hist`) steuert Bürgermeister-Wünsche „55 % Ökostrom“.
 
+- **Abschnitt 4 (Leitungen aufräumen: Abzweigen, Umwandeln, kompakter Abstand, immer Abreißen):**
+  - `spiel/regeln/abzweig.gd`: `Regeln.plane_abzweig(s, leitung_id, x, z, nach)`, `Regeln.baue_abzweig(s, leitung_id, x, z, nach)` (teilt bestehende Leitung sauber und setzt Bauwerksart `abzw`), `Regeln.darf_umwandeln(s, ort_id, ziel)` und `Regeln.wandle_um(s, ort_id, ziel)` (`abzw` → `sp`/`uw`/`uw3`, `sp` → `uw`/`uw3`, `uw` → `uw3`, alle Leitungen bleiben dran).
+  - Kompakterer Abstand für Umspannwerke und Schaltpunkte in R2 (0,70× statt 0,94×), damit sie auch bei wenig Platz passen.
+  - Abreißen (`reisse_ab`, `nimm_zurueck`) geht in R2 immer (auch im Bau/Umbau und mit Leitungen dran): im selben Monat 100 % Erstattung, danach anteilig nach verbleibender Bauzeit.
+
 ## Runde 4 – Offen
-- Abschnitt 4 (Leitungen: Abzweigen, Umwandeln, immer Abreißen)
 - Abschnitt 5 (Ruhigerer Anfang)
 - Abschnitt 6 (Echter Projektkredit beim Bauen)
 - Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)

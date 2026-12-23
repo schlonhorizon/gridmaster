@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_pruefe_r4_geld_ruhig()
 	_pruefe_r4_auftraege()
 	_pruefe_r4_oekostrom()
+	_pruefe_r4_abzweig_umwandeln_abriss()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -813,9 +814,11 @@ func _pruefe_r2_finanzierung() -> void:
 	var ok_bank: bool = Regeln.kredit_aufnehmen(s2, "bank")
 	_bericht("R2 Finanz: Bankkredit & Bonitaet", ok_bank and String(bon0["note"]) in ["A", "B", "C", "D", "E"] and float(ang_bank["zins"]) > 0.05, "note=%s zins=%.1f%%" % [bon0["note"], float(ang_bank["zins"]) * 100.0])
 
-	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss
+	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss (fertiges Kraftwerk)
 	s2["cash"] = 10000.0
 	var kw: Dictionary = Regeln.baue(s2, "gas", -17.6, -15.24)
+	kw["st"] = "ok"
+	s2["proj"] = []
 	var ang_proj: Dictionary = Regeln.kredit_angebot(s2, "projekt", String(kw["id"]))
 	var ok_proj: bool = Regeln.kredit_aufnehmen(s2, "projekt", String(kw["id"]))
 	var doppelt: String = Regeln.darf_kredit(s2, "projekt", String(kw["id"]))
@@ -1632,4 +1635,58 @@ func _pruefe_r4_oekostrom() -> void:
 		"R4 Oekostrom: Herkunftsnachweise, Vorrang fuer Gruen-Tarif, keine Doppelzaehlung & Jahresmittel",
 		set_ok and keine_doppelzaehlung and prio_ok and tarif_effekt_ok and hist_ok,
 		"erz=%.0f alt=%.0f%% muehl=%.0f%% knapp=%.0f%%" % [float(g1["erzeugt"]), alt_ant * 100.0, muehl_ant * 100.0, knapp_anteil * 100.0]
+	)
+
+
+func _pruefe_r4_abzweig_umwandeln_abriss() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l0["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. Abzweigen von bestehender Leitung akw -> alt nach saege (ca. 19 km, passt fuer 20 kV)
+	var mx: float = (float(s["sites"]["akw"]["x"]) + float(s["sites"]["alt"]["x"])) * 0.5
+	var mz: float = (float(s["sites"]["akw"]["z"]) + float(s["sites"]["alt"]["z"])) * 0.5
+	var plan: Dictionary = Regeln.plane_abzweig(s, int(l0["id"]), mx, mz, "saege")
+	var erg: Dictionary = Regeln.baue_abzweig(s, int(l0["id"]), mx, mz, "saege")
+	var abzw_id: String = String((erg.get("ort", {}) as Dictionary).get("id", ""))
+	var abzw_ok: bool = (
+		String(plan.get("e", "")).is_empty()
+		and not abzw_id.is_empty()
+		and String(s["sites"][abzw_id]["k"]) == "abzw"
+		and (s["lines"] as Array).size() == 3
+		and RegelnDaten.leitungen_von(s, abzw_id).size() == 3
+	)
+
+	# 2. Umwandeln: abzw -> uw am selben Platz, alle 3 Leitungen bleiben dran!
+	var darf_u: String = Regeln.darf_umwandeln(s, abzw_id, "uw") if not abzw_id.is_empty() else "leer"
+	var umw_ok: bool = Regeln.wandle_um(s, abzw_id, "uw") if not abzw_id.is_empty() else false
+	Regeln.monat_weiter(s)
+	Regeln.monat_weiter(s)
+	var nach_umw: bool = not abzw_id.is_empty() and String(s["sites"][abzw_id]["k"]) == "uw" and String(s["sites"][abzw_id]["st"]) == "ok" and RegelnDaten.leitungen_von(s, abzw_id).size() == 3
+
+	# 3. Abreissen geht immer (im Bau, mit Leitungen dran): gleicher Monat = 100 %, spaeter anteilig
+	var cash_vor_bau: float = float(s["cash"])
+	var g_bau: Dictionary = Regeln.baue(s, "gas", 6.0, 12.0)
+	var l_bau: Dictionary = Regeln.baue_leitung(s, String(g_bau["id"]), "alt", 0)
+	Regeln.reisse_ab(s, g_bau)
+	var refund_100: bool = absf(float(s["cash"]) - cash_vor_bau) < 1.0 and not s["sites"].has(String(g_bau["id"])) and not l_bau.is_empty()
+
+	# Im Folgemonat anteilige Erstattung (gas braucht 3 Mon., nach 1 Mon. Bau noch 2/3 uebrig)
+	s["proj"] = []
+	var g_bau2: Dictionary = Regeln.baue(s, "gas", 6.0, 12.0)
+	var kosten_g2: float = Regeln.baukosten_fuer(s, "gas")
+	Regeln.monat_weiter(s)
+	var cash_vor_abriss2: float = float(s["cash"])
+	Regeln.reisse_ab(s, g_bau2)
+	var erstattung2: float = float(s["cash"]) - cash_vor_abriss2
+	var refund_anteil: bool = erstattung2 > kosten_g2 * 0.50 and erstattung2 < kosten_g2 * 0.85
+
+	_bericht(
+		"R4 Leitungen: Abzweigen (abzw), Umwandeln (-> uw) & Abreissen (100% / anteilig)",
+		abzw_ok and darf_u.is_empty() and umw_ok and nach_umw and refund_100 and refund_anteil,
+		"e=%s umw=%s erst=%.0f/%.0f" % [String(plan.get("e", "")), String(s["sites"].get(abzw_id, {}).get("k", "")), erstattung2, kosten_g2]
 	)

@@ -6,6 +6,7 @@ const KURZNAME: Dictionary = {
 	"uw": "Umspannwerk",
 	"uw3": "Großumspannwerk",
 	"sp": "Schaltpunkt",
+	"abzw": "Abzweig",
 	"wind": "Windpark",
 	"solar": "Solarpark",
 	"pw": "Windpark (fremd)",
@@ -73,22 +74,24 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	if bool(t.get("ww", 0)) and not RegelnLand.hat_wasser(x, z):
 		return "grund.braucht_wasser"
 	var r_neu: float = float(t["r"])
+	var r2_kompakt: bool = RegelnR2.ist_r2(s) and (k == "uw" or k == "uw3" or k == "sp" or k == "abzw")
+	var abst_fak: float = 0.70 if r2_kompakt else 0.94
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		if id == ignorier_ort:
 			continue
 		var o: Dictionary = sites[id]
 		var r_ort: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
-		if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_neu + r_ort) * 0.94:
+		if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_neu + r_ort) * abst_fak:
 			return "grund.zu_nah|%s" % String(o["n"])
 	for q: Dictionary in s["ask"]:
 		if String(q["id"]) == fuer:
 			continue
 		var r_anf: float = float(RegelnDaten.ARTEN[q["k"]]["r"])
 		for p: Dictionary in q["spots"]:
-			if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < (r_neu + r_anf) * 0.94:
+			if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < (r_neu + r_anf) * abst_fak:
 				return "grund.reserviert|%s" % String(q["n"])
-	var trasse_grund: String = RegelnTrasse.darf_auf_trasse(s, x, z, r_neu, ignorier_ort)
+	var trasse_grund: String = RegelnTrasse.darf_auf_trasse(s, x, z, r_neu * (0.70 if r2_kompakt else 1.0), ignorier_ort)
 	if not trasse_grund.is_empty():
 		return trasse_grund
 	return ""
@@ -361,13 +364,27 @@ static func repariere(s: Dictionary, l: Dictionary) -> bool:
 	return true
 
 
+static func _erstattung_projekt(s: Dictionary, p: Dictionary) -> float:
+	# Im selben Monat 100 % zurueck, danach anteilig nach verbleibender Bauzeit.
+	var c: float = float(p.get("c", 0.0))
+	if c <= 0.0:
+		return 0.0
+	if int(p.get("m", -1)) == int(s["m"]):
+		return c
+	var of_m: float = float(maxi(1, int(p.get("of", 1))))
+	var left_m: float = clampf(float(p.get("left", 0)), 0.0, of_m)
+	return float(RegelnLand.js_round(c * (left_m / of_m) / 5.0) * 5)
+
+
 static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
-	if int(p["m"]) != int(s["m"]):
+	var r2: bool = RegelnR2.ist_r2(s)
+	if not r2 and int(p["m"]) != int(s["m"]):
 		return false
 	var pt: String = String(p["t"])
-	if pt == "site" and not RegelnDaten.leitungen_von(s, String(p["id"])).is_empty():
+	if not r2 and pt == "site" and not RegelnDaten.leitungen_von(s, String(p["id"])).is_empty():
 		return false
-	s["cash"] = float(s["cash"]) + float(p["c"])
+	var erst: float = _erstattung_projekt(s, p) if r2 else float(p["c"])
+	s["cash"] = float(s["cash"]) + erst
 	var proj_neu: Array = []
 	var entfernt: bool = false
 	for x: Dictionary in s["proj"]:
@@ -384,11 +401,20 @@ static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
 				lines_neu.append(l)
 		s["lines"] = lines_neu
 	elif pt == "site":
-		(s["sites"] as Dictionary).erase(String(p["id"]))
+		var sid: String = String(p["id"])
+		if r2:
+			for l: Dictionary in RegelnDaten.leitungen_von(s, sid):
+				reisse_ab(s, l)
+		(s["sites"] as Dictionary).erase(sid)
+	elif r2 and (pt == "ausbau" or pt == "mod"):
+		var sid: String = String(p["id"])
+		if (s["sites"] as Dictionary).has(sid):
+			s["sites"][sid]["st"] = "ok"
 	return true
 
 
 static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
+	var r2: bool = RegelnR2.ist_r2(s)
 	if o.has("a"):
 		var lid: int = int(o["id"])
 		var lines_neu: Array = []
@@ -398,21 +424,33 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 		s["lines"] = lines_neu
 		var proj_neu: Array = []
 		for p: Dictionary in s["proj"]:
-			if String(p["t"]) == "site" or int(p["id"]) != lid:
-				proj_neu.append(p)
+			var pt: String = String(p["t"])
+			if (pt == "line" or pt == "fix") and int(p["id"]) == lid:
+				if r2:
+					s["cash"] = float(s["cash"]) + _erstattung_projekt(s, p)
+				continue
+			proj_neu.append(p)
 		s["proj"] = proj_neu
 		return
 	var oid: String = String(o["id"])
 	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
 		reisse_ab(s, l)
-	if RegelnR2.ist_r2(s):
+	if r2:
 		RegelnFinanz.haftung_bei_abriss(s, oid)
-	(s["sites"] as Dictionary).erase(oid)
+	var hat_proj: bool = false
 	var proj_neu2: Array = []
 	for p: Dictionary in s["proj"]:
-		if String(p["t"]) != "site" or String(p["id"]) != oid:
-			proj_neu2.append(p)
+		var pt: String = String(p["t"])
+		if (pt == "site" or pt == "ausbau" or pt == "mod") and String(p["id"]) == oid:
+			hat_proj = true
+			if r2:
+				s["cash"] = float(s["cash"]) + _erstattung_projekt(s, p)
+			continue
+		proj_neu2.append(p)
 	s["proj"] = proj_neu2
+	if r2 and not hat_proj and String(o.get("k", "")) == "abzw" and int(o.get("m", -1)) == int(s["m"]):
+		s["cash"] = float(s["cash"]) + RegelnR2.baukosten_fuer(s, "abzw")
+	(s["sites"] as Dictionary).erase(oid)
 
 
 static func kreditsumme(s: Dictionary) -> float:
