@@ -10,6 +10,7 @@ func _initialize() -> void:
 	Regeln.lade_karte("buchtal")
 	_pruefe_geruest()
 	_pruefe_land()
+	_pruefe_bauen()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -140,3 +141,109 @@ func _pruefe_land() -> void:
 	_bericht("Land: wind", max_wind <= tol, "max=%.7f" % max_wind)
 	_bericht("Land: sonne", max_sonne <= tol, "max=%.7f" % max_sonne)
 	_bericht("Land: einrasten", max_raster <= tol, "max=%.7f" % max_raster)
+
+
+func _satz_zu_schluessel(satz: String) -> String:
+	if satz.is_empty():
+		return ""
+	match satz:
+		"Das Feld gehört dir noch nicht":
+			return "grund.feld_fremd"
+		"Nur im Meer":
+			return "grund.nur_meer"
+		"Nur direkt am Fluss":
+			return "grund.nur_fluss"
+		"Nur am Fluss in den Bergen oder im Kessel":
+			return "grund.nur_fluss_berg"
+		"Nicht im Wasser":
+			return "grund.nicht_wasser"
+		"Zu nah am Fluss":
+			return "grund.zu_nah_fluss"
+		"Nur im Kohlerevier":
+			return "grund.nur_kohle"
+		"Braucht Fluss oder Küste in der Nähe":
+			return "grund.braucht_wasser"
+		"Zieh auf einen anderen Ort":
+			return "grund.anderer_ort"
+		"Unterschiedliche Spannung: Dazwischen gehört ein Umspannwerk":
+			return "grund.spannung_ungleich"
+		"Dafür brauchst du „380 kV“ aus dem Firmenplan":
+			return "grund.braucht_hv"
+		"Mehr als zwei Leitungen passen hier nicht":
+			return "grund.max_leitungen"
+		"Spiel beendet":
+			return "grund.spiel_beendet"
+		"Reparatur läuft":
+			return "grund.reparatur_laeuft"
+		"Gehört dir":
+			return "grund.feld_eigen"
+		"Grenzt noch nicht an dein Gebiet":
+			return "grund.kein_nachbar"
+		"Bedingung noch nicht erfüllt":
+			return "grund.bedingung_offen"
+		"Schon da":
+			return "grund.schon_gelernt"
+	if satz.begins_with("Zu nah an "):
+		return "grund.zu_nah|" + satz.substr(10)
+	if satz.begins_with("Reserviert für "):
+		return "grund.reserviert|" + satz.substr(15)
+	if satz.begins_with("Dir fehlen ") and satz.ends_with(" Tsd. €"):
+		return "grund.kein_geld|" + satz.substr(11, satz.length() - 18)
+	if satz.begins_with("Zu weit: "):
+		var rest: String = satz.substr(9)
+		var teile1: PackedStringArray = rest.split(" reicht ")
+		var teile2: PackedStringArray = teile1[1].split(" km, das sind ")
+		return "grund.zu_weit|%s|%s|%s" % [teile1[0], teile2[0], teile2[1]]
+	return "UNBEKANNT:" + satz
+
+
+func _pruefe_bauen() -> void:
+	var faelle: Array[String] = [
+		"77_m3", "77_m14", "77_m30", "77_m50",
+		"231_m3", "231_m14", "231_m30", "231_m50",
+	]
+	var bau_gesamt: int = 0
+	var bau_fehler: int = 0
+	var bau_erst: String = ""
+	var leit_gesamt: int = 0
+	var leit_fehler: int = 0
+	var leit_erst: String = ""
+
+	for fall: String in faelle:
+		var s: Dictionary = _lade_json("res://tests/pruefdaten/stand_%s.json" % fall)
+		var r: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_%s.json" % fall)
+
+		for bp: Dictionary in r["bauplaetze"]:
+			bau_gesamt += 1
+			var ist: String = Regeln.darf_bauen(s, String(bp["k"]), float(bp["x"]), float(bp["z"]))
+			var soll: String = _satz_zu_schluessel(String(bp["grund"]))
+			if ist != soll:
+				bau_fehler += 1
+				if bau_erst.is_empty():
+					bau_erst = "%s (%s %.2f,%.2f): ist='%s' soll='%s' (orig='%s')" % [fall, bp["k"], float(bp["x"]), float(bp["z"]), ist, soll, bp["grund"]]
+
+		for lp: Dictionary in r["leitungsplaene"]:
+			leit_gesamt += 1
+			var p_ist: Dictionary = Regeln.plane_leitung(s, String(lp["a"]), String(lp["b"]))
+			var p_soll: Dictionary = lp["plan"]
+			var e_ist: String = String(p_ist.get("e", ""))
+			var e_soll: String = _satz_zu_schluessel(String(p_soll.get("e", "")))
+			var stimmt: bool = e_ist == e_soll
+			if stimmt and p_soll.has("v"):
+				if int(p_ist.get("v", -1)) != int(p_soll["v"]):
+					stimmt = false
+				elif absf(float(p_ist.get("d", -1.0)) - float(p_soll["d"])) > 0.001:
+					stimmt = false
+				elif absf(float(p_ist.get("c", -1.0)) - float(p_soll["c"])) > 0.001:
+					stimmt = false
+				elif int(p_ist.get("mon", -1)) != int(p_soll["mon"]):
+					stimmt = false
+				elif int(p_ist.get("n", -1)) != int(p_soll["n"]):
+					stimmt = false
+			if not stimmt:
+				leit_fehler += 1
+				if leit_erst.is_empty():
+					leit_erst = "%s (%s->%s): ist=%s soll=%s (e_soll='%s')" % [fall, lp["a"], lp["b"], str(p_ist), str(p_soll), e_soll]
+
+	_bericht("Bauen: darf_bauen (%d Proben)" % bau_gesamt, bau_fehler == 0, bau_erst if bau_fehler > 0 else "0 Abweichungen")
+	_bericht("Bauen: plane_leitung (%d Proben)" % leit_gesamt, leit_fehler == 0, leit_erst if leit_fehler > 0 else "0 Abweichungen")
