@@ -1,0 +1,85 @@
+class_name Modellbilder
+extends Node
+## Malt von jedem Bauwerk einmal ein kleines Bild fuer Baumenue, Rad und Fenster.
+
+signal fertig(art: String)
+
+const GROSS := Vector2i(176, 128)
+
+static var _bilder: Dictionary = {}
+var _offen: Array[String] = []
+
+
+static func bild(art: String) -> Texture2D:
+	return _bilder.get(art)
+
+
+func male(arten: Array[String]) -> void:
+	_offen = arten.filter(func(a: String) -> bool: return not _bilder.has(a))
+	if _offen.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var v := SubViewport.new()
+	v.size = GROSS
+	v.transparent_bg = true
+	v.own_world_3d = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var u := Environment.new()
+	u.background_mode = Environment.BG_CLEAR_COLOR
+	u.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	u.ambient_light_color = Color("#dfe8f2")
+	u.ambient_light_energy = 0.75
+	var w := WorldEnvironment.new()
+	w.environment = u
+	v.add_child(w)
+	var l := DirectionalLight3D.new()
+	l.rotation_degrees = Vector3(-48, -38, 0)
+	l.light_color = Color("#fff1d8")
+	l.light_energy = 1.15
+	l.shadow_enabled = true
+	v.add_child(l)
+	var k := Camera3D.new()
+	k.projection = Camera3D.PROJECTION_ORTHOGONAL
+	v.add_child(k)
+	var stoff := StandardMaterial3D.new()
+	stoff.vertex_color_use_as_albedo = true
+	stoff.vertex_color_is_srgb = true
+	stoff.roughness = 0.9
+	for art in _offen:
+		var m := Modelle.erzeuge("kirche" if art == "dorf" else "rathaus" if art in ["kstadt", "stadt", "gstadt"] else art, 1)
+		if m == null:
+			continue
+		var kasten := AABB()
+		var erst := true
+		for c in m.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+				var g := c as MeshInstance3D
+				g.material_override = stoff
+				var b := g.transform * g.mesh.get_aabb()
+				kasten = b if erst else kasten.merge(b)
+				erst = false
+		v.add_child(m)
+		_stelle(k, kasten)
+		for i in 2:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_bilder[art] = ImageTexture.create_from_image(v.get_texture().get_image())
+		m.queue_free()
+		fertig.emit(art)
+	v.queue_free()
+
+
+## Bildausschnitt so legen, dass das Modell gerade hineinpasst.
+func _stelle(k: Camera3D, a: AABB) -> void:
+	k.rotation_degrees = Vector3(-30, 32, 0)
+	var inv := k.basis.inverse()
+	var r := Rect2()
+	for i in 8:
+		var e := inv * a.get_endpoint(i)
+		var p := Vector2(e.x, e.y)
+		r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+	var c := r.get_center()
+	k.position = k.basis * Vector3(c.x, c.y, 0) + k.basis.z * 80.0 + Vector3.ZERO
+	k.size = maxf(r.size.y, r.size.x * GROSS.y / GROSS.x) * 1.06
+	k.far = 200.0

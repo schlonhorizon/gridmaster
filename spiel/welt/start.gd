@@ -1,5 +1,5 @@
 extends Node3D
-## Setzt Welt und Oberflaeche zusammen und verteilt die Eingaben.
+## Setzt Welt, Bedienung und Oberflaeche zusammen.
 
 var land := Land.new()
 var kamera := Spielkamera.new()
@@ -8,37 +8,63 @@ var orte := Orte.new()
 var leitungen := Leitungen.new()
 var baeume := Baeume.new()
 var wetter := Wetter.new()
+var bauen := Bauen.new()
+var bed := Bedienung.new()
+var ui := Oberflaeche.new()
 var probe := Probe.new()
-
-var _druck := Vector2.INF
 
 
 func _ready() -> void:
 	var p := Probe.parameter()
 	Spiel.bereite_vor()
+	Spiel.speichern_an = not p.has("stand") and not p.has("tu") or p.has("speichern")
 	if p.has("stand"):
 		Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(p.stand)))
-	else:
-		Spiel.setze_stand(Spiel.R.neues_spiel(77))
+	elif p.has("tu") or not Spiel.lade():
+		Spiel.setze_stand(Spiel.R.neues_spiel(77 if p.has("tu") else randi() % 1000000 + 1))
 	add_child(licht)
 	add_child(land)
 	land.baue()
-	orte.land = land
-	leitungen.land = land
-	baeume.land = land
-	wetter.land = land
+	for k: Node in [orte, leitungen, baeume, wetter, bauen, bed]:
+		k.set("land", land)
 	baeume.leitungen = leitungen
+	for k: Node in [bauen, bed]:
+		k.set("kamera", kamera)
+		k.set("orte", orte)
+	bed.leitungen = leitungen
+	bed.bauen = bauen
 	for k: Node in [orte, leitungen, baeume, wetter]:
 		add_child(k)
-	orte.gleiche_ab(true)
-	leitungen.gleiche_ab()
-	baeume.baue()
+	_alles_neu()
 	add_child(kamera)
 	kamera.make_current()
 	kamera.richte_ein()
+	add_child(bauen)
+	add_child(bed)
+	ui.bed = bed
+	add_child(ui)
+	Spiel.spiel_neu.connect(_alles_neu)
+	Spiel.stand_neu.connect(_gleiche_ab)
 	probe.start = self
 	add_child(probe)
 	probe.laufe(p)
+
+
+func _alles_neu() -> void:
+	land.besitz_sofort()
+	orte.gleiche_ab(true)
+	leitungen.gleiche_ab()
+	if baeume.get_child_count() == 0:
+		baeume.baue()
+	else:
+		baeume.pflanze()
+
+
+func _gleiche_ab() -> void:
+	orte.gleiche_ab()
+	leitungen.gleiche_ab()
+	baeume.pflanze()
+	bauen.erneuere()
 
 
 func _process(dt: float) -> void:
@@ -49,28 +75,18 @@ func _process(dt: float) -> void:
 		if Spiel.gehoert(f):
 			w = 0.13
 		elif Spiel.am_rand(f):
-			w = 0.5
+			w = 0.9 if bed.gewaehlt("feld", f) or bed.unter.get("id") is String and bed.unter.id == f else 0.5
 		land.zeige_grenze(f, w * (1.0 - kamera.plan))
 
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		var b := e as InputEventMouseButton
-		match b.button_index:
-			MOUSE_BUTTON_WHEEL_UP:
-				if b.pressed:
-					kamera.zoome(-1.0 * maxf(b.factor, 1.0), b.position)
-			MOUSE_BUTTON_WHEEL_DOWN:
-				if b.pressed:
-					kamera.zoome(1.0 * maxf(b.factor, 1.0), b.position)
-			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
-				if b.pressed:
-					_druck = b.position
-					kamera.ziehe_an(b.position)
-				else:
-					kamera.lass_los()
-	elif e is InputEventMouseMotion:
-		kamera.ziehe((e as InputEventMouseMotion).position)
-	elif e is InputEventKey and e.is_pressed() and not e.is_echo():
-		if (e as InputEventKey).keycode == KEY_N:
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e.is_pressed() or e.is_echo():
+		return
+	match (e as InputEventKey).keycode:
+		KEY_N:
 			kamera.plan_an = not kamera.plan_an
+		KEY_ESCAPE:
+			if bauen.werkzeug or not bauen.zug.is_empty():
+				bed.brich_ab()
+			else:
+				bed.waehle("", "")

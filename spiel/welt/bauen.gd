@@ -1,0 +1,329 @@
+class_name Bauen
+extends Node3D
+## Bauvorschau am Raster und das Ziehen von Leitungen. Fragt nur, gebaut wird in Spiel.
+
+const FARBE_JA := Color("#1d9a6c")
+const FARBE_NEIN := Color("#d0402b")
+const FARBE_KNAPP := Color("#f2a81d")
+
+var land: Land
+var orte: Orte
+var kamera: Spielkamera
+
+## Bauwerk in der Hand, leer = keins
+var werkzeug := ""
+var platz := Vector2.INF
+var grund := ""
+var guete := 0.0
+var anschluss: Dictionary = {}
+
+## Leitung, die gerade gezogen wird: von, nach, wunsch, plan
+var zug: Dictionary = {}
+
+var _raster := MultiMeshInstance3D.new()
+var _raster_stoff := ShaderMaterial.new()
+var _offen: Array[Vector2i] = []
+var _zellen: Dictionary = {}
+var _geist: Node3D
+var _band := MeshInstance3D.new()
+var _band_stoff := ShaderMaterial.new()
+var _kreis := MeshInstance3D.new()
+var _kreis_stoff := ShaderMaterial.new()
+var _ringe: Array[MeshInstance3D] = []
+var _ring_ja := ShaderMaterial.new()
+var _ring_wahl := ShaderMaterial.new()
+var _wahl := MeshInstance3D.new()
+var _wahl_id := ""
+
+
+func _ready() -> void:
+	_raster_stoff.shader = preload("res://welt/shader/raster.gdshader")
+	for m: ShaderMaterial in [_band_stoff, _kreis_stoff, _ring_ja, _ring_wahl]:
+		m.shader = preload("res://welt/shader/marke.gdshader")
+	_kreis_stoff.set_shader_parameter("farbe", Color(1, 1, 1, 0.45))
+	_kreis_stoff.set_shader_parameter("strich", 3.0)
+	_ring_ja.set_shader_parameter("farbe", Color(FARBE_JA, 0.9))
+	_ring_wahl.set_shader_parameter("farbe", Color(1, 0.98, 0.92, 0.95))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _sechseck()
+	_raster.multimesh = mm
+	_raster.material_override = _raster_stoff
+	_band.material_override = _band_stoff
+	_kreis.material_override = _kreis_stoff
+	_wahl.material_override = _ring_wahl
+	for k: GeometryInstance3D in [_raster, _band, _kreis, _wahl]:
+		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		k.visible = false
+		add_child(k)
+
+
+## Eine Flaeche je Rasterpunkt. Der Radius laesst eine schmale Fuge, nichts ueberlappt.
+static func _sechseck() -> Mesh:
+	var r: float = RegelnLand.CP / sqrt(3.0) * 0.94
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 6:
+		var a := PI / 3.0 * k + PI / 6.0
+		var b := a + PI / 3.0
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(cos(a) * r, 0, sin(a) * r))
+		st.add_vertex(Vector3(cos(b) * r, 0, sin(b) * r))
+	return st.commit()
+
+
+# ---------- Bauwerk setzen ----------
+func nimm(k: String) -> void:
+	lege_weg()
+	lass_leitung()
+	werkzeug = k
+	platz = Vector2.INF
+	_geist = Modelle.erzeuge(k, 1)
+	add_child(_geist)
+	for c in _geist.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).material_override = orte.stoff()
+			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_geist.visible = false
+	erneuere()
+
+
+func lege_weg() -> void:
+	werkzeug = ""
+	grund = ""
+	anschluss = {}
+	_raster.visible = false
+	_offen.clear()
+	if _geist:
+		_geist.queue_free()
+		_geist = null
+
+
+## Raster neu aufbauen, zum Beispiel wenn sich der Spielstand geaendert hat.
+func erneuere() -> void:
+	if werkzeug.is_empty():
+		return
+	platz = Vector2.INF
+	_offen.clear()
+	_zellen.clear()
+	var r: float = float(Spiel.R.karte().R)
+	for f: String in Spiel.s.own:
+		var m := Vector2(Spiel.felder()[f].x, Spiel.felder()[f].z)
+		for j in range(floori((m.y - r) / RegelnLand.CZ), ceili((m.y + r) / RegelnLand.CZ) + 1):
+			for i in range(floori((m.x - r) / RegelnLand.CP) - 1, ceili((m.x + r) / RegelnLand.CP) + 1):
+				var z := Vector2i(i, j)
+				if not _zellen.has(z):
+					_zellen[z] = true
+					_offen.append(z)
+	var mitte := kamera.ort
+	_offen.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _ort(a).distance_squared_to(mitte) > _ort(b).distance_squared_to(mitte))
+	_raster.multimesh.instance_count = 0
+	_raster.multimesh.instance_count = _offen.size()
+	_raster.multimesh.visible_instance_count = 0
+	_raster.visible = true
+
+
+static func _ort(z: Vector2i) -> Vector2:
+	var p: Array = RegelnLand.einrasten((z.x + (z.y & 1) * 0.5) * RegelnLand.CP, z.y * RegelnLand.CZ)
+	return Vector2(p[0], p[1])
+
+
+func _guete(p: Vector2) -> float:
+	match str(Spiel.arten[werkzeug].get("src", "")):
+		"wind":
+			return Spiel.R.wind(p.x, p.y)
+		"solar":
+			return Spiel.R.sonne(p.x, p.y)
+	return 0.0
+
+
+static func farbe_guete(q: float) -> Color:
+	if q <= 0.0:
+		return Color("#fff6df", 0.42)
+	var stufen := [[0.72, Color("#efe9dc")], [0.95, Color("#f6d55c")], [1.15, Color("#6dbb63")], [1.4, Color("#12805f")]]
+	for i in range(1, stufen.size()):
+		if q < stufen[i][0]:
+			var t := clampf(inverse_lerp(stufen[i - 1][0], stufen[i][0], q), 0.0, 1.0)
+			return Color((stufen[i - 1][1] as Color).lerp(stufen[i][1], t), 0.62)
+	return Color(stufen[3][1], 0.62)
+
+
+## Raster in kleinen Haeppchen fuellen, von der Bildmitte nach aussen.
+func _fuelle_raster() -> void:
+	var bis := Time.get_ticks_usec() + 3500
+	var mm := _raster.multimesh
+	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
+		var p := _ort(_offen.pop_back())
+		if not Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
+			continue
+		var y := maxf(land.boden(p.x, p.y), Land.SPIEGEL)
+		var nx := land.boden(p.x + 1.6, p.y) - land.boden(p.x - 1.6, p.y)
+		var nz := land.boden(p.x, p.y + 1.6) - land.boden(p.x, p.y - 1.6)
+		var oben := Vector3(-nx, 3.2, -nz).normalized() if y > Land.SPIEGEL else Vector3.UP
+		var b := Basis(Vector3.UP.cross(oben).normalized(), Vector3.UP.angle_to(oben)) if oben.y < 0.9999 else Basis.IDENTITY
+		var i := mm.visible_instance_count
+		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.4, p.y)))
+		mm.set_instance_color(i, farbe_guete(_guete(p)).srgb_to_linear())
+		mm.visible_instance_count = i + 1
+
+
+## Zeigt die Vorschau an der Stelle unter der Maus.
+func ziele(boden: Vector2) -> void:
+	if werkzeug.is_empty() or _geist == null:
+		return
+	var e: Array = Spiel.R.einrasten(boden.x, boden.y)
+	var p := Vector2(e[0], e[1])
+	_raster_stoff.set_shader_parameter("maus", boden)
+	if p == platz:
+		return
+	platz = p
+	grund = Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y)
+	if grund.is_empty():
+		grund = Spiel.zahlbar(Spiel.arten[werkzeug].c)
+	guete = _guete(p)
+	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() else {}
+	_geist.visible = true
+	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
+	var f := FARBE_JA if grund.is_empty() else FARBE_NEIN
+	for c in _geist.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).set_instance_shader_parameter("faerbung", Color(f, 0.28 if grund.is_empty() else 0.6))
+			(c as MeshInstance3D).set_instance_shader_parameter("glut", 0.18)
+
+
+# ---------- Leitung ziehen ----------
+func fass_an(von: String) -> void:
+	lege_weg()
+	zug = {von = von, nach = "", wunsch = -1, plan = {}, punkt = Vector2.ZERO}
+	var a := Spiel.ort(von)
+	var weit := 0.0
+	for v: Variant in Spiel.art(a).lv:
+		var sp: Dictionary = Spiel.spannungen[int(v)]
+		if not sp.has("skill") or Spiel.hat(sp.skill):
+			weit = maxf(weit, sp.max)
+	var n := 0
+	for id: String in Spiel.s.sites:
+		if id == von or not Spiel.meins(Spiel.ort(id)):
+			continue
+		var p := Spiel.plane(von, id)
+		if p.has("v") and int(p.n) == 0:
+			var w := Spiel.ort(id)
+			_ring(n, _ring_ja, w, 0.0)
+			n += 1
+	for i in range(n, _ringe.size()):
+		_ringe[i].visible = false
+	if weit < 100.0:
+		_kreis.mesh = band(_kreislinie(Vector2(a.x, a.z), weit), 0.22, 0.6)
+		_kreis.visible = true
+
+
+func _kreislinie(m: Vector2, r: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for i in 97:
+		p.append(m + Vector2.from_angle(TAU * i / 96.0) * r)
+	return p
+
+
+func _ring(i: int, stoff: Material, w: Dictionary, mehr: float) -> void:
+	while _ringe.size() <= i:
+		var m := MeshInstance3D.new()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_ringe.append(m)
+	_ringe[i].mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.6 + mehr), 0.35, 0.5)
+	_ringe[i].material_override = stoff
+	_ringe[i].visible = true
+
+
+func zieh(boden: Vector2, ueber: String) -> void:
+	if zug.is_empty():
+		return
+	zug.punkt = boden
+	if zug.nach != ueber:
+		zug.nach = ueber
+		plane_neu()
+	var a := Spiel.ort(zug.von)
+	var von := Vector2(a.x, a.z)
+	var bis := boden
+	if ueber:
+		bis = Vector2(Spiel.ort(ueber).x, Spiel.ort(ueber).z)
+	var f := Color(1, 0.98, 0.92, 0.9)
+	if ueber:
+		f = FARBE_JA if str(zug.plan.get("e", "")).is_empty() else FARBE_NEIN
+	_band_stoff.set_shader_parameter("farbe", f)
+	var linie := PackedVector2Array()
+	var teile := maxi(2, int(von.distance_to(bis) / 2.0))
+	for i in teile + 1:
+		linie.append(von.lerp(bis, float(i) / teile))
+	_band.mesh = band(linie, clampf(kamera.weite * 0.0045, 0.25, 1.1), 1.4)
+	_band.visible = von.distance_to(bis) > 0.5
+
+
+func plane_neu() -> void:
+	zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch) if zug.nach else {}
+
+
+## Naechste moegliche Spannung waehlen.
+func wechsle_spannung() -> void:
+	if zug.is_empty() or not zug.plan.has("opts"):
+		return
+	var o: Array = zug.plan.opts
+	zug.wunsch = o[(o.find(zug.plan.v) + 1) % o.size()]
+	plane_neu()
+
+
+func lass_leitung() -> void:
+	zug = {}
+	_band.visible = false
+	_kreis.visible = false
+	for r in _ringe:
+		r.visible = false
+
+
+## Ring um das ausgewaehlte Bauwerk.
+func zeige_wahl(id: String) -> void:
+	if id == _wahl_id:
+		return
+	_wahl_id = id
+	_wahl.visible = not id.is_empty()
+	if id:
+		var w := Spiel.ort(id)
+		_wahl.mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.9), 0.28, 0.5)
+
+
+## Flaches Band, das dem Boden folgt.
+func band(punkte: PackedVector2Array, halb: float, hoch: float) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var weg := 0.0
+	for i in punkte.size():
+		var p := punkte[i]
+		var u := (punkte[mini(i + 1, punkte.size() - 1)] - punkte[maxi(i - 1, 0)]).normalized()
+		if i > 0:
+			weg += p.distance_to(punkte[i - 1])
+		var n := Vector2(-u.y, u.x) * halb
+		var y := maxf(land.boden(p.x, p.y), Land.SPIEGEL) + hoch
+		for seite: float in [-1.0, 1.0]:
+			st.set_uv(Vector2(seite, weg))
+			st.add_vertex(Vector3(p.x + n.x * seite, y, p.y + n.y * seite))
+	return st.commit()
+
+
+func _process(_dt: float) -> void:
+	if not werkzeug.is_empty() and not _offen.is_empty():
+		_fuelle_raster()
+
+
+## Zum Pruefen: liegen zwei Rasterflaechen auf demselben Punkt?
+func doppelte_flaechen() -> int:
+	var da := {}
+	var doppelt := 0
+	var mm := _raster.multimesh
+	for i in mm.visible_instance_count:
+		var o := mm.get_instance_transform(i).origin
+		var k := Vector2i(roundi(o.x * 10.0), roundi(o.z * 10.0))
+		if da.has(k):
+			doppelt += 1
+		da[k] = true
+	return doppelt

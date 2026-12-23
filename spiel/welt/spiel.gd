@@ -1,82 +1,478 @@
 extends Node
 ## Die einzige Stelle, die mit den Regeln spricht. Haelt Spielstand, Tagesrechnung und Uhr.
+## Die Tagesrechnung laeuft in einem eigenen Thread auf einer Kopie des Spielstands.
 
 const R := preload("res://regeln/regeln.gd")
+const DATEI := "user://spielstand.json"
+## Spielstunden je Sekunde
+const TEMPO := [0.0, 0.8, 2.0, 5.0]
 
-## Orte, Leitungen oder Felder haben sich geaendert.
+## Orte, Leitungen, Felder oder Geld haben sich geaendert.
 signal stand_neu
+## Ein anderer Spielstand ist geladen, alles neu aufbauen.
+signal spiel_neu
 ## Tagesrechnung und Ausblick sind frisch.
 signal rechnung_neu
+signal ereignisse(liste: Array)
+signal tempo_neu
+signal sturm_los(ids: Array)
 
 var karte_id := "buchtal"
 var s: Dictionary = {}
 var d: Dictionary = {}
 var o: Dictionary = {}
+## Wer hat heute zu wenig Strom und warum: {ort, ab, fehlt, grund, leitung oder trafo}
+var probleme: Array = []
+var ergebnis := 0.0
 var arten: Dictionary = {}
+var spannungen: Array = []
 var zeit := 7.0
-var tempo := 0
+var tempo := 0:
+	set(v):
+		if v != tempo:
+			tempo = v
+			tempo_neu.emit()
+## Offene Fenster halten die Zeit an.
+var halt := 0
+var speichern_an := true
+
+var _nr := 0
+var _rechnet := -1
+var _nochmal := false
+var _monat := {nr = -1, fertig = false, erg = {}}
+var _auftraege: Array[int] = []
+var _linie_nr: Dictionary = {}
+var _speichern_in := -1.0
 
 
-## Karte laden, ohne schon einen Spielstand zu haben.
+# ---------- Anfangen, laden, speichern ----------
 func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
+	spannungen = R.spannungen()
 
 
 func setze_stand(neu: Dictionary) -> void:
+	_nr += 1
 	s = neu
 	zeit = float(s.get("h", 7.0))
-	d = R.heute(s)
-	o = R.ausblick(s)
-	_merke_linien()
+	_uebernimm(_rechne(s.duplicate(true)))
+	spiel_neu.emit()
 	stand_neu.emit()
 	rechnung_neu.emit()
 
 
+func neues_spiel(saat: int = -1) -> void:
+	tempo = 0
+	setze_stand(R.neues_spiel(saat if saat >= 0 else randi() % 1000000 + 1))
+	speichere()
+
+
+func gibt_spielstand() -> bool:
+	return FileAccess.file_exists(DATEI)
+
+
+func lade() -> bool:
+	if not gibt_spielstand():
+		return false
+	var roh: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
+	if not roh is Dictionary or roh.get("karte") != karte_id or not roh.get("s") is Dictionary:
+		return false
+	setze_stand(roh.s)
+	return true
+
+
+func speichere() -> void:
+	_speichern_in = -1.0
+	if not speichern_an or s.is_empty():
+		return
+	s.h = zeit
+	var f := FileAccess.open(DATEI + ".neu", FileAccess.WRITE)
+	if f == null:
+		push_warning("Spielstand laesst sich nicht schreiben: " + error_string(FileAccess.get_open_error()))
+		return
+	f.store_string(JSON.stringify({karte = karte_id, s = s}))
+	f.close()
+	DirAccess.rename_absolute(DATEI + ".neu", DATEI)
+
+
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_WM_CLOSE_REQUEST:
+		speichere()
+
+
+func _exit_tree() -> void:
+	for a in _auftraege:
+		WorkerThreadPool.wait_for_task_completion(a)
+
+
+# ---------- Rechnen im Hintergrund ----------
+static func _rechne(kopie: Dictionary) -> Dictionary:
+	var tag: Dictionary = R.heute(kopie)
+	var ids: Array[int] = []
+	for l: Dictionary in kopie.lines:
+		ids.append(int(l.id))
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), probleme = _suche_probleme(kopie, tag)}
+
+
+## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
+static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
+	var aus: Array = []
+	for id: String in tag.cust:
+		var q: Dictionary = tag.cust[id]
+		var ab := -1
+		var fehlt := 0.0
+		for h in 24:
+			var f: float = q.l[h] - q.s[h]
+			if f > 0.05:
+				if ab < 0:
+					ab = h
+				fehlt = maxf(fehlt, f)
+		if ab >= 0:
+			aus.append({ort = id, ab = ab, fehlt = fehlt, grund = "erzeugung"})
+	aus.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.fehlt > b.fehlt)
+	var arten_: Dictionary = R.arten()
+	for i in mini(3, aus.size()):
+		var p: Dictionary = aus[i]
+		var h: int = p.ab
+		var luecke: float = tag.cust[p.ort].l[h] - tag.cust[p.ort].s[h]
+		var geprueft := 0
+		for n in (k.lines as Array).size():
+			var l: Dictionary = k.lines[n]
+			if l.st != "ok" or absf(tag.line[n][h]) < float(R.spannungen()[int(l.v)].cap) * 0.98 or geprueft >= 6:
+				continue
+			geprueft += 1
+			var probe := k.duplicate()
+			var zwei := l.duplicate()
+			zwei.id = -1
+			probe.lines = (k.lines as Array) + [zwei]
+			var opt := {hours = [h]}
+			if k.get("hit") is Dictionary:
+				opt["out"] = k.hit.ids
+				opt["from"] = int(k.hit.h)
+			var e: Dictionary = RegelnNetz.rechne_tag(probe, int(k.m), k.wx, opt)
+			if luecke - (e.cust[p.ort].l[h] - e.cust[p.ort].s[h]) > 0.05:
+				p.grund = "leitung_voll"
+				p.leitung = int(l.id)
+				break
+		if p.grund != "erzeugung":
+			continue
+		for id: String in tag.tr:
+			var voll: float = float(arten_[k.sites[id].k].tr) * (1.5 if k.sk.get("trafo", 0) else 1.0)
+			if tag.tr[id][h] > voll * 0.98:
+				p.grund = "trafo_voll"
+				p.trafo = id
+				break
+		if p.grund != "erzeugung":
+			continue
+		for l: Dictionary in k.lines:
+			if l.st == "aus" or (k.get("hit") is Dictionary and h >= int(k.hit.h) and _in(k.hit.ids, int(l.id))):
+				p.grund = "umgestuerzt"
+				p.leitung = int(l.id)
+				break
+	return aus
+
+
+func _uebernimm(e: Dictionary) -> void:
+	d = e.d
+	o = e.o
+	ergebnis = e.ergebnis
+	probleme = e.probleme
+	_linie_nr.clear()
+	for i in (e.linien as Array).size():
+		_linie_nr[e.linien[i]] = i
+
+
+func rechne_neu() -> void:
+	if _rechnet >= 0:
+		_nochmal = true
+		return
+	_rechnet = _nr
+	var nr := _nr
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void: _tag_fertig.call_deferred(_rechne(kopie), nr)))
+
+
+func _tag_fertig(e: Dictionary, nr: int) -> void:
+	_rechnet = -1
+	if nr == _nr:
+		_uebernimm(e)
+		rechnung_neu.emit()
+	elif _nochmal or nr != _nr:
+		_nochmal = false
+		rechne_neu()
+		return
+	_nochmal = false
+
+
+func rechnet() -> bool:
+	return _rechnet >= 0
+
+
+## Den Monatswechsel schon kurz vor Mitternacht vorbereiten.
+func _bereite_monat_vor() -> void:
+	if _monat.nr == _nr:
+		return
+	_monat = {nr = _nr, fertig = false, erg = {}}
+	var nr := _nr
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void:
+		var ev: Array = R.monat_weiter(kopie)
+		var e := _rechne(kopie.duplicate(true))
+		e.s = kopie
+		e.ev = ev
+		_monat_fertig.call_deferred(e, nr)))
+
+
+func _monat_fertig(e: Dictionary, nr: int) -> void:
+	if _monat.nr == nr:
+		_monat.erg = e
+		_monat.fertig = true
+
+
+func _process(dt: float) -> void:
+	for i in range(_auftraege.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_auftraege[i]):
+			WorkerThreadPool.wait_for_task_completion(_auftraege[i])
+			_auftraege.remove_at(i)
+	if s.is_empty():
+		return
+	if _speichern_in >= 0.0:
+		_speichern_in -= dt
+		if _speichern_in < 0.0:
+			speichere()
+	if laeuft():
+		_uhr(dt * TEMPO[tempo])
+
+
+func laeuft() -> bool:
+	return tempo > 0 and halt == 0 and not s.over
+
+
+func _uhr(schritt: float) -> void:
+	var alt := zeit
+	zeit += schritt
+	var st: Variant = s.wx.get("storm")
+	if st and s.get("hit") == null and alt < float(st) and zeit >= float(st):
+		zeit = float(st)
+		var weg: Array = R.sturm(s, zeit)
+		if weg.is_empty():
+			s.wx.storm = 0
+		else:
+			_nr += 1
+			tempo = 0
+			rechne_neu()
+			var ids: Array = weg.map(func(l: Dictionary) -> int: return int(l.id))
+			stand_neu.emit()
+			sturm_los.emit(ids)
+		return
+	if 24.0 - zeit < TEMPO[tempo] * 1.0:
+		_bereite_monat_vor()
+	if zeit >= 24.0:
+		if _monat.nr != _nr or not _monat.fertig:
+			zeit = 23.999
+			return
+		var e: Dictionary = _monat.erg
+		_monat = {nr = -1, fertig = false, erg = {}}
+		zeit = 0.0
+		_nr += 1
+		s = e.s
+		_uebernimm(e)
+		stand_neu.emit()
+		rechnung_neu.emit()
+		ereignisse.emit(e.ev)
+		speichere()
+
+
+# ---------- Aktionen ----------
+func _geaendert() -> void:
+	_nr += 1
+	_speichern_in = 1.5
+	stand_neu.emit()
+	rechne_neu()
+
+
+func baue(k: String, x: float, z: float) -> String:
+	var n: Dictionary = R.baue(s, k, x, z)
+	if n.is_empty():
+		return ""
+	_geaendert()
+	return n.id
+
+
+func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
+	var l: Dictionary = R.baue_leitung(s, a, b, wunsch)
+	if l.is_empty():
+		return -1
+	_geaendert()
+	return int(l.id)
+
+
+func repariere(ids: Array) -> bool:
+	var ja := false
+	for id: int in ids:
+		var l := leitung(id)
+		if not l.is_empty() and l.st == "aus" and R.repariere(s, l):
+			ja = true
+	if ja:
+		_geaendert()
+	return ja
+
+
+func nimm_zurueck(auftrag: Dictionary) -> bool:
+	if not R.nimm_zurueck(s, auftrag):
+		return false
+	_geaendert()
+	return true
+
+
+func reisse_ab(was: Dictionary) -> void:
+	R.reisse_ab(s, was)
+	_geaendert()
+
+
+func kaufe_feld(f: String) -> bool:
+	if not R.kaufe_feld(s, f):
+		return false
+	_geaendert()
+	return true
+
+
+func antworte(id: String, platz: int) -> String:
+	var n: Dictionary = R.antworte(s, id, platz)
+	_geaendert()
+	return n.get("id", "")
+
+
+func lerne(k: String) -> bool:
+	if not R.lerne(s, k):
+		return false
+	_geaendert()
+	return true
+
+
+func kredit() -> bool:
+	if not R.kredit(s):
+		return false
+	_geaendert()
+	return true
+
+
+func vertrag(k: String) -> bool:
+	if not R.vertrag(s, k):
+		return false
+	_geaendert()
+	return true
+
+
+func setze_regel(k: String, wert: int) -> void:
+	s.rule[k] = wert
+	_geaendert()
+
+
+func zieh_vor(i: int) -> void:
+	var p: Dictionary = s.proj[i]
+	s.proj.remove_at(i)
+	s.proj.push_front(p)
+	_geaendert()
+
+
+# ---------- Nachschlagen ----------
 func felder() -> Dictionary:
 	return R.karte().felder
+
+
+func feld_bei(x: float, z: float) -> String:
+	var f: Variant = R.feld_bei(x, z)
+	return f if f is String else ""
 
 
 func gehoert(feld: String) -> bool:
 	return not s.is_empty() and (s.own as Array).has(feld)
 
 
+func meins(ort: Dictionary) -> bool:
+	return (s.own as Array).has(ort.f)
+
+
 func nachbarn(a: String, b: String) -> bool:
-	var f := felder()
-	return Vector2(f[a].x - f[b].x, f[a].z - f[b].z).length() < float(R.karte().R) * 2.0
+	return RegelnLand.nachbar(a, b)
 
 
 func am_rand(feld: String) -> bool:
+	if gehoert(feld):
+		return false
 	for e: String in s.own:
 		if nachbarn(e, feld):
-			return not gehoert(feld)
+			return true
 	return false
 
 
-func art(ort: Dictionary) -> Dictionary:
-	return arten[ort.k]
+func ort(id: String) -> Dictionary:
+	return s.sites.get(id, {})
+
+
+func art(w: Dictionary) -> Dictionary:
+	return arten[w.k]
+
+
+func leitung(id: int) -> Dictionary:
+	for l: Dictionary in s.lines:
+		if int(l.id) == id:
+			return l
+	return {}
+
+
+func leitungen_von(id: String) -> Array:
+	return (s.lines as Array).filter(func(l: Dictionary) -> bool: return l.a == id or l.b == id)
+
+
+func auftrag(was: String, id: Variant) -> Dictionary:
+	for p: Dictionary in s.proj:
+		if p.t == was and str(p.id) == str(id) or (was == "line" and p.t == "line" and int(p.id) == int(id)):
+			return p
+	return {}
+
+
+func hat(k: String) -> bool:
+	return bool(s.sk.get(k, 0))
 
 
 func jahreszeit() -> int:
-	@warning_ignore("integer_division")
-	return (int(s.m) % 12) / 3 if not s.is_empty() else 0
+	return RegelnDaten.jahreszeit(int(s.m)) if not s.is_empty() else 0
 
 
+## Kunde, der angeschlossen werden will.
+func wartet(w: Dictionary) -> bool:
+	if not meins(w):
+		return false
+	if art(w).t == "c":
+		return not w.get("on", 0) and int(w.get("m", 0)) <= int(s.m)
+	return bool(w.get("due", 0))
+
+
+func kapazitaet(l: Dictionary) -> float:
+	return float(spannungen[int(l.v)].cap)
+
+
+func trafo_kapazitaet(w: Dictionary) -> float:
+	return float(art(w).tr) * (1.5 if hat("trafo") else 1.0)
+
+
+func zahlbar(kosten: float) -> String:
+	return RegelnBauen.darf_zahlen(s, kosten)
+
+
+func praemie(w: Dictionary) -> float:
+	return float(w.get("b", 0.0)) * (2.0 if hat("ruf") else 1.0)
+
+
+# ---------- Fragen an die Tagesrechnung ----------
 ## Wert einer 24-Stunden-Reihe zur Uhrzeit, weich zwischen den Stunden.
 func zur_zeit(reihe: Array, t: float = -1.0) -> float:
 	var x := clampf((zeit if t < 0.0 else t) - 0.5, 0.0, 23.0)
 	var i := int(x)
 	return lerpf(reihe[i], reihe[mini(23, i + 1)], x - i)
-
-
-# ---------- Fragen an die Tagesrechnung ----------
-var _linie_nr: Dictionary = {}
-
-
-func _merke_linien() -> void:
-	_linie_nr.clear()
-	for i in (s.lines as Array).size():
-		_linie_nr[int(s.lines[i].id)] = i
 
 
 func reihe_linie(id: int) -> Array:
@@ -89,18 +485,22 @@ func fluss(l: Dictionary) -> float:
 	return 0.0 if r.is_empty() or l.st != "ok" or liegt(l) else zur_zeit(r)
 
 
-func kapazitaet(l: Dictionary) -> float:
-	return [8.0, 40.0, 160.0][int(l.v)]
+func spitze_linie(l: Dictionary) -> float:
+	var m := 0.0
+	for v: float in reihe_linie(int(l.id)):
+		m = maxf(m, absf(v))
+	return m
 
 
 ## Umgestuerzt, auch wenn der Sturm gerade erst zugeschlagen hat.
 func liegt(l: Dictionary) -> bool:
 	if l.st == "aus":
 		return true
-	return s.get("hit") != null and zeit >= float(s.hit.h) - 0.5 and _in(s.hit.ids, int(l.id))
+	var hit: Variant = s.get("hit")
+	return hit is Dictionary and zeit >= float(hit.h) - 0.5 and _in(hit.ids, int(l.id))
 
 
-func _in(ids: Array, id: int) -> bool:
+static func _in(ids: Array, id: int) -> bool:
 	for i: Variant in ids:
 		if int(i) == id:
 			return true
@@ -115,6 +515,11 @@ func versorgung(id: String) -> float:
 	return clampf(zur_zeit(q.s) / maxf(0.01, zur_zeit(q.l)), 0.0, 1.0)
 
 
+func fehlt_strom(id: String) -> bool:
+	var q: Variant = d.cust.get(id)
+	return q != null and zur_zeit(q.l) - zur_zeit(q.s) > 0.05
+
+
 func leistung(id: String) -> float:
 	var g: Variant = d.gen.get(id)
 	return 0.0 if g == null else zur_zeit(g)
@@ -124,15 +529,69 @@ func wind_jetzt() -> float:
 	return clampf(zur_zeit(s.wx.wind), 0.0, 1.0)
 
 
-## Wie weit eine Baustelle ist, 0 bis 1.
+## Wie weit eine Baustelle ist, 0 bis 1. Nur die ersten Auftraege haben einen Bautrupp.
 func baufortschritt(id: Variant) -> float:
+	var trupps: int = R.bautrupps(s)
 	for i in (s.proj as Array).size():
 		var p: Dictionary = s.proj[i]
-		if str(p.id) == str(id):
-			return clampf((float(p.of) - float(p.left) + zeit / 24.0) / float(p.of), 0.0, 1.0)
+		if str(p.id) == str(id) or (p.t != "site" and typeof(id) == TYPE_INT and int(p.id) == id):
+			return clampf((float(p.of) - float(p.left) + (zeit / 24.0 if i < trupps else 0.0)) / float(p.of), 0.0, 1.0)
 	return 0.0
 
 
-func feld_bei(x: float, z: float) -> String:
-	var f: Variant = R.feld_bei(x, z)
-	return f if f is String else ""
+# ---------- Planen, ohne etwas zu aendern ----------
+func plane(a: String, b: String, wunsch: int = -1) -> Dictionary:
+	return R.plane_leitung(s, a, b, wunsch)
+
+
+## Spielstand mit einem gedachten Bauwerk "?", um Leitungen dorthin zu planen.
+func mit_gedacht(k: String, x: float, z: float) -> Dictionary:
+	var t := s.duplicate()
+	t.sites = (s.sites as Dictionary).duplicate()
+	t.sites["?"] = {id = "?", k = k, x = x, z = z, f = feld_bei(x, z), n = "", st = "bau"}
+	return t
+
+
+## Naechster sinnvoller Anschluss fuer ein gedachtes Bauwerk: {ort, d, c, v} oder {}
+func naechster_anschluss(k: String, x: float, z: float) -> Dictionary:
+	var t := mit_gedacht(k, x, z)
+	var best := {}
+	for id: String in s.sites:
+		var w: Dictionary = s.sites[id]
+		if not meins(w) or (art(w).t == "g" and w.k != "alt"):
+			continue
+		var p: Dictionary = R.plane_leitung(t, "?", id)
+		if p.has("d") and int(p.n) == 0 and (best.is_empty() or p.d < best.d):
+			best = {ort = id, d = p.d, c = p.c, v = p.v, mon = p.mon}
+	return best
+
+
+func bilanz() -> Dictionary:
+	return R.bilanz(s, zeit, false)
+
+
+func vorschau(aktion: Dictionary) -> Dictionary:
+	return R.vorschau(s, aktion, zeit)
+
+
+## Je Leitung, wer bei ihrem Ausfall dunkel wird. Rechnet im Hintergrund und ruft danach auf.
+func frage_kritisch(nur: Array, danach: Callable) -> void:
+	var kopie := s.duplicate(true)
+	var ids: Array = nur
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void:
+		var l: Array = []
+		for x: Dictionary in kopie.lines:
+			if ids.is_empty() or ids.has(int(x.id)):
+				l.append(x)
+		var e: Dictionary = R.kritisch(kopie, l) if not l.is_empty() else {}
+		danach.call_deferred(e)))
+
+
+func rechne_monat(m: int, danach: Callable) -> void:
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void:
+		var q := RegelnDaten.jahreszeit(m)
+		var w: Array[float] = []
+		for i in 24:
+			w.append(RegelnDaten.WIND_MITTEL[q] + 0.12 * sin(i / 4.0))
+		danach.call_deferred(RegelnNetz.rechne_tag(kopie, m, {wind = w, sun = 0.8, cold = 1.0}))))

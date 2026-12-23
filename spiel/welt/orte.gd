@@ -47,6 +47,10 @@ func standhoehe(x: float, z: float, r: float, art: String = "") -> float:
 	return y
 
 
+func stoff() -> ShaderMaterial:
+	return _stoff
+
+
 func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
 
