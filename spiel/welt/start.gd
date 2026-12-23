@@ -23,7 +23,7 @@ func _ready() -> void:
 	if p.has("stand"):
 		Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(p.stand)))
 	elif p.has("tu") or not Spiel.lade():
-		Spiel.setze_stand(Spiel.R.neues_spiel(77 if p.has("tu") else randi() % 1000000 + 1))
+		Spiel.setze_stand(Spiel.R.neues_spiel(77 if p.has("tu") else randi() % 1000000 + 1, Spiel.REGELWERK))
 	add_child(licht)
 	add_child(land)
 	land.baue()
@@ -103,6 +103,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	match (e as InputEventKey).keycode:
 		KEY_N:
 			kamera.plan_an = not kamera.plan_an
+		KEY_B:
+			ui.leiste.oeffne("" if ui.leiste.bereich == "bauen" else "bauen")
 		KEY_ESCAPE:
 			ui.zurueck()
 		KEY_SPACE:

@@ -7,8 +7,8 @@ var fahnen: Fahnen
 var flaeche := Control.new()
 var kopf := Kopf.new()
 var schilder := Schilder.new()
-var baumenue := Baumenue.new()
-var infokarte := Infokarte.new()
+var leiste := Leiste.new()
+var tipp := Tipp.new()
 var tafel := Tafel.new()
 var merkzettel := Merkzettel.new()
 var nachrichten := Nachrichten.new()
@@ -24,7 +24,6 @@ var legende := Legende.new()
 var land: Land
 var _aktion_rad: Dictionary = {}
 var _links := Thema.stapel(8)
-var _aktion_baumenue := ""
 var _aktion_fenster: Dictionary = {}
 var _aktion_symbol: Dictionary = {}
 var _bilanz_schluessel := ""
@@ -60,13 +59,11 @@ func _ready() -> void:
 	schilder.lehre = lehre
 	tafel.bauen_gewuenscht.connect(nimm)
 
-	flaeche.add_child(baumenue)
-	baumenue.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 10)
-	baumenue.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	baumenue.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	baumenue.gewaehlt.connect(nimm)
-	baumenue.ueber.connect(_ueber_baumenue)
-	flaeche.add_child(infokarte)
+	leiste.bed = bed
+	leiste.theme = Stil.thema()
+	flaeche.add_child(leiste)
+	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
+	leiste.menue.connect(menue)
 
 	flaeche.add_child(legende)
 	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
@@ -101,9 +98,14 @@ func _ready() -> void:
 	kopf.firma.connect(_oeffne.bind(firma))
 	kopf.klemmbrett.connect(_oeffne.bind(brett))
 
+	tipp.theme = Stil.thema()
+	flaeche.add_child(tipp)
+	bed.zurueck.connect(zurueck.bind(false))
+	Stil.passe_an(get_window())
+	get_window().size_changed.connect(func() -> void: Stil.passe_an(get_window()))
 	add_child(bilder)
 	bilder.fertig.connect(func(k: String) -> void:
-		baumenue.setze_bild(k)
+		leiste.bauen.frische_auf()
 		nachrichten.frische_auf())
 	var alle: Array[String] = []
 	for k: String in Spiel.arten:
@@ -121,33 +123,17 @@ func _ready() -> void:
 
 
 func frische_auf() -> void:
-	baumenue.frische_auf(bed.bauen.werkzeug)
+	leiste.frische_auf()
 
 
-## Bauwerk in die Hand nehmen, "" legt es weg.
+## Bauwerk in die Hand nehmen.
 func nimm(k: String) -> void:
-	if k.is_empty():
-		bed.brich_ab()
-	else:
-		var warum := Baumenue.sperre(k)
-		if warum:
-			nachrichten.melde(warum, Thema.ROT)
-			return
-		bed.waehle("", "")
-		bed.kamera.plan_an = false
-		bed.bauen.nimm(k)
-	frische_auf()
-
-
-func _ueber_baumenue(k: String) -> void:
-	_aktion_baumenue = k
-	infokarte.zeige(k)
-	if k:
-		infokarte.stelle(baumenue.mitte_von(k), baumenue.global_position.y)
+	leiste.oeffne("bauen")
+	leiste.bauen.nimm(k)
 
 
 ## Esc: eins nach dem anderen schliessen, zuletzt das Menue.
-func zurueck() -> void:
+func zurueck(mit_menue: bool = true) -> void:
 	if rad.visible:
 		rad.zu()
 	elif anfrage.visible:
@@ -161,10 +147,21 @@ func zurueck() -> void:
 			fenster.schliesse()
 	elif bed.bauen.werkzeug or not bed.bauen.zug.is_empty():
 		bed.brich_ab()
+	elif leiste.zurueck():
+		pass
 	elif not bed.auswahl.is_empty():
 		bed.waehle("", "")
-	else:
+	elif mit_menue:
 		menue()
+
+
+## Rechtsklick auf der Leiste geht ebenfalls eine Stufe zurueck.
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		var c := get_viewport().gui_get_hovered_control()
+		if c and leiste.is_ancestor_of(c):
+			get_viewport().set_input_as_handled()
+			zurueck(false)
 
 
 func _process(_dt: float) -> void:
@@ -175,7 +172,7 @@ func _process(_dt: float) -> void:
 	kopf.setze_plan(k.plan_an)
 	## Umbrechende Texte kennen ihre Hoehe erst im naechsten Bild, darum laufend anpassen.
 	_links.size = _links.get_combined_minimum_size()
-	schilder.gesperrt.assign([kopf.get_global_rect(), nachrichten.symbolflaeche(), baumenue.get_global_rect()])
+	schilder.gesperrt.assign([kopf.get_global_rect(), nachrichten.symbolflaeche(), leiste.flaeche()])
 	if k.plan > 0.95:
 		lehre.merke_plan()
 	legende.visible = k.plan > 0.5
@@ -192,8 +189,6 @@ func _aktion() -> Dictionary:
 		return _aktion_fenster
 	if not _aktion_rad.is_empty():
 		return _aktion_rad
-	if _aktion_baumenue:
-		return {art = "bauen", k = _aktion_baumenue}
 	if not _aktion_symbol.is_empty():
 		return _aktion_symbol
 	if bed.bauen.werkzeug:

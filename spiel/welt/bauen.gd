@@ -17,6 +17,9 @@ var grund := ""
 var guete := 0.0
 var anschluss: Dictionary = {}
 
+## In der Leiste gewaehlte Spannung, -1 = was passt
+var wunsch := -1
+
 ## Leitung, die gerade gezogen wird: von, nach, wunsch, plan
 var zug: Dictionary = {}
 
@@ -124,6 +127,7 @@ func probe(k: String, p: Vector2) -> void:
 
 func lege_weg() -> void:
 	werkzeug = ""
+	wunsch = -1
 	grund = ""
 	anschluss = {}
 	_raster.visible = false
@@ -219,7 +223,7 @@ func ziele(boden: Vector2) -> void:
 	platz = p
 	grund = Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y)
 	if grund.is_empty():
-		grund = Spiel.zahlbar(Spiel.arten[werkzeug].c)
+		grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
 	guete = _guete(p)
 	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() else {}
 	_geist.visible = true
@@ -229,8 +233,10 @@ func ziele(boden: Vector2) -> void:
 
 # ---------- Leitung ziehen ----------
 func fass_an(von: String) -> void:
+	var w0 := wunsch
 	lege_weg()
-	zug = {von = von, nach = "", wunsch = -1, plan = {}, punkt = Vector2.ZERO}
+	wunsch = w0
+	zug = {von = von, nach = "", wunsch = w0, plan = {}, punkt = Vector2.ZERO}
 	var a := Spiel.ort(von)
 	var weit := 0.0
 	for v: Variant in Spiel.art(a).lv:

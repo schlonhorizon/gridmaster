@@ -6,6 +6,8 @@ signal auswahl_neu
 ## Auswahlrad oeffnen. von ist leer oder der Ort, an dem die Leitung beginnt, nach ein Ziel ausser Reichweite.
 signal rad_auf(maus: Vector2, boden: Vector2, von: String, nach: String)
 signal rad_zu
+## Rechtsklick ohne etwas in der Hand: eine Stufe zurueck.
+signal zurueck
 signal anfrage_auf(id: String)
 signal meldung(text: String, farbe: Color)
 
@@ -195,7 +197,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					rad_zu.emit()
 					brich_ab()
 				else:
-					waehle("", "")
+					zurueck.emit()
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
 		if _schiebt:

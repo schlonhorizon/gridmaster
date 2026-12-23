@@ -1,6 +1,24 @@
 # Status: welt
 
-**Bereit zum Einbauen:** ja, `d716d27` auf `agent/welt`. Alle 12 Schritte sind gebaut. Enthält `agent/regeln` bis `ab16c89` und `agent/modelle` bis `7abab3e`.
+**Runde 2 läuft.** Runde 1 steht unten, sie ist mit `d716d27` fertig.
+
+**Bereit zum Einbauen:** noch nicht, Umbau der Oberfläche läuft · **Stil bereit:** noch nicht
+
+## Runde 2
+
+### Fertig
+- **Leiste nach Entwurf H.** Eine gezeichnete Form (`spiel/ui/leiste.gd`, Umriss in `ui/stil/form.gd`), aus der Kategorien, Bauwerke, Größenwahl, Karten und Baustellen wachsen. Alle Maße laufen mit derselben Trägheit. Taste `B` öffnet, Esc oder Rechtsklick geht eine Stufe zurück. Geprüft bei 2560 × 1440 [neben dem Entwurf](../bilder/godot/r2/leiste-neben-entwurf.jpg) und [in der Bewegung, alle 40 ms ein Bild](../bilder/godot/r2/leiste-bewegung.jpg). Bei 1920 × 1080 ist sie 0,8-mal so groß.
+- Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
+
+### Selbst entschieden
+- Leitungen in der Leiste wählen die Spannung vor, gezogen wird wie bisher von Ort zu Ort. Ohne Wahl nimmt das Spiel wie bisher die passende.
+- Neben den kleinen Flügeln (Karten, Baustellen) heißt der Knopf weiter „Bauen“, „Fertig“ steht nur beim Bauen und in den großen Bereichen.
+- Gibt es von einem Bauwerk nur zwei Größen, heißen sie „Klein“ und „Groß“.
+- Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
+
+---
+
+# Runde 1
 
 ## Fertig
 - Schritt 1 (Land und Kamera): Gelände als ein Mesh aus `hoehe`, Farben nach Feldart, Wasser mit Ufersaum, Fluss. Fremde Felder liegen blass im Dunst mit weichem Rand. Kamera mit WASD oder Pfeiltasten, Ziehen, Mausrad zum Mauszeiger.

@@ -3,6 +3,8 @@ extends Node
 ## Die Tagesrechnung laeuft in einem eigenen Thread auf einer Kopie des Spielstands.
 
 const R := preload("res://regeln/regeln.gd")
+## Neue Spiele laufen mit diesen Regeln, alte Staende behalten ihre.
+const REGELWERK := 2
 const DATEI := "user://spielstand.json"
 ## Spielstunden je Sekunde
 const TEMPO := [0.0, 0.8, 2.0, 5.0]
@@ -66,7 +68,7 @@ func setze_stand(neu: Dictionary) -> void:
 
 func neues_spiel(saat: int = -1) -> void:
 	tempo = 0
-	setze_stand(R.neues_spiel(saat if saat >= 0 else randi() % 1000000 + 1))
+	setze_stand(R.neues_spiel(saat if saat >= 0 else randi() % 1000000 + 1, REGELWERK))
 	speichere()
 
 
@@ -378,10 +380,11 @@ func setze_regel(k: String, wert: int) -> void:
 	_geaendert()
 
 
+## Einen Auftrag eins nach vorn.
 func zieh_vor(i: int) -> void:
 	var p: Dictionary = s.proj[i]
 	s.proj.remove_at(i)
-	s.proj.push_front(p)
+	(s.proj as Array).insert(maxi(0, i - 1), p)
 	_geaendert()
 
 
@@ -467,8 +470,13 @@ func trafo_kapazitaet(w: Dictionary) -> float:
 	return float(art(w).tr) * (1.5 if hat("trafo") else 1.0)
 
 
-func zahlbar(kosten: float) -> String:
-	return RegelnBauen.darf_zahlen(s, kosten)
+func zahlbar(betrag: float) -> String:
+	return RegelnBauen.darf_zahlen(s, betrag)
+
+
+## Was ein Bauwerk heute kostet, mit Teuerung und Rabatten.
+func kosten(k: String) -> float:
+	return R.baukosten_fuer(s, k)
 
 
 func praemie(w: Dictionary) -> float:
@@ -539,12 +547,19 @@ func wind_jetzt() -> float:
 
 ## Wie weit eine Baustelle ist, 0 bis 1. Nur die ersten Auftraege haben einen Bautrupp.
 func baufortschritt(id: Variant) -> float:
-	var trupps: int = R.bautrupps(s)
 	for i in (s.proj as Array).size():
 		var p: Dictionary = s.proj[i]
 		if str(p.id) == str(id) or (p.t != "site" and typeof(id) == TYPE_INT and int(p.id) == id):
-			return clampf((float(p.of) - float(p.left) + (zeit / 24.0 if i < trupps else 0.0)) / float(p.of), 0.0, 1.0)
+			return baufortschritt_i(i)
 	return 0.0
+
+
+## Dasselbe fuer den Auftrag an einer Stelle der Schlange.
+func baufortschritt_i(i: int) -> float:
+	if i >= (s.proj as Array).size():
+		return 0.0
+	var p: Dictionary = s.proj[i]
+	return clampf((float(p.of) - float(p.left) + (zeit / 24.0 if i < R.bautrupps(s) else 0.0)) / float(p.of), 0.0, 1.0)
 
 
 # ---------- Planen, ohne etwas zu aendern ----------

@@ -17,6 +17,14 @@ static func parameter() -> Dictionary:
 
 
 func laufe(p: Dictionary) -> void:
+	if p.has("rahmenlos"):
+		## Genau so gross wie verlangt, ohne Titelleiste.
+		var g := (p.rahmenlos as String).split("x")
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().borderless = true
+		get_window().size = Vector2i(int(g[0]), int(g[1]))
+		get_window().position = DisplayServer.screen_get_position()
+		await _bilder(3)
 	var folge: PackedStringArray = []
 	if p.has("tu"):
 		folge.append_array((p.tu as String).split(";", false))
@@ -68,6 +76,9 @@ func _tu(befehl: String) -> void:
 			var f := " ".join(w.slice(1))
 			var e := b.save_jpg(f, 0.88) if f.ends_with(".jpg") else b.save_png(f)
 			print("Bild %s: %s" % [f, error_string(e)])
+		"folge":
+			## folge <Anzahl> <ms> <x> <y> <b> <h> <Datei>: Bilder in der Bewegung, untereinander in eine Datei
+			await _folge(int(z.call(1)), z.call(2), Rect2i(int(z.call(3)), int(z.call(4)), int(z.call(5)), int(z.call(6))), " ".join(w.slice(7)))
 		"kamera":
 			start.kamera.fliege(Vector2(z.call(1), z.call(2)), z.call(3))
 			start.kamera.springe()
@@ -162,3 +173,17 @@ func _miss(sekunden: float) -> void:
 		1000.0 * zeiten.size() / summe, summe / zeiten.size(), zeiten[int(zeiten.size() * 0.99)], zeiten[-1],
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+
+
+func _folge(n: int, ms: float, r: Rect2i, datei: String) -> void:
+	var teile: Array[Image] = []
+	var t0 := Time.get_ticks_usec()
+	for i in n:
+		while Time.get_ticks_usec() - t0 < i * ms * 1000.0:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		teile.append(get_viewport().get_texture().get_image().get_region(r))
+	var ganz := Image.create(r.size.x, (r.size.y + 4) * n, false, teile[0].get_format())
+	for i in n:
+		ganz.blit_rect(teile[i], Rect2i(Vector2i.ZERO, r.size), Vector2i(0, i * (r.size.y + 4)))
+	print("Bild %s: %s" % [datei, error_string(ganz.save_jpg(datei, 0.9) if datei.ends_with(".jpg") else ganz.save_png(datei))])

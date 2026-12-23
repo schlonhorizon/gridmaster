@@ -4,7 +4,7 @@ extends Node
 
 signal fertig(art: String)
 
-const GROSS := Vector2i(176, 128)
+const GROSS := Vector2i(304, 256)
 
 static var _bilder: Dictionary = {}
 var _offen: Array[String] = []
@@ -60,15 +60,17 @@ func male(arten: Array[String]) -> void:
 			if c is MeshInstance3D and (c as MeshInstance3D).mesh:
 				var g := c as MeshInstance3D
 				g.material_override = stoff
-				var b := g.transform * g.mesh.get_aabb()
-				kasten = b if erst else kasten.merge(b)
+				var a := g.transform * g.mesh.get_aabb()
+				kasten = a if erst else kasten.merge(a)
 				erst = false
 		v.add_child(m)
 		_stelle(k, kasten)
 		for i in 2:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		_bilder[art] = ImageTexture.create_from_image(v.get_texture().get_image())
+		var b := v.get_texture().get_image()
+		b.generate_mipmaps()
+		_bilder[art] = ImageTexture.create_from_image(b)
 		m.queue_free()
 		fertig.emit(art)
 	v.queue_free()

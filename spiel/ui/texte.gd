@@ -36,6 +36,11 @@ func mw(v: float) -> String:
 	return t("einheit.mw", [zahl(v, 0 if absf(v) >= 100.0 else 1)])
 
 
+## Feste Werte ohne ",0"
+func mw_rund(v: float) -> String:
+	return t("einheit.mw", [zahl(v, 0 if absf(v - roundf(v)) < 0.05 else 1)])
+
+
 func geld(v: float) -> String:
 	if absf(v) >= 1000.0:
 		return t("einheit.mio", [zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2)])
@@ -61,3 +66,8 @@ func monat(m: int) -> String:
 func jahreszeit(m: int) -> String:
 	@warning_ignore("integer_division")
 	return t("jahreszeit.%d" % ((m % 12) / 3))
+
+
+## Name einer Faehigkeit aus der Entwicklung.
+func koennen(id: String) -> String:
+	return t("koennen." + id)
