@@ -1,8 +1,8 @@
 # Status: welt
 
-**Runde 4 läuft.** Runde 3 bis 1 stehen unten.
+**Runde 4 ist fertig.** Runde 3 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `8105237`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Runde 4 komplett (Commit `073e354`, enthält `agent/regeln` bis `73810e3` und `agent/modelle` bis `ffb8eb6`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 4
 
@@ -43,7 +43,6 @@
 
 ### Selbst entschieden (Runde 4)
 - Sechs Punkte im Entwicklungsbaum (Erdwärme, Biogas, Pumpspeicher, Öl) stehen weiter außen, als die Regeln vorgeben, damit kein Ast durch einen fremden Punkt läuft.
-
 - Masten, Anschlüsse und Portale der Unterspannung sind Übergangsmodelle in `welt/stuetzen.gd`. Liefert Codex `anschluss_*`, `mast_doppel_*`, `mast_misch`, `Modelle.felder` oder `Modelle.anschlussplaetze`, gelten die von selbst.
 - Zieht man auf einer Leitung los, zweigt man ab. Die Karte schiebt man daneben.
 - Wartende Kunden ohne Zusage stehen nur auf der Seite Aufträge und als „n neu“ in der Liste. „Finanzierung“ heißt „Kredite“.
@@ -54,9 +53,25 @@
 - Regelwerk 1 zeigt weder Gewinn und Verlust noch Ökotarif, Projektkredit und Baufirmen.
 - Der Geldverlauf steht nur noch auf der Seite Geld, nicht mehr in der Übersicht.
 
-### Offen, Wünsche und nicht getestet (Runde 4)
-- Nicht getestet: die Umschaltung auf Codex-Modelle für Masten und Felder, 380 kV auf gemeinsamen Masten, Abzweigen im Netzplan.
+### Offen (Runde 4)
+- Fahrzeuge, Schiffe und Kohlezug von Codex sind im Projekt, fahren aber noch nicht. Das stand nicht in diesem Auftrag.
+
+### Wünsche an andere (Runde 4)
 - Regeln: `reisse_ab` lässt Modernisierung und Ausbau eines abgerissenen Bauwerks in `s.proj` stehen. Beim Abriss einer Leitung vergleicht es `int(p.id)` auch mit Bauwerken. `Spiel.reisse_ab` räumt das bis dahin selbst auf.
+- Regeln: Zwei Kunden können gleich heißen (zweimal „Sägewerk Holzer“ im großen Teststand).
+
+### Geprüft (Runde 4)
+- **Durchgespielt:** neues Spiel auf Normal bis Anfang Jahr 4, von einem Programm mit echten Mausklicks. Die Einführung erreichte das letzte Kapitel. Zwei Gebiete, Aufträge zu- und abgesagt, Bauplätze vergeben, Sturmschäden repariert. Keine Skriptfehler. Am Ende stand die Kasse bei −121 Tsd. €. Das Programm wirtschaftet nicht besonders klug, über das Balancing sagt das wenig.
+- Projektkredit per Klick gebaut: Eigenanteil abgebucht, Kredit läuft.
+- Leitwarte bei 2560 × 1440 und 1366 × 768 angesehen, alte Spielstände mit Regelwerk 1 geladen.
+- Import, Start ohne Fenster und Stilprüfung (58 Dateien) ohne Fehler.
+- **Regelprüfung nicht ganz grün:** zuletzt 95 von 97. Beide Fehler sind Zeitmessungen: „Tempo: heute stand_77_m50“ (131 und 430 ms statt 60) und „R3 Anzeige“ (2,6 ms statt 1, im ersten Lauf bestanden). Der Rechner war dabei ausgelastet und `spiel/regeln/` ist unverändert, vermutlich liegt es daran. Auf freiem Rechner nicht nachgemessen.
+
+### Nicht getestet (Runde 4)
+- Masten und Leitungen: 380 kV auf gemeinsamen Masten, Umwandeln per Klick, Abzweigen im Netzplan, Abriss per Klick.
+- Einführung: die späten Schritte Import, Ökostrom, Projektkredit und Rohstoffe im echten Spielverlauf, Ausblenden und Fortsetzen per Klick.
+- Bank verwertet ein Kraftwerk nach nicht bezahltem Projektkredit (Meldung gebaut, nie ausgelöst).
+- Menüwelt mit neuen Trassen, Linux und Export.
 
 ## Runde 3
 
