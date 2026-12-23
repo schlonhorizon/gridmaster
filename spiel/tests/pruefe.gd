@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_pruefe_bilanz_und_vorschau()
 	_pruefe_tempo()
 	_pruefe_r2_groessen()
+	_pruefe_r2_zeit_und_alterung()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -668,3 +669,40 @@ func _pruefe_r2_groessen() -> void:
 	Regeln.baue_leitung(s2, String(o["id"]), "akw", 0)
 	var g_spannung: String = Regeln.darf_ausbauen(s2, o)
 	_bericht("R2 Groessen: Spannungskonflikt bei Ausbau erkannt", g_spannung == "grund.spannung_passt_nicht", g_spannung)
+
+
+func _pruefe_r2_zeit_und_alterung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var c0: float = Regeln.baukosten_fuer(s2, "gas")
+	var co2_0: float = Regeln.co2_preis(s2)
+	var mc_gas_0: float = Regeln.kosten_je_mwh(s2, {"k": "gas"})
+	s2["m"] = 60 # Jahr 5
+	var c5: float = Regeln.baukosten_fuer(s2, "gas")
+	var co2_5: float = Regeln.co2_preis(s2)
+	var mc_gas_5: float = Regeln.kosten_je_mwh(s2, {"k": "gas"})
+	var p_fak_0: float = RegelnR2.kundenpreis_faktor(Regeln.neues_spiel(77, 2, "normal"))
+	var p_fak_5: float = RegelnR2.kundenpreis_faktor(s2)
+	var bau_fak_5: float = RegelnR2.baukosten_faktor(s2)
+	_bericht(
+		"R2 Zeit: Baukosten und CO2 steigen schneller als Preise",
+		c5 > c0 * 1.15 and co2_5 > co2_0 + 40.0 and mc_gas_5 > mc_gas_0 + 15.0 and bau_fak_5 > (p_fak_5 / p_fak_0),
+		"gas_c=%.0f->%.0f co2=%.0f->%.0f" % [c0, c5, co2_0, co2_5]
+	)
+
+	# Alterung: akw startet alt (96 Mon.) -> Leistung sinkt, Unterhalt steigt, Modernisieren moeglich
+	var akw: Dictionary = s2["sites"]["akw"]
+	var z_alt: Dictionary = Regeln.zustand(s2, akw)
+	var ok_alt: bool = float(z_alt["wert"]) < 0.65 and float(z_alt["leistung_fak"]) < 1.0 and float(z_alt["unterhalt_fak"]) > 1.0
+	_bericht("R2 Alterung: Altes Kraftwerk verliert Leistung & kostet mehr", ok_alt, "wert=%.2f leist=%.2f up=%.2f" % [float(z_alt["wert"]), float(z_alt["leistung_fak"]), float(z_alt["unterhalt_fak"])])
+
+	# Modernisieren: guenstiger als Neubau, aber max_wert dauerhaft auf 0.92 gedeckelt
+	s2["cash"] = 10000.0
+	var darf_m: String = Regeln.darf_modernisieren(s2, akw)
+	var mod_ok: bool = Regeln.modernisiere(s2, akw)
+	var im_umbau: bool = String(akw["st"]) == "umbau"
+	Regeln.monat_weiter(s2)
+	var z_neu: Dictionary = Regeln.zustand(s2, akw)
+	var mod_fertig: bool = String(akw["st"]) == "ok" and int(z_neu["mod"]) == 1 and absf(float(z_neu["max_wert"]) - 0.92) < 0.001 and float(z_neu["wert"]) > 0.90
+	var zu_frueh: String = Regeln.darf_modernisieren(s2, akw)
+	_bericht("R2 Alterung: Modernisieren stellt Zustand her (Deckel 0.92)", darf_m.is_empty() and mod_ok and im_umbau and mod_fertig and zu_frueh == "grund.noch_neu", "max=%.2f" % float(z_neu["max_wert"]))

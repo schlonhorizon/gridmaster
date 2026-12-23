@@ -61,3 +61,6 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.kein_ausbau` | – | Bereits maximale Größe oder nicht ausbaubar |
 | `grund.braucht_faehigkeit` | `skill_id` | Benötigte Entwicklung noch nicht freigeschaltet |
 | `grund.spannung_passt_nicht` | – | Bestehende Leitung passt nicht zur neuen Spannungsebene |
+| `grund.nicht_modernisierbar` | – | Nur eigene Kraftwerke und Speicher lassen sich modernisieren |
+| `grund.max_modernisiert` | – | Schon zweimal modernisiert – Neubau oder Ausbau nötig |
+| `grund.noch_neu` | – | Anlage ist noch zu neu zum Modernisieren |

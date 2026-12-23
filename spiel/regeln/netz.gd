@@ -25,8 +25,9 @@ static func _export_preis(s: Dictionary, h: int, q: int, wx: Dictionary) -> floa
 	var w_arr: Array = wx["wind"]
 	var abend: float = 24.0 if (h >= 16 and h <= 21) else 0.0
 	var boerse: float = 14.0 if RegelnDaten.hat_faehigkeit(s, "boerse") else 0.0
-	var p: float = 56.0 - 44.0 * RegelnDaten.sonne_um(float(h) + 0.5, q) * float(wx["sun"]) - 22.0 * float(w_arr[h]) + abend + boerse
-	return RegelnLand.clamp64(p, 5.0, 120.0)
+	var direkt: float = 15.0 if (RegelnR2.ist_r2(s) and RegelnDaten.hat_faehigkeit(s, "grosshandel")) else 0.0
+	var p: float = 56.0 - 44.0 * RegelnDaten.sonne_um(float(h) + 0.5, q) * float(wx["sun"]) - 22.0 * float(w_arr[h]) + abend + boerse + direkt
+	return RegelnLand.clamp64(p, 5.0, 135.0 if direkt > 0.0 else 120.0)
 
 
 # Baut das kompakte Flussnetz fuer einen Satz aus Erzeugern, Verbrauchern, Trafos und Leitungen.
@@ -429,6 +430,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		"off": off_arr,
 		"rev": 0.0,
 		"fuel": {},
+		"co2c": 0.0,
 		"impc": 0.0,
 		"ppa": 0.0,
 		"expr": 0.0,
@@ -545,22 +547,42 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var gs_id: Array[String] = []
 	var gs_priv: PackedByteArray = PackedByteArray()
 	var gs_mc: PackedFloat64Array = PackedFloat64Array()
+	var gs_fuel_mc: PackedFloat64Array = PackedFloat64Array()
+	var gs_co2_mc: PackedFloat64Array = PackedFloat64Array()
 	gs_src.resize(n_gs)
 	gs_id.resize(n_gs)
 	gs_priv.resize(n_gs)
 	gs_mc.resize(n_gs)
+	gs_fuel_mc.resize(n_gs)
+	gs_co2_mc.resize(n_gs)
+	var r2: bool = RegelnR2.ist_r2(s)
 	for gi: int in range(n_gs):
 		var g_ort: Dictionary = gs[gi]
 		var t: Dictionary = RegelnDaten.ARTEN[g_ort["k"]]
 		gs_src[gi] = String(t["src"])
 		gs_id[gi] = String(g_ort["id"])
 		gs_priv[gi] = 1 if bool(t.get("priv", 0)) else 0
-		gs_mc[gi] = 0.0 if gs_src[gi] == "bat" else RegelnDaten.kosten_je_mwh(s, g_ort)
+		if gs_src[gi] == "bat":
+			gs_mc[gi] = 0.0
+			gs_fuel_mc[gi] = 0.0
+			gs_co2_mc[gi] = 0.0
+		else:
+			var f_mc: float = RegelnDaten.brennstoff_kosten_je_mwh(s, g_ort)
+			var c_mc: float = RegelnR2.co2_kosten_je_mwh(s, g_ort) if r2 else 0.0
+			gs_fuel_mc[gi] = f_mc
+			gs_co2_mc[gi] = c_mc
+			gs_mc[gi] = f_mc + c_mc
 
 	var ns_id: Array[String] = []
 	ns_id.resize(n_ns)
 	for ni: int in range(n_ns):
 		ns_id[ni] = String(ns[ni]["id"])
+
+	var preis_fak: float = RegelnR2.kundenpreis_faktor(s) if r2 else 1.0
+	var strafe_mwh: float = float(RegelnR2.schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0
+	var verlust_fak: float = 0.70 if (r2 and RegelnDaten.hat_faehigkeit(s, "verlust")) else 1.0
+	var hat_smartgrid: bool = r2 and RegelnDaten.hat_faehigkeit(s, "smartgrid")
+	var bat_eta: float = 0.94 if (r2 and RegelnDaten.hat_faehigkeit(s, "bat_g")) else 0.9
 
 	var cs_id: Array[String] = []
 	var cs_pr: PackedFloat64Array = PackedFloat64Array()
@@ -574,7 +596,8 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		var c_ort: Dictionary = cs[ci]
 		var cid: String = String(c_ort["id"])
 		cs_id[ci] = cid
-		cs_pr[ci] = float(c_ort["pr"]) if (c_ort.has("pr") and float(c_ort["pr"]) != 0.0) else float(RegelnDaten.ARTEN[c_ort["k"]]["pr"])
+		var base_pr: float = float(c_ort["pr"]) if (c_ort.has("pr") and float(c_ort["pr"]) != 0.0) else float(RegelnDaten.ARTEN[c_ort["k"]]["pr"])
+		cs_pr[ci] = base_pr * preis_fak
 		cs_cust_l[ci] = d_cust[cid]["l"]
 		cs_cust_s[ci] = d_cust[cid]["s"]
 
@@ -599,7 +622,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	line_loss_fak.resize(n_lines)
 	for li: int in range(n_lines):
 		var l_obj: Dictionary = lines[li]
-		line_loss_fak[li] = float(l_obj["d"]) * float(RegelnDaten.SPANNUNGEN[int(l_obj["v"])]["loss"])
+		line_loss_fak[li] = float(l_obj["d"]) * float(RegelnDaten.SPANNUNGEN[int(l_obj["v"])]["loss"]) * verlust_fak
 
 	var stunden: Array = opt["hours"] if opt.has("hours") else range(24)
 	var rule: Dictionary = s["rule"]
@@ -621,6 +644,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var d_fuel: Dictionary = d_erg["fuel"]
 	var d_tr: Dictionary = d_erg["tr"]
 	var rev_sum: float = 0.0
+	var co2c_sum: float = 0.0
 	var impc_sum: float = 0.0
 	var ppa_sum: float = 0.0
 	var expr_sum: float = 0.0
@@ -676,15 +700,16 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			co_arr[e ^ 1] = -w_imp
 
 		# Verbraucher-, Speicherlade- und Export-Kanten aktualisieren
+		var sg_fak: float = 0.94 if (hat_smartgrid and h >= 17 and h <= 21) else 1.0
 		for ci: int in range(n_cs):
-			var lc: float = RegelnDaten.bedarf(s, cs[ci], m, h, kaelte)
+			var lc: float = RegelnDaten.bedarf(s, cs[ci], m, h, kaelte) * sg_fak
 			dem_c_buf[ci] = lc
 			var e: int = de[ci]
 			cp_arr[e] = lc
 			co_arr[e] = -1500.0
 			co_arr[e ^ 1] = 1500.0
 		for bi: int in range(n_bat):
-			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / 0.9)
+			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / bat_eta)
 			var e: int = de[nc + bi]
 			cp_arr[e] = bc
 			co_arr[e] = -58.0
@@ -720,8 +745,11 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 				soc[gid] = float(soc[gid]) - v
 			elif gs_priv[gi] != 0:
 				ppa_sum += v * gen_w_buf[gi]
-			elif gen_w_buf[gi] != 0.0:
-				d_fuel[g_src] = float(d_fuel.get(g_src, 0.0)) + v * gen_w_buf[gi]
+			else:
+				if gs_fuel_mc[gi] != 0.0:
+					d_fuel[g_src] = float(d_fuel.get(g_src, 0.0)) + v * gs_fuel_mc[gi]
+				if gs_co2_mc[gi] != 0.0:
+					co2c_sum += v * gs_co2_mc[gi]
 			if g_src == "solar" or g_src == "wind" or g_src == "wasser":
 				green_sum += v
 
@@ -750,7 +778,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var u_val: float = l_val - v
 			if u_val > 0.01:
 				u_sum += u_val
-				comp_sum += u_val * 150.0
+				comp_sum += u_val * strafe_mwh
 		d_load[h] = h_load
 		d_srv[h] = h_srv
 
@@ -758,7 +786,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var bid: String = bat_id[bi]
 			var v: float = cp_arr[de[nc + bi] ^ 1]
 			d_chg[h] += v
-			var neu_soc: float = minf(bat_mwh_arr[bi], float(soc[bid]) + v * 0.9)
+			var neu_soc: float = minf(bat_mwh_arr[bi], float(soc[bid]) + v * bat_eta)
 			soc[bid] = neu_soc
 			d_soc[h] += neu_soc / be
 
@@ -792,6 +820,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	d_erg["end"] = end_soc
 
 	d_erg["rev"] = rev_sum * 0.03
+	d_erg["co2c"] = co2c_sum * 0.03
 	d_erg["impc"] = impc_sum * 0.03
 	d_erg["ppa"] = ppa_sum * 0.03
 	d_erg["expr"] = expr_sum * 0.03
@@ -1127,7 +1156,8 @@ static func erreichbar(s: Dictionary) -> Dictionary:
 static func ergebnis(s: Dictionary, d: Dictionary) -> float:
 	return (
 		float(d["rev"]) + float(d["expr"])
-		- float(d["fuels"]) - float(d["impc"])
-		- float(d["ppa"]) - float(d["comp"])
-		- float(d["lossc"]) - RegelnDaten.fixkosten(s)
+		- float(d["fuels"]) - float(d.get("co2c", 0.0))
+		- float(d["impc"]) - float(d["ppa"])
+		- float(d["comp"]) - float(d["lossc"])
+		- RegelnDaten.fixkosten(s)
 	)

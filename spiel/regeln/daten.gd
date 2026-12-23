@@ -196,11 +196,19 @@ static func brennstoff_preis(s: Dictionary, src: String) -> float:
 			return 0.0
 
 
-static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+static func brennstoff_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	var t: Dictionary = ARTEN[o["k"]]
-	if t.has("mc"):
-		return float(t["mc"])
-	return brennstoff_preis(s, String(t["src"]))
+	var basis: float = float(t["mc"]) if t.has("mc") else brennstoff_preis(s, String(t["src"]))
+	if RegelnR2.ist_r2(s) and String(t.get("src", "")) == "gas" and not t.has("mc") and hat_faehigkeit(s, "gasturbine2"):
+		basis *= 0.82
+	return basis
+
+
+static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+	var basis: float = brennstoff_kosten_je_mwh(s, o)
+	if RegelnR2.ist_r2(s):
+		basis += RegelnR2.co2_kosten_je_mwh(s, o)
+	return basis
 
 
 static func sonne_um(h: float, q: int) -> float:
@@ -247,19 +255,33 @@ static func leistung(s: Dictionary, o: Dictionary, h: int, m: int, wx: Dictionar
 	var mw: float = float(o["mw"]) if o.has("mw") and float(o["mw"]) != 0.0 else float(t["mw"])
 	var q: int = jahreszeit(m)
 	var src: String = String(t.get("src", ""))
+	var r2: bool = RegelnR2.ist_r2(s)
+	var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if r2 else 1.0
 	if src == "wind":
 		var w_arr: Array = wx["wind"]
 		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
-		var rotor_fak: float = 1.2 if (hat_faehigkeit(s, "rotor") and not t.has("priv")) else 1.0
-		return mw * wind_faktor(float(w_arr[h]), oq) * rotor_fak
+		var rotor_fak: float = 1.0
+		if not t.has("priv"):
+			if r2:
+				if hat_faehigkeit(s, "rotor1"):
+					rotor_fak *= 1.15
+				if hat_faehigkeit(s, "rotor2"):
+					rotor_fak *= 1.15
+				if hat_faehigkeit(s, "rotor3"):
+					rotor_fak *= 1.15
+			elif hat_faehigkeit(s, "rotor"):
+				rotor_fak = 1.2
+		return mw * wind_faktor(float(w_arr[h]), oq) * rotor_fak * z_fak
 	if src == "solar":
 		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
-		return mw * sonne_um(float(h) + 0.5, q) * float(wx["sun"]) * oq
+		var solar_fak: float = 1.12 if (r2 and not t.has("priv") and hat_faehigkeit(s, "solar_g")) else 1.0
+		return mw * sonne_um(float(h) + 0.5, q) * float(wx["sun"]) * oq * solar_fak * z_fak
 	if src == "wasser":
 		var hitze_fak: float = 0.6 if bool(wx.get("hitze", 0)) else 1.0
-		return mw * WASSER_FAKTOR[q] * hitze_fak
+		return mw * WASSER_FAKTOR[q] * hitze_fak * z_fak
 	var hitze_ww: float = 0.7 if (bool(wx.get("hitze", 0)) and bool(t.get("ww", 0))) else 1.0
-	return mw * hitze_ww
+	var gas_fak: float = 1.12 if (r2 and src == "gas" and String(o["k"]) != "alt" and hat_faehigkeit(s, "gasturbine1")) else 1.0
+	return mw * hitze_ww * gas_fak * z_fak
 
 
 static func alle_orte(s: Dictionary, typ_zeichen: String) -> Array:
@@ -335,17 +357,22 @@ static func ziel_erfuellt(s: Dictionary, id: String, feld_anzahl: int) -> bool:
 
 
 static func fixkosten(s: Dictionary) -> float:
-	var f: float = 34.0 + float((s["own"] as Array).size()) * 8.0
+	var r2: bool = RegelnR2.ist_r2(s)
+	var up_fak: float = RegelnR2.unterhalt_faktor(s) if r2 else 1.0
+	var f: float = (34.0 + float((s["own"] as Array).size()) * 8.0) * up_fak
 	for o: Dictionary in kunden(s):
-		f += float(o["mw"]) * 4.0
+		f += float(o["mw"]) * 4.0 * up_fak
 	for x: Dictionary in s["loans"]:
 		f += float(x["c"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		if String(o["st"]) == "ok":
-			f += float(ARTEN[o["k"]].get("up", 0.0))
+			var up_val: float = float(ARTEN[o["k"]].get("up", 0.0)) * up_fak
+			if r2 and up_val > 0.0:
+				up_val *= float(RegelnR2.zustand(s, o)["unterhalt_fak"])
+			f += up_val
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
-			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])]
+			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])] * up_fak
 	return f

@@ -180,3 +180,27 @@ static func darf_ausbauen(s: Dictionary, o: Dictionary) -> String:
 
 static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 	return RegelnR2.baue_aus(s, o)
+
+
+static func co2_preis(s: Dictionary) -> float:
+	return RegelnR2.co2_preis(s)
+
+
+static func baukosten_fuer(s: Dictionary, k: String) -> float:
+	return RegelnR2.baukosten_fuer(s, k)
+
+
+static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
+	return RegelnR2.zustand(s, o)
+
+
+static func modernisierungskosten(s: Dictionary, o: Dictionary) -> float:
+	return RegelnR2.modernisierungskosten(s, o)
+
+
+static func darf_modernisieren(s: Dictionary, o: Dictionary) -> String:
+	return RegelnR2.darf_modernisieren(s, o)
+
+
+static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
+	return RegelnR2.modernisiere(s, o)
