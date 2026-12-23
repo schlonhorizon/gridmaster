@@ -7,6 +7,7 @@ const I := preload("res://modelle/industrie.gd")
 const Verkehr := preload("res://modelle/verkehr.gd")
 const Hafen := preload("res://modelle/hafen.gd")
 const Stahlwerk := preload("res://modelle/stahlwerk.gd")
+const Chemie := preload("res://modelle/chemie.gd")
 const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 
 
@@ -34,15 +35,7 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 		"stahl":
 			Stahlwerk.baue(b, plan, akzent)
 		"chemie":
-			b.quader(0, 0, 0, 15.3, 0.15, 12.6, P.KIES)
-			for x: float in [-5, -1.6]:
-				for z: float in [-3, 0.6]:
-					b.zylinder(x, 0.15, z, 1.42, 1.42, 2.6, P.KALK, 14)
-			for i: int in 3:
-				b.zylinder(2.4 + i * 1.6, 0.15, -2.6, 0.62, 0.54, 7 - i, P.SILBER, 10)
-			plan.rauch.append(Vector3(2.4, 7.15, -2.6))
-			b.quader(3.2, 3.4, -2.05, 6.1, 0.35, 0.35, P.GELB)
-			_halle(b, 4, 3.3, 4.6, 2.4, 3, P.BETON, akzent)
+			Chemie.baue(b, plan, akzent)
 
 
 static func _halle(b: B, x: float, z: float, w: float, h: float, t: float, wand: Color, dach: Color) -> void:
