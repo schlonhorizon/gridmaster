@@ -107,6 +107,8 @@ func oeffne(b: String) -> void:
 	bereich = b
 	if alt == "bauen":
 		bauen.lege_weg()
+	if alt == "karten":
+		karten.schliesse()
 	if b in ["karten", "baustellen"]:
 		(karten if b == "karten" else baustellen).zeige()
 	if grosse.has(b):

@@ -67,6 +67,7 @@ func _ready() -> void:
 	ecken.bau_auf.connect(func() -> void: leiste.oeffne("baustellen"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
+	leiste.kartenart.connect(bed.bauen.zeige_karte)
 	rad.groesse = leiste.bauen.bauart
 	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)

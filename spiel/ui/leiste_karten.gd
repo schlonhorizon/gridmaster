@@ -34,7 +34,13 @@ func hoch() -> float:
 
 
 func zeige() -> void:
-	pass
+	if art.is_empty():
+		waehle(ARTEN[0])
+
+
+func schliesse() -> void:
+	if art:
+		waehle(art)
 
 
 func waehle(a: String) -> void:

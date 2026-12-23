@@ -17,6 +17,8 @@
   - [Kraftwerke](../bilder/godot/r2/leitwarte-kraftwerke.jpg), [Netz](../bilder/godot/r2/leitwarte-netz.jpg), [Kunden](../bilder/godot/r2/leitwarte-kunden.jpg), [Geld](../bilder/godot/r2/leitwarte-geld.jpg), [Finanzierung](../bilder/godot/r2/leitwarte-finanzierung.jpg), [Baustellen als Zeitachse](../bilder/godot/r2/leitwarte-baustellen.jpg).
 - **Entwicklung** (`spiel/ui/entwicklung/`): [Baum](../bilder/godot/r2/entwicklung.jpg) aus dem gelben Knopf, mit Ziehen und Mausrad. Aufbau und Lage kommen aus `Regeln.firma()`, neue Einträge erscheinen von selbst. Beim Überfahren leuchtet der Weg dorthin, die Karte nennt [die Bedingung](../bilder/godot/r2/entwicklung-anfang.jpg). Beim Freischalten fließt der Strom hoch und der Punkt springt an.
 - **Meilensteine** als [Abzeichen](../bilder/godot/r2/meilensteine.jpg), offene mit Fortschritt an der Kante.
+- **Bauraster im Gelände** (`welt/shader/raster.gdshaderinc`): Boden und Wasser zeichnen es selbst aus einer Datentextur, die Platten sind weg. Am [Hang](../bilder/godot/r2/raster-hang.jpg) verzerrt nichts mehr, es liegt auch auf dem [Meer](../bilder/godot/r2/raster-see.jpg) und ist [nachts](../bilder/godot/r2/raster-hang-nacht.jpg) lesbar.
+- **[Windkarte](../bilder/godot/r2/windkarte.jpg) und [Sonnenkarte](../bilder/godot/r2/sonnenkarte-nacht.jpg)** unter „Karten“, mit Linien gleicher Stärke, Legende und dem Wert unter der Maus.
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
 ### Für das Menü (`agent/regeln`)

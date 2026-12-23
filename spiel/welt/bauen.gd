@@ -30,8 +30,15 @@ var moeglich: Array[String] = []
 var reichweite := 0.0
 var gedacht := Vector2.INF
 
-var _raster := MultiMeshInstance3D.new()
-var _raster_stoff := ShaderMaterial.new()
+## Das Raster zeichnet der Shader von Boden und Wasser, hier entsteht nur die Karte dafuer.
+var _raster: Image
+var _raster_bild: ImageTexture
+var _raster_ecke := Vector2i.ZERO
+var _raster_an := 0.0
+## Kartenansicht: "", wind oder sonne
+var ansicht := ""
+var _ansicht_an := 0.0
+var _werte: Dictionary = {}
 var _offen: Array[Vector2i] = []
 var _zellen: Dictionary = {}
 var _geist: Node3D
@@ -47,40 +54,19 @@ var _wahl_id := ""
 
 
 func _ready() -> void:
-	_raster_stoff.shader = preload("res://welt/shader/raster.gdshader")
 	for m: ShaderMaterial in [_band_stoff, _kreis_stoff, _ring_ja, _ring_wahl]:
 		m.shader = preload("res://welt/shader/marke.gdshader")
 	_kreis_stoff.set_shader_parameter("farbe", Color(1, 1, 1, 0.45))
 	_kreis_stoff.set_shader_parameter("strich", 3.0)
 	_ring_ja.set_shader_parameter("farbe", Color(FARBE_JA, 0.9))
 	_ring_wahl.set_shader_parameter("farbe", Color(1, 0.98, 0.92, 0.95))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _sechseck()
-	_raster.multimesh = mm
-	_raster.material_override = _raster_stoff
 	_band.material_override = _band_stoff
 	_kreis.material_override = _kreis_stoff
 	_wahl.material_override = _ring_wahl
-	for k: GeometryInstance3D in [_raster, _band, _kreis, _wahl]:
+	for k: GeometryInstance3D in [_band, _kreis, _wahl]:
 		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		k.visible = false
 		add_child(k)
-
-
-## Eine Flaeche je Rasterpunkt. Der Radius laesst eine schmale Fuge, nichts ueberlappt.
-static func _sechseck() -> Mesh:
-	var r: float = RegelnLand.CP / sqrt(3.0) * 0.94
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 6:
-		var a := PI / 3.0 * k + PI / 6.0
-		var b := a + PI / 3.0
-		st.add_vertex(Vector3.ZERO)
-		st.add_vertex(Vector3(cos(a) * r, 0, sin(a) * r))
-		st.add_vertex(Vector3(cos(b) * r, 0, sin(b) * r))
-	return st.commit()
 
 
 # ---------- Bauwerk setzen ----------
@@ -130,7 +116,6 @@ func lege_weg() -> void:
 	wunsch = -1
 	grund = ""
 	anschluss = {}
-	_raster.visible = false
 	_offen.clear()
 	if _geist:
 		_geist.queue_free()
@@ -161,10 +146,22 @@ func erneuere() -> void:
 	fern.sort()
 	for i in fern.size():
 		_offen[i] = Vector2i(int(fern[i].y), int(fern[i].z))
-	_raster.multimesh.instance_count = 0
-	_raster.multimesh.instance_count = _offen.size()
-	_raster.multimesh.visible_instance_count = 0
-	_raster.visible = true
+	if _offen.is_empty():
+		return
+	var von := _offen[0]
+	var bis := _offen[0]
+	for z in _offen:
+		von = von.min(z)
+		bis = bis.max(z)
+	var gr := bis - von + Vector2i.ONE
+	_raster_ecke = von
+	if _raster == null or _raster.get_size() != gr:
+		_raster = Image.create_empty(gr.x, gr.y, false, Image.FORMAT_RGBA8)
+		_raster_bild = ImageTexture.create_from_image(_raster)
+		RenderingServer.global_shader_parameter_set("raster_karte", _raster_bild)
+	_raster.fill(Color.TRANSPARENT)
+	_raster_bild.update(_raster)
+	RenderingServer.global_shader_parameter_set("raster_rahmen", Vector4(von.x, von.y, gr.x, gr.y))
 
 
 static func _ort(z: Vector2i) -> Vector2:
@@ -195,20 +192,46 @@ static func farbe_guete(q: float) -> Color:
 ## Raster in kleinen Haeppchen fuellen, von der Bildmitte nach aussen.
 func _fuelle_raster() -> void:
 	var bis := Time.get_ticks_usec() + 3500
-	var mm := _raster.multimesh
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
-		var p := _ort(_offen.pop_back())
-		if not Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
-			continue
-		var y := maxf(land.boden(p.x, p.y), Land.SPIEGEL)
-		var nx := land.boden(p.x + 1.6, p.y) - land.boden(p.x - 1.6, p.y)
-		var nz := land.boden(p.x, p.y + 1.6) - land.boden(p.x, p.y - 1.6)
-		var oben := Vector3(-nx, 3.2, -nz).normalized() if y > Land.SPIEGEL else Vector3.UP
-		var b := Basis(Vector3.UP.cross(oben).normalized(), Vector3.UP.angle_to(oben)) if oben.y < 0.9999 else Basis.IDENTITY
-		var i := mm.visible_instance_count
-		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.4, p.y)))
-		mm.set_instance_color(i, farbe_guete(_guete(p)).srgb_to_linear())
-		mm.visible_instance_count = i + 1
+		var z: Vector2i = _offen.pop_back()
+		var p := _ort(z)
+		if Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
+			_raster.set_pixelv(z - _raster_ecke, farbe_guete(_guete(p)))
+	_raster_bild.update(_raster)
+
+
+# ---------- Kartenansicht ----------
+func zeige_karte(art: String) -> void:
+	ansicht = art
+	if art.is_empty():
+		return
+	if not _werte.has(art):
+		_werte[art] = _rechne_werte(art)
+	RenderingServer.global_shader_parameter_set("wert_karte", _werte[art])
+
+
+## Farbe je Stelle, im Alphakanal die Staerke fuer die feinen Linien.
+func _rechne_werte(art: String) -> ImageTexture:
+	const N := 128
+	var lang := maxf(land.nx, land.nz) * Land.SCHRITT
+	var zeilen: Array = []
+	zeilen.resize(N)
+	var auftrag := WorkerThreadPool.add_group_task(func(j: int) -> void:
+		var zeile := PackedFloat32Array()
+		for i in N:
+			zeile.append(guete_bei(art, Vector2(land.x0 + (i + 0.5) / N * lang, land.z0 + (j + 0.5) / N * lang)))
+		zeilen[j] = zeile, N, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(auftrag)
+	var bild := Image.create_empty(N, N, false, Image.FORMAT_RGBAH)
+	for j in N:
+		for i in N:
+			var q: float = zeilen[j][i]
+			bild.set_pixel(i, j, Color(farbe_guete(q).srgb_to_linear(), q))
+	return ImageTexture.create_from_image(bild)
+
+
+static func guete_bei(art: String, p: Vector2) -> float:
+	return Spiel.R.wind(p.x, p.y) if art == "wind" else Spiel.R.sonne(p.x, p.y)
 
 
 ## Zeigt die Vorschau an der Stelle unter der Maus.
@@ -217,7 +240,7 @@ func ziele(boden: Vector2) -> void:
 		return
 	var e: Array = Spiel.R.einrasten(boden.x, boden.y)
 	var p := Vector2(e[0], e[1])
-	_raster_stoff.set_shader_parameter("maus", boden)
+	RenderingServer.global_shader_parameter_set("raster_maus", boden)
 	if p == platz:
 		return
 	platz = p
@@ -365,20 +388,21 @@ func band(punkte: PackedVector2Array, halb: float, hoch: float) -> Mesh:
 	return st.commit()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not werkzeug.is_empty() and not _offen.is_empty():
 		_fuelle_raster()
+	var an := move_toward(_raster_an, 0.0 if werkzeug.is_empty() else 1.0, dt / 0.18)
+	if an != _raster_an:
+		_raster_an = an
+		RenderingServer.global_shader_parameter_set("raster_an", an)
+	## Beim Bauen zaehlt das Raster, die Karte tritt zurueck.
+	an = move_toward(_ansicht_an, 0.0 if ansicht.is_empty() or not werkzeug.is_empty() else 1.0, dt / 0.25)
+	if an != _ansicht_an:
+		_ansicht_an = an
+		RenderingServer.global_shader_parameter_set("wert_an", an)
 
 
-## Zum Pruefen: liegen zwei Rasterflaechen auf demselben Punkt?
-func doppelte_flaechen() -> int:
-	var da := {}
-	var doppelt := 0
-	var mm := _raster.multimesh
-	for i in mm.visible_instance_count:
-		var o := mm.get_instance_transform(i).origin
-		var k := Vector2i(roundi(o.x * 10.0), roundi(o.z * 10.0))
-		if da.has(k):
-			doppelt += 1
-		da[k] = true
-	return doppelt
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("raster_an", 0.0)
+	RenderingServer.global_shader_parameter_set("wert_an", 0.0)
+

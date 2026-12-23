@@ -654,6 +654,7 @@
 	"karten.sonne": "Sonne",
 	"karten.wenig": "wenig",
 	"karten.viel": "viel",
+	"karten.ertrag": "{0} % vom üblichen Ertrag",
 	"baustellen.nichts": "Gerade wird nichts gebaut",
 	"baustellen.noch": "noch {0}",
 	"baustellen.wartet": "wartet auf einen Bautrupp",

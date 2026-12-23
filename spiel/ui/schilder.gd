@@ -151,6 +151,8 @@ func _wink() -> void:
 func _fahnen() -> void:
 	for e: Dictionary in Fahnen.plaetze():
 		var p := bed.im_bild(e.x, e.z, fahnen.spitze(e.schluessel))
+		if not get_viewport_rect().grow(200.0).has_point(p):
+			continue
 		var an: bool = fahnen.hervor == e.schluessel
 		var t: String = e.buchstabe if e.buchstabe else e.name
 		var b := maxf(Stil.schrift(Werte.STARK).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.GROSS).x + 18.0, 32.0)

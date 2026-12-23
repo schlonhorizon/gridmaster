@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 #include "welt.gdshaderinc"
+#include "raster.gdshaderinc"
 
 uniform sampler2D hoehen : filter_linear, repeat_disable;
 uniform vec4 rahmen;
@@ -31,6 +32,7 @@ void fragment() {
 	vec3 l = vec3(0.0);
 	float r = 0.32;
 	lege_dunst(f, l, r, ort);
+	lege_raster(f, l, r, ort);
 	vec4 k = texture(eigen_karte, (ort.xz - eigen_rahmen.xy) / eigen_rahmen.zw);
 	ALBEDO = f;
 	EMISSION = l;

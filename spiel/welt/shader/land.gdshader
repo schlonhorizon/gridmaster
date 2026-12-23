@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "welt.gdshaderinc"
+#include "raster.gdshaderinc"
 
 varying vec3 ort;
 varying vec3 oben;
@@ -19,6 +20,7 @@ void fragment() {
 	vec3 l = vec3(0.0);
 	float r = 1.0;
 	lege_dunst(f, l, r, ort);
+	lege_raster(f, l, r, ort);
 	ALBEDO = f;
 	EMISSION = l;
 	ROUGHNESS = r;

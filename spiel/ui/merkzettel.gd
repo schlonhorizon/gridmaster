@@ -45,6 +45,9 @@ func _inhalt() -> Array:
 		return _bau(b) if b.platz != Vector2.INF and get_viewport().gui_get_hovered_control() == null else []
 	if not b.zug.is_empty():
 		return _zug(b)
+	if b.ansicht and not str(bed.unter.get("art", "")) in ["ort", "linie"] and get_viewport().gui_get_hovered_control() == null:
+		var q := Bauen.guete_bei(b.ansicht, bed.boden)
+		return [[Texte.t("leitung." + b.ansicht, [Texte.guete(q)])], [Texte.t("karten.ertrag", [roundi(q * 100.0)]), Werte.LEISE]] if Spiel.feld_bei(bed.boden.x, bed.boden.y) else []
 	if bed.unter.is_empty() or get_viewport().gui_get_hovered_control() != null:
 		return []
 	match str(bed.unter.art):

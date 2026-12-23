@@ -60,3 +60,27 @@ eigen_karte={
 "type": "sampler2D",
 "value": ""
 }
+raster_karte={
+"type": "sampler2D",
+"value": ""
+}
+raster_rahmen={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+raster_maus={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+raster_an={
+"type": "float",
+"value": 0.0
+}
+wert_karte={
+"type": "sampler2D",
+"value": ""
+}
+wert_an={
+"type": "float",
+"value": 0.0
+}
