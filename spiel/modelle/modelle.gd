@@ -14,6 +14,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch",
 	"anschluss_mv", "anschluss_hv", "anschluss_ehv",
 	"geo", "geo_g",
 	"bio", "bio_m",
@@ -53,6 +54,12 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
+	"mast_doppel_hv": PackedVector3Array([Vector3(-1.78, 4.52, 0), Vector3(-1.531, 5.96, 0), Vector3(-1.104, 7.4, 0), Vector3(1.78, 4.52, 0), Vector3(1.531, 5.96, 0), Vector3(1.104, 7.4, 0)]),
+	"mast_doppel_ehv": PackedVector3Array([Vector3(-2.62, 7.56, 0), Vector3(-2.253, 9.393, 0), Vector3(-1.624, 11.226, 0), Vector3(2.62, 7.56, 0), Vector3(2.253, 9.393, 0), Vector3(1.624, 11.226, 0)]),
+	"mast_abzweig_mv": PackedVector3Array([Vector3(-1, 2.72, 0), Vector3(1, 2.72, 0), Vector3(0, 3.14, -1)]),
+	"mast_abzweig_hv": PackedVector3Array([Vector3(-1.75, 5.4, 0), Vector3(1.75, 5.4, 0), Vector3(0, 6.25, -1.75)]),
+	"mast_misch": PackedVector3Array([Vector3(-1.78, 6.12, 0), Vector3(1.78, 6.12, 0), Vector3(0, 7.52, -1.03), Vector3(-1.19, 3.54, 0), Vector3(1.19, 3.54, 0), Vector3(0, 4.43, -0.768)]),
 	"anschluss_mv": PackedVector3Array([Vector3(-0.55, 2.6, 0.22), Vector3(0, 2.6, -0.4), Vector3(0.55, 2.6, 0.22)]),
 	"anschluss_hv": PackedVector3Array([Vector3(-0.76, 4.2, 0.22), Vector3(0, 4.2, -0.4), Vector3(0.76, 4.2, 0.22)]),
 	"anschluss_ehv": PackedVector3Array([Vector3(-0.98, 6.4, 0.22), Vector3(0, 6.4, -0.4), Vector3(0.98, 6.4, 0.22)]),
@@ -166,6 +173,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 	var b := B.new()
 	if art.begins_with("anschluss_"):
 		Netzbau.anschluss(b, SEILPUNKTE[art])
+	elif art.begins_with("mast_") and SEILPUNKTE.has(art) and not art.get_slice("_", 1).is_valid_int():
+		Netzbau.gemeinsam(b, art, SEILPUNKTE[art])
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):

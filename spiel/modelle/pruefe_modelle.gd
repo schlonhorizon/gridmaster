@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"mast_doppel_mv": 2.9, "mast_doppel_hv": 2.9, "mast_doppel_ehv": 2.9, "mast_abzweig_mv": 2.9, "mast_abzweig_hv": 2.9, "mast_misch": 2.9,
 	"anschluss_mv": 1.9, "anschluss_hv": 1.9, "anschluss_ehv": 1.9,
 	"geo": 4.8, "geo_g": 6.2,
 	"bio": 3.4, "bio_m": 4.4,
@@ -155,6 +156,8 @@ func _radius(art: String) -> float:
 
 
 func _budget(art: String) -> int:
+	if art.begins_with("mast_") and art in Modelle.SEILPUNKTE:
+		return 400
 	if "haus_" in art:
 		return 150
 	if "baum_" in art or art == "busch" or art.begins_with("fels_"):
@@ -307,7 +310,7 @@ func _mesh(pfad: String, knoten: MeshInstance3D, m: Messung) -> void:
 
 func _seile() -> void:
 	_pruefe(Modelle.SEILPUNKTE.is_read_only(), "Seilpunkte sind nicht schreibgeschützt")
-	for art: String in SEILE:
+	for art: String in Modelle.SEILPUNKTE:
 		var netz: Mesh = Modelle.netz(art)
 		if not Modelle.SEILPUNKTE.has(art) or netz == null:
 			_pruefe(false, art + " hat keine Seilpunkte oder kein Mesh")
@@ -318,12 +321,13 @@ func _seile() -> void:
 			continue
 		var punkte: PackedVector3Array = Modelle.SEILPUNKTE[art]
 		var ecken: PackedVector3Array = netz.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		_pruefe(punkte.size() == SEILE[art], art + " hat die falsche Seilzahl")
+		var doppelt: bool = art.begins_with("mast_doppel") or art == "mast_misch"
+		_pruefe(punkte.size() == SEILE.get(art, 6 if doppelt else 3), art + " hat die falsche Seilzahl")
 		for p: Vector3 in punkte:
 			var abstand: float = INF
 			for ecke: Vector3 in ecken:
 				abstand = minf(abstand, p.distance_to(ecke))
-			_pruefe(punkte.count(p) == 1 and p.y > 0 and p.z == 0 and abstand < 0.18,
+			_pruefe(punkte.count(p) == 1 and p.y > 0 and abstand < 0.18,
 					"%s hat einen ungültigen oder freien Seilpunkt %s" % [art, p])
 
 

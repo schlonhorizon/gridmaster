@@ -176,3 +176,26 @@ static func anschluss(b: B, punkte: PackedVector3Array) -> void:
 			b.zylinder(p.x, h - y, p.z, 0.16, 0.145, 0.071, P.KALK)
 		b.rohr(Vector3(0, 1.206, 0), Vector3(p.x * 0.62, 1.353, p.z), 0.053, P.GELB)
 		b.rohr(Vector3(p.x * 0.62, 1.353, p.z), kopf, 0.043, P.GELB)
+
+
+static func gemeinsam(b: B, art: String, punkte: PackedVector3Array) -> void:
+	var klein: bool = art.ends_with("_mv")
+	var zweig: bool = art.contains("abzweig")
+	var hoch: bool = art.ends_with("_ehv")
+	var h: float = punkte[2].y + 0.673
+	if klein:
+		b.zylinder(0, 0, 0, 0.325, 0.253, 0.513, P.BETON)
+		b.zylinder(0, 0.513, 0, 0.192, 0.119, h - 0.513, P.HOLZ)
+	else:
+		b.gittermast(h, 1.073 if hoch else 0.768, 0.176)
+	var farbe: Color = P.HOLZ if klein else P.STAHL
+	for i: int in punkte.size():
+		var p: Vector3 = punkte[i]
+		var oben := p + Vector3.UP * 0.414
+		var mitte := Vector3(0, oben.y, 0)
+		b.rohr(mitte, oben, 0.132, farbe, 3, false)
+		b.rohr(mitte - Vector3.UP * 0.611, oben, 0.063, P.SCHIEFER, 3, false)
+		b.rohr(p, oben, 0.124, P.PETROL, 3, false)
+		b.dreieck(p, p + Vector3(0.113, 0, -0.084), p + Vector3(-0.113, 0, -0.084), P.KALK)
+		if i == 2:
+			b.quader(0, oben.y + 0.086, 0, 0.409, 0.176, 0.416, P.GELB if zweig or art == "mast_misch" else P.BLAU)
