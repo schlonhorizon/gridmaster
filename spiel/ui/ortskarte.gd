@@ -148,9 +148,9 @@ func _wunsch(id: String) -> void:
 		return
 	var vorher := inhalt.get_child_count()
 	_satz(Texte.t("wunsch.titel"), "Fett", Werte.STROM)
-	_satz(Fristen.wunsch_text(wu), "Fett")
+	_satz(Texte.t("wunsch." + str(wu.art), [int(wu.ziel)]), "Fett")
 	if int(wu.ziel) > 1:
-		_zeile("wunsch.z_stand", Fristen.wunsch_stand(wu))
+		_zeile("wunsch.z_stand", Texte.t("wunsch.stand_prozent" if wu.art == "gruen_anteil" else "wunsch.stand", [int(wu.fortschritt), int(wu.ziel)]))
 	_zeile("wunsch.z_praemie", Texte.geld(wu.belohnung), Werte.GUT)
 	_zeile("wunsch.z_frist", Texte.monate(maxi(0, int(wu.bis) - int(Spiel.s.m))))
 	inhalt.add_child(HSeparator.new())

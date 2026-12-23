@@ -1,8 +1,8 @@
 class_name Oberflaeche
 extends CanvasLayer
 ## Setzt den Spielbildschirm zusammen. Jeder Platz hat eine Aufgabe:
-## oben links Geld, Strom, Trupps. Oben Mitte alles mit Frist. Oben rechts die Zeit.
-## Unten Mitte die Leiste. Unten rechts Meldungen. In der Bildmitte nur Entscheidungen.
+## oben links Geld, Strom, Trupps, darunter die Liste mit Schritt, Auftraegen und Problemen.
+## Oben Mitte Warnungen. Oben rechts die Zeit. Unten Mitte die Leiste. Unten rechts Nachrichten. In der Bildmitte nur Entscheidungen.
 
 var bed: Bedienung
 var fahnen: Fahnen
@@ -13,6 +13,8 @@ var karte := Ortskarte.new()
 var lehre := Einfuehrung.new()
 var ecken := Ecken.new()
 var fristen := Fristen.new()
+var probleme := Problemliste.new()
+var aufgaben := Aufgaben.new()
 var meldungen := Meldungen.new()
 var leiste := Leiste.new()
 var leitstand := Leitwarte.new()
@@ -50,14 +52,19 @@ func _ready() -> void:
 	netzplan.land = land
 	schilder.bed = bed
 	schilder.fahnen = fahnen
-	for c: Control in [karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	probleme.bed = bed
+	add_child(probleme)
+	aufgaben.probleme = probleme
+	aufgaben.schritt = lehre.eintrag
+	for c: Control in [aufgaben, karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
 	leitstand.leiste = leiste
-	leitstand.meldungen = meldungen
+	leitstand.probleme = probleme
+	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, kompass, meldungen, fristen, leiste, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -83,8 +90,8 @@ func _ready() -> void:
 		leiste.oeffne("")
 		return true
 	bed.auswahl_neu.connect(frische_auf)
-	fristen.anfrage_auf.connect(anfrage.zeige)
-	meldungen.kraftwerk_bauen.connect(func() -> void:
+	aufgaben.mach.connect(_mach)
+	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
 	ecken.geld_auf.connect(func() -> void: leitwarte("geld"))
@@ -103,8 +110,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(func() -> void: Stil.passe_an(get_window()))
 	add_child(bilder)
 	bilder.fertig.connect(func(_k: String) -> void:
-		leiste.bauen.frische_auf()
-		fristen.frische_auf())
+		leiste.bauen.frische_auf())
 	var alle: Array[String] = []
 	for k: String in Spiel.arten:
 		alle.append(k)
@@ -135,6 +141,27 @@ func frische_auf() -> void:
 func nimm(k: String) -> void:
 	leiste.oeffne("bauen")
 	leiste.bauen.nimm(k)
+
+
+## Was die Liste links und die Seite Auftraege ausloesen koennen
+func _mach(was: String, wert: Variant) -> void:
+	match was:
+		"ort", "linie":
+			leiste.oeffne("")
+			bed.zeige(was, wert)
+		"bauen":
+			nimm(wert)
+		"seite":
+			leitwarte(wert)
+		"anfrage":
+			leiste.oeffne("")
+			anfrage.zeige(wert)
+		"tat":
+			leiste.oeffne("")
+			(wert as Callable).call()
+		"frei":
+			if leiste.gross_offen():
+				leiste.oeffne("")
 
 
 ## Leitwarte auf einer bestimmten Seite aufschlagen.
@@ -173,7 +200,7 @@ func zurueck(mit_menue: bool = true) -> void:
 			fenster.schliesse()
 	elif bed.bauen.werkzeug or not bed.bauen.zug.is_empty():
 		bed.brich_ab()
-	elif fristen.zurueck() or leiste.zurueck():
+	elif aufgaben.zurueck() or fristen.zurueck() or leiste.zurueck():
 		pass
 	elif not bed.auswahl.is_empty():
 		bed.waehle("", "")
@@ -204,6 +231,9 @@ func _process(dt: float) -> void:
 	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
 	var belegt: Array[Rect2] = []
 	belegt.append_array(ecken.flaechen())
+	aufgaben.oben = Ecken.HOCH + 24.0
+	aufgaben.eng = gross and leiste.flaeche().position.x < Aufgaben.BREIT + 12.0
+	belegt.append_array(aufgaben.flaechen())
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())
@@ -283,7 +313,9 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
 			"anfrage":
 				var id: String = e.id
-				_zeige_bald(func() -> void: anfrage.zeige(id))
+				var q := Anfragefenster.frage(id)
+				if not q.is_empty():
+					meldungen.melde(Texte.t("auftrag.bauplatz", [q.n]), Werte.TEXT, func() -> void: anfrage.zeige(id), Texte.t("liste.neuer_auftrag"), "brief")
 			"ziel":
 				meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt"), "entwicklung")
 			"weg":
@@ -307,7 +339,7 @@ func _ereignisse(liste: Array) -> void:
 			"wunsch_neu":
 				var w: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
 				if not w.is_empty():
-					meldungen.melde(Texte.t("wunsch.kopf", [w.ort_name]), Werte.TEXT, _zeige_ort(w.ort), Fristen.wunsch_text(w), "stern")
+					meldungen.melde(Texte.t("wunsch.kopf", [w.ort_name]), Werte.TEXT, func() -> void: leitwarte("auftraege"), Texte.t("wunsch." + str(w.art), [int(w.ziel)]), "stern")
 			"wunsch_erfuellt":
 				meldungen.melde(Texte.t("meldung.wunsch_erfuellt", [Spiel.ort(e.ort).get("n", "")]), Werte.GUT, _zeige_ort(e.ort), Texte.t("meldung.praemie", [Texte.geld_vz(e.b)]), "stern")
 			"defekt":

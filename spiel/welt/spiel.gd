@@ -399,6 +399,28 @@ func antworte(id: String, platz: int) -> String:
 	return n.get("id", "")
 
 
+## Einen Auftrag annehmen. Bei einer Standortfrage entscheidet das Fenster mit den Plaetzen.
+func nimm_an(id: String) -> bool:
+	if not R.nimm_an(s, id):
+		return false
+	_geaendert()
+	return true
+
+
+func lehne_ab(id: String) -> bool:
+	if not R.lehne_ab(s, id):
+		return false
+	_geaendert()
+	return true
+
+
+func setze_tarif(id: String, tarif: String) -> bool:
+	if not R.setze_tarif(s, id, tarif):
+		return false
+	_geaendert()
+	return true
+
+
 func lerne(k: String) -> bool:
 	if not R.lerne(s, k):
 		return false

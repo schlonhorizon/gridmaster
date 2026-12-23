@@ -2,11 +2,14 @@ class_name Leitwarte
 extends MarginContainer
 ## Der grosse Bereich, der aus der Leiste waechst. Die Reiter sitzen unten in der Leiste.
 
-const SEITEN := [["uebersicht", "uebersicht"], ["strom", "strom"], ["werke", "werk"], ["netz", "leitungen"], ["kunden", "kunden"], ["rohstoffe", "flamme"], ["geld", "geld"], ["finanzen", "bank"], ["bau", "baustellen"], ["umwelt", "blatt"]]
+const SEITEN := [["uebersicht", "uebersicht"], ["auftraege", "flagge"], ["strom", "strom"], ["werke", "werk"], ["netz", "leitungen"], ["kunden", "kunden"], ["rohstoffe", "flamme"], ["geld", "geld"], ["finanzen", "bank"], ["bau", "baustellen"], ["umwelt", "blatt"]]
+
+## Bitte an die Oberflaeche, siehe Auftragsblatt.mach
+signal mach(was: String, wert: Variant)
 
 var bed: Bedienung
 var leiste: Leiste
-var meldungen: Meldungen
+var probleme: Problemliste
 var _seiten: Array[Seite] = []
 var _wahl := 0
 var _alt := false
@@ -15,7 +18,7 @@ var _alt := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for s: Seite in [SeiteUebersicht.new(), SeiteStrom.new(), SeiteWerke.new(), SeiteNetz.new(), SeiteKunden.new(), SeiteRohstoffe.new(), SeiteGeld.new(), SeiteFinanzen.new(), SeiteBau.new(), SeiteUmwelt.new()]:
+	for s: Seite in [SeiteUebersicht.new(), SeiteAuftraege.new(), SeiteStrom.new(), SeiteWerke.new(), SeiteNetz.new(), SeiteKunden.new(), SeiteRohstoffe.new(), SeiteGeld.new(), SeiteFinanzen.new(), SeiteBau.new(), SeiteUmwelt.new()]:
 		s.bed = bed
 		s.lw = self
 		s.visible = false

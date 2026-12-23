@@ -3,6 +3,7 @@ extends Zeigerkarte
 ## Die ersten Schritte. Jeder Hinweis haengt mit einem Zeiger an der Stelle, um die es geht.
 
 const PLAN_GESEHEN := 1
+const SYMBOLE := {leitung = "leitungen", zeit = "uhr", punkt = "entwicklung", muehl = "stecker", strom = "kraftwerke", feld = "feld", uw = "umspannwerke", hoch = "mast", plan = "netzplan"}
 
 var bed: Bedienung
 ## Name des Ziels in der Oberflaeche -> Rechteck, von der Oberflaeche beantwortet
@@ -44,6 +45,19 @@ func _schritte() -> Array:
 		["hoch", hoch, felder > 1 and uw > 1],
 		["plan", int(s.get("tut", 0)) & PLAN_GESEHEN != 0, felder > 1],
 	]
+
+
+## Der naechste Schritt fuer die Liste links
+func eintrag() -> Dictionary:
+	var l := _schritte()
+	for i in l.size():
+		if not l[i][1] and l[i][2]:
+			var k: String = l[i][0]
+			return {schluessel = k, symbol = SYMBOLE.get(k, "flagge"), kopf = Texte.t("lehre." + k), text = "", stand = Texte.t("ecke.von", [i + 1, l.size()]), blatt = func(b: Auftragsblatt) -> void:
+				Stil.leere(b)
+				b.add_child(Stil.text(Texte.t("lehre." + k), "Titel"))
+				b.add_child(Stil.text(Texte.t("lehre." + k + "_text"), "Leise", Color.TRANSPARENT, Auftragsblatt.BREIT))}
+	return {}
 
 
 func merke_plan() -> void:

@@ -35,7 +35,7 @@ func _frei(r: Rect2, trotzdem: bool = false) -> bool:
 
 
 static func zustand(w: Dictionary) -> String:
-	if Spiel.wartet(w) and not Fristen._im_bau(w.id):
+	if Spiel.wartet(w) and not Auftragsblatt.im_bau(w.id):
 		return "will"
 	if w.get("on", 0) and Spiel.fehlt_strom(w.id):
 		return "fehlt"

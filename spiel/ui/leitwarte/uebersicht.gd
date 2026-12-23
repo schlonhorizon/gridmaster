@@ -83,7 +83,7 @@ static func _gruen() -> float:
 ## Probleme von jetzt, dann was absehbar ist.
 func _naechstes() -> Array:
 	var l: Array = []
-	for p: Dictionary in lw.meldungen.probleme():
+	for p: Dictionary in lw.probleme.liste:
 		var e := p.duplicate()
 		var hin: Callable = p.hin
 		e.hin = func() -> void:
