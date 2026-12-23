@@ -63,3 +63,16 @@ Die Gruppe `baustufen` vergleicht `baustelle_1` (Aushub), `baustelle_2` (Rohbau)
 Die Wahl der Stufe bleibt unabhängig von der Saat.
 
 Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit. Vorschau mit `--gruppe=dorf`.
+
+## Kartenprobe für Runde 3
+
+```sh
+godot --path spiel res://modelle/kartenprobe.tscn -- --reihe=wind,wind_m,wind_g --z=11 --abstand=15 --winkel=-6 --weite=46 --bild=user://wind.png
+```
+
+Die Prüfszene lädt Buchtal mit `Land`, `Licht`, `Spielkamera`, dem Baustoff der Welt und
+`Groessen.erzeuge`. Darunter liegt die Vorschau aus `Modellbilder.male` in 76 × 64 Pixeln.
+Sie erzeugt keinen Spielstand und trifft keine Bauentscheidungen. Die Platzierung ist ein
+optischer Vergleich auf echtem Gelände. Für Seeanlagen eignet sich `--feld=bucht`.
+`--x`, `--z` und `--abstand` steuern die Aufstellung. Kamera, Zeit und Ausgabe sind über
+`--winkel`, `--neigung`, `--weite`, `--zeit`, `--monat` und `--format=1280x660` einstellbar.

@@ -1,5 +1,34 @@
 # Status der Modelle
 
+## Runde 3
+
+**Bereit zum Einbauen:** ja, auf `agent/modelle` ab `b1d5785` für den bisherigen Bestand. Die jeweils aufgeführten Schlüssel sind mit dem angegebenen Stand freigegeben.
+
+### Fertig
+
+- Beide freigegebenen Merges in der vorgegebenen Reihenfolge übernommen. `origin/main` auf `7de3ae2` und der Spielstand aus `origin/agent/regeln` auf `2ca4058` sind enthalten. Godot 4.8 importiert und startet das Spiel mit fünf Frames ohne Fehler. 60 Modelle, 135 Varianten, sechs Seilsätze und 38 Symbole bestanden die bisherige Prüfung.
+- **1a · Wind an Land und auf See** (dieser Commit) · bereit `wind_m`, `wind_g`, `off_g`. Drei und fünf Rotoren mit Schalthof sowie fünf Seewindräder mit Umspannplattform. Abstände und Anfangswinkel in Buchtal und bei 76 Pixeln überprüft. Die hintere Turbine des mittleren Parks wurde für die Vorschau versetzt. [wind](../bilder/modelle/r3/wind.png) · [off](../bilder/modelle/r3/off.png)
+
+### Offen
+
+- Kraftwerksgrößen und Umbau, Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
+
+### Selbst entschieden
+
+- Die Größenprüfung verwendet die Radien aus `spiel/regeln/daten.gd`. Für die Bildkontrolle werden die Buchtal-Karte und die im Spiel erzeugten Vorschaubilder in 76 × 64 Pixeln verwendet.
+- Den unfertigen Zwischenstand der alten Stadthäuser habe ich lokal gesichert und aus Runde 3 herausgehalten.
+
+### Wünsche an andere
+- Welt – bei größeren Anlagen auf starken Neigungen können die sechs Messpunkte von `Orte.standhoehe` einen Hang zwischen zwei Stichproben verfehlen. Auf Buchtal bei (13, 12) ragte Gelände vor den Schalthof. Den Sockel bitte künftig an der tatsächlichen Außenkante abtasten.
+
+### Nicht getestet
+
+- Die noch offenen Gruppen, Linux und der exportierte Build.
+
+---
+
+# Frühere Modellstände
+
 **Bereit zum Einbauen:** ja, ab `32fc0ed` auf `agent/modelle`.
 
 ## Fertig

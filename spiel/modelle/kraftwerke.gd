@@ -12,6 +12,8 @@ const Windpark := preload("res://modelle/windpark.gd")
 
 static func baue(b: B, plan: Bauplan, art: String) -> void:
 	match art:
+		"wind_m", "wind_g", "off_g":
+			Windpark.ausbau(b, plan, art)
 		"wind":
 			Windpark.land(b, plan)
 		"off":
