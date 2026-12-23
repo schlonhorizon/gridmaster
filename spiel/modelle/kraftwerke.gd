@@ -3,6 +3,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Gaskraft := preload("res://modelle/gaskraft.gd")
 const Windpark := preload("res://modelle/windpark.gd")
 
 
@@ -31,15 +32,10 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 				b.quader(x, 0.13, 0, 1.36, 1.42, 3.2, P.WEISS)
 				b.quader(x, 1.55, 0, 1.43, 0.18, 3.32, P.PETROL)
 				plan.teil("Ladung%d" % (i + 1), segment, Vector3(x, 0.5, 1.61))
-		"alt", "gas":
-			var alt: bool = art == "alt"
-			b.quader(0, 0, 0, 6.1, 0.15, 5, P.KIES)
-			b.quader(-1, 0.15, 0, 3.4, 2.4, 3.2, P.KLINKER if alt else P.BETON)
-			b.quader(-1, 2.55, 0, 3.7, 0.27, 3.5, P.SCHIEFER if alt else P.BLAU)
-			b.fenster(-1, 1.1, 1.61, 2.8, 0.8)
-			kamin(b, plan, 1.83, -1.05, 5.4 if alt else 6.5, 0.5)
-			if not alt:
-				b.zylinder(1.8, 0.15, 1.1, 1.05, 1.05, 1.78, P.KALK, 12)
+		"alt":
+			Gaskraft.dorf(b, plan)
+		"gas":
+			Gaskraft.modern(b, plan)
 		"kohle", "braun":
 			var braun: bool = art == "braun"
 			b.quader(0, 0, 0, 9.6 if braun else 8.3, 0.15, 8.2 if braun else 7, P.KIES)

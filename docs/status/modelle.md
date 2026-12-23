@@ -10,10 +10,11 @@
 - [Umspannwerke und Masten](../bilder/modelle/netz.png). Trafos mit Kühlrippen, Gitterträger, Isolatoren und Seilanschlüsse ausgebaut. Nach der Bildkontrolle verdeckte Leitungen am Grenzschild tiefer gesetzt. Die sechs Einzelmeshes bleiben unter 400 Dreiecken.
 - [Windpark](../bilder/modelle/wind.png). Zwei separat drehbare Rotoren mit verwundenen Blättern, Fundamenten und Schalthaus. Nach Sichtprüfung Anfangswinkel und Wege korrigiert. Der gesamte Rotorkreis bleibt mit Radius 3,899 innerhalb von 4.
 - [Solarpark](../bilder/modelle/solar.png). Acht geneigte Tische mit insgesamt 64 Modulen, Kabelkanal und Wechselrichter. Im zweiten Render sind durch flachere Tische die drei Reihen getrennt lesbar.
+- [Gaskraftwerke](../bilder/modelle/gas.png). Klinkerhalle mit Oberlichtern und moderner Bau mit Dachlüftern, Gasleitung und Tank. Bei Tag und Nacht kontrolliert, Leitungsdurchführung aus dem Fenster ins Wandfeld verlegt.
 
 ## Offen
 
-- Weitere Gruppen ab Gas, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Häusern und Kirche, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
