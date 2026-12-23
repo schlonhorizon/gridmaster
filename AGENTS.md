@@ -6,7 +6,9 @@ Aufbau- und Managementspiel über Energie-Infrastruktur in Godot. Auftraggeber i
 1. Diese Datei
 2. `docs/KONZEPT.md`: was das Spiel sein soll, Leons Entscheidungen
 3. `docs/SCHNITTSTELLEN.md`: wie die Teile zusammenpassen
-4. Deinen Auftrag in `docs/auftraege/`
+4. `docs/DESIGN.md`: Design-System, gilt für jede Oberfläche
+5. `docs/FEATURES.md`: alle Wünsche mit Stand
+6. Deinen aktuellen Auftrag in `docs/auftraege/` (die höchste Runde gilt)
 
 Vorbild für Verhalten und Aussehen ist der spielbare Web-Prototyp in `referenz/web-prototyp/` (nur lesen) mit Bildern in `docs/bilder/`.
 
@@ -15,7 +17,7 @@ Schreib nur in deinem Bereich. So können alle gleichzeitig arbeiten.
 
 | Bereich | Branch | Ordner |
 |---|---|---|
-| Regeln | `agent/regeln` | `spiel/regeln/`, `spiel/tests/`, `tools/`, `.github/`, `spiel/export_presets.cfg`, `docs/status/regeln.md`, `docs/status/balancing.md` |
+| Regeln und Menü | `agent/regeln` | `spiel/regeln/`, `spiel/menue/`, `spiel/tests/`, `tools/`, `.github/`, `spiel/export_presets.cfg`, `docs/status/regeln.md`, `docs/status/balancing.md` |
 | Welt und Oberfläche | `agent/welt` | `spiel/welt/`, `spiel/ui/`, `spiel/daten/texte.json`, `spiel/project.godot`, `docs/bilder/godot/`, `docs/status/welt.md` |
 | Modelle | `agent/modelle` | `spiel/modelle/`, `docs/bilder/modelle/`, `docs/status/modelle.md` |
 
@@ -26,7 +28,7 @@ Schreib nur in deinem Bereich. So können alle gleichzeitig arbeiten.
 - Nur auf deinem Branch arbeiten. Nicht auf `main` pushen, `main` führt Leon zusammen.
 - Kleine Commits, nach jedem Schritt pushen. Format: `<bereich>: <was>`.
 - Kein Force-Push, keine fremden Branches ändern.
-- **Ausnahme zum Zusammenführen:** `agent/welt` darf `origin/agent/regeln` und `origin/agent/modelle` in sich hineinmergen, sobald deren Statusdatei einen Stand als „bereit“ meldet.
+- **Ausnahme zum Zusammenführen:** Jeder Agent darf `origin/main` in seinen Branch mergen. `agent/welt` darf `origin/agent/regeln` und `origin/agent/modelle` mergen, sobald deren Statusdatei einen Stand als „bereit“ meldet. `agent/regeln` darf `origin/agent/welt` mergen, um das Design-System zu benutzen.
 - Das Repo ist öffentlich: keine Zugangsdaten, keine privaten Angaben, keine Assets mit unklarer oder gekaufter Lizenz. Fremde Assets nur mit CC0 oder MIT, Quelle und Lizenz in eine `LIZENZEN.md` im selben Ordner.
 
 ## Technik
@@ -40,6 +42,9 @@ Schreib nur in deinem Bereich. So können alle gleichzeitig arbeiten.
 
 ## Texte im Spiel
 Alle sichtbaren Texte stehen in `spiel/daten/texte.json`, nie im Code. Kurz und so, wie ein Mensch redet. Nicht erklären, was man ohnehin sieht. Kein „Absagen, kostet nichts“, sondern „Absagen“.
+
+## Eigene Ideen
+Gute eigene Ideen sind erwünscht. Erst die Aufträge, dann höchstens zwei bis drei Ideen, die das Spiel spürbar besser machen. Jede ist abschaltbar (`spiel/daten/ideen.json`, ein Schalter je Idee) und steht in deiner Statusdatei unter „💡 Eigene Ideen“ mit Grund. Leon entscheidet, was bleibt.
 
 ## Arbeiten ohne Rückfragen
 Leon ist oft nicht da. Entscheide Kleinigkeiten selbst und notiere sie. Kommst du an einer Stelle nicht weiter, schreib sie in die Statusdatei und nimm den nächsten Punkt. Erfinde keine Prüfergebnisse: Was du nicht getestet hast, steht als „nicht getestet“ da.
