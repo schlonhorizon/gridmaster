@@ -79,8 +79,8 @@ func _ready() -> void:
 func _eintrag(i: int) -> Variant:
 	var l: Array = INHALT[kategorie]
 	var e: Variant = l[i] if i < l.size() else null
-	## Was es im gewaehlten Regelwerk nicht gibt, bleibt weg.
-	return null if e is String and _groessen(e).is_empty() else e
+	## Was es im gewaehlten Regelwerk nicht gibt oder in der Einfuehrung noch nicht dran ist, bleibt weg.
+	return null if e is String and _groessen(e).is_empty() or e != null and not Einfuehrung.frei(e) else e
 
 
 func _ist(e: Variant) -> bool:
@@ -105,7 +105,7 @@ static func alle() -> Array[String]:
 	var l: Array[String] = []
 	for k: String in INHALT:
 		for e: Variant in INHALT[k]:
-			if e is String and not _groessen(e).is_empty():
+			if e is String and not _groessen(e).is_empty() and Einfuehrung.frei(e):
 				l.append(e)
 	return l
 
@@ -212,6 +212,7 @@ func frische_auf() -> void:
 		return
 	for n: String in _kat:
 		_kat[n].gewaehlt = n == kategorie
+		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Einfuehrung.frei(e))
 	for i in _kacheln.size():
 		var e: Variant = _eintrag(i)
 		var k := _kacheln[i]

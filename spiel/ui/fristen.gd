@@ -25,7 +25,8 @@ func _ready() -> void:
 func _sammle() -> Array:
 	var liste: Array = []
 	var st: Dictionary = Spiel.R.sturm_vorlauf(Spiel.s)
-	if st.aktiv and Spiel.s.get("hit") == null and not (st.sturm_jetzt and Spiel.zeit > 16.5):
+	## Im ersten Jahr halten die Regeln den Herbststurm zurueck.
+	if st.aktiv and not (Spiel.r2() and int(Spiel.s.m) < 12) and Spiel.s.get("hit") == null and not (st.sturm_jetzt and Spiel.zeit > 16.5):
 		var tage := maxi(1, roundi((16.0 - Spiel.zeit) / 24.0 * 30.0))
 		liste.append({art = "sturm", text = Texte.monate(int(st.monate)) if int(st.monate) > 0 else Texte.t("frist.tag_1" if tage == 1 else "frist.tag_n", [tage]), anteil = (float(st.monate) + 0.5) / 2.5, eilig = true})
 	if int(Spiel.s.get("kris", 0)) > 0:

@@ -73,7 +73,8 @@ func _schmal() -> bool:
 func _sammle() -> Array:
 	var erst: Dictionary = schritt.call()
 	var auftraege: Array = []
-	for a: Dictionary in Auftragsblatt.alle():
+	var alle: Array = Auftragsblatt.alle() if Einfuehrung.frei("auftraege") else []
+	for a: Dictionary in alle:
 		## Kunden ohne Zusage stehen auf der Seite Auftraege, hier nur, was eine Frist hat.
 		if a.status == "laeuft" or a.status == "neu" and a.art != "anschluss":
 			auftraege.append(a)
@@ -140,7 +141,7 @@ func _baue() -> void:
 	var teile := _sammle()
 	var alle := Auftragsblatt.alle().filter(Auftragsblatt.offen)
 	var frisch := alle.filter(func(a: Dictionary) -> bool: return a.status == "neu").size()
-	var muster := str(alle.size()) + str(frisch)
+	var muster := str([alle.size(), frisch, Einfuehrung.frei("auftraege")])
 	for t: Dictionary in teile:
 		muster += str([t.kopf, t.dazu])
 		for z: Dictionary in t.zeilen:
@@ -164,6 +165,7 @@ func _baue() -> void:
 		f.pressed.connect(func() -> void:
 			schliesse()
 			mach.emit("seite", "auftraege"))
+		f.visible = Einfuehrung.frei("auftraege")
 		_v.add_child(f)
 	if _wahl:
 		if _daten.has(_wahl):

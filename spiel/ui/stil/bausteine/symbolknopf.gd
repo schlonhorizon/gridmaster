@@ -15,6 +15,13 @@ var marke := "":
 		if v != marke:
 			marke = v
 			queue_redraw()
+## Noch nicht dran: blass, ohne Wirkung
+var gesperrt := false:
+	set(v):
+		if v != gesperrt:
+			gesperrt = v
+			mouse_default_cursor_shape = Control.CURSOR_ARROW if v else Control.CURSOR_POINTING_HAND
+			queue_redraw()
 var _hell := 0.0
 
 
@@ -41,10 +48,10 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var m := size * 0.5
-	if _hell > 0.0:
+	if _hell > 0.0 and not gesperrt:
 		var r := Rect2(m - Vector2(24, 21), Vector2(48, 42))
 		draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell), Werte.RUND_KNOPF), r)
-	Symbole.zeichne(self, symbol, m + Vector2(0, 1.0 if is_pressed() else 0.0), gross, Werte.TEXT)
+	Symbole.zeichne(self, symbol, m + Vector2(0, 1.0 if is_pressed() else 0.0), gross, Color(Werte.KONTUR, 0.8) if gesperrt else Werte.TEXT)
 	if gewaehlt:
 		draw_style_box(Stil.flaeche(Werte.STROM, 2.0), Rect2(m.x - 19.0, size.y - 9.0, 38, 4))
 	if marke == ".":

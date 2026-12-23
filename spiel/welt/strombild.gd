@@ -145,6 +145,41 @@ static func auskunft(s: Dictionary, mit: Dictionary) -> Dictionary:
 	return aus
 
 
+## Derselbe Wintertag ohne und mit diesen Kraftwerken: {vorher, nachher} mit {import, kosten, preis} in MWh am Tag und Euro je MWh
+static func vergleich(s: Dictionary, werke: Array) -> Dictionary:
+	var ohne := s.duplicate()
+	ohne.sites = (s.sites as Dictionary).duplicate()
+	for id: String in werke:
+		var o: Dictionary = (s.sites[id] as Dictionary).duplicate()
+		o.st = "aus"
+		ohne.sites[id] = o
+	return {vorher = _mischpreis(ohne), nachher = _mischpreis(s)}
+
+
+## Was eine MWh im Durchschnitt kostet, eigene Kraftwerke und Import zusammen
+static func _mischpreis(s: Dictionary) -> Dictionary:
+	var w := RegelnStromdaten._typtag_wetter("wib")
+	var d := RegelnNetz.rechne_tag(s, int(w.m), w.wx, {soc = 0.45})
+	var geld := 0.0
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		if o.st == "ok" and RegelnDaten.ARTEN[o.k].t in ["g", "n"]:
+			geld += float(R.ertrag(s, o, d).get("ausgaben", 0.0))
+	return {import = summe(d.imp), kosten = geld * 1000.0 / maxf(1.0, summe(d.srv) * 30.0), preis = kundenpreis(s)}
+
+
+## Was die Kunden am Netz im Durchschnitt je MWh zahlen
+static func kundenpreis(s: Dictionary) -> float:
+	var geld := 0.0
+	var mw := 0.0
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		if RegelnDaten.ARTEN[o.k].t == "c" and o.get("on", 0):
+			geld += float(R.ortsdaten(s, id).preis) * float(o.mw)
+			mw += float(o.mw)
+	return geld / maxf(0.01, mw)
+
+
 static func monat(s: Dictionary, tag: String) -> int:
 	@warning_ignore("integer_division")
 	return int(s.m) / 12 * 12 + int(JAHRESZEIT[tag.left(2)])

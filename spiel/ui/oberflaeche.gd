@@ -57,6 +57,7 @@ func _ready() -> void:
 	add_child(probleme)
 	aufgaben.probleme = probleme
 	aufgaben.schritt = lehre.eintrag
+	lehre.schritt_neu.connect(aufgaben._bald)
 	for c: Control in [aufgaben, karte, ort, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
@@ -167,7 +168,7 @@ func _mach(was: String, wert: Variant) -> void:
 
 ## Leitwarte auf einer bestimmten Seite aufschlagen.
 func leitwarte(seite: String) -> void:
-	if _fenster_offen():
+	if _fenster_offen() or not Einfuehrung.frei("leitwarte"):
 		return
 	leiste.oeffne("leitwarte")
 	leitstand.gehe(seite)
@@ -175,22 +176,22 @@ func leitwarte(seite: String) -> void:
 
 func _stelle_von(schritt: String) -> Rect2:
 	match schritt:
-		"zeit":
+		"zeit", "warten":
 			return kopf.tempo_stelle()
 		"punkt":
 			return leiste.symbolstelle("entwicklung")
-		"wind", "projekt":
+		"wind", "projekt", "sicher":
 			return leiste.symbolstelle("bauen")
 		"rohstoffe":
 			return leiste.symbolstelle("karten")
-		"winter":
+		"winter", "reserve":
 			return kopf.reserve_stelle()
+		"flaute":
+			return kopf.balken_stelle()
 		"auftrag":
 			return aufgaben.stelle("auftrag")
 		"sturm":
 			return aufgaben.stelle("problem")
-		"plan":
-			return leiste.symbolstelle("netzplan")
 	return Rect2()
 
 
@@ -246,8 +247,6 @@ func _process(dt: float) -> void:
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())
-	if k.plan > 0.95:
-		lehre.merke_plan()
 	legende.visible = k.plan > 0.5 and not gross
 	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
 	if legende.visible:
@@ -270,7 +269,7 @@ func _process(dt: float) -> void:
 		belegt.append(karte.get_global_rect())
 	## Hinweise auf die Leiste selbst duerfen dicht an ihr stehen.
 	var fuer_lehre := belegt.duplicate()
-	if lehre.schritt in ["punkt", "wind", "projekt", "rohstoffe", "plan"]:
+	if lehre.schritt in ["punkt", "wind", "sicher", "projekt", "rohstoffe"]:
 		var l := leiste.flaeche()
 		fuer_lehre.assign([Rect2(l.position.x, l.end.y - 62.0, l.size.x, 62.0), Rect2(l.get_center().x - 92.0, l.end.y - 154.0, 184.0, 154.0)])
 	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or ort.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
@@ -279,6 +278,7 @@ func _process(dt: float) -> void:
 	schilder.gesperrt.assign(belegt)
 	schilder.gefahr = fristen.gefahr()
 	schilder.weg = lehre.zeig if lehre.visible else []
+	schilder.nur = lehre.ziel() if Einfuehrung.fuehrt() else null
 	netzplan.gesperrt.assign(belegt)
 
 
@@ -307,7 +307,11 @@ func _ereignisse(liste: Array) -> void:
 		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
 			var schlagzeile := zeitung.drucke()
 			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
+	## Im ersten Jahr gibt es keinen Sturm, und Wuensche kommen erst nach der Einfuehrung zur Sprache.
+	var still: Array = (["warn", "warn_nah"] if int(Spiel.s.m) < 12 and Spiel.r2() else []) + (["wunsch_neu", "ask"] if Einfuehrung.fuehrt() else [])
 	for e: Dictionary in liste:
+		if e.t in still:
+			continue
 		match str(e.t):
 			"done":
 				var p: Dictionary = e.p
@@ -368,7 +372,8 @@ func _ereignisse(liste: Array) -> void:
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":
-				if int(Spiel.s.m) < 12:
+				if not Spiel.s.get("lehre", {}).get("weg", {}).has("sturm_kommt"):
+					Spiel.s.lehre.weg.sturm_kommt = 1
 					_zeige_bald(_sturmhinweis)
 				else:
 					meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
@@ -427,6 +432,7 @@ func _sturmhinweis() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.sturm"))
 	fenster.satz(Texte.t("fenster.sturm_text"))
+	Ereignisblatt.fuelle(fenster.inhalt, "sturm", 420.0)
 	fenster.knoepfe([[Texte.t("knopf.verstanden"), fenster.schliesse], [Texte.t("fenster.gefahr_zeigen"), func() -> void:
 		fenster.schliesse()
 		leiste.oeffne("")
@@ -471,6 +477,7 @@ func _krise() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.krise"))
 	fenster.satz(Texte.t("fenster.krise_text", [int(Spiel.s.px.gas)]))
+	Ereignisblatt.fuelle(fenster.inhalt, "krise", 420.0)
 	fenster.knoepfe([[Texte.t("fenster.werke_ansehen"), func() -> void:
 		fenster.schliesse()
 		leitwarte("werke")], [Texte.t("knopf.verstanden"), fenster.schliesse, true]])

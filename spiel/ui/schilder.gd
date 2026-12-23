@@ -13,6 +13,8 @@ var gesperrt: Array[Rect2] = []
 var gefahr: Array = []
 ## Weg, den die Einfuehrung vormacht: [ort, ort]
 var weg: Array = []
+## Waehrend der Einfuehrung wartet nur dieser Ort sichtbar auf Anschluss, sonst null
+var nur: Variant = null
 var _belegt: Array[Rect2] = []
 
 
@@ -62,6 +64,8 @@ func _draw() -> void:
 		var w := Spiel.ort(id)
 		var h: bool = bed.unter.get("id") is String and bed.unter.get("id") == id
 		var z := zustand(w)
+		if z == "will" and nur != null and nur != id:
+			z = ""
 		if not Spiel.meins(w) and not h:
 			continue
 		var t: String = Spiel.art(w).t
@@ -215,6 +219,8 @@ static func _kasten(f: Color) -> StyleBoxFlat:
 
 
 func _felder() -> void:
+	if nur != null:
+		return
 	for id: String in Spiel.felder():
 		if Spiel.gehoert(id) or bed.gewaehlt("feld", id):
 			continue
