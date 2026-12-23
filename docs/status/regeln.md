@@ -31,9 +31,16 @@
       - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 3× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen).
       - Auf **Hart**: Vorwarnung (`lizenz_warnung`) nach 3 Ausfall-Notfällen, **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`, `lizenz_verlust`) nach 5 Ausfall-Notfällen.
     - Neue Textschlüssel (`grund.kein_notfall`, `grund.notstrom_zu_klein`, `notfall.ursache.*`, `ereignis.notfall_*`, `ereignis.kunde_kuendigt`, `ereignis.lizenz_*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+- **Abschnitt 4 (Der geskriptete Anfang) — fertig & geprüft:**
+  - Alle 6 kausalen Schritte im ersten Jahr laufen mit und ohne Tutorial auf demselben Startzustand sauber durch (`R5 Einfuehrung` in `pruefe.gd`, 107 OK):
+    1. Altdorf anschließen: altes Kraftwerk reicht (`genug`), Preis (218 €/MWh) > Brennstoff+CO₂.
+    2. Mühlbach & Sägewerk anschließen: Import springt spürbar ein (22,2 MWh/Tag).
+    3. Erster Windpark: Import sinkt massiv (22,2 → 1,6 MWh/Tag), Monatsergebnis steigt.
+    4. Geplante Einführungs-Flaute in Jahr 1 (Monat 8–10 sobald ein Windpark steht, einmalig): Import steigt wieder deutlich (23,1 MWh/Tag); kleiner Batteriespeicher (`bat`) ist in R2 ohne Skill sofort baubar, sodass echte Wahl zwischen Speicher und Gas besteht.
+    5. Leitung voll (20 kV = 8 MW): frühes Umspannwerk (`uw`, ohne späte Fähigkeit) hebt den Engpass sofort auf.
+    6. Erster Winter, danach genau **1 Anfrage** (`s.nq = 11` in R2); **keine zufälligen Defekte, Stürme oder Hitzewellen** im ersten Jahr oder während der Einführung.
 
 ## Runde 5 – Offen
-- Abschnitt 4: Geskripteter Anfang
 - Abschnitt 5: Weniger auf einmal (Anfragen-Takt, ≥ 12 erfundene Namen & eigene `modell`-Vorlagen, max. 1 Schaden/Monat)
 - Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)
 - Abschluss: Balancing mit beiden Spielern, Einführungs-Prüfung, Doku & CI

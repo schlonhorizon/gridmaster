@@ -20,7 +20,9 @@ static func wetter(s: Dictionary, m: int) -> Dictionary:
 		"sun": sonne_val,
 		"cold": 1.0,
 	}
-	if m % 12 == 7:
+	var r2: bool = RegelnR2.ist_r2(s)
+	var in_jahr1_r2: bool = r2 and m < 12
+	if m % 12 == 7 and not in_jahr1_r2:
 		o["storm"] = 16
 		for i: int in range(24):
 			var v: float = wind_arr[i]
@@ -32,9 +34,23 @@ static func wetter(s: Dictionary, m: int) -> Dictionary:
 			o["cold"] = 1.1
 			for i: int in range(24):
 				wind_arr[i] = RegelnLand.runde_stellen(0.05 + 0.04 * sin(float(i) / 4.0), 3)
-	if m % 12 == 5 and RegelnLand.zufall(s) < 0.45:
+	if m % 12 == 5 and RegelnLand.zufall(s) < 0.45 and not in_jahr1_r2:
 		o["hitze"] = 1
 		o["sun"] = 1.0
+	# Runde 5 Abschnitt 4: Geplante Einfuehrungs-Flaute in Jahr 1 sobald ein Windpark steht (mit und ohne Tutorial)
+	if r2 and m >= 8 and m <= 10 and not bool(s.get("einfuehrung_flaute", 0)):
+		var hat_wind_ok: bool = false
+		for sid: String in s.get("sites", {}):
+			var so: Dictionary = s["sites"][sid]
+			if String(so.get("st", "")) == "ok" and String(RegelnDaten.ARTEN[so["k"]].get("src", "")) == "wind":
+				hat_wind_ok = true
+				break
+		if hat_wind_ok:
+			o["calm"] = 1
+			o["cold"] = 1.12
+			s["einfuehrung_flaute"] = 1
+			for i: int in range(24):
+				wind_arr[i] = RegelnLand.runde_stellen(0.02 + 0.02 * sin(float(i) / 4.0), 3)
 	return o
 
 
@@ -444,7 +460,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
 				var ris: float = float(z_a["ausfall_risiko"])
-				if ris > 0.0 and RegelnLand.zufall(s) < ris:
+				# Keine zufaelligen Defekte im ersten Jahr oder waehrend der Einfuehrung (Runde 5 Abschnitt 4)
+				var schutz_anfang: bool = sm < 12 or int(s.get("tut", 0)) > 0
+				if not schutz_anfang and ris > 0.0 and RegelnLand.zufall(s) < ris:
 					o_a["st"] = "defekt"
 					var not_kosten: float = float(t_a.get("up", 10.0)) * 3.0 * up_fak
 					s["cash"] = float(s["cash"]) - not_kosten
@@ -525,6 +543,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
 		s["bereitschaft"] = 0
 		s["notfall"] = null
+		s["nq"] = 11
 		s["st"]["stuerme"] = 0
 		s["st"]["modernisiert"] = 0
 		s["st"]["ausgebaut"] = 0

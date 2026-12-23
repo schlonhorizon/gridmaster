@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_pruefe_r5_import_und_abregelung()
 	_pruefe_r5_stromdaten_und_ertrag()
 	_pruefe_r5_notfall()
+	_pruefe_r5_einfuehrung()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2396,4 +2397,121 @@ func _pruefe_r5_notfall() -> void:
 		"R5 Notfall: Ausloeser (>=0,2 MW), Notstrom, Abschalten, Kundenkuendigung & Lizenzverlust auf Hart",
 		nf1_ok and notstrom_ok and ns_zu_klein and zu_wenig_wahl and ab_ok and ab_folgen and hart_ok,
 		"fehlt=%.1f ns=%.0f kuend=%s warn=%s liz=%s" % [float((nf1 as Dictionary).get("fehlt_mw", 0.0)) if nf1 is Dictionary else 0.0, float(ns1.get("kosten", 0.0)), str(kuendigung_gesehen), str(warnung_gesehen), str(verlust_gesehen)]
+	)
+
+
+func _pruefe_r5_einfuehrung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var anfragen_j1: int = 0
+	var defekte_j1: int = 0
+	var stuerme_j1: int = 0
+	var flaute_gesehen: bool = false
+
+	# Schritt 1: Altdorf anschliessen -> altes Kraftwerk reicht, Preis > Kosten, sauberer Betrieb
+	var l_alt: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var ev1: Array = Regeln.monat_weiter(s)
+	var tt1: Dictionary = Regeln.typtage(s)
+	var od_alt: Dictionary = Regeln.ortsdaten(s, "alt")
+	var od_akw: Dictionary = Regeln.ortsdaten(s, "akw")
+	var schritt1_ok: bool = (
+		not l_alt.is_empty()
+		and bool(s["sites"]["alt"].get("on", 0))
+		and String(tt1["sob"]["status"]) == "genug"
+		and float(od_alt["preis"]) > float((od_akw["kosten_mwh"] as Dictionary)["brennstoff"]) + float((od_akw["kosten_mwh"] as Dictionary)["co2"])
+	)
+
+	# Schritt 2: Muehlbach & Saegewerk anschliessen -> Strom reicht nicht mehr, Import springt spuerbar ein
+	Regeln.baue_leitung(s, "alt", "muehl", 0)
+	for _i: int in range(2):
+		ev1.append_array(Regeln.monat_weiter(s))
+	Regeln.baue_leitung(s, "alt", "saege", 0)
+	ev1.append_array(Regeln.monat_weiter(s))
+	var tt2: Dictionary = Regeln.typtage(s)
+	var d2: Dictionary = Regeln.heute(s)
+	var imp2_tag: float = 0.0
+	for v: float in tt2["wib"]["import"]:
+		imp2_tag += v
+	var erg2: float = RegelnNetz.ergebnis(s, RegelnFinanzlage.erwartet_mix(s))
+	var schritt2_ok: bool = bool(s["sites"]["muehl"].get("on", 0)) and bool(s["sites"]["saege"].get("on", 0)) and imp2_tag > 2.0 and float(d2["impc"]) > 0.0
+
+	# Schritt 3: Erster Windpark -> Import sinkt sichtbar, Ergebnis steigt
+	var wp: Dictionary = Regeln.baue(s, "wind", -14.0, -8.0)
+	var l_wp: Dictionary = Regeln.baue_leitung(s, String(wp["id"]), "akw", 0)
+	for _i: int in range(3):
+		ev1.append_array(Regeln.monat_weiter(s))
+		if bool((s["wx"] as Dictionary).get("calm", 0)):
+			flaute_gesehen = true
+	var tt3: Dictionary = Regeln.typtage(s)
+	var imp3_tag: float = 0.0
+	for v: float in tt3["wib"]["import"]:
+		imp3_tag += v
+	var erg3: float = RegelnNetz.ergebnis(s, RegelnFinanzlage.erwartet_mix(s))
+	var schritt3_ok: bool = not wp.is_empty() and not l_wp.is_empty() and imp3_tag < imp2_tag * 0.65 and erg3 > erg2
+
+	# Schritt 4: Geplante Flaute -> Import steigt wieder; Wahl zwischen Speicher (bat) und Gas (gas) sofort offen
+	if not flaute_gesehen:
+		for _i: int in range(5):
+			ev1.append_array(Regeln.monat_weiter(s))
+			if bool((s["wx"] as Dictionary).get("calm", 0)):
+				flaute_gesehen = true
+				break
+	var d_flaute: Dictionary = Regeln.heute(s)
+	var imp_flaute: float = 0.0
+	for v: float in d_flaute["imp"]:
+		imp_flaute += v
+	var bat_moeglich: bool = Regeln.darf_bauen(s, "bat", -14.0, 12.0).is_empty()
+	var gas_moeglich: bool = Regeln.darf_bauen(s, "gas", -4.0, -14.0).is_empty()
+	var s_bat_probe: Dictionary = s.duplicate(true)
+	s_bat_probe["cash"] = 5000.0
+	var bat_gebaut: bool = not Regeln.baue(s_bat_probe, "bat", -14.0, 12.0).is_empty()
+	var schritt4_ok: bool = flaute_gesehen and imp_flaute > 2.0 and bat_moeglich and gas_moeglich and bat_gebaut
+
+	# Schritt 5: Leitung voll -> erstes Umspannwerk loest den Engpass (ohne spaete Faehigkeit)
+	var s_uw: Dictionary = s.duplicate(true)
+	s_uw["cash"] = 20000.0
+	s_uw["proj"] = []
+	var g_e: Dictionary = RegelnBauen.ort_setzen(s_uw, "gas", -4.0, -14.0)
+	var l_g20: Dictionary = Regeln.baue_leitung(s_uw, String(g_e["id"]), "akw", 0)
+	l_g20["st"] = "ok"
+	s_uw["proj"] = []
+	var res_vor_uw: Dictionary = Regeln.reserve(s_uw)
+	var uw_e: Dictionary = Regeln.baue(s_uw, "uw", -12.0, 10.0)
+	var schritt5_ok: bool = not uw_e.is_empty()
+	if schritt5_ok:
+		uw_e["st"] = "ok"
+		s_uw["proj"] = []
+		var k_neu: Dictionary = RegelnBauen.ort_setzen(s_uw, "fabrik", 4.0, 12.0)
+		k_neu["mw"] = 7.0
+		k_neu["on"] = 1
+		var res_eng_20: Dictionary = Regeln.reserve(s_uw)
+		for paar_u: Array in [[String(g_e["id"]), String(uw_e["id"]), 1], [String(uw_e["id"]), String(k_neu["id"]), 1], [String(uw_e["id"]), "alt", 0]]:
+			s_uw["proj"] = []
+			var lu: Dictionary = Regeln.baue_leitung(s_uw, String(paar_u[0]), String(paar_u[1]), int(paar_u[2]))
+			if not lu.is_empty():
+				lu["st"] = "ok"
+		s_uw["proj"] = []
+		var res_nach_uw: Dictionary = Regeln.reserve(s_uw)
+		schritt5_ok = float(res_nach_uw["eigen"]) > float(res_vor_uw["eigen"]) + 3.0 and float(res_nach_uw["reserve"]) > float(res_eng_20["reserve"])
+
+	# Schritt 6: Rest des ersten Jahres bis Monat 12 durchlaufen -> Winter, genau 1 Anfrage, 0 Defekte, 0 Stuerme
+	while int(s["m"]) < 12:
+		ev1.append_array(Regeln.monat_weiter(s))
+	for e_i: Dictionary in ev1:
+		var et: String = String(e_i.get("t", ""))
+		if et == "anfrage":
+			anfragen_j1 += 1
+		elif et == "defekt":
+			defekte_j1 += 1
+		elif et == "sturm":
+			stuerme_j1 += 1
+	var schritt6_ok: bool = anfragen_j1 == 1 and defekte_j1 == 0 and stuerme_j1 == 0
+
+	_bericht(
+		"R5 Einfuehrung: 6 Schritte (Altdorf -> Import -> Wind -> Flaute/Speicher -> UW -> Winter/1 Anfrage, 0 Defekte)",
+		schritt1_ok and schritt2_ok and schritt3_ok and schritt4_ok and schritt5_ok and schritt6_ok,
+		"s1=%s s2=%s(imp=%.1f) s3=%s(imp=%.1f) s4=%s(fl=%.1f) s5=%s s6=%s(anf=%d def=%d st=%d)" % [
+			str(schritt1_ok), str(schritt2_ok), imp2_tag, str(schritt3_ok), imp3_tag,
+			str(schritt4_ok), imp_flaute, str(schritt5_ok), str(schritt6_ok), anfragen_j1, defekte_j1, stuerme_j1,
+		]
 	)

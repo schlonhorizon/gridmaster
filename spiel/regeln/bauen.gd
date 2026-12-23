@@ -183,7 +183,8 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 	var rx: float = float(pos[0])
 	var rz: float = float(pos[1])
 	var t: Dictionary = RegelnDaten.ARTEN[k]
-	if t.has("skill") and not RegelnDaten.hat_faehigkeit(s, String(t["skill"])):
+	var braucht_skill: bool = t.has("skill") and not (RegelnR2.ist_r2(s) and k == "bat")
+	if braucht_skill and not RegelnDaten.hat_faehigkeit(s, String(t["skill"])):
 		return {}
 	if not darf_bauen(s, k, rx, rz).is_empty():
 		return {}
