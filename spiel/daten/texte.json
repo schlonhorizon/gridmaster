@@ -1,4 +1,7 @@
 {
+	"lw.karte_will": "Wartet auf Anschluss",
+	"lw.karte_fehlt": "Zu wenig Strom",
+	"lw.karte_defekt": "Defekt",
 	"grund.baufirma_kein_fossil": "Diese Baufirma baut kein Gas, keine Kohle und kein Öl",
 	"grund.deckung_zu_niedrig": "Ertrag reicht nicht für die Rate",
 	"grund.feld_abstand": "Nächstes Gebiet in {0} Monaten",

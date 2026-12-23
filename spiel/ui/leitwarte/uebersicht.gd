@@ -8,35 +8,22 @@ func baue() -> void:
 	var schlimm := liste.any(func(e: Dictionary) -> bool: return e.ton == Werte.ROT)
 	kopf(Texte.t("lw.uebersicht"), Texte.t("lw.lage_schlecht" if schlimm else "lw.lage_gut" if liste.is_empty() else "lw.lage_mittel"), Werte.ROT if schlimm else Werte.LEISE)
 	_zahlen()
-	var h := Stil.reihe(48)
+	## Links die Region von oben, rechts, was zu tun ist und der Strom von heute.
+	var h := Stil.reihe(32)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	h.size_flags_stretch_ratio = 1.6
 	add_child(h)
-	var a := Stil.stapel(6)
+	var karte := Regionsbild.neu(bed)
+	karte.geklickt.connect(lw.zur_karte)
+	h.add_child(karte)
 	var b := Stil.stapel(6)
-	for v: VBoxContainer in [a, b]:
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(v)
-	block(a, Texte.t("lw.strom_heute"))
-	if summe(Spiel.d.load) > 0.0:
-		var g := graph(a, SeiteStrom.tagesreihen(Spiel.d))
-		stunden(g)
-		g.marke = clampf(Spiel.zeit - 0.5, 0.0, 23.0)
-		g.geklickt.connect(func(_i: int) -> void: lw.gehe("strom"))
-		g.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	else:
-		leer(a, "lw.noch_kein_strom")
-	block(b, Texte.t("lw.geld_verlauf"))
-	var q := SeiteGeld.verlauf(self, b)
-	if q:
-		q.geklickt.connect(func(_i: int) -> void: lw.gehe("geld"))
-		q.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	add_child(Stil.strich())
-	block(self, Texte.t("lw.naechstes"))
+	b.custom_minimum_size.x = RECHTS
+	h.add_child(b)
+	block(b, Texte.t("lw.naechstes"))
 	var r := ScrollContainer.new()
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.size_flags_stretch_ratio = 1.7
 	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(r)
+	b.add_child(r)
 	var v := Stil.stapel(2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(v)
@@ -44,6 +31,16 @@ func baue() -> void:
 		v.add_child(Stil.text(Texte.t("lw.nichts"), "Leise"))
 	for e: Dictionary in liste:
 		v.add_child(Hinweis.neu(e))
+	b.add_child(Stil.strich())
+	block(b, Texte.t("lw.strom_heute"))
+	if summe(Spiel.d.load) > 0.0:
+		var g := graph(b, SeiteStrom.tagesreihen(Spiel.d))
+		stunden(g)
+		g.marke = clampf(Spiel.zeit - 0.5, 0.0, 23.0)
+		g.geklickt.connect(func(_i: int) -> void: lw.gehe("strom"))
+		g.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	else:
+		leer(b, "lw.noch_kein_strom")
 
 
 func _zahlen() -> void:
@@ -59,13 +56,14 @@ func _zahlen() -> void:
 			kunden += 1
 			dran += 1 if w.get("on", 0) else 0
 	var r := Spiel.reserve()
+	var erg := float(Spiel.geld.get("erwartet", Spiel.ergebnis))
 	for e: Array in [
 		["geld", "kasse", func(v: float) -> String: return Texte.geld(v), float(Spiel.s.cash), Werte.ROT if float(Spiel.s.cash) < 0.0 else Werte.TEXT, "geld"],
-		["kurve", "ergebnis", func(v: float) -> String: return Texte.geld_vz(v), Spiel.ergebnis, geldton(Spiel.ergebnis), "geld"],
+		["kurve", "ergebnis", func(v: float) -> String: return Texte.geld_vz(v), erg, geldton(erg), "geld"],
 		["strom", "reserve", func(v: float) -> String: return Texte.mw_vz(v), r, Werte.ROT if r < -0.05 else Werte.TEXT, "strom"],
 		["stecker", "versorgt", func(v: float) -> String: return Texte.t("brett.prozent", [Texte.zahl(floorf(v * 10.0) / 10.0, 0 if v >= 99.95 else 1)]), da * 100.0, Werte.TEXT if da > 0.9995 else Werte.ROT, "netz"],
 		["haus", "am_netz", func(v: float) -> String: return Texte.t("ecke.von", [roundi(v), kunden]), float(dran), Werte.TEXT if dran == kunden else Werte.WARN, "kunden"],
-		["wind", "gruen", func(v: float) -> String: return Texte.t("brett.prozent", [roundi(v)]), _gruen(), Werte.TEXT, "werke"],
+		["wind", "gruen", func(v: float) -> String: return Texte.t("brett.prozent", [roundi(v)]), float(Spiel.umwelt.anteil_erneuerbar) * 100.0 if Spiel.umwelt.has("anteil_erneuerbar") else _gruen(), Werte.TEXT, "umwelt"],
 	]:
 		var k := Kennzahl.neu(e[0], Texte.t("lw.zahl_" + e[1]), e[2], func() -> void: lw.gehe(e[5]))
 		k.setze(e[3], e[4])
@@ -125,16 +123,17 @@ static func _namen(orte: Array) -> String:
 	return ", ".join(orte.slice(0, 3).map(func(w: Dictionary) -> String: return w.n)) + (" " + Texte.t("problem.weitere", [orte.size() - 3]) if orte.size() > 3 else "")
 
 
-## Eine Zeile: Symbol, was los ist, was daraus folgt, rechts die Loesung.
+## Eine Zeile: Symbol, was los ist, darunter was daraus folgt, rechts die Loesung.
 class Hinweis:
 	extends BaseButton
 	var _e: Dictionary
 	var _hell := 0.0
+	var _knopf: Button
 
 	static func neu(e: Dictionary) -> Hinweis:
 		var h := Hinweis.new()
 		h._e = e
-		h.custom_minimum_size.y = 46
+		h.custom_minimum_size.y = 56
 		h.focus_mode = Control.FOCUS_NONE
 		h.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -145,7 +144,8 @@ class Hinweis:
 			h.add_child(b)
 			b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 			b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			b.offset_right = -44.0
+			b.offset_right = -10.0
+			h._knopf = b
 		return h
 
 	func _process(dt: float) -> void:
@@ -157,8 +157,11 @@ class Hinweis:
 	func _draw() -> void:
 		if _hell > 0.0:
 			draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))
-		var y := size.y * 0.5 + 6.0
-		Symbole.zeichne(self, _e.symbol, Vector2(26, size.y * 0.5), 24, _e.ton)
-		var x := 54.0 + Stil.schreibe(self, _e.kopf, Vector2(54, y), Werte.NORMAL, Werte.FETT)
-		Stil.schreibe(self, _e.get("text", ""), Vector2(maxf(x + 16.0, 400.0), y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
-		Symbole.zeichne(self, "weiter", Vector2(size.x - 22.0, size.y * 0.5), 16, Color(Werte.LEISE, 0.5 + 0.5 * _hell), 3.0)
+		var m := size.y * 0.5
+		var platz := (_knopf.position.x if _knopf else size.x - 34.0) - 60.0
+		Symbole.zeichne(self, _e.symbol, Vector2(24, m), 24, _e.ton)
+		var dazu: String = _e.get("text", "")
+		Stil.schreibe(self, Stil.kuerze(_e.kopf, platz, Werte.NORMAL, Werte.FETT), Vector2(50, m - 4.0 if dazu else m + 6.0), Werte.NORMAL, Werte.FETT)
+		Stil.schreibe(self, Stil.kuerze(dazu, platz, Werte.KLEIN), Vector2(50, m + 16.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
+		if _knopf == null:
+			Symbole.zeichne(self, "weiter", Vector2(size.x - 18.0, m), 14, Color(Werte.LEISE, 0.5 + 0.5 * _hell), 3.0)
