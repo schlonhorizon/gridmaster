@@ -67,7 +67,13 @@ func _werk(v: VBoxContainer, w: Dictionary) -> void:
 	if Spiel.d.gen.has(w.id):
 		tageskurve(v, Spiel.d.gen[w.id], Werte.QUELLE.get(t.src, Werte.LEISE), 170.0)
 	else:
-		v.add_child(Stil.text(Texte.t("ort.ohne_leitung"), "Fett", Werte.WARN))
+		var bau := Ortskarte.auftrag_an(w.id)
+		if not bau.is_empty():
+			v.add_child(Stil.text(Ortskarte.bau_satz(bau), "Fett", Werte.WARN))
+		elif w.st == "defekt":
+			v.add_child(Stil.text(Texte.t("ort.defekt"), "Fett", Werte.ROT))
+		else:
+			v.add_child(Stil.text(Texte.t("ort.ohne_leitung" if Spiel.leitungen_von(w.id).is_empty() else "ort.leitung_im_bau"), "Fett", Werte.WARN))
 	zeile(v, "lw.strom_monat", Texte.t("brett.mwh", [roundi(float(e.get("mwh_monat", 0.0)))]))
 	if t.src != "bat":
 		zeile(v, "lw.strom_wert", Texte.geld_vz(float(e.get("einnahmen", 0.0))), Werte.GUT, Texte.t("lw.strom_wert_tipp"))

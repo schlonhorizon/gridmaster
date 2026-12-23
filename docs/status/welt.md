@@ -1,14 +1,14 @@
 # Status: welt
 
-**Runde 2 läuft.** Runde 1 steht unten, sie ist mit `d716d27` fertig.
+**Runde 2 ist fertig**, alle Schritte 0 bis 9. Runde 1 steht unten.
 
-**Bereit zum Einbauen:** noch nicht, Umbau der Oberfläche läuft · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Commit STANDHASH · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 2
 
 ### Fertig
 - **Leiste nach Entwurf H.** Eine gezeichnete Form (`spiel/ui/leiste.gd`, Umriss in `ui/stil/form.gd`), aus der Kategorien, Bauwerke, Größenwahl, Karten und Baustellen wachsen. Alle Maße laufen mit derselben Trägheit. Taste `B` öffnet, Esc oder Rechtsklick geht eine Stufe zurück. Geprüft bei 2560 × 1440 [neben dem Entwurf](../bilder/godot/r2/leiste-neben-entwurf.jpg) und [in der Bewegung, alle 40 ms ein Bild](../bilder/godot/r2/leiste-bewegung.jpg). Bei 1920 × 1080 ist sie 0,8-mal so groß.
-- **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Die alten Fenster der Welt verstoßen noch dagegen, sie werden in den nächsten Schritten ersetzt.
+- **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Stand jetzt: 51 Dateien, 0 Verstöße.
 - **Spielbildschirm mit festen Plätzen** (`ecken.gd`, `fristen.gd`, `sturmkarte.gd`, `meldungen.gd`, `ortskarte.gd`, `einfuehrung.gd`). Oben links Geld, Stromreserve, Trupps, oben rechts die Zeit, oben Mitte alles mit Frist (höchstens fünf, dann „+n“), unten rechts Meldungen (höchstens vier, Probleme zuerst, nach Ursache zusammengefasst und dort lösbar), am Ort eine kleine Karte mit Zeiger. Die Stromreserve ist eine Zahl statt „Habe ich/Brauche ich“. Beim Bauen steht die Folge am Mauszeiger, oben ändert sich nichts. Sturm: Klick auf das Symbol zeigt die gefährdeten Leitungen in der Welt, Verstärken und Trupps in Bereitschaft. Angesehen mit 0, 1, 5 und 15 Einträgen je Platz: [Tag](../bilder/godot/r2/spiel-tag.jpg), [Karte](../bilder/godot/r2/ortskarte.jpg), [Sturm](../bilder/godot/r2/sturm.jpg), [Anfrage](../bilder/godot/r2/anfrage.jpg), [15 Einträge](../bilder/godot/r2/voll-15.jpg).
 - **Netzplan** (`netzplan.gd`, Anordnung in `planlage.gd`, `legende.gd`): Orte auf einem Raster, Leitungen suchen sich einen Weg um alle fremden Orte herum, nur gerade oder im 45-Grad-Winkel, Parallele liegen nebeneinander. Was einmal liegt, bleibt liegen, wenn man weiterbaut. Der Plan zeigt zuerst das ganze Netz, lässt sich frei zoomen, und beim Verlassen ist man wieder dort, wo man war. Ziehen, Auswahlrad und Ortskarte gehen auch hier. [Bild](../bilder/godot/r2/netzplan.jpg), Anordnung von 33 Leitungen dauert 5 ms.
 - **Leitwarte** (`spiel/ui/leitwarte/`): acht Seiten, die Reiter liegen unten in der Leiste.
@@ -41,6 +41,18 @@ Aufgefallen, nicht behoben:
 - Ab etwa Jahr 10 ist Geld egal (Monat 109: 30 Mio. €, Monat 202: 568 Mio. €). Das ist Sache des Balancings.
 
 Jedes Fenster bei 1280 × 720 und 1920 × 1080 angesehen, die großen Bereiche auch mit dem späten Stand bei 2560 × 1440.
+
+### 💡 Eigene Ideen
+Drei Stück, jede mit eigenem Schalter in `spiel/daten/ideen.json` (`false` schaltet sie ganz aus, geprüft). Leon entscheidet, was bleibt.
+- **Buchtaler Anzeiger** (`zeitung`): Einmal im Jahr liegt unten rechts eine Zeitung, sie öffnet sich nur auf Klick. Darin steht, was in dem Jahr wirklich war, mit einem Foto vom Ort und vier Zahlen. Grund: Der Jahreswechsel war bisher nur eine Zeile, jetzt blickt man kurz zurück. [Bild](../bilder/godot/r2/zeitung.jpg). Name und Schlagzeile sind größer als die drei Schriftgrößen aus `DESIGN.md`, sonst sieht es nicht nach Zeitung aus. Was seit dem letzten Laden passiert ist, steht nicht im Spielstand: Wer mitten im Jahr lädt, liest nur über die Zeit danach.
+- **Licht geht an** (`licht_an`): Bekommt ein Ort zum ersten Mal Strom, gehen die Fenster Haus für Haus an, von der Leitung aus durchs Dorf. Grund: Das ist der schönste Moment im Spiel und ging vorher unter. Bei Tag sieht man nur die Häuser kurz hüpfen. [Bilder alle 0,6 Sekunden](../bilder/godot/r2/licht-geht-an.jpg), dafür von Hand ausgelöst.
+- **Fotomodus** (`fotomodus`, Taste `P`): Oberfläche weg, Zeit steht, die Kamera dreht und kippt mit der rechten Maustaste, die Uhrzeit ist frei. Fotos landen in `user://fotos`. Grund: Die Welt sieht aus der Nähe gut aus, das bekam man sonst nie zu sehen. [Bild](../bilder/godot/r2/fotomodus.jpg)
+
+### Schlussprüfung
+- `pruefe.gd` 73 OK, 0 Fehler. `pruefe_stil.gd` 0 Verstöße. Import und Start ohne Bild ohne Fehlermeldung.
+- Kredit aufnehmen, Kredit ablösen und Modernisieren mit echten Klicks: gehen. Alle acht Seiten der Leitwarte mit einem alten Stand (Regelwerk 1) angesehen.
+- Behoben: Ein Kraftwerk im Umbau meldete „Noch kein Anschluss“, jetzt „Im Bau, noch 1 Monat“.
+- 149 unbenutzte Texte entfernt.
 
 ### Für das Menü (`agent/regeln`)
 - `Stil.thema()` liefert das Theme. Varianten für Text: `Titel`, `Zahl`, `Fett`, `Leise` oder `Beschriftung`, `Klein`, `KleinFett`. Knöpfe: `KnopfHaupt`, `KnopfLeise`, `KnopfFlach`, `KnopfWahl`. Kästen: `Fenster`, `Zeile`, `Ohne`. `LineEdit`, `OptionButton`, `CheckButton` und `HSlider` sehen von selbst richtig aus.
@@ -95,9 +107,8 @@ Behoben: Die Bäume wurden nach jedem Bau alle neu gesetzt, jetzt nur die betrof
 Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen des Netzplans (rund 5 ms).
 
 ## Offen
-- In `texte.json` stehen rund 35 Schlüssel, die nichts mehr benutzt.
+- Ein paar unbenutzte Texte sind noch da, bei ihnen war ich nicht sicher.
 - Steht ein großes Kraftwerk direkt an der Feldgrenze, läuft die weiße Grenzlinie sichtbar über seinen Sockel.
-- Die Knöpfe haben noch keine Symbole, `spiel/modelle/symbole/` gibt es noch nicht.
 
 ## Selbst entschieden
 - Das Gelände wird einmal beim Start in mehreren Threads berechnet und als Gitter gehalten. Die Welt fragt die Höhe danach aus dem Gitter ab.
@@ -120,6 +131,7 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 
 ## Nicht getestet
 - Eine lange Partie von einem Menschen.
-- Regelwerk 1 in der neuen Leitwarte, Kredit aufnehmen und ablösen mit echten Klicks.
+- Licht im Ort bei einem echten ersten Anschluss (nur mit nachgestelltem Ereignis), Drehen im Fotomodus mit der echten Maus (Werte gesetzt).
+- Zeitung: ruhiges Jahr, Kernkraftwerk als Schlagzeile, Laden mitten im Jahr.
 - Schwächere Rechner. Die Messung sagt nichts darüber, wie es auf einem Laptop läuft.
 - Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer

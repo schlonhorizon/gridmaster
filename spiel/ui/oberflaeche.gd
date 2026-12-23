@@ -25,6 +25,8 @@ var tipp := Tipp.new()
 var netzplan := Netzplan.new()
 var legende := Legende.new()
 var bilder := Modellbilder.new()
+var zeitung := Zeitung.new()
+var foto := Fotomodus.new()
 var pause: Pausemenue
 ## Bild der Welt ohne Pausemenue, fuer den Spielstand
 var vorher: Image
@@ -37,21 +39,23 @@ var _warten: Array[Callable] = []
 
 
 func _ready() -> void:
+	flaeche.name = "Flaeche"
 	flaeche.theme = Stil.thema()
 	flaeche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flaeche.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(flaeche)
+	add_child(foto)
 	netzplan.bed = bed
 	netzplan.land = land
 	schilder.bed = bed
 	schilder.fahnen = fahnen
-	for c: Control in [karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage]:
+	for c: Control in [karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
 	leitstand.leiste = leiste
 	leitstand.meldungen = meldungen
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -81,7 +85,7 @@ func _ready() -> void:
 	rad.groesse = leiste.bauen.bauart
 	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)
-	for f: Fenster in [fenster, anfrage]:
+	for f: Fenster in [fenster, anfrage, zeitung]:
 		f.zu_gemacht.connect(_naechstes.call_deferred)
 
 	Stil.passe_an(get_window())
@@ -101,6 +105,7 @@ func _ready() -> void:
 	Spiel.stand_neu.connect(frische_auf)
 	Spiel.spiel_neu.connect(func() -> void:
 		_warten.clear()
+		zeitung.vergiss()
 		bed.lage.vergiss()
 		bed.lage.gleiche_ab()
 		bed.waehle("", ""))
@@ -142,10 +147,14 @@ func _stelle_von(schritt: String) -> Rect2:
 
 ## Esc: eins nach dem anderen schliessen, zuletzt das Menue.
 func zurueck(mit_menue: bool = true) -> void:
-	if rad.visible:
+	if foto.visible:
+		foto.schliesse()
+	elif rad.visible:
 		rad.zu()
 	elif anfrage.visible:
 		anfrage.schliesse()
+	elif zeitung.visible:
+		zeitung.schliesse()
 	elif fenster.visible:
 		if fenster.weg_klickbar:
 			fenster.schliesse()
@@ -221,6 +230,11 @@ func _zeige_ort(id: String) -> Callable:
 
 
 func _ereignisse(liste: Array) -> void:
+	if Ideen.an("zeitung"):
+		zeitung.sammle(liste)
+		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
+			var kopf := zeitung.drucke()
+			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), kopf, "brief")
 	for e: Dictionary in liste:
 		match str(e.t):
 			"done":
@@ -276,6 +290,7 @@ func _ereignisse(liste: Array) -> void:
 
 
 func _sturm(ids: Array) -> void:
+	zeitung.sturm(ids)
 	bed.zeige("linie", ids[0])
 
 
@@ -312,6 +327,14 @@ func _sturmhinweis() -> void:
 		fristen.zeige_sturm(), true]])
 
 
+func fotografiere() -> void:
+	bed.brich_ab()
+	bed.waehle("", "")
+	leiste.oeffne("")
+	bed.kamera.plan_an = false
+	foto.oeffne()
+
+
 func _krise() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.krise"))
@@ -337,7 +360,7 @@ func _neues_spiel() -> void:
 
 
 func _fenster_offen() -> bool:
-	return fenster.visible or anfrage.visible
+	return fenster.visible or anfrage.visible or zeitung.visible
 
 
 ## Ein Spielstand kann schon verloren sein, wenn er geladen wird.

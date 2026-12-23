@@ -44,9 +44,9 @@ const PLAN_KNAPP := Color("#e88a12")
 const PLAN_VOLL := Color("#d63a26")
 const PLAN_KUNDE := Color("#ffffff")
 
-## Licht fuer die Bilder der Bauwerke
 ## Dunkler Verlauf hinter dem Hauptmenue
 const SCHATTEN_MENUE := Color("#1c2422")
+## Licht fuer die Bilder der Bauwerke
 const LICHT_HIMMEL := Color("#dfe8f2")
 const LICHT_SONNE := Color("#fff1d8")
 
@@ -58,6 +58,9 @@ const KLEIN := 14
 const KNOPF := 19
 ## Nur die Kennzahlen im Fluegel, wie im Entwurf
 const FLUEGEL := 15
+## Nur Name und Schlagzeile der Zeitung, eine Idee mit Schalter
+const ZEITUNG := 34
+const SCHLAGZEILE := 26
 
 const MITTEL := 500
 const FETT := 600

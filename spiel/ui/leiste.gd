@@ -87,6 +87,8 @@ func _tipp(n: String) -> Variant:
 		"baustellen":
 			var z := (Spiel.s.proj as Array).size()
 			return [[Texte.t("leiste.baustellen"), "Fett"]] + ([[Texte.t("leiste.im_bau", [z]), "Klein"]] if z > 0 else [])
+		"menue" when Ideen.an("fotomodus"):
+			return [[Texte.t("leiste.menue"), "Fett"], [Texte.t("leiste.foto"), "Klein"]]
 	return Texte.t("leiste." + n)
 
 

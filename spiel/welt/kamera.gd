@@ -23,6 +23,9 @@ var _davor: Array = []
 var gesperrt := false
 ## Aus den Optionen: Tempo und ob der Bildrand schiebt
 var schnell := 1.0
+## Nur im Fotomodus: um die Mitte drehen und kippen
+var dreh := 0.0
+var kipp := 0.0
 var am_rand := false
 
 var _fern := 260.0
@@ -184,7 +187,7 @@ func _process(dt: float) -> void:
 	if not gesperrt:
 		var r := Vector2(_an("kamera_rechts", KEY_RIGHT) - _an("kamera_links", KEY_LEFT), _an("kamera_zurueck", KEY_DOWN) - _an("kamera_vor", KEY_UP)) + _vom_rand()
 		if r != Vector2.ZERO:
-			ziel = _klemme(ziel + r.normalized() * dt * ziel_weite * 0.85 * schnell)
+			ziel = _klemme(ziel + r.normalized().rotated(-dreh) * dt * ziel_weite * 0.85 * schnell)
 	var k := 1.0 - exp(-dt * 9.0)
 	ort = ort.lerp(ziel, k)
 	weite = exp(lerpf(log(weite), log(ziel_weite), 1.0 - exp(-dt * 10.0)))
@@ -195,5 +198,7 @@ func _process(dt: float) -> void:
 func _setze() -> void:
 	plan = smoothstep(0.0, 1.0, _plan_roh)
 	var n := lerpf(neigung(weite), PI * 0.5, plan)
-	position = Vector3(ort.x, weite * sin(n), ort.y + weite * cos(n))
-	rotation = Vector3(-n, 0.0, 0.0)
+	if kipp != 0.0:
+		n = clampf(n + kipp, 0.2, PI * 0.49)
+	position = Vector3(ort.x + weite * cos(n) * sin(dreh), weite * sin(n), ort.y + weite * cos(n) * cos(dreh))
+	rotation = Vector3(-n, dreh, 0.0)

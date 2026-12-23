@@ -17,6 +17,9 @@ var _haeuser: Array[Dictionary] = []
 var _mengen: Dictionary = {}
 var _strom: Dictionary = {}
 var _haus_neu := true
+## Orte, in denen gerade das Licht angeht: {id: {t, von}}
+var _welle: Dictionary = {}
+const WELLE_DAUER := 3.2
 
 
 func _ready() -> void:
@@ -271,12 +274,38 @@ func _zeichne_haeuser(dt: float) -> void:
 		for i in l.size():
 			var h: Dictionary = l[i]
 			var s := maxf(0.01, _feder(h.da))
+			if _welle.has(h.ort):
+				s *= 1.0 + 0.24 * sin(maxf(0.0, _huepf(h)) * PI)
 			var b := Basis(Vector3.UP, roundf(h.r * 3.0) * PI * 0.5 + (h.r - 0.5) * 0.3).scaled(Vector3(1.12, 1.05 * s, 1.12))
 			m.set_instance_transform(i, Transform3D(b, h.pos))
 			m.set_instance_custom_data(i, Color(1.0 if _hell(h) else 0.0, zufall(h.pos.x, h.pos.z), 0, 0))
 
 
+## Eigene Idee: Beim ersten Strom geht das Licht Haus fuer Haus an, von der Leitung aus durch den Ort.
+func licht_an(id: String) -> void:
+	var o := Spiel.ort(id)
+	if o.is_empty() or not STADT.has(o.k):
+		return
+	var von := Vector2(o.x, o.z)
+	for l: Dictionary in Spiel.s.lines:
+		if l.a == id or l.b == id:
+			var q := Spiel.ort(l.b if l.a == id else l.a)
+			von += (Vector2(q.x, q.z) - von).normalized() * float(STADT[o.k][0])
+			break
+	_welle[id] = {t = 0.0, von = von}
+
+
+## 0 bis 1 kurz nachdem die Welle bei diesem Haus war, sonst -1 davor und 1 danach
+func _huepf(h: Dictionary) -> float:
+	var w: Dictionary = _welle[h.ort]
+	var weg: float = Vector2(h.pos.x, h.pos.z).distance_to(w.von) / (2.0 * float(STADT[h.art][0])) + (h.r - 0.5) * 0.12
+	var t: float = (float(w.t) - weg * (WELLE_DAUER - 0.7)) / 0.45
+	return -1.0 if t < 0.0 else minf(t, 1.0)
+
+
 func _hell(h: Dictionary) -> bool:
+	if _welle.has(h.ort) and _huepf(h) < 0.0:
+		return false
 	var p: float = _strom.get(h.ort, 0.0)
 	return p > 0.98 or p > h.r * 0.95 + 0.02
 
@@ -333,6 +362,11 @@ func _process(dt: float) -> void:
 				var an: bool = voll * 3.0 > i % 3 + 0.12 and o.st == "ok"
 				e.ladung[i].set_instance_shader_parameter("faerbung", Color("#49d3a5") if an else Color("#40505a"))
 				e.ladung[i].set_instance_shader_parameter("glut", 0.8 if an else 0.0)
+	for id: String in _welle.keys():
+		_welle[id].t += dt
+		_haus_neu = true
+		if _welle[id].t > WELLE_DAUER:
+			_welle.erase(id)
 	_zeichne_haeuser(dt)
 
 

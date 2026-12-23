@@ -141,10 +141,23 @@ func _abreissen(was: Dictionary) -> void:
 	inhalt.add_child(h)
 
 
-func _im_bau(p: Dictionary, zurueck: bool) -> void:
+## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer
+static func auftrag_an(id: String) -> Dictionary:
+	for was: String in ["site", "mod", "ausbau"]:
+		var p := Spiel.auftrag(was, id)
+		if not p.is_empty():
+			return p
+	return {}
+
+
+static func bau_satz(p: Dictionary) -> String:
 	var trupps: int = Spiel.R.bautrupps(Spiel.s)
 	var i := (Spiel.s.proj as Array).find(p)
-	_satz(Texte.t("ort.im_bau", [Texte.monate(int(p.left))]) if i < trupps else Texte.t("ort.schlange", [i - trupps + 1]))
+	return Texte.t("ort.im_bau", [Texte.monate(int(p.left))]) if i < trupps else Texte.t("ort.schlange", [i - trupps + 1])
+
+
+func _im_bau(p: Dictionary, zurueck: bool) -> void:
+	_satz(bau_satz(p))
 	if zurueck and int(p.m) == int(Spiel.s.m):
 		_knopf(Texte.t("knopf.zurueck"), "", func() -> void:
 			bed.waehle("", "")
@@ -159,10 +172,7 @@ func _ort(w: Dictionary) -> void:
 		_satz(Texte.t("ort.fremd", [Spiel.felder()[w.f].n]))
 		_knopf(Texte.t("knopf.feld"), "", func() -> void: bed.zeige("feld", w.f))
 		return
-	var bau: Dictionary = {}
-	for was: String in ["site", "mod", "ausbau"]:
-		if bau.is_empty():
-			bau = Spiel.auftrag(was, w.id)
+	var bau := auftrag_an(w.id)
 	if w.st == "bau" and not bau.is_empty():
 		_kopf(w.n)
 		_im_bau(bau, Spiel.leitungen_von(w.id).is_empty())
@@ -241,7 +251,8 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		_satz(Texte.t("ort.defekt"), "Fett", Werte.ROT)
 		return
 	if not am_netz:
-		_satz(Texte.t("ort.ohne_leitung") if Spiel.leitungen_von(id).is_empty() else Texte.t("ort.leitung_im_bau"), "Fett", Werte.WARN)
+		if auftrag_an(id).is_empty():
+			_satz(Texte.t("ort.ohne_leitung") if Spiel.leitungen_von(id).is_empty() else Texte.t("ort.leitung_im_bau"), "Fett", Werte.WARN)
 		_zeile("ort.leistung", Texte.mw_rund(mw))
 		return
 	var src := str(t.get("src", ""))
@@ -297,7 +308,8 @@ func _netz(w: Dictionary, t: Dictionary) -> void:
 		return
 	var voll := Spiel.trafo_kapazitaet(w)
 	if not Spiel.d.tr.has(id):
-		_satz(Texte.t("ort.ohne_leitung"), "Fett", Werte.WARN)
+		if auftrag_an(id).is_empty():
+			_satz(Texte.t("ort.ohne_leitung"), "Fett", Werte.WARN)
 		_zeile("ort.schafft", Texte.mw_rund(voll))
 		return
 	_kurven([{name = "", werte = Spiel.d.tr[id], ton = Werte.LEISE, art = "flaeche"}])

@@ -58,6 +58,11 @@ func _ready() -> void:
 		if Spiel.tempo > 0:
 			_zuletzt = Spiel.tempo)
 	Spiel.stand_neu.connect(_gleiche_ab)
+	if Ideen.an("licht_an"):
+		Spiel.ereignisse.connect(func(liste: Array) -> void:
+			for x: Dictionary in liste:
+				if x.t == "join":
+					orte.licht_an(x.id))
 	probe.start = self
 	add_child(probe)
 	if Spiel.s.over:
@@ -122,11 +127,19 @@ func _process(dt: float) -> void:
 			w = 0.13
 		elif Spiel.am_rand(f):
 			w = 0.9 if bed.gewaehlt("feld", f) or bed.unter.get("id") is String and bed.unter.id == f else 0.5
-		land.zeige_grenze(f, w * (1.0 - kamera.plan))
+		land.zeige_grenze(f, 0.0 if ui.foto.visible else w * (1.0 - kamera.plan))
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo():
+		return
+	if (e as InputEventKey).keycode == KEY_P and Ideen.an("fotomodus"):
+		if ui.foto.visible:
+			ui.foto.schliesse()
+		elif Spiel.halt == 0:
+			ui.fotografiere()
+		return
+	if ui.foto.visible and (e as InputEventKey).keycode != KEY_ESCAPE:
 		return
 	if e.is_action("netzplan"):
 		kamera.plan_an = not kamera.plan_an
