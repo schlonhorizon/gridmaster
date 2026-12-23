@@ -14,21 +14,28 @@
 - **1e · Batterien** (`24108ad`) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
 - **1f · Stein- und Braunkohle** (`7ac9adf`) · bereit `kohle_g`, `braun_g`. Versetzte Kessel mit zwei Schornsteinen, Filterhaus und breitem Kühlturm bei Steinkohle, drei verbundene Kühltürme bei Braunkohle. Beide Förderbänder führen nach vorn. [kohle](../bilder/modelle/r3/kohle.png) · [braun](../bilder/modelle/r3/braun.png)
 - **1g · Kernkraft** (`cff5813`) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
-- **1h · Umbau-Stufe** (dieser Commit) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
+- **1h · Umbau-Stufe** (`f610b54`) · bereit `umbau`, `umbau_see`. Der Teleskopkran hebt eine Schaltzelle auf die neue Fassung. Die Zusatzfläche lässt Mittelpunkt und Orientierung des Bestands frei. Vergleich neben Gas und Seewind. [umbau](../bilder/modelle/r3/umbau.png) · [umbau_see](../bilder/modelle/r3/umbau_see.png)
+- **2a · Leitungen** (`4284364`) · bereit `leitung_20`, `leitung_110`, `leitung_380`. Je ein Feld mit drei, vier oder sechs durchhängenden Leitern und versetzten Stromimpulsen. Helle Traversen, Isolatoren und Seile für die dunkle Menüleiste nachbearbeitet. [leitungen](../bilder/modelle/r3/leitungen.png)
+- **2b · Leitungsschäden** (`5b39570`) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
+- **Abgleich mit Regelwerk 2** (`d93f351`) · `origin/agent/regeln` auf `e1434d2` mit Bauwerksradien und Menüpfaden übernommen. Import, Spielstart, Modelltest und Leitungsvorschau in der neuen Leiste geprüft. `Modellbilder` verwendet intern die Ebenenindizes 0–2 und lädt die unveränderten Schlüssel mit Spannungswert.
+- **3a · Biogas** (dieser Commit) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
 
 ### Offen
 
-- Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
+- Neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
 
 ### Selbst entschieden
 
 - Die Größenprüfung verwendet die Radien aus `spiel/regeln/daten.gd`. Für die Bildkontrolle werden die Buchtal-Karte und die im Spiel erzeugten Vorschaubilder in 76 × 64 Pixeln verwendet.
 - Den unfertigen Zwischenstand der alten Stadthäuser habe ich lokal gesichert und aus Runde 3 herausgehalten.
 - Die Absprache benennt keine Schlüssel für die Umbau-Stufe. `Modelle.umbau(art)` platziert `umbau` oder `umbau_see` anhand der tatsächlichen Modellabmessungen vor der bestehenden Anlage.
+- Schadensmodelle sind Einzelmeshes für `Modelle.netz`. Die Mastfüße bleiben am alten Ursprung, die Masten fallen lokal in Richtung −Z. `seil_liegt` liegt um die Feldmitte mit Enden auf Z = ±3,25 und lässt sich entlang Z auf Feldlänge bringen.
+- Für die neuen Anlagen stehen im Regelstand auch `bio_m`, `geo_g`, `oel_g`. Sie werden zusammen mit den Grundstufen gebaut.
 
 ### Wünsche an andere
 - Welt – bei größeren Anlagen auf starken Neigungen können die sechs Messpunkte von `Orte.standhoehe` einen Hang zwischen zwei Stichproben verfehlen. Auf Buchtal bei (13, 12) ragte Gelände vor den Schalthof. Den Sockel bitte künftig an der tatsächlichen Außenkante abtasten.
 - Welt – für `o.st == "umbau"` in `Orte._baue_baustelle` den Knoten `Modelle.umbau(o.k)` anhängen. An Land die lokale Y-Höhe auf den Boden am Kran setzen, auf See Y gleich null lassen. Die Position in X und Z sowie die Größe sind schon gesetzt. Bis dahin verwendet das Spiel weiter seine drei bisherigen Baustufen.
+- Welt – für ausgefallene Leitungen im vorhandenen Mast-Transform das jeweilige `mast_liegt_*` ohne zusätzliche Kippung einsetzen und `seil_liegt` auf Bodenniveau zeigen. Abwechselnde Fallrichtung durch Drehung um Y möglich.
 
 ### Nicht getestet
 

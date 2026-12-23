@@ -79,9 +79,12 @@ func _ready() -> void:
 	_kamera.position = ziel + _kamera.basis.z * _kamera.weite
 	_licht.stelle(0, _kamera)
 	print("Buchtal ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
-	await _bilder.male(_liste)
+	var vorschau: Array[String] = []
 	for art: String in _liste:
-		if Modellbilder.bild(art) == null:
+		vorschau.append(_bildschluessel(art))
+	await _bilder.male(vorschau)
+	for art: String in _liste:
+		if Modellbilder.bild(_bildschluessel(art)) == null:
 			_ende("Vorschau fehlt für " + art)
 			return
 	queue_redraw()
@@ -97,6 +100,14 @@ func _ready() -> void:
 			return
 		print("Gespeichert ", datei)
 		get_tree().quit()
+
+
+# Die Welt bezeichnet die Vorschaubilder intern nach Ebenenindex.
+# Groessen.leitung wählt daraus die Modellschlüssel mit Spannungswert.
+func _bildschluessel(art: String) -> String:
+	if art.begins_with("leitung_"):
+		return "leitung_" + str(Leitungen.EBENE.find(art.get_slice("_", 1)))
+	return art
 
 
 func _setze(art: String, i: int) -> float:
@@ -141,10 +152,10 @@ func _draw() -> void:
 	var y: float = groesse.y - LEISTE
 	draw_rect(Rect2(0, y, groesse.x, LEISTE), Werte.FLAECHE)
 	draw_line(Vector2(0, y), Vector2(groesse.x, y), Werte.KONTUR, Werte.STRICH)
-	var breite: float = _abstand * _kamera.massstab()
+	var breite: float = minf(groesse.x / _liste.size(), maxf(176, _abstand * _kamera.massstab()))
 	for i: int in _liste.size():
 		var art: String = _liste[i]
-		var bild: Texture2D = Modellbilder.bild(art)
+		var bild: Texture2D = Modellbilder.bild(_bildschluessel(art))
 		if bild == null:
 			continue
 		var x: float = groesse.x * 0.5 + (i - (_liste.size() - 1) * 0.5) * breite

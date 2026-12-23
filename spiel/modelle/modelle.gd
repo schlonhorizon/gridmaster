@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Freileitung := preload("res://modelle/freileitung.gd")
 const Netzbau := preload("res://modelle/netzbau.gd")
 const Markierungen := preload("res://modelle/markierungen.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
@@ -13,6 +14,9 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"bio", "bio_m",
+	"mast_liegt_mv", "mast_liegt_hv", "mast_liegt_ehv", "seil_liegt",
+	"leitung_20", "leitung_110", "leitung_380",
 	"umbau", "umbau_see",
 	"atom_g",
 	"kohle_g", "braun_g",
@@ -106,6 +110,11 @@ static func _plan(art: String, saat: int) -> Bauplan:
 	var b := B.new()
 	if SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
+	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
+		Freileitung.schaden(b, art)
+	elif art.begins_with("leitung_"):
+		var mast: String = "mast_" + art.get_slice("_", 1)
+		Freileitung.muster(b, mast, SEILPUNKTE[mast])
 	elif art in ["sp", "uw", "uw3", "grenz"]:
 		Netzbau.station(b, plan, art)
 	elif art in ["kirche", "rathaus"] or "haus_" in art:
