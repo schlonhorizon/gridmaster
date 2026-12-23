@@ -105,8 +105,18 @@ static func name_fuer(s: Dictionary, k: String, f: String) -> String:
 	var felder: Dictionary = RegelnLand.karte()["felder"]
 	var art_name: String = String(KURZNAME[k]) if KURZNAME.has(k) else String(RegelnDaten.ARTEN[k]["art"])
 	var basis: String = "%s %s" % [String(felder[f]["n"]), art_name]
-	var n: int = 0
 	var sites: Dictionary = s["sites"]
+	if RegelnR2.ist_r2(s):
+		var vorhanden: Dictionary = {}
+		for id: String in sites:
+			vorhanden[String(sites[id].get("n", ""))] = true
+		if not vorhanden.has(basis):
+			return basis
+		var nr: int = 2
+		while vorhanden.has("%s %d" % [basis, nr]):
+			nr += 1
+		return "%s %d" % [basis, nr]
+	var n: int = 0
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		if String(o["k"]) == k and String(o["f"]) == f:

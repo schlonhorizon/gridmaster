@@ -138,6 +138,10 @@ static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
 	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
 
 
+static func spannweite(s: Dictionary) -> Dictionary:
+	return RegelnBilanz.spannweite(s)
+
+
 static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
 	return RegelnFinanz.projektangebot(s, k, x, z)
 
@@ -230,7 +234,7 @@ static func entwicklung() -> Array:
 
 static func meilensteine(s: Dictionary = {}) -> Array:
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		return RegelnEntwicklung.MEILENSTEINE_R2
+		return RegelnEntwicklung.meilensteine_fuer_karte(RegelnLand.feld_ids().size())
 	return RegelnDaten.MEILENSTEINE
 
 

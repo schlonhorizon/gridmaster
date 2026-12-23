@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_pruefe_r4_ruhiger_anfang()
 	_pruefe_r4_projektkredit()
 	_pruefe_r4_baufirmen()
+	_pruefe_r4_kleinigkeiten()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1858,4 +1859,83 @@ func _pruefe_r4_baufirmen() -> void:
 		"R4 Baufirmen: 4 Firmen mit Wappen/Charakter, fruehe Firma, kein Fossil bei Wind-Spezialist & Ruf/Rabatt",
 		felder_ok and alle_vier and frueh_frei and f1_billiger and f3_ok and gas_gesperrt == "grund.baufirma_kein_fossil" and wind_frei.is_empty() and ruf3 > ruf0 and rabatt3 >= 0.05,
 		"leit=%.0f->%.0f ruf=%.0f->%.0f rab=%.0f%%" % [c_leit_eigen, c_leit_f1, ruf0, ruf3, rabatt3 * 100.0]
+	)
+
+
+func _pruefe_r4_kleinigkeiten() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var b1: Dictionary = RegelnBauen.ort_setzen(s, "bat", -8.0, -14.0)
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var l1: Dictionary = Regeln.baue_leitung(s, String(w1["id"]), "akw", 0)
+	var l2: Dictionary = Regeln.baue_leitung(s, String(b1["id"]), "akw", 0)
+	for lx: Dictionary in [l0, l1, l2]:
+		lx["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. spannweite(s) nach Absprache (Speicher verfaelscht sicher nicht, deckungsgleich mit lage_schlimmste)
+	var sp: Dictionary = Regeln.spannweite(s)
+	var ls: Dictionary = Regeln.lage_schlimmste(s)
+	var erz: Dictionary = sp.get("erzeugung", {})
+	var verb: Dictionary = sp.get("verbrauch", {})
+	var orte: Array = sp.get("orte", [])
+	var sp_ok: bool = (
+		erz.has("sicher") and erz.has("schnitt") and erz.has("hoechst")
+		and verb.has("mindest") and verb.has("schnitt") and verb.has("hoechst")
+		and float(erz["sicher"]) <= float(erz["schnitt"]) and float(erz["schnitt"]) <= float(erz["hoechst"])
+		and float(verb["mindest"]) <= float(verb["schnitt"]) and float(verb["schnitt"]) <= float(verb["hoechst"])
+		and absf(float(erz["sicher"]) - float(ls["gesichert"])) < 0.05
+		and orte.size() == 3
+	)
+	for oe: Dictionary in orte:
+		for pflicht: String in ["id", "art", "mindest", "schnitt", "hoechst"]:
+			if not oe.has(pflicht):
+				sp_ok = false
+
+	# 2. Jede Faehigkeit hat einen zweiten einfachen Erklaersatz (wirkung)
+	var baum: Array = Regeln.entwicklung()
+	var alle_wirkung: bool = baum.size() == 58
+	var smart_ok: bool = false
+	for sk: Dictionary in baum:
+		if String(sk.get("wirkung", "")).length() < 15:
+			alle_wirkung = false
+		if String(sk.get("id", "")) == "smartgrid" and String(sk.get("wirkung", "")).find("17") >= 0:
+			smart_ok = true
+
+	# 3. Unerreichbare Meilensteine (f7, f12) fehlen auf Buchtal (5 Felder), erscheinen aber ab 12 Feldern
+	var ms_buchtal: Array = Regeln.meilensteine(s)
+	var hat_unmoeglich: bool = false
+	for m_e: Dictionary in ms_buchtal:
+		var mid: String = String(m_e["id"])
+		if mid == "f7" or mid == "f12":
+			hat_unmoeglich = true
+	var ms_12: Array = RegelnEntwicklung.meilensteine_fuer_karte(12)
+	var hat_12: bool = false
+	for m_e2: Dictionary in ms_12:
+		if String(m_e2["id"]) == "f12":
+			hat_12 = true
+
+	# 4. Eindeutige Namen auch nach Abriss und vielen Anfragen
+	var p_a: Dictionary = RegelnBauen.ort_setzen(s, "sp", 2.0, -4.0)
+	var p_b: Dictionary = RegelnBauen.ort_setzen(s, "sp", 8.0, -4.0)
+	Regeln.reisse_ab(s, p_a)
+	var p_c: Dictionary = RegelnBauen.ort_setzen(s, "sp", 2.0, -4.0)
+	var namen_eindeutig: bool = String(p_b["n"]) != String(p_c["n"])
+	s["st"]["mw"] = 20.0
+	var gesehene_namen: Dictionary = {}
+	for _i: int in range(12):
+		var q_x: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+		if not q_x.is_empty():
+			var qn: String = String(q_x["n"])
+			if gesehene_namen.has(qn):
+				namen_eindeutig = false
+			gesehene_namen[qn] = true
+
+	_bericht(
+		"R4 Kleinigkeiten: spannweite, 58 Skill-Erklaersaetze, kartenabhaengige Meilensteine & eindeutige Namen",
+		sp_ok and alle_wirkung and smart_ok and not hat_unmoeglich and hat_12 and namen_eindeutig,
+		"erz=%.1f..%.1f verb=%.1f..%.1f ms=%d" % [float(erz["sicher"]), float(erz["hoechst"]), float(verb["mindest"]), float(verb["hoechst"]), ms_buchtal.size()]
 	)
