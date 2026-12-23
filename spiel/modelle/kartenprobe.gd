@@ -1,0 +1,148 @@
+extends Node2D
+## Vergleicht Modelle in Buchtal und in der echten 76 × 64-Vorschau.
+## Eigene Prüfszene, keine gespeicherten Spielstände und keine Simulationsschritte.
+
+const VORSCHAU := Vector2(76, 64)
+const LEISTE := 104.0
+
+var _kamera := Spielkamera.new()
+var _land := Land.new()
+var _orte := Orte.new()
+var _licht := Licht.new()
+var _bilder := Modellbilder.new()
+var _wiese := Node3D.new()
+var _liste: Array[String] = []
+var _abstand: float = 12.0
+var _mitte := Vector2.ZERO
+var _winkel: float = 0.0
+var _pfad: String = ""
+
+
+func _ready() -> void:
+	var p: Dictionary = Probe.parameter()
+	if DisplayServer.get_name() == "headless":
+		_ende("Für die Kartenprobe wird ein Grafiktreiber benötigt.")
+		return
+	var format: PackedStringArray = str(p.get("format", "1280x660")).split("x")
+	get_window().mode = Window.MODE_WINDOWED
+	get_window().size = Vector2i(int(format[0]), int(format[1]))
+	for i: int in 3:
+		await get_tree().process_frame
+	Spiel.speichern_an = false
+	Spiel.set_process(false)
+	Spiel.karte_id = "buchtal"
+	Spiel.bereite_vor()
+	Spiel.s = JSON.parse_string(FileAccess.get_file_as_string(MenueWelt.STAND))
+	Spiel.zeit = float(p.get("zeit", 10.5))
+	Spiel.s.m = int(p.get("monat", 4))
+	Spiel.tempo = 0
+	_liste.assign(str(p.get("reihe", "wind,solar,gas")).split(",", false))
+	_pfad = p.get("bild", "")
+	_winkel = deg_to_rad(float(p.get("winkel", 0)))
+	_abstand = float(p.get("abstand", 12))
+	var feld: Dictionary = Spiel.felder()[p.get("feld", "alt")]
+	_mitte = Vector2(float(p.get("x", feld.x)), float(p.get("z", feld.z)))
+	if _liste.is_empty() or _abstand <= 0:
+		_ende("Leere Modellreihe oder ungültiger Abstand.")
+		return
+	for art: String in _liste:
+		if Modelle.netz(art) == null:
+			_ende("Unbekanntes Modell " + art)
+			return
+	add_child(_licht)
+	add_child(_land)
+	_land.baue()
+	_land.besitz_sofort()
+	_orte.land = _land
+	add_child(_orte)
+	_orte.set_process(false)
+	add_child(_kamera)
+	_kamera.make_current()
+	_kamera.richte_ein()
+	_kamera.gesperrt = true
+	_kamera.set_process(false)
+	add_child(_bilder)
+	add_child(_wiese)
+	var h: float = 0
+	for i: int in _liste.size():
+		h = maxf(h, _setze(_liste[i], i))
+	var breite: float = _abstand * _liste.size()
+	var bild: Vector2 = get_viewport_rect().size
+	var sicht: float = maxf(breite * bild.y / bild.x, (h * 0.8 + _abstand * 0.62) * 1.49)
+	_kamera.weite = float(p.get("weite", maxf(24, sicht / (2 * tan(deg_to_rad(_kamera.fov * 0.5))))))
+	var neigung: float = deg_to_rad(float(p.get("neigung", 40)))
+	_kamera.rotation = Vector3(-neigung, _winkel, 0)
+	var ziel := Vector3(_mitte.x, _land.boden(_mitte.x, _mitte.y) + h * 0.42, _mitte.y)
+	ziel -= _kamera.basis.y * LEISTE * 0.5 / _kamera.massstab()
+	_kamera.position = ziel + _kamera.basis.z * _kamera.weite
+	_licht.stelle(0, _kamera)
+	print("Buchtal ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
+	await _bilder.male(_liste)
+	for art: String in _liste:
+		if Modellbilder.bild(art) == null:
+			_ende("Vorschau fehlt für " + art)
+			return
+	queue_redraw()
+	for i: int in 4:
+		await RenderingServer.frame_post_draw
+	if not _pfad.is_empty():
+		var datei: String = ProjectSettings.globalize_path(_pfad)
+		var fehler: Error = DirAccess.make_dir_recursive_absolute(datei.get_base_dir())
+		if fehler == OK:
+			fehler = get_viewport().get_texture().get_image().save_png(datei)
+		if fehler != OK:
+			_ende(error_string(fehler))
+			return
+		print("Gespeichert ", datei)
+		get_tree().quit()
+
+
+func _setze(art: String, i: int) -> float:
+	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
+	var m: Node3D = Groessen.erzeuge(art, 1)
+	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
+	var meer: bool = art in ["off", "off_g", "bohrinsel"]
+	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
+	var sockel := Node3D.new()
+	sockel.position = Vector3(p.x, y, p.y)
+	_wiese.add_child(sockel)
+	sockel.add_child(m)
+	var h: float = 0
+	for kind: Node in m.get_children():
+		if not kind is MeshInstance3D:
+			continue
+		var g := kind as MeshInstance3D
+		g.material_override = _orte.stoff()
+		g.set_instance_shader_parameter("strom", 1.0)
+		if g.name.begins_with("Ladung") or g.name.begins_with("Licht"):
+			g.set_instance_shader_parameter("glut", 0.58)
+		var kasten: AABB = g.transform * g.mesh.get_aabb()
+		h = maxf(h, kasten.end.y)
+		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
+			_orte._baue_sockel(sockel, m, g)
+	return h
+
+
+func _draw() -> void:
+	if not _kamera.is_inside_tree() or _liste.is_empty():
+		return
+	var groesse: Vector2 = get_viewport_rect().size
+	var y: float = groesse.y - LEISTE
+	draw_rect(Rect2(0, y, groesse.x, LEISTE), Werte.FLAECHE)
+	draw_line(Vector2(0, y), Vector2(groesse.x, y), Werte.KONTUR, Werte.STRICH)
+	var breite: float = _abstand * _kamera.massstab()
+	for i: int in _liste.size():
+		var art: String = _liste[i]
+		var bild: Texture2D = Modellbilder.bild(art)
+		if bild == null:
+			continue
+		var x: float = groesse.x * 0.5 + (i - (_liste.size() - 1) * 0.5) * breite
+		var lage: Vector2 = Vector2(x - VORSCHAU.x * 0.5, y + Werte.ABSTAND).round()
+		draw_texture_rect(bild, Rect2(lage, VORSCHAU), false)
+		draw_string(ThemeDB.fallback_font, Vector2(x - breite * 0.5, groesse.y - Werte.RAND), art,
+				HORIZONTAL_ALIGNMENT_CENTER, breite, Werte.NORMAL, Werte.TEXT)
+
+
+func _ende(meldung: String) -> void:
+	push_error(meldung)
+	get_tree().quit(1)

@@ -9,6 +9,8 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"windgroessen": [["wind", "wind_m", "wind_g"]],
+	"seewind": [["off", "off_g"]],
 	"alle": [
 		["sp", "uw", "uw3", "grenz", "mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380"],
 		["wind", "solar", "alt", "gas", "wasser", "bat", "off"],
@@ -178,7 +180,7 @@ func _zeigen() -> void:
 		_ausstellung.add_child(_tafel)
 		_beleuchten()
 		return
-	if _reihe == "off":
+	if _reihe in ["off", "off_g", "seewind", "bohrinsel"]:
 		if _meernetz == null:
 			_meernetz = _boden(P.WASSER, P.BLAU)
 		_grund.mesh = _meernetz

@@ -16,6 +16,9 @@ const ORTE := {
 	"flug": 10.0, "rz": 6.0, "stahl": 9.0, "chemie": 10.0,
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
+const NEU := {
+	"wind_m": 5.2, "wind_g": 6.8, "off_g": 10.0,
+}
 const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
@@ -23,7 +26,7 @@ const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "c
 const FENSTER := ["grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
-const ROTOREN := {"wind": 2, "off": 3}
+const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
 	"bautrupp", "firma", "klemmbrett", "netzplan", "pause", "play",
@@ -57,7 +60,19 @@ func _init() -> void:
 		_pruefe(arten.count(art) == 1, art + " fehlt oder steht doppelt in arten()")
 		_pruefe(ausstellung.count(art) == 1, art + " fehlt oder steht doppelt in der Galerie")
 		_modell(art)
-	_pruefe(arten.size() == pflicht.size(), "Ungeprüfte Einträge in arten()")
+	for art: String in NEU:
+		_pruefe(arten.count(art) == 1, art + " fehlt oder steht doppelt in arten()")
+		var gezeigt: bool = false
+		for reihen: Array in GALERIE.GRUPPEN.values():
+			for reihe: Array in reihen:
+				if art in reihe:
+					gezeigt = true
+		_pruefe(gezeigt, art + " fehlt in der Galerie")
+		if art in RegelnDaten.ARTEN:
+			_pruefe(art in Modelle.ORTE, art + " fehlt in Modelle.ORTE")
+			_pruefe(is_equal_approx(NEU[art], RegelnDaten.ARTEN[art].r), art + " hat einen anderen Spielradius")
+		_modell(art)
+	_pruefe(arten.size() == pflicht.size() + NEU.size(), "Ungeprüfte Einträge in arten()")
 	for park: String in ["pw", "ps"]:
 		var vorbild: String = "wind" if park == "pw" else "solar"
 		var ort: Node3D = Modelle.erzeuge(park)
@@ -70,7 +85,7 @@ func _init() -> void:
 	for art: String in ORTE.keys() + SYMBOLE:
 		_symbol(art)
 	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [
-		pflicht.size(), _varianten, SEILE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
+		pflicht.size() + NEU.size(), _varianten, SEILE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
 	quit(0 if _fehler == 0 else 1)
 
 
@@ -83,6 +98,8 @@ func _pruefe(ok: bool, meldung: String) -> void:
 func _radius(art: String) -> float:
 	if art in ORTE:
 		return ORTE[art]
+	if art in NEU:
+		return NEU[art]
 	if art in ZUSAETZE:
 		return ZUSAETZE[art]
 	# Lokale Grenzen für die MultiMesh-Objekte ohne Tabellenwert.
@@ -98,7 +115,7 @@ func _budget(art: String) -> int:
 		return 100
 	if art in SEILE:
 		return 400
-	return 6000 if art == "atom" else 3000
+	return 6000 if art in ["atom", "atom_g"] else 3000
 
 
 func _modell(art: String) -> void:

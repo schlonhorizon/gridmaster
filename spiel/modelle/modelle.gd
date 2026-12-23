@@ -13,6 +13,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"wind_m", "wind_g", "off_g",
 	"sp", "uw", "uw3", "grenz",
 	"alt", "wind", "solar", "wasser", "off", "bat", "gas", "kohle", "braun", "atom",
 	"saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie", "kirche", "rathaus",
