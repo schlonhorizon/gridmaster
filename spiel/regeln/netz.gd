@@ -491,9 +491,10 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
-			continue
 		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		var ost: String = String(o["st"])
+		if ost != "ok" and not (tt == "n" and ost == "umbau"):
+			continue
 		if tt == "c":
 			if bool(o.get("on", 0)):
 				cs.append(o)
@@ -520,6 +521,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var s_soc: Dictionary = s.get("soc", {})
 	var hat_opt_soc: bool = opt.has("soc")
 	var opt_soc: float = float(opt["soc"]) if hat_opt_soc else 0.0
+	var r2: bool = RegelnR2.ist_r2(s)
 	for g: Dictionary in gs:
 		var gt: Dictionary = RegelnDaten.ARTEN[g["k"]]
 		var g_src_init: String = String(gt.get("src", ""))
@@ -527,12 +529,12 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			bat.append(g)
 			var bid: String = String(g["id"])
 			var b_mwh: float = float(gt["mwh"])
-			var start_soc: float = opt_soc if hat_opt_soc else (float(s_soc[bid]) if s_soc.has(bid) else 0.4)
+			var def_soc: float = 0.0 if r2 else 0.4
+			var start_soc: float = opt_soc if hat_opt_soc else (float(s_soc[bid]) if s_soc.has(bid) else def_soc)
 			soc[bid] = start_soc * b_mwh
 			be += b_mwh
 
 	# Graph einmal fuer alle Stunden dieses Tages bauen
-	var r2: bool = RegelnR2.ist_r2(s)
 	var vc_liste: Array[Dictionary] = []
 	if r2 and not ns.is_empty():
 		vc_liste = RegelnHandel.aktive_importvertraege(s)
@@ -977,9 +979,10 @@ static func ausblick(s: Dictionary) -> Dictionary:
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
-			continue
 		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		var ost: String = String(o["st"])
+		if ost != "ok" and not (tt == "n" and ost == "umbau"):
+			continue
 		if tt == "c":
 			if bool(o.get("on", 0)):
 				cs.append(o)
@@ -1116,9 +1119,10 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
-			continue
 		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		var ost: String = String(o["st"])
+		if ost != "ok" and not (tt == "n" and ost == "umbau"):
+			continue
 		if tt == "c":
 			if bool(o.get("on", 0)):
 				cs.append(o)

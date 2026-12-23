@@ -408,7 +408,7 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
-		if String(t["t"]) != "n" or String(o.get("st", "")) != "ok" or not gen_d.has(id):
+		if String(t["t"]) != "n" or (String(o.get("st", "")) != "ok" and String(o.get("st", "")) != "umbau") or not gen_d.has(id):
 			continue
 		var netto_n: float = _interp_24(gen_d[id], hf)
 		var kap: Dictionary = RegelnHandel.kapazitaet_knoten(s_eff, o, flaute, erster_n) if RegelnR2.ist_r2(s_eff) else {"import": float(t["mw"]), "export": float(t["mw"])}
@@ -705,10 +705,11 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o.get("st", "")) != "ok":
-			continue
+		var ost_r: String = String(o.get("st", ""))
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 		var tt: String = String(t["t"])
+		if ost_r != "ok" and not (tt == "n" and ost_r == "umbau"):
+			continue
 		if tt == "c" and bool(o.get("on", 0)):
 			cs.append(o)
 		elif tt == "g" and hat_ok_leitung.has(id):

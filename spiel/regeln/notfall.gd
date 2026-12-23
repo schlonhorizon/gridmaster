@@ -7,9 +7,9 @@ class_name RegelnNotfall
 extends RefCounted
 
 const SCHWELLE_MW: float = 0.2
-const NOTSTROM_GRUNDKOSTEN: float = 120.0
-const NOTSTROM_PREIS_MWH: float = 520.0
-const ENTSCHAEDIGUNG_FAKTOR: float = 3.0
+const NOTSTROM_GRUNDKOSTEN: float = 65.0
+const NOTSTROM_PREIS_MWH: float = 480.0
+const ENTSCHAEDIGUNG_FAKTOR: float = 2.5
 const LIZENZ_WARNUNG_HART: int = 3
 const LIZENZ_VERLUST_HART: int = 5
 
@@ -25,9 +25,9 @@ static func kuendigungsgrenze(s: Dictionary) -> int:
 
 
 static func notstrom_max_mw(s: Dictionary, peak_mw: float) -> float:
-	var grenze: float = clampf(maxf(4.0, peak_mw * 0.25), 4.0, 20.0)
+	var grenze: float = clampf(maxf(5.0, peak_mw * 0.35), 5.0, 28.0)
 	if String(s.get("schwierigkeit", "normal")) == "hart":
-		grenze = maxf(3.0, grenze * 0.8)
+		grenze = maxf(3.5, grenze * 0.8)
 	return RegelnLand.runde_stellen(grenze, 1)
 
 
@@ -88,11 +88,15 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 
 	for h: int in range(24):
 		var lv: float = float(load_arr[h])
-		var sv: float = float(srv_arr[h])
 		if lv > peak_mw:
 			peak_mw = lv
+	# Mindestens 0,2 MW und mindestens 3 % der Netzspitze fuer mindestens 1 volle Stunde (selten, aber ernst)
+	var schwelle_eff: float = maxf(SCHWELLE_MW, peak_mw * 0.03)
+	for h: int in range(24):
+		var lv: float = float(load_arr[h])
+		var sv: float = float(srv_arr[h])
 		var fh: float = lv - sv
-		if fh >= SCHWELLE_MW:
+		if fh >= schwelle_eff:
 			betr_stunden += 1
 			fehlt_mwh += fh
 			if von < 0:
@@ -102,7 +106,7 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 				max_fehlt = fh
 
 	# Kurze Schwankungen unter 0,2 MW oder unter einer vollen Stunde loesen nichts aus
-	if betr_stunden < 1 or max_fehlt < SCHWELLE_MW:
+	if betr_stunden < 1 or max_fehlt < schwelle_eff:
 		s["notfall"] = null
 		return null
 
@@ -148,7 +152,7 @@ static func _entschaedigung_fuer_ort(s: Dictionary, o: Dictionary, von: int, bis
 	var mwh_fenster: float = 0.0
 	for h: int in range(maxi(0, von), mini(24, bis)):
 		mwh_fenster += RegelnDaten.bedarf(s, o, m, h, kaelte)
-	var tage_fak: float = 1.5 if ist_sturm else 6.0
+	var tage_fak: float = 1.5 if ist_sturm else 3.0
 	var betrag: float = mwh_fenster * tage_fak * pr_eff * ENTSCHAEDIGUNG_FAKTOR * 0.001
 	return float(RegelnLand.js_round(maxf(25.0, betrag) / 5.0) * 5)
 
@@ -169,8 +173,9 @@ static func optionen(s: Dictionary) -> Dictionary:
 	var ist_sturm: bool = String(nf.get("ursache", "")) == "sturm"
 
 	var max_mw: float = notstrom_max_mw(s, peak_mw)
-	var tage_fak: float = 1.5 if ist_sturm else 6.0
-	var kosten_ns: float = float(RegelnLand.js_round((NOTSTROM_GRUNDKOSTEN + fehlt_mwh * tage_fak * NOTSTROM_PREIS_MWH * 0.001) / 10.0) * 10)
+	var tage_fak: float = 1.5 if ist_sturm else 3.0
+	var diff_fak: float = 0.75 if String(s.get("schwierigkeit", "normal")) == "entspannt" else 1.0
+	var kosten_ns: float = float(RegelnLand.js_round((NOTSTROM_GRUNDKOSTEN * diff_fak + fehlt_mwh * tage_fak * NOTSTROM_PREIS_MWH * 0.001 * diff_fak) / 10.0) * 10)
 	var ns_moeglich: bool = fehlt_mw <= max_mw + 0.01
 	var ns_grund: String = "" if ns_moeglich else "grund.notstrom_zu_klein"
 
@@ -291,6 +296,7 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 			ges_entsch += entsch
 			var neu_ausf: int = int(o.get("ausfaelle", 0)) + 1
 			o["ausfaelle"] = neu_ausf
+			o["ruhe_monate"] = 0
 			if neu_ausf >= kg:
 				o["on"] = 0
 				o["gekuendigt"] = 1

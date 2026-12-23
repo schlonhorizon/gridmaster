@@ -2313,14 +2313,14 @@ func _pruefe_r5_notfall() -> void:
 	var ns1: Dictionary = opt1["notstrom"]
 	var kasse_vor: float = float(s_kl["cash"])
 	var ans_vor: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
-	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 120.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
+	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 65.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
 	var doppelt_block: bool = not Regeln.notfall_entscheide(s_kl, "notstrom")
 	var kasse_nach: float = float(s_kl["cash"])
 	var ans_nach: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
 	var kein_neu_selber_monat: Variant = Regeln.notfall_pruefen(s_kl)
 	var notstrom_ok: bool = (
 		ns_ok and doppelt_block
-		and kasse_nach < kasse_vor - 100.0
+		and kasse_nach < kasse_vor - 60.0
 		and absf(ans_nach - ans_vor) < 0.01
 		and kein_neu_selber_monat is Dictionary and bool((kein_neu_selber_monat as Dictionary)["entschieden"])
 	)

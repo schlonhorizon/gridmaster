@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1–7 bereit: ja** (alle Funktionen aus `runde5-absprache.md` fertig & geprüft; 110 Prüfungen, 0 Fehler; Abschluss-Balancing läuft) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 komplett bereit: ja** (alle Abschnitte 1–7 + Abschluss-Balancing fertig & geprüft; 110 Prüfungen, 0 Fehler; 6 × 20 Partien × 96 Monate in `docs/status/balancing.md`) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
@@ -27,8 +27,8 @@
     - `s["notfall"]` (`{ursache, fehlt_mw, von, bis, orte, ...}` oder `null`) löst in Regelwerk 2 erst ab **≥ 0,2 MW für ≥ 1 volle Stunde** aus (nie bei kurzen Schwankungen, nie während aktiver Einführung `tut > 0`), einmal je Notfall/Monat.
     - `Regeln.notfall_optionen(s)`: liefert `{aktiv, notfall, notstrom: {moeglich, grund, max_mw, kosten, preis_mwh}, abschalten: {benoetigt_mw, orte: [{id, name, mw, entschaedigung, ausfaelle_bisher, kuendigt_bei}]}}`.
     - `Regeln.notfall_entscheide(s, wahl, orte = [])`:
-      - `"notstrom"`: sofort, sehr teuer (120 Tsd. € Grundgebühr + 520 €/MWh), begrenzte Kapazität (`4–20 MW`), schützt Vertrauen und verhindert Kundenausfall.
-      - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 3× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen).
+      - `"notstrom"`: sofort, sehr teuer (65 Tsd. € Grundgebühr + 480 €/MWh, Entspannt 0,75×), begrenzte Kapazität (`5–28 MW`, Hart `0,8×`), schützt Vertrauen und verhindert Kundenausfall.
+      - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 2,5× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen; nach 12 ausfallfreien Monaten erholt sich `ausfaelle` um 1).
       - Auf **Hart**: Vorwarnung (`lizenz_warnung`) nach 3 Ausfall-Notfällen, **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`, `lizenz_verlust`) nach 5 Ausfall-Notfällen.
     - Neue Textschlüssel (`grund.kein_notfall`, `grund.notstrom_zu_klein`, `notfall.ursache.*`, `ereignis.notfall_*`, `ereignis.kunde_kuendigt`, `ereignis.lizenz_*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
 - **Abschnitt 4 (Der geskriptete Anfang) — fertig & geprüft:**
@@ -47,9 +47,19 @@
   - `Regeln.ereignisinfo(s, id)` (`spiel/regeln/notfall.gd`) für `krise`, `hitze`, `kaelte`, `sturm` und `flaute`: rechnet die echte monatliche Auswirkung (`wirkung_monat` in Tsd. €) auf dem aktuellen Netz dieses Spielers, Dauer (`dauer`) sowie konkrete `ursachen` und `massnahmen` (Schlüssel in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert).
 - **Abschnitt 7 (P90-Projektkredit, abschaltbar) — bereit: ja:**
   - In `spiel/regeln/finanz.gd` (`projektangebot`) und `spiel/daten/ideen.json` (`"projektkredit_p90": true`): Wind- und Solar-Projektkredite werden über den P90-Ertrag (`ertrag_schwach`) bemessen; das Angebot liefert zusätzlich `ertrag_normal` („normales Jahr“), `ertrag_schwach` („schwaches Jahr“) und `p90_aktiv`. Abschaltbar über `ideen.json` (getestet).
+- **Abschluss (Balancing mit beiden Spielern, Wirtschaftskalibrierung, Doku & CI) — fertig & geprüft:**
+  - `spiel/tests/spieler.gd` auf alle Runde-5-Mechaniken erweitert (`_behandle_notfall`, `_verwalte_handel_r5`, `_verwalte_abregelung_r5`, Flauten-Gewichtung, Brennstoffverträge, Ring-Redundanz, Erneuerbare als Grundlast statt Dauer-Import).
+  - Zwei beim Balancing entdeckte echte Regelfehler in R2 behoben: (1) `finanz.gd`: Projektkredit-Tragfähigkeit nach der `ertrag()`-Bereinigung auf realen Stromwert der erzeugten MWh umgestellt (sonst wurden rentable Projektkredit-Kraftwerke nach 6 Monaten verwertet); (2) `netz.gd`: neu gebaute Speicher in R2 starten mit `soc = 0.0` statt `0.4`, damit ohne Wind/Solar keine Phantom-Energie entsteht; (3) `netz.gd`/`handel.gd`/`stromdaten.gd`: Netzanschluss bleibt während eines Ausbaus (`umbau`) weiter aktiv.
+  - **6 × 20 Partien × 96 Monate** auf `buchtal` für alle 3 Schwierigkeiten und beide Spielstile ehrlich in `docs/status/balancing.md` dokumentiert:
+    - **Entspannt:** `0/20` (`standard`) & `1/20` (`mensch`) Pleiten, Jahr-5-Median `4.189` / `2.578 Tsd. €`, `19/20` & `20/20` Meerfeld.
+    - **Normal:** `2/20` (`standard`) & `0/20` (`mensch`) Pleiten, **Jahr-5-Median `2.564` / `2.610 Tsd. €`** (klar enger als die bisherigen ~10 Mio. €; Max.-Median `6.705` / `4.612 Tsd. €`), `17/20` & `19/20` Meerfeld, `Pt J2 = 6,0 / 7,0`, kein Zweig vor Jahr 6 fertig (`-1`), Jahr 1 auf Startfeld (`1,00` Feld, `0,00` Ausfälle).
+    - **Hart:** `4/20` (`standard`) & `11/20` (`mensch`) Pleiten, `10` Kundenkündigungen und `1` echter Lizenzverlust.
+    - **R5-Nutzung über 120 Partien:** 467 Importverträge, 118 Netzanschluss-Ausbauten, 397 Abregelungen, 747 Notstrom-Einsätze, 95 Abschaltungen, 11 Kündigungen, 1 Lizenzverlust.
+    - **Rohstoffverkauf-Test:** +67,6 Tsd. €/Monat (klar unter Stromversorgung).
+  - `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig für Runde 5 aktualisiert.
 
 ## Runde 5 – Offen
-- Abschluss: Balancing mit beiden Spielern (Import, Abregelung, Notfälle; Geld neu einstellen gegen 10 Mio. € in Jahr 5), Doku (`balancing.md`, `REGELWERK2.md`) & CI
+- Nichts (alle Abschnitte 1–7 und das Abschluss-Balancing von Runde 5 sind fertig, geprüft und gemeldet).
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -170,6 +180,7 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - **3-Monats-Wetterbericht** (`wetterbericht`, `Regeln.wetterbericht(s)`): Liefert eine 3-Monats-Vorschau (Wind-/Sonnentendenz, Hinweis auf Sturm/Flaute/Hitze, abnehmende Treffsicherheit 90 % / 72 % / 55 %), berechnet auf einer Kopie von `s["rs"]`. **Grund:** Spieler können Brennstoffverträge, Batteriespeicher und Sturmvorsorge vorausschauend planen, statt blind überrascht zu werden.
 - **Großkunden-Lieferverträge** (`grosskunden_vertraege`, `Regeln.grosskunden_angebote(s)` / `schliesse_grosskunden_vertrag(s, id)`): Angeschlossene Großkunden ab 4 MW können optional einen 12-Monats-Vertrag abschließen (**+12 % Kundenpreis**, dafür **doppelte Ausfallstrafe** bei Unterversorgung). **Grund:** Belohnt echte Netz-Redundanz (Ringleitungen, verstärkte Masten, Reservekraftwerke) mit einer klaren Risiko-Ertrags-Abwägung.
 - **Bürgermeister mit Wünschen** (`buergermeister_wuensche`, `Regeln.buergermeister_wunsch(s)`): Einmal im Jahr meldet eine angeschlossene Gemeinde einen konkreten Wunsch (6 Monate ohne Ausfall, 55 % Erneuerbare oder verstärkte Zuleitung) mit 450–600 Tsd. € Prämie bei Erfüllung und ohne Strafe bei Ignorieren. **Grund:** Bringt greifbare Nahziele zwischen den großen Meilensteinen ins Spiel und macht die Orte lebendiger.
+- **P90-Projektkredit für Wind & Solar** (`projektkredit_p90`, in `Regeln.projektangebot(s, k, x, z)`): Banken bemessen die Kredithöhe bei Wind- und Solarparks nach dem P90-Ertrag („schwaches Jahr“, `ertrag_schwach`) statt nach dem Mittelwert (`ertrag_normal`). **Grund:** Macht Wetterrisiko im Finanzierungsangebot realistisch und spürbar, ohne die Hauptleiste zu überladen.
 
 ## Offen
 - Nichts (alle Punkte A, B 1–9, C und D von Runde 2 sind abgeschlossen und geprüft).
