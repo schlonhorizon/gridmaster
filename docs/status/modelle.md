@@ -25,10 +25,11 @@
 - [Flughafen](../bilder/modelle/flug.png). Piste, Tower, Vorfeld und Terminal. Halle verkürzt, Flieger gedreht und seitliche Fenster am Baukörper ausgerichtet. In der [Nachtansicht](../bilder/modelle/flug-nacht.png) sind Befeuerung und rotes Warnlicht getrennt schaltbar.
 - [Baustelle und Fahne](../bilder/modelle/markierungen.png). Kran mit Laufkatze und Stahlträger, Rohbau, Absperrung und gewellter Stoff mit Blitz. Von beiden Seiten geprüft, Streben abgesetzt und flackernde Warnstreifen korrigiert. Damit sind die Schritte 3 und 4 für alle Pflichtmodelle abgeschlossen.
 - [Schritt 5 – Symbole](../bilder/modelle/symbole.png). 38 eigene, einfarbige SVGs. In Godot auf hellem und [dunklem Grund](../bilder/modelle/symbole-nacht.png) in 48, 32 und 20 Pixeln verglichen. Großumspannwerk, Rotoren und Sägeblatt nachgeschärft.
+- Schritt 6. [Prüfskript](../../spiel/modelle/pruefe_modelle.gd) in Godot 4.8 nach dem Import ausgeführt. Alle 54 Pflichtmodelle mit 117 Varianten, sechs Seilpunktsätzen und 38 importierten Symbolen bestehen die Prüfung. Projektstart mit fünf Frames erfolgreich. Das Skript hat einen Typfehler beim direkten Zugriff auf `SEILPUNKTE` aufgedeckt. Die Arrays sind nun bereits in der Konstanten explizit gepackt, die Netzgruppe ist nochmals gerendert und geprüft.
 
 ## Offen
 
-- Dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Drei Baustufen, Varianten für Dorf, Stadt und Bergdorf sowie Verkehr.
 
 ## Selbst entschieden
 
@@ -37,6 +38,7 @@
 - Die Seilpunkte folgen der Reihenfolge des Prototyps. Für Portale sind sie bereits auf 80 % Breite und die jeweilige Anschlusshöhe gesetzt. Plattformen bleiben innerhalb der Radien, auch an den Ecken.
 - `Koerper` und Rotoren teilen ihr Material. `Licht*` und `Ladung*` besitzen je Instanz ein eigenes `material_override`. Für Nachtfenster im Weltsystem das Material am Knoten überschreiben.
 - Weiße SVGs mit transparentem Hintergrund lassen sich per `self_modulate` in der Oberfläche einfärben.
+- Für Baustelle und Fahne ohne Tabellenradius gilt der kleinste Bauplatz mit Radius 2,2. Bei Kirche und Rathaus ist die kleinste Siedlung mit Radius 5 die Prüfgrenze.
 
 ## Wünsche an andere
 

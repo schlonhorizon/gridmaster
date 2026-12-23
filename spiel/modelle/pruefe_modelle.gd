@@ -1,0 +1,285 @@
+extends SceneTree
+## Start nach dem Import mit --headless --path spiel --script res://modelle/pruefe_modelle.gd
+## Die Sollwerte kommen aus dem Vertrag, damit auch ein entfernter Schlüssel auffällt.
+
+const P := preload("res://modelle/palette.gd")
+const GALERIE := preload("res://modelle/galerie.gd")
+const EPS := 0.0001
+
+# Tabelle T in regeln.js. Die letzten vier haben dort keinen eigenen Radius.
+# Für sie gilt hier die kleinste Siedlung bzw. der kleinste Bauplatz.
+const ORTE := {
+	"sp": 2.2, "uw": 4.0, "uw3": 5.5, "grenz": 5.0,
+	"alt": 4.0, "wind": 4.0, "solar": 4.0, "wasser": 4.0, "off": 8.0,
+	"bat": 3.4, "gas": 4.4, "kohle": 5.5, "braun": 6.5, "atom": 8.0,
+	"saege": 4.0, "kuehl": 4.0, "fabrik": 5.0, "hafen": 8.0,
+	"flug": 10.0, "rz": 6.0, "stahl": 9.0, "chemie": 10.0,
+	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
+}
+const SERIEN := {"haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
+const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
+const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
+const FENSTER := ["grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle"]
+const RAUCH := {"alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
+const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
+const ROTOREN := {"wind": 2, "off": 3}
+const SYMBOLE := [
+	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
+	"bautrupp", "firma", "klemmbrett", "netzplan", "pause", "play",
+]
+
+class Messung:
+	var radius: float = 0.0
+	var boden: float = INF
+	var dreiecke: int = 0
+	var fenster: int = 0
+	var rotoren: Dictionary[Vector3, float] = {}
+
+var _fehler: int = 0
+var _varianten: int = 0
+var _material: Material
+
+
+func _init() -> void:
+	var pflicht := PackedStringArray(ORTE.keys())
+	pflicht.append("busch")
+	for serie: String in SERIEN:
+		for i: int in SERIEN[serie]:
+			pflicht.append("%s_%d" % [serie, i + 1])
+	pflicht.append_array(PackedStringArray(SEILE.keys()))
+	var arten: PackedStringArray = Modelle.arten()
+	var ausstellung := PackedStringArray()
+	for reihe: Array in GALERIE.GRUPPEN["alle"]:
+		ausstellung.append_array(PackedStringArray(reihe))
+	for art: String in pflicht:
+		_pruefe(arten.count(art) == 1, art + " fehlt oder steht doppelt in arten()")
+		_pruefe(ausstellung.count(art) == 1, art + " fehlt oder steht doppelt in der Galerie")
+		_modell(art)
+	_pruefe(arten.size() == pflicht.size(), "Ungeprüfte Einträge in arten()")
+	for park: String in ["pw", "ps"]:
+		var vorbild: String = "wind" if park == "pw" else "solar"
+		var ort: Node3D = Modelle.erzeuge(park)
+		_pruefe(ort != null and Modelle.netz(park) == Modelle.netz(vorbild), park + " gehört zu " + vorbild)
+		if ort != null:
+			ort.free()
+	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
+	_seile()
+	for art: String in ORTE.keys() + SYMBOLE:
+		_symbol(art)
+	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [
+		pflicht.size(), _varianten, SEILE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
+	quit(0 if _fehler == 0 else 1)
+
+
+func _pruefe(ok: bool, meldung: String) -> void:
+	if not ok:
+		_fehler += 1
+		push_error(meldung)
+
+
+func _radius(art: String) -> float:
+	if art in ORTE:
+		return ORTE[art]
+	# Lokale Grenzen für die MultiMesh-Objekte ohne Tabellenwert.
+	if art in SEILE:
+		return 2.9
+	return 1.25 if "haus_" in art else 1.8
+
+
+func _budget(art: String) -> int:
+	if "haus_" in art:
+		return 150
+	if "baum_" in art or art == "busch" or art.begins_with("fels_"):
+		return 100
+	if art in SEILE:
+		return 400
+	return 6000 if art == "atom" else 3000
+
+
+func _modell(art: String) -> void:
+	var netz: Mesh = Modelle.netz(art)
+	_pruefe(netz is ArrayMesh and netz == Modelle.netz(art), art + " fehlt im Mesh-Speicher")
+	if netz == null:
+		return
+	var anzahl: int = 4 if "haus_" in art or art in GEWERBE else 1
+	var farbsaetze: Array[PackedColorArray] = []
+	for saat: int in anzahl:
+		var ort: Node3D = Modelle.erzeuge(art, saat)
+		var kopie: Node3D = Modelle.erzeuge(art, saat - 4)
+		var name: String = "%s (%d)" % [art, saat]
+		if ort == null or kopie == null or ort == kopie:
+			_pruefe(false, name + " erzeugt keine unabhängigen Instanzen")
+			if is_instance_valid(ort):
+				ort.free()
+			if is_instance_valid(kopie):
+				kopie.free()
+			continue
+		var m := Messung.new()
+		_knoten(name, art, ort, kopie, m)
+		var koerper := ort.get_node_or_null("Koerper") as MeshInstance3D
+		if koerper != null and koerper.mesh != null and koerper.mesh.get_surface_count() == 1:
+			_pruefe(saat != 0 or koerper.mesh == netz, name + " weicht von netz() ab")
+			var farben: PackedColorArray = koerper.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			farbsaetze.append(farben)
+		_pruefe(absf(m.boden) < EPS, "%s steht bei Y = %.5f" % [name, m.boden])
+		_pruefe(m.radius <= _radius(art) + EPS, "%s Radius %.4f > %.2f" % [name, m.radius, _radius(art)])
+		_pruefe(m.dreiecke > 0 and m.dreiecke <= _budget(art),
+				"%s hat %d Dreiecke bei einem Budget von %d" % [name, m.dreiecke, _budget(art)])
+		var hat_fenster: bool = "haus_" in art or art in GEWERBE or art in FENSTER
+		_pruefe((m.fenster > 0) == hat_fenster, name + " hat die falsche Fenstermarkierung")
+		if saat == 0 and "--details" in OS.get_cmdline_user_args():
+			print("%-17s %4d Dreiecke   r = %.4f   Y = %.4f" % [art, m.dreiecke, m.radius, m.boden])
+		_varianten += 1
+		ort.free()
+		kopie.free()
+	if anzahl > 1:
+		_pruefe(farbsaetze.size() == anzahl and farbsaetze.count(farbsaetze[0]) < anzahl,
+				art + " reagiert nicht auf die Saat")
+
+
+func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) -> void:
+	var erwartet: Array[String] = ["Koerper"]
+	var zahlen: Dictionary = {
+		"Rotor": ROTOREN.get(art, 0), "Licht": LICHT.get(art, 0),
+		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art == "bat" else 0,
+	}
+	for kennung: String in zahlen:
+		for i: int in zahlen[kennung]:
+			erwartet.append(kennung + str(i + 1))
+	_pruefe(ort.get_child_count() == erwartet.size(), name + " hat eine unerwartete Knotenzahl")
+	_pruefe(ort.transform.is_equal_approx(Transform3D.IDENTITY), name + " hat einen versetzten Ursprung")
+	for schluessel: String in erwartet:
+		var pfad: String = name + "/" + schluessel
+		var kind: Node = ort.get_node_or_null(NodePath(schluessel))
+		if schluessel.begins_with("Rauch"):
+			_pruefe(kind is Marker3D and kind.position.y > 0 and
+					Vector2(kind.position.x, kind.position.z).length() <= _radius(art), pfad + " ist kein gültiger Rauchpunkt")
+			continue
+		var anderes := kopie.get_node_or_null(NodePath(schluessel)) as MeshInstance3D
+		if not kind is MeshInstance3D or kind.mesh == null or anderes == null:
+			_pruefe(false, pfad + " fehlt oder hat kein Mesh")
+			continue
+		_pruefe(kind.mesh == anderes.mesh, pfad + " erzeugt sein Mesh mehrfach")
+		if schluessel.begins_with("Licht") or schluessel.begins_with("Ladung"):
+			_pruefe(kind.material_override != null and kind.material_override != anderes.material_override,
+					pfad + " braucht ein eigenes Material pro Instanz")
+		else:
+			_pruefe(kind.material_override == null, pfad + " überschreibt das gemeinsame Material")
+		_mesh(pfad, kind, m)
+	_pruefe(m.rotoren.size() == zahlen["Rotor"], name + " hat überlagerte Rotornaben")
+
+
+func _mesh(pfad: String, knoten: MeshInstance3D, m: Messung) -> void:
+	var mesh: Mesh = knoten.mesh
+	if not mesh is ArrayMesh or mesh.get_surface_count() != 1 or mesh.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		_pruefe(false, pfad + " erwartet ein Dreiecksmesh mit genau einer Oberfläche")
+		return
+	if _material == null:
+		_material = mesh.surface_get_material(0)
+		_pruefe(_material is StandardMaterial3D and _material.vertex_color_use_as_albedo, "Material ohne Vertexfarben")
+	_pruefe(mesh.surface_get_material(0) == _material, pfad + " teilt das Material nicht")
+	var daten: Array = mesh.surface_get_arrays(0)
+	if daten[Mesh.ARRAY_NORMAL] == null or daten[Mesh.ARRAY_COLOR] == null or daten[Mesh.ARRAY_INDEX] == null:
+		_pruefe(false, pfad + " braucht Normalen, Vertexfarben und Indizes")
+		return
+	var punkte: PackedVector3Array = daten[Mesh.ARRAY_VERTEX]
+	var normalen: PackedVector3Array = daten[Mesh.ARRAY_NORMAL]
+	var farben: PackedColorArray = daten[Mesh.ARRAY_COLOR]
+	var indizes: PackedInt32Array = daten[Mesh.ARRAY_INDEX]
+	if punkte.is_empty() or normalen.size() != punkte.size() or farben.size() != punkte.size() or indizes.size() % 3 != 0:
+		_pruefe(false, pfad + " hat unvollständige Geometriedaten")
+		return
+	var rotor: bool = String(knoten.name).begins_with("Rotor")
+	var laenge: float = 0.0
+	for i: int in punkte.size():
+		var p: Vector3 = punkte[i]
+		var v: Vector3 = knoten.transform * p
+		if not v.is_finite() or not normalen[i].is_normalized():
+			_pruefe(false, "%s hat einen ungültigen Punkt oder eine ungültige Normale bei %d" % [pfad, i])
+			return
+		if rotor:
+			# Ein voller Umlauf um die lokale Z-Achse hat zwei unabhängige
+			# Extremwerte für die Grundfläche und die tiefste Blattspitze.
+			var r: float = Vector2(p.x, p.y).length()
+			laenge = maxf(r, laenge)
+			v.x = absf(knoten.position.x) + r
+			v.y = knoten.position.y - r
+		m.radius = maxf(m.radius, Vector2(v.x, v.z).length())
+		m.boden = minf(m.boden, v.y)
+		var farbe: Color = farben[i]
+		if farbe.a == 0:
+			m.fenster += 1
+			if farbe.to_rgba32() not in [P.GLAS.to_rgba32(), P.FENSTER.to_rgba32()]:
+				_pruefe(false, pfad + " markiert eine Fremdfarbe als Fenster")
+				return
+		elif farbe.a != 1:
+			_pruefe(false, pfad + " hat eine teilweise transparente Fläche")
+			return
+	if rotor:
+		var mitte: Vector3 = knoten.position
+		_pruefe(knoten.basis.z.is_equal_approx(Vector3.BACK) and laenge > 0 and mitte.y > laenge,
+				pfad + " hat keinen freien Umlauf um Z")
+		for ort: Vector3 in m.rotoren:
+			if is_equal_approx(mitte.z, ort.z):
+				_pruefe(ort.distance_to(mitte) > laenge + m.rotoren[ort], pfad + " berührt einen Nachbarrotor")
+		m.rotoren[mitte] = laenge
+	for i: int in range(0, indizes.size(), 3):
+		var a: int = indizes[i]
+		var b: int = indizes[i + 1]
+		var c: int = indizes[i + 2]
+		if mini(a, mini(b, c)) < 0 or maxi(a, maxi(b, c)) >= punkte.size():
+			_pruefe(false, pfad + " enthält einen ungültigen Index")
+			return
+		var n: Vector3 = (punkte[c] - punkte[a]).cross(punkte[b] - punkte[a]).normalized()
+		if n.dot(normalen[a]) < 0.99 or normalen[a] != normalen[b] or normalen[a] != normalen[c]:
+			_pruefe(false, "%s hat ein entartetes oder falsch schattiertes Dreieck bei Index %d" % [pfad, i])
+			return
+	m.dreiecke += int(indizes.size() / 3.0)
+
+
+func _seile() -> void:
+	_pruefe(Modelle.SEILPUNKTE.is_read_only(), "Seilpunkte sind nicht schreibgeschützt")
+	for art: String in SEILE:
+		var netz: Mesh = Modelle.netz(art)
+		if not Modelle.SEILPUNKTE.has(art) or netz == null:
+			_pruefe(false, art + " hat keine Seilpunkte oder kein Mesh")
+			continue
+		# Vor dem typisierten Zugriff auch die tatsächliche Array-Art kontrollieren.
+		if typeof(Modelle.SEILPUNKTE.get(art)) != TYPE_PACKED_VECTOR3_ARRAY:
+			_pruefe(false, art + " braucht ein PackedVector3Array")
+			continue
+		var punkte: PackedVector3Array = Modelle.SEILPUNKTE[art]
+		var ecken: PackedVector3Array = netz.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_pruefe(punkte.size() == SEILE[art], art + " hat die falsche Seilzahl")
+		for p: Vector3 in punkte:
+			var abstand: float = INF
+			for ecke: Vector3 in ecken:
+				abstand = minf(abstand, p.distance_to(ecke))
+			_pruefe(punkte.count(p) == 1 and p.y > 0 and p.z == 0 and abstand < 0.18,
+					"%s hat einen ungültigen oder freien Seilpunkt %s" % [art, p])
+
+
+func _symbol(art: String) -> void:
+	var pfad: String = "res://modelle/symbole/%s.svg" % art
+	if not ResourceLoader.exists(pfad):
+		_pruefe(false, pfad + " fehlt. Vor der Prüfung Godot mit --import starten.")
+		return
+	var textur := load(pfad) as Texture2D
+	if textur == null or textur.get_size() != Vector2(48, 48):
+		_pruefe(false, pfad + " hat nicht die Größe 48 × 48")
+		return
+	var bild: Image = textur.get_image()
+	if bild == null or bild.is_empty():
+		_pruefe(false, pfad + " hat keine Bilddaten")
+		return
+	var sichtbar: int = 0
+	for y: int in 48:
+		for x: int in 48:
+			var c: Color = bild.get_pixel(x, y)
+			if c.a > 0.5:
+				sichtbar += 1
+				if minf(c.r, minf(c.g, c.b)) < 0.97:
+					_pruefe(false, pfad + " ist nicht einfarbig weiß")
+					return
+	_pruefe(sichtbar > 0 and sichtbar < 48 * 48 and bild.get_pixel(0, 0).a == 0,
+			pfad + " ist leer oder der Hintergrund ist nicht transparent")

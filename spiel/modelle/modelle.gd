@@ -26,15 +26,16 @@ const NETZE := [
 	"busch", "fels_1", "fels_2", "mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380",
 ]
 # Reihenfolge je Ebene entspricht den Leitungen des Prototyps, in lokalen Koordinaten.
+# Die explizite Umwandlung erzeugt schon in der Konstanten gepackte Arrays.
 const SEILPUNKTE: Dictionary[String, PackedVector3Array] = {
-	"mast_20": [Vector3(-0.75, 2.9, 0), Vector3(0, 3.2, 0), Vector3(0.75, 2.9, 0)],
-	"mast_110": [Vector3(-1.6, 5.4, 0), Vector3(1.6, 5.4, 0), Vector3(-1, 7, 0), Vector3(1, 7, 0)],
+	"mast_20": [Vector3(-0.75, 2.9, 0), Vector3(0, 3.2, 0), Vector3(0.75, 2.9, 0)] as PackedVector3Array,
+	"mast_110": [Vector3(-1.6, 5.4, 0), Vector3(1.6, 5.4, 0), Vector3(-1, 7, 0), Vector3(1, 7, 0)] as PackedVector3Array,
 	"mast_380": [Vector3(-2.6, 8, 0), Vector3(2.6, 8, 0), Vector3(-2, 9.8, 0),
-		Vector3(2, 9.8, 0), Vector3(-1.2, 11.3, 0), Vector3(1.2, 11.3, 0)],
-	"portal_20": [Vector3(-0.6, 2, 0), Vector3(0, 2, 0), Vector3(0.6, 2, 0)],
-	"portal_110": [Vector3(-1.28, 4.2, 0), Vector3(1.28, 4.2, 0), Vector3(-0.8, 4.2, 0), Vector3(0.8, 4.2, 0)],
+		Vector3(2, 9.8, 0), Vector3(-1.2, 11.3, 0), Vector3(1.2, 11.3, 0)] as PackedVector3Array,
+	"portal_20": [Vector3(-0.6, 2, 0), Vector3(0, 2, 0), Vector3(0.6, 2, 0)] as PackedVector3Array,
+	"portal_110": [Vector3(-1.28, 4.2, 0), Vector3(1.28, 4.2, 0), Vector3(-0.8, 4.2, 0), Vector3(0.8, 4.2, 0)] as PackedVector3Array,
 	"portal_380": [Vector3(-2.08, 6.4, 0), Vector3(2.08, 6.4, 0), Vector3(-1.6, 6.4, 0),
-		Vector3(1.6, 6.4, 0), Vector3(-0.96, 6.4, 0), Vector3(0.96, 6.4, 0)],
+		Vector3(1.6, 6.4, 0), Vector3(-0.96, 6.4, 0), Vector3(0.96, 6.4, 0)] as PackedVector3Array,
 }
 
 static var _plaene: Dictionary[String, Bauplan] = {}

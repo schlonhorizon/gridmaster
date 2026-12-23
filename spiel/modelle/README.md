@@ -38,3 +38,18 @@ Die 38 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläc
 48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
 Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
 Mit N wechselt der Hintergrund zwischen hell und dunkel.
+
+## Prüfung
+
+```sh
+godot --headless --path spiel --import
+godot --headless --path spiel --quit-after 5
+godot --headless --path spiel --script res://modelle/pruefe_modelle.gd -- --details
+```
+
+Ohne `-- --details` erscheint nur die Zusammenfassung. Ein Fehler führt zum Rückgabewert 1.
+Das Skript prüft den vollständigen Schlüsselsatz, alle Saatvarianten, Dreiecke, Normalen,
+Bodenkontakt, Radien einschließlich der Rotorkreise, Fenster, Sonderknoten, Seilpunkte,
+gemeinsam genutzte Meshes, getrennt schaltbare Materialien und die importierten SVGs.
+Die Tabellenradien gelten für die gesamte Geometrie in der XZ-Ebene. Für Modelle ohne
+eigenen Tabellenwert sind die zusätzlichen Prüfgrenzen im Skript vermerkt.
