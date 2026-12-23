@@ -95,7 +95,7 @@ func _kunde(v: VBoxContainer, w: Dictionary) -> void:
 		var g := tageskurve(v, q.s, Werte.ROT if knapp else Werte.GUT, 230.0)
 		g.reihen = [{name = Texte.t("lw.bekommt"), werte = q.s, ton = Werte.ROT if knapp else Werte.GUT, art = "flaeche"}, {name = Texte.t("lw.braucht"), werte = q.l, ton = Werte.TEXT, art = "linie"}]
 		g.legende = true
-		zeile(v, "lw.strom_monat", Texte.t("brett.mwh", [roundi(float(e.mwh_monat))]))
+		zeile(v, "lw.strom_kunde", Texte.t("brett.mwh", [roundi(float(e.mwh_monat))]))
 		zeile(v, "lw.zahlt", Texte.geld_vz(float(e.einnahmen)), Werte.GUT)
 		zeile(v, "lw.betreuung", Texte.geld_vz(-float(e.unterhalt)), Werte.ROT)
 		if float(e.ausfall) > 0.5:

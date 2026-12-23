@@ -30,6 +30,40 @@
   - [Geld](../bilder/godot/r3/lw-geld.jpg): Geldfluss als Bild, links Einnahmen, rechts Ausgaben, für den Monat oder die letzten zwölf.
   - [Finanzierung](../bilder/godot/r3/lw-finanzierung.jpg): Bewertung oben, vier Angebote nebeneinander mit gleichen Zeilen, der niedrigste Zins ist grün. Laufende Kredite mit Restschuld, Rate und Restlaufzeit.
   - [Rohstoffe](../bilder/godot/r3/lw-rohstoffe.jpg): Förderung, Einkauf, Verbrauch, Verkauf, Vorrat und Preise je Rohstoff, Verkaufsregel und Festpreis.
+- **5. Texte:** alle 990 durchgegangen, 325 geändert. Ein Begriff je Sache: Bedarf, Spitzenbedarf (Kunde), Spitzenlast (Netz), Gesichert, Durchschnitt, Import, Export, Auslastung, Anschluss. Die 30 wichtigsten:
+
+  | Vorher | Jetzt |
+  |---|---|
+  | Dir gehört eine winzige Stromfirma mit einem alten Kraftwerk. Altdorf sitzt noch im Dunkeln. | Du übernimmst ein kleines Stromnetz mit einem alten Kraftwerk. Altdorf hat noch keinen Strom. |
+  | Das Geld ist weg | Insolvenz |
+  | Mehr als 1,5 Mio. € Schulden trägt die Bank nicht mit. | Mehr als 1,5 Mio. € im Minus. |
+  | Gas kostet jetzt {0} € je MWh und steigt weiter. Auch Kohle und Import ziehen an. Das dauert ein paar Monate. | Gas kostet {0} € je MWh und steigt weiter. Kohle und Import werden ebenfalls teurer. |
+  | Das Gebaute ist weg, Geld gibt es keins zurück. | Keine Erstattung. |
+  | Zieh mit der Maus vom alten Kraftwerk nach Altdorf. | Mit gedrückter Maustaste vom Kraftwerk nach Altdorf ziehen. |
+  | Mehr Strom | Zweites Kraftwerk |
+  | 20 kV reicht nur 20 km. Bau eins bei Altdorf und eins an der Küste. | 20 kV reicht nur 20 km. Je eins bei Altdorf und an der Küste bauen. |
+  | Läuft, aber es kommt etwas auf dich zu. | Handlungsbedarf |
+  | Etwas läuft schief. | Störungen |
+  | Was ansteht | Anstehend |
+  | {0} wartet auf Strom | {0} wartet auf Anschluss |
+  | {0} wird alt | {0} veraltet |
+  | Läuft gut. Lass es, wie es ist. | Keine Maßnahme nötig |
+  | Schon zweimal modernisiert. Ein neues ist die bessere Wahl. | Schon zweimal modernisiert. Ersetzen empfohlen. |
+  | Verdient gerade nichts, hilft aber, wenn Strom knapp wird. | Unrentabel, sichert aber die Winterreserve |
+  | Der Strom ist wert | Stromwert |
+  | {0} Stück mit zusammen {1}, sie bringen {2} im Monat. | {0} Kraftwerke, {1}, {2} im Monat |
+  | Alle {0} Bautrupps haben zu tun. | Alle {0} Bautrupps im Einsatz |
+  | Nach dem ersten Monat siehst du hier mehr. | Daten ab dem zweiten Monat |
+  | Kauft im Ausland, sobald es billiger ist als deine Kraftwerke | Kauft, sobald Import günstiger ist als eigener Strom |
+  | Sucht einen Platz und braucht {0}. | Sucht einen Standort. Bedarf {0}. |
+  | Will hier einen Windpark mit {0} bauen. Du kaufst den Strom für {1} € je MWh. | Windpark mit {0}. Abnahmepreis {1} € je MWh. |
+  | {0} hat aufgegeben | {0} abgesprungen |
+  | Neues Jahr | Bedarf gestiegen |
+  | im Schnitt {0}, bei Flaute nichts | Durchschnitt {0}, bei Flaute 0 |
+  | 380 kV musst du erst freischalten | 380 kV nicht freigeschaltet |
+  | Die Bank vertraut dir nicht genug | Bewertung zu niedrig |
+  | Der Strom kam aus der Steckdose. Mehr gibt es nicht zu berichten. | Keine besonderen Vorkommnisse. |
+  | Strom für den Abend aufheben | Batteriespeicher |
 
 ### Selbst entschieden (Runde 3)
 - Ausgaben sind grau statt rot, denn Rot steht nur noch für Probleme. Rot sind Entschädigungen und ein Verlust. Brennstoffe haben ihre Quellenfarbe.

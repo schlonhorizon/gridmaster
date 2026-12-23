@@ -153,7 +153,7 @@ func _grenze(v: VBoxContainer) -> void:
 		return
 	block(v, Texte.t("lw.grenze"), Texte.t("lw.bis_mw", [Texte.mw_rund(g.grenze_mw)]))
 	zeile(v, "lw.kauf", _menge(g.import_mwh, -float(g.kosten)))
-	zeile(v, "lw.verkauf", _menge(g.export_mwh, g.erloes))
+	zeile(v, "lw.export", _menge(g.export_mwh, g.erloes))
 	var e := float(g.erloes) - float(g.kosten)
 	zeile(v, "lw.ertrag", Texte.geld_vz(e), geldton(e))
 
