@@ -34,7 +34,7 @@ die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schl
 
 ## Symbole
 
-Die 38 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
+Die 44 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
 48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
 Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
 Mit N wechselt der Hintergrund zwischen hell und dunkel.
@@ -64,7 +64,7 @@ Die Wahl der Stufe bleibt unabhängig von der Saat.
 
 Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit. Vorschau mit `--gruppe=dorf`.
 
-## Kartenprobe für Runde 3
+## Kartenprobe
 
 ```sh
 godot --path spiel res://modelle/kartenprobe.tscn -- --reihe=wind,wind_m,wind_g --z=11 --abstand=15 --winkel=-6 --weite=46 --bild=user://wind.png
@@ -82,3 +82,25 @@ hinzu. Der Rückgabewert ist ein eigener, bereits in X und Z positionierter Knot
 den bestehenden Ort. An Land die lokale Y-Position auf Bodenhöhe am Kran setzen, auf See
 bleibt sie null. Beim Abschluss des Umbaus den Knoten wieder entfernen. Einzelmodelle
 sind unter `umbau` und `umbau_see` abrufbar.
+
+Mit `--anschluss` setzt die Probe am jeweils letzten Platz einen Anschluss in der
+Reihenfolge MV, HV, EHV. Die Welt wählt pro Ort einmal aus
+`Modelle.anschlussplaetze(schluessel, stufe)`. Position und Richtung gelten lokal.
+Die Anschlussmodelle zeigen mit +Z nach außen. Der Kabelkanal läuft nach innen.
+
+Mit `--reihe=sp,uw,uw3 --felder` belegt die Probe sechs der acht Felder je Anlage.
+Die drei Punkte in `feld.seile` beziehen sich auf den Ursprung der Anlage, genau wie
+`feld.ort`. Über `Modelle.felder(schluessel)` abrufen und einmal mit der Anlage
+transformieren. Bei Doppelmasten enthält `Modelle.SEILPUNKTE` zuerst die drei
+Punkte des ersten Systems, beim Mischmast die der höheren Spannung.
+
+Für `--reihe=frachter,kutter --feld=bucht --kai` liegen die Modelle auf dem
+Wasserspiegel. Bei Häfen liegt der Kai in Richtung +Z, bei Fahrzeugen ist +Z vorn.
+Die Galeriegruppe `verkehr` zeigt alle fünf beweglichen Modelle.
+
+Das Kartenbild im Hauptmenü lässt sich nach Änderungen an Buchtal erneuern.
+
+```sh
+godot --headless --path spiel --script res://modelle/menue/karte.gd
+godot --headless --path spiel --import
+```

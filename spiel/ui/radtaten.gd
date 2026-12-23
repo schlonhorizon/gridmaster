@@ -32,8 +32,10 @@ static func ort(bed: Bedienung, id: String) -> Array:
 			var g: String = Spiel.R.darf_modernisieren(Spiel.s, w)
 			if g.get_slice("|", 0) in ["", "grund.kein_geld"]:
 				l.append(["werkzeug", Texte.t("knopf.modernisieren"), Texte.geld(Spiel.R.modernisierungskosten(Spiel.s, w)), g, func() -> void: Spiel.modernisiere(w)])
+	for u: Dictionary in Spiel.umwandlungen(id):
+		l.append(["ausbau", Texte.t("tat.umwandeln", [Texte.t("art." + u.ziel)]), Texte.geld(u.preis), u.grund, func() -> void: Spiel.wandle_um(id, u.ziel)])
 	l.append(["info", Texte.t("tat.ansehen"), "", "", func() -> void: bed.zeige("ort", id)])
-	if t.has("b") and w.st == "ok":
+	if Ortskarte.abreissbar(w):
 		l.append(["abriss", Texte.t("knopf.abreissen"), "", "", Callable()])
 	return l
 
@@ -47,6 +49,7 @@ static func linie(bed: Bedienung, id: int) -> Array:
 	if not bau.is_empty():
 		if int(bau.m) == int(Spiel.s.m):
 			l.append(["zurueck", Texte.t("knopf.zurueck"), "", "", func() -> void: Spiel.nimm_zurueck(bau)])
+		l.append(["abriss", Texte.t("knopf.abreissen"), "", "", Callable()])
 		return l
 	if Spiel.liegt(x):
 		var r := Spiel.reparatur(x)

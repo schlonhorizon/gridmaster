@@ -10,8 +10,9 @@ var _wahl := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip_contents = true
+	## Nicht selbst abschneiden: Der Stamm des Baums reicht bis zum Knopf darunter.
 	for c: Control in [baum, ziele]:
+		c.clip_contents = true
 		add_child(c)
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Spiel.stand_neu.connect(_neu)

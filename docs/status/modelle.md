@@ -1,5 +1,57 @@
 # Status der Modelle
 
+## Runde 4
+
+**Bereit zum Einbauen:** ja, auf `agent/modelle` ab den genannten Commits.
+
+### Fertig
+
+- Geothermie (`5d93cd2`) bereit. Danach main (`fa1ebfc`) und den freigegebenen Spielstand aus agent/regeln (`f32bafb`) übernommen.
+- **Anschlussplätze und drei Anschlussmasten** (`f39d6ca`) · bereit. `Modelle.anschlussplaetze(schluessel, stufe)` liefert 4–6 Plätze in lokalen XZ-Koordinaten. `anschluss_mv`, `anschluss_hv`, `anschluss_ehv` mit drei Seilpunkten, Trafo und Kabelkanal. +Z nach außen drehen. Siedlungen ab Stufe 0 mit 8 Prozentpunkten Radiuszuwachs je Stufe bis zur vollen Ausdehnung. [anschluss](../bilder/modelle/r4/anschluss.png)
+- **Schaltpunkt und Umspannwerke mit je acht Feldern** (5cf184a) · bereit. `Modelle.felder(schluessel)` für `sp`, `uw`, `uw3`. Vier Felder je Seite, höhere Spannung links (−X), niedrigere rechts (+X), Schaltpunkt beidseits 20 kV. Alle 72 Seilpunkte sind lokale Meshpunkte. Sichtprobe mit je sechs angeschlossenen Leitungsabschnitten über `--felder`. [felder](../bilder/modelle/r4/felder.png)
+- **Gemeinsame Masten und Abzweige** (c96674f) · bereit. `mast_doppel_mv`, `mast_doppel_hv`, `mast_doppel_ehv`, `mast_misch`, `mast_abzweig_mv`, `mast_abzweig_hv` mit Seilpunkten je System. Mischmast zuerst 110, dann 20 kV. Alle Mastgeometrien unter 400 Dreiecken. [masten](../bilder/modelle/r4/masten.png)
+- **Hafen ohne eigene Wasserplatte und festes Schiff** (b73a174) · bereit. `hafen` hat einen freien Kai nach +Z. Wasserkraftwerke mit derselben Ausrichtung und alle vier kleinen Bilder kontrolliert. [ufer](../bilder/modelle/r4/ufer.png)
+- **Neue Kraftwerke, Speicher und Rohstoffbetriebe** (e6d2ee1) · bereit. `oel`, `oel_g`, `psw`, `tagebau`, `bergwerk`, `gasfeld`, `bohrinsel`, `kohlehafen`, `lager_k`, `lager_g`. Förderrad, Schaufelrad, Kran, Flammen und Wippe bewegen sich lokal. 64 Zeitpunkte pro Antrieb auf Bewegung, Boden und Radius geprüft. Beide Häfen mit Kai nach +Z. Bilder der vereinfachten Masten erneut geprüft. [oel](../bilder/modelle/r4/oel.png) · [bergbau](../bilder/modelle/r4/bergbau.png) · [bohrinsel](../bilder/modelle/r4/bohrinsel.png) · [lager](../bilder/modelle/r4/lager.png)
+- **Bauplatz mit Fluchtschnur und Hausschild** (130bd11) · bereit. `bauplatz` mit beidseitigem Schild, vier markierten Holzpflöcken und durchhängender Schnur. Die alte Fahne bleibt als kompatibler Schlüssel erhalten. [bauplatz](../bilder/modelle/r4/bauplatz.png)
+- **Rohstoffe und Auftrag als weiße Liniensymbole** (70683eb) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
+- **Wappen für die vier Baufirmen** (0d96417) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
+- **Schriftzug und farbige Buchtal-Karte** (18f3bd6) · bereit. Eigener Schriftzug unter `res://modelle/menue/schriftzug.svg` und `karte_buchtal.png` aus den Höhen und Feldgrenzen der Spielkarte. Gelber Startpunkt in Altdorf. Im Spielmenü geprüft. [menue](../bilder/modelle/r4/menue.png)
+- **Lieferwagen, Lastwagen, Schiffe und Kohlezug** (6b66935) · bereit. Unter `Modelle.ZUSAETZE` sind `lieferwagen`, `lastwagen`, `frachter`, `kutter` und `kohlezug` bereit. Fahrtrichtung +Z. Lok mit Führerstandsfenstern, Leuchten und Dachlüfter nach der ersten Sichtprobe ergänzt. [fahrzeuge](../bilder/modelle/r4/fahrzeuge.png) · [schiffe](../bilder/modelle/r4/schiffe.png) · [zug](../bilder/modelle/r4/zug.png)
+
+### Abschlussprüfung auf Windows
+
+Godot 4.8 Standard hat das Projekt importiert und fünf Frames ohne Fehler ausgeführt. Die Modellprüfung meldet 112 Modelle, 187 Varianten, 15 Seilsätze, 44 Symbole und 0 Fehler. Sie prüft auch, dass jeder Anschlussplatz pro Modell und Stufe nur einmal vorkommt. Die [Anleitung](../../spiel/modelle/README.md) beschreibt die Prüfoptionen und das Erzeugen der Menükarte.
+
+### Offen
+
+Alle zehn Modellpunkte abgeschlossen. Einbindung in die Welt siehe unten.
+
+### Selbst entschieden
+
+Die drei Anschlüsse stehen in der [zusätzlichen Kartenprobe](../bilder/modelle/r4/anschlussorte.png) am letzten Platz von Sägewerk, Gas- und Kernkraftwerk. Das ist eine Auswahl für den Vergleich. Die aktuelle Welt entscheidet über Platz und Drehung. Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
+
+### Wünsche an andere
+
+- Welt – Fahrzeuge separat setzen und bewegen. Fahrwege und Schienen liegen bei der Welt, Schiffe gehören auf den Wasserspiegel.
+
+- Welt – für neue Bauplätze den Schlüssel `bauplatz` verwenden.
+
+- Welt – `bohrinsel` in `Groessen.auf_see` einbeziehen. Die Kartenprobe stellt die Plattform direkt auf den Meeresspiegel. Die rein optischen Antriebe laufen bei sichtbarem Modell unabhängig vom Spieltempo.
+
+- Welt – Kai (+Z) ans Ufer drehen und Schiffe separat auf dem Wasserspiegel setzen. Die Gegenüberstellung zeigt die lokale Ausrichtung auf Land.
+
+- Welt – `feld.seile` direkt mit dem Orts-Transform in die Welt setzen. `feld.ort` ist der Bodenpunkt im selben Bezugssystem.
+
+- Welt – einen Platz dauerhaft wählen und bei gedrehten Anlagen Ort und Richtung gemeinsam drehen.
+
+### Nicht getestet
+
+Linux, Export und die spätere Einbindung durch andere Branches.
+
+---
+
+# Status der Modelle
+
 ## Runde 3
 
 **Bereit zum Einbauen:** ja, auf `agent/modelle` ab `b1d5785` für den bisherigen Bestand. Die jeweils aufgeführten Schlüssel sind mit dem angegebenen Stand freigegeben.
@@ -18,7 +70,8 @@
 - **2a · Leitungen** (`4284364`) · bereit `leitung_20`, `leitung_110`, `leitung_380`. Je ein Feld mit drei, vier oder sechs durchhängenden Leitern und versetzten Stromimpulsen. Helle Traversen, Isolatoren und Seile für die dunkle Menüleiste nachbearbeitet. [leitungen](../bilder/modelle/r3/leitungen.png)
 - **2b · Leitungsschäden** (`5b39570`) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
 - **Abgleich mit Regelwerk 2** (`d93f351`) · `origin/agent/regeln` auf `e1434d2` mit Bauwerksradien und Menüpfaden übernommen. Import, Spielstart, Modelltest und Leitungsvorschau in der neuen Leiste geprüft. `Modellbilder` verwendet intern die Ebenenindizes 0–2 und lädt die unveränderten Schlüssel mit Spannungswert.
-- **3a · Biogas** (dieser Commit) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
+- **3a · Biogas** (`767c7ba`) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
+- **3b · Geothermie** (`5d93cd2`) · bereit `geo`, `geo_g`. Bohrköpfe mit Manometern, Rücklauf, Vorlauf und ein bzw. drei Wärmetauscher auf Karte und in der Vorschau geprüft. [geothermie](../bilder/modelle/r3/geothermie.png)
 
 ### Offen
 

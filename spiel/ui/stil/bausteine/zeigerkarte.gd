@@ -27,7 +27,8 @@ func _platz(s: int, m: Vector2, r: float) -> Rect2:
 	return Rect2(m + Vector2(-g.x * 0.5, r + ABSTAND), g)
 
 
-func stelle(m: Vector2, r: float, belegt: Array[Rect2] = []) -> void:
+func stelle(m: Vector2, radius: float, belegt: Array[Rect2] = []) -> void:
+	var r := maxf(0.0, radius)
 	size = get_combined_minimum_size()
 	var bild := Rect2(Vector2.ZERO, get_viewport_rect().size).grow(-10.0)
 	var best := 1e9

@@ -9,6 +9,13 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"verkehr": [["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]],
+	"bauplaetze": [["bauplatz"]],
+	"restenergie": [["oel", "oel_g", "psw"]],
+	"rohstoffe": [["tagebau", "bergwerk", "gasfeld"], ["bohrinsel", "kohlehafen", "lager_k", "lager_g"]],
+	"gemeinsam": [["mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch"]],
+	"anschluss": [["anschluss_mv", "anschluss_hv", "anschluss_ehv"]],
+	"geothermie": [["geo", "geo_g"]],
 	"biogas": [["bio", "bio_m"]],
 	"schaeden": [["mast_liegt_mv", "mast_liegt_hv", "mast_liegt_ehv", "seil_liegt"]],
 	"leitungen": [["leitung_20", "leitung_110", "leitung_380"]],

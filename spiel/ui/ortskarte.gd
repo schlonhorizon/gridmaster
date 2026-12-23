@@ -141,6 +141,30 @@ func _abreissen(was: Dictionary) -> void:
 	inhalt.add_child(h)
 
 
+## Will der Buergermeister hier etwas, steht es gleich unter dem Namen.
+func _wunsch(id: String) -> void:
+	var wu: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+	if wu.is_empty() or str(wu.ort) != id:
+		return
+	var vorher := inhalt.get_child_count()
+	_satz(Texte.t("wunsch.titel"), "Fett", Werte.STROM)
+	_satz(Texte.t("wunsch." + str(wu.art), [int(wu.ziel)]), "Fett")
+	if int(wu.ziel) > 1:
+		_zeile("wunsch.z_stand", Texte.t("wunsch.stand_prozent" if wu.art == "gruen_anteil" else "wunsch.stand", [int(wu.fortschritt), int(wu.ziel)]))
+	_zeile("wunsch.z_praemie", Texte.geld(wu.belohnung), Werte.GUT)
+	_zeile("wunsch.z_frist", Texte.monate(maxi(0, int(wu.bis) - int(Spiel.s.m))))
+	inhalt.add_child(HSeparator.new())
+	## Hinter die Kopfzeile schieben, sonst liest man es zuletzt.
+	for i in range(vorher, inhalt.get_child_count()):
+		inhalt.move_child(inhalt.get_child(i), 1 + i - vorher)
+
+
+## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird
+static func abreissbar(w: Dictionary) -> bool:
+	var t := Spiel.art(w)
+	return Spiel.meins(w) and t.has("b") and not t.get("priv", 0)
+
+
 ## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer
 static func auftrag_an(id: String) -> Dictionary:
 	for was: String in ["site", "mod", "ausbau"]:
@@ -176,6 +200,8 @@ func _ort(w: Dictionary) -> void:
 	if w.st == "bau" and not bau.is_empty():
 		_kopf(w.n)
 		_im_bau(bau, Spiel.leitungen_von(w.id).is_empty())
+		if abreissbar(w):
+			_abreissen(w)
 		return
 	match str(t.t):
 		"c":
@@ -188,11 +214,14 @@ func _ort(w: Dictionary) -> void:
 			_rohstoff(w, t)
 		_:
 			_netz(w, t)
+	_wunsch(w.id)
+	for u: Dictionary in Spiel.umwandlungen(w.id):
+		_knopf(Texte.t("ort.umwandeln", [Texte.t("art." + u.ziel), Texte.geld(u.preis)]), u.grund, func() -> void: Spiel.wandle_um(w.id, u.ziel))
 	if not bau.is_empty():
-		_im_bau(bau, false)
+		_im_bau(bau, true)
 	elif t.t in ["g", "k"] and w.st == "ok":
 		_ausbauen(w)
-	if t.has("b") and w.st == "ok":
+	if abreissbar(w):
 		_abreissen(w)
 
 
@@ -227,7 +256,34 @@ func _kunde(w: Dictionary, _t: Dictionary) -> void:
 		_satz(Texte.t("ort.knapp", [int(float(e.auslastung) * 100.0)]), "Fett", Werte.ROT)
 	elif Spiel.leitungen_von(id).size() == 1:
 		_satz(Texte.t("ort.eine_leitung"), "Fett", Werte.WARN)
+	_oekostrom(id)
 	_vertrag(id)
+
+
+## Tarif des Orts und wie viel Oekostrom er bekommt
+func _oekostrom(id: String) -> void:
+	var o: Dictionary = (Spiel.oeko.get("orte", {}) as Dictionary).get(id, {})
+	if not Spiel.r2() or o.is_empty() or float(Spiel.oeko.erzeugt) <= 0.0 and o.tarif != "gruen":
+		return
+	var gruen: bool = o.tarif == "gruen"
+	var reicht := float(o.anteil) >= 0.95
+	_zeile("oeko.titel", Texte.t("brett.prozent", [roundi(float(o.anteil) * 100.0)]), Werte.WARN if gruen and not reicht else Werte.GUT if float(o.anteil) >= 0.5 else Werte.TEXT)
+	var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(i: int) -> void: Spiel.setze_tarif(id, "gruen" if i == 1 else "normal"), true, 32.0)
+	w.wahl = 1 if gruen else 0
+	w._wo = w.wahl
+	inhalt.add_child(w)
+	if gruen:
+		_satz(Texte.t("oeko.reicht" if reicht else "oeko.reicht_nicht"), "Klein", Werte.GUT if reicht else Werte.WARN)
+
+
+## Laeuft ein Projektkredit auf dieses Kraftwerk, stehen Rate und Rest dabei.
+func _kredit(id: String) -> void:
+	var x := Spiel.projektkredit(id)
+	if x.is_empty():
+		return
+	_zeile("kredit.projekt", Texte.t("projekt.noch", [Texte.geld(x.c), Texte.monate(int(x.n))]))
+	if int(x.get("rueckstand", 0)) > 0:
+		_satz(Texte.t("projekt.rueckstand", [int(x.rueckstand)]), "Fett", Werte.WARN)
 
 
 ## Liefervertrag mit einem Grosskunden: laeuft er, wie lange noch, sonst abschliessen
@@ -280,6 +336,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		var s := Spiel.kosten_schnitt()
 		if float(e.mwh_monat) > 0.5:
 			_zeile("ort.kosten", Texte.t("ort.euro", [roundi(k)]), Werte.TEXT if k <= s * 1.15 else Werte.WARN, Texte.t("ort.schnitt", [roundi(s)]))
+	_kredit(id)
 	if int(Spiel.s.get("regelwerk", 1)) >= 2 and not t.get("priv", 0):
 		var z: Dictionary = Spiel.R.zustand(Spiel.s, w)
 		_zeile("ort.zustand", Texte.t("ort.zustand_%d" % zustand_stufe(z.wert)), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][zustand_stufe(z.wert)], Texte.t("ort.alter", [int(float(z.alter) / 12.0), int(float(z.leben) / 12.0)]))
@@ -378,14 +435,17 @@ func _linie(l: Dictionary) -> void:
 		var f := Spiel.auftrag("fix", id)
 		if not f.is_empty():
 			_im_bau(f, true)
+			_abreissen(l)
 			return
 		if r.grund:
 			_satz(Texte.grund(r.grund))
 		if not r.laeuft:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
+		_abreissen(l)
 		return
 	if not p.is_empty():
 		_im_bau(p, true)
+		_abreissen(l)
 		return
 	var reihe := Spiel.reihe_linie(id).map(func(x: float) -> float: return absf(x))
 	if not reihe.is_empty():

@@ -198,7 +198,15 @@ func _spalte(i: int, ton: Color) -> void:
 
 
 func _male_legende(f: Rect2) -> void:
-	var x := f.position.x
+	var breit := 0.0
+	var wie_viele := 0
+	for r: Dictionary in reihen:
+		if r.get("name", ""):
+			breit += 22.0 + Stil.schrift().get_string_size(r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x
+			wie_viele += 1
+	## Wird es eng, faengt die Legende am Rand an und rueckt zusammen.
+	var x := f.position.x if breit + 20.0 * wie_viele < f.size.x else 0.0
+	var luft := clampf((size.x - x - breit) / maxf(1.0, wie_viele), 4.0, 20.0)
 	for r: Dictionary in reihen:
 		if not r.get("name", ""):
 			continue
@@ -207,7 +215,7 @@ func _male_legende(f: Rect2) -> void:
 		else:
 			draw_style_box(Stil.flaeche(r.ton, 3.0), Rect2(x + 2, 5, 12, 12))
 		x += 22.0
-		x += Stil.schreibe(self, r.name, Vector2(x, 16), Werte.KLEIN, Werte.MITTEL, Werte.LEISE) + 20.0
+		x += Stil.schreibe(self, r.name, Vector2(x, 16), Werte.KLEIN, Werte.MITTEL, Werte.LEISE) + luft
 
 
 ## NAN ist eine Luecke, dort setzt die Linie aus.

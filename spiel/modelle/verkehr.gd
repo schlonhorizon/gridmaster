@@ -92,3 +92,71 @@ static func flugzeug(b: B) -> void:
 		b.rohr(Vector3(i * 0.46, 0.155, -0.25), Vector3(i * 0.66, 0.155, -0.25), 0.155, P.KOHLE, 8)
 	b.quader(0, 0.133, 1.42, 0.07, 0.33, 0.07, P.EISEN)
 	b.rohr(Vector3(-0.084, 0.133, 1.42), Vector3(0.084, 0.133, 1.42), 0.133, P.KOHLE, 8)
+
+
+static func lastwagen(b: B) -> void:
+	b.quader(0, 0.226, 0, 1.128, 0.247, 3.579, P.SCHIEFER)
+	b.quader(0, 0.473, 1.178, 1.16, 1.064, 1.148, P.GELB)
+	b.quader(0, 1.027, 1.198, 1.173, 0.386, 1.157, P.GLAS)
+	b.quader(0, 0.473, -0.624, 1.306, 1.313, 2.329, P.WEISS)
+	b.quader(0, 0.628, -0.624, 1.324, 0.297, 2.343, P.BLAU)
+	for z: float in [-1.352, -0.699, 1.21]:
+		b.rohr(Vector3(-0.677, 0.283, z), Vector3(0.677, 0.283, z), 0.283, P.KOHLE, 8)
+	for s: float in [-1, 1]:
+		b.quader(0.386 * s, 0.602, 1.758, 0.23, 0.133, 0.066, P.LAMPE)
+
+
+static func kohlezug(b: B) -> void:
+	const Natur := preload("res://modelle/landschaft.gd")
+	for i: int in 4:
+		var z: float = 6 - 4 * i
+		b.quader(0, 0.339, z, 1.428, 0.276, 3.862, P.SCHIEFER)
+		for s: float in [-1, 1]:
+			b.rohr(Vector3(-0.758, 0.339, z + s * 1.158), Vector3(0.758, 0.339, z + s * 1.158), 0.339, P.KOHLE, 8)
+		if i == 0:
+			b.platte(0, 0.615, z, 1.512, 1.302, 3.682, 0.217, P.ROT)
+			b.platte(0, 1.917, z, 1.586, 0.224, 3.772, 0.259, P.STAHL)
+			b.fenster(0, 1.255, z + 1.855, 1.047, 0.489)
+			for s: float in [-1, 1]:
+				b.quader(s * 0.758, 1.255, z + 1.13, 0.034, 0.489, 0.774, P.GLAS)
+				b.quader(s * 0.416, 0.97, z + 1.851, 0.238, 0.153, 0.047, P.LAMPE)
+			b.zylinder(0, 2.141, z - 0.743, 0.494, 0.494, 0.104, P.ASPHALT)
+			b.zylinder(0, 2.245, z - 0.743, 0.128, 0.128, 0.05, P.STAHL)
+			b.quader(0, 2.141, z + 1.13, 1.375, 0.118, 0.965, P.ROT)
+			b.quader(0, 0.863, z, 1.539, 0.177, 3.708, P.KALK)
+			for k: int in 5:
+				b.quader(0, 1.223, z - 1.178 + 0.343 * k, 1.564, 0.493, 0.186, P.ASPHALT)
+		else:
+			b.quader(0, 0.615, z, 1.534, 1.071, 3.617, P.ROTBRAUN)
+			b.quader(0, 1.686, z, 1.601, 0.133, 3.715, P.STAHL)
+			for k: int in 5:
+				b.quader(0, 0.702, z - 1.496 + k * 0.748, 1.602, 0.984, 0.114, P.KLINKER)
+			for k: int in 3:
+				Natur.haufen(b, Vector3(0, 1.819, z - 1.156 + k * 1.156), Vector3(0.784, 0.468, 0.725), P.KOHLE, k)
+
+
+static func kutter(b: B) -> void:
+	b.prisma([Vector3(-0.753, 0, 1.023), Vector3(0, 0, 2.306), Vector3(0.753, 0, 1.023),
+			Vector3(0.753, 0, -1.883), Vector3(-0.753, 0, -1.883)], Vector3.UP * 0.536, P.BLAU)
+	b.quader(0, 0.536, -0.368, 1.358, 0.073, 2.869, P.BRETTER)
+	b.quader(0, 0.609, 0.366, 1.108, 0.971, 1.035, P.WEISS)
+	b.fensterband(Vector3(-0.48, 1.067, 0.896), Vector3(0.48, 1.067, 0.896), 0.374, 3, 0.071)
+	b.quader(0, 1.58, 0.366, 1.282, 0.131, 1.182, P.ORANGE)
+	b.zylinder(0, 1.711, 0.366, 0.077, 0.051, 0.93, P.EISEN)
+	for x: float in [-0.388, 0.388]:
+		b.quader(x, 0.609, -1.024, 0.62, 0.491, 0.901, P.KESSEL)
+
+
+
+static func neu(b: B, art: String) -> void:
+	match art:
+		"lieferwagen":
+			lieferwagen(b)
+		"lastwagen":
+			lastwagen(b)
+		"kohlezug":
+			kohlezug(b)
+		"frachter":
+			frachter(b)
+		"kutter":
+			kutter(b)

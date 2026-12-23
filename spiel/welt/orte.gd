@@ -63,6 +63,16 @@ func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
 
 
+func dreh_von(id: String) -> float:
+	return (_da[id].modell as Node3D).rotation.y if _da.has(id) else 0.0
+
+
+## Umspannwerke stehen so, wie ihre Leitungen es brauchen.
+func drehe(id: String, w: float) -> void:
+	if _da.has(id):
+		(_da[id].modell as Node3D).rotation.y = w
+
+
 ## Punkte der wirklichen Grundflaeche in der Ebene. Bei Doerfern jedes Haus, das steht oder gleich steht.
 func grundriss(id: String) -> PackedVector2Array:
 	var aus := PackedVector2Array()
@@ -72,8 +82,9 @@ func grundriss(id: String) -> PackedVector2Array:
 	var m := Vector2(e.k.position.x, e.k.position.z)
 	if not e.has("riss"):
 		e.riss = _umriss(e.modell)
+	var dreh: float = -(e.modell as Node3D).rotation.y
 	for q: Vector2 in e.riss:
-		aus.append(m + q)
+		aus.append(m + q.rotated(dreh))
 	if STADT.has(e.art):
 		for h in _haeuser:
 			if h.ort == id and h.soll:
@@ -116,7 +127,7 @@ func _umriss(m: Node3D) -> PackedVector2Array:
 func bau_stand() -> Dictionary:
 	var t: Dictionary = {}
 	for id: String in _da:
-		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z])
+		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z, dreh_von(id)])
 	for h in _haeuser:
 		if h.soll:
 			t[h.ort] = hash([t[h.ort], h.soll, h.pos.x])
@@ -158,14 +169,24 @@ func _setze(o: Dictionary) -> Dictionary:
 		(q.mesh as BoxMesh).size = Vector3(t.r, 2, t.r)
 		m = Node3D.new()
 		m.add_child(q)
+	Stuetzen.ergaenze(m, form)
 	k.add_child(m)
 	e.modell = m
+	m.rotation.y = drehung(o.k, o.x, o.z)
 	_richte_ein(m, e)
 	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
 		for c in m.get_children():
 			if c is MeshInstance3D and c.name.begins_with("Koerper"):
 				_baue_sockel(k, m, c)
 	return e
+
+
+## Wie ein Bauwerk an dieser Stelle steht. Alles am Wasser dreht sich zum Wasser.
+func drehung(k: String, x: float, z: float) -> float:
+	if not Groessen.am_wasser(k):
+		return 0.0
+	var w := land.zum_wasser(x, z)
+	return 0.0 if is_nan(w) else w
 
 
 func _richte_ein(m: Node3D, e: Dictionary) -> void:
@@ -191,7 +212,8 @@ func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
 	var a := g.transform * g.mesh.get_aabb()
 	var tief := 0.0
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
-		tief = maxf(tief, k.position.y - land.hoehe(k.position.x + p.x, k.position.z + p.y))
+		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)
+		tief = maxf(tief, k.position.y - land.hoehe(w.x, w.z))
 	if tief < 0.12:
 		return
 	var b := SurfaceTool.new()
