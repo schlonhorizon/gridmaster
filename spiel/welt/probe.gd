@@ -121,7 +121,8 @@ func _tu(befehl: String) -> void:
 			await _bilder(3)
 		"rad":
 			for i in absi(int(z.call(3))):
-				_maus(Vector2(z.call(1), z.call(2)), MOUSE_BUTTON_WHEEL_UP if z.call(3) > 0 else MOUSE_BUTTON_WHEEL_DOWN, true)
+				for unten: bool in [true, false]:
+					_maus(Vector2(z.call(1), z.call(2)), MOUSE_BUTTON_WHEEL_UP if z.call(3) > 0 else MOUSE_BUTTON_WHEEL_DOWN, unten)
 				await _bilder(2)
 		"taste":
 			_taste(w[1], true)

@@ -92,3 +92,11 @@ static func sechseck(unten: float) -> PackedVector2Array:
 	bogen(p, Vector2(5, h + 4.5), Vector2(2.5, h), Vector2(5, h - 4.0))
 	bogen(p, Vector2(30.5, 8.5), Vector2(33, 4), Vector2(38, 4))
 	return p
+
+
+## Gleichmaessiges Sechseck wie der gelbe Knopf, r ist der halbe Durchmesser von Spitze zu Spitze.
+static func sechseck_um(m: Vector2, r: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for i in 6:
+		p.append(m + Vector2.from_angle(PI + TAU * i / 6.0) * r)
+	return p

@@ -16,6 +16,7 @@ var fristen := Fristen.new()
 var meldungen := Meldungen.new()
 var leiste := Leiste.new()
 var leitstand := Leitwarte.new()
+var entwicklung := Entwicklung.new()
 var merkzettel := Merkzettel.new()
 var rad := Rad.new()
 var anfrage := Anfragefenster.new()
@@ -46,7 +47,9 @@ func _ready() -> void:
 	leitstand.meldungen = meldungen
 	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, fenster, tipp]:
 		flaeche.add_child(c)
+	entwicklung.leiste = leiste
 	leiste.melde_gross("leitwarte", leitstand)
+	leiste.melde_gross("entwicklung", entwicklung)
 	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
 
 	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))

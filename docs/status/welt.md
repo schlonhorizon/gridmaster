@@ -15,6 +15,8 @@
   - [Übersicht](../bilder/godot/r2/leitwarte.jpg): sechs Zahlen, Strom heute, Geld je Monat und „Was ansteht“ mit der Lösung als Knopf. Alles führt per Klick weiter.
   - [Strom](../bilder/godot/r2/leitwarte-strom.jpg): Monat im Jahr anklicken, Stunde am Tag anklicken, rechts steht, wer dann läuft. Darunter Speicher, Import, Brennstoffverträge.
   - [Kraftwerke](../bilder/godot/r2/leitwarte-kraftwerke.jpg), [Netz](../bilder/godot/r2/leitwarte-netz.jpg), [Kunden](../bilder/godot/r2/leitwarte-kunden.jpg), [Geld](../bilder/godot/r2/leitwarte-geld.jpg), [Finanzierung](../bilder/godot/r2/leitwarte-finanzierung.jpg), [Baustellen als Zeitachse](../bilder/godot/r2/leitwarte-baustellen.jpg).
+- **Entwicklung** (`spiel/ui/entwicklung/`): [Baum](../bilder/godot/r2/entwicklung.jpg) aus dem gelben Knopf, mit Ziehen und Mausrad. Aufbau und Lage kommen aus `Regeln.firma()`, neue Einträge erscheinen von selbst. Beim Überfahren leuchtet der Weg dorthin, die Karte nennt [die Bedingung](../bilder/godot/r2/entwicklung-anfang.jpg). Beim Freischalten fließt der Strom hoch und der Punkt springt an.
+- **Meilensteine** als [Abzeichen](../bilder/godot/r2/meilensteine.jpg), offene mit Fortschritt an der Kante.
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
 ### Für das Menü (`agent/regeln`)
@@ -26,7 +28,10 @@
 - Neben den kleinen Flügeln (Karten, Baustellen) heißt der Knopf weiter „Bauen“, „Fertig“ steht nur beim Bauen und in den großen Bereichen.
 - Gibt es von einem Bauwerk nur zwei Größen, heißen sie „Klein“ und „Groß“.
 - Das Anfragefenster steht mittig über der Leiste statt genau in der Bildmitte, sonst verdeckt es die Plätze, um die es geht.
-- **Aufteilung der Leitwarte:** Drei Fassungen standen zur Wahl: Kacheln wie in einer Büro-Software (Kästen in Kästen, unruhig), eine breite Spalte zum Rollen (man sieht nie das Ganze) und „links alles, rechts das Gewählte“. Die dritte ist es geworden, auf allen Seiten gleich: oben die Antwort in einem Satz, links die Liste oder das Bild, rechts Einzelheiten und Knöpfe. Die Entwicklung folgt im nächsten Schritt, bis dahin öffnet ihr Symbol eine leere Fläche.
+- **Aufteilung der Leitwarte:** Drei Fassungen standen zur Wahl: Kacheln wie in einer Büro-Software (Kästen in Kästen, unruhig), eine breite Spalte zum Rollen (man sieht nie das Ganze) und „links alles, rechts das Gewählte“. Die dritte ist es geworden, auf allen Seiten gleich: oben die Antwort in einem Satz, links die Liste oder das Bild, rechts Einzelheiten und Knöpfe.
+- **Aufteilung der Entwicklung:** Zur Wahl standen Spalten je Bereich (wie bisher, wirkt wie eine Liste), ein Kreis mit dem Knopf in der Mitte (Namen stehen schräg im Weg) und ein Baum, der aus dem gelben Knopf nach oben wächst. Der Baum ist es geworden: Man sieht auf einen Blick, wo man steht, und er passt zur Leiste.
+- Meilensteine, die auf der Karte unmöglich sind („12 Felder“ bei fünf Feldern), zeigt die Oberfläche nicht.
+- „Großkraftwerke Kohle“ heißt jetzt „Große Kohlekraft“, sonst stoßen zwei Namen zusammen.
 - Im Jahresbild ist „immer sicher“ eine gerade Linie, damit es zur Zahl oben links passt (`Regeln.bilanz`). `Regeln.ausblick` rechnet Wasser je Jahreszeit und kommt auf andere Werte, siehe Wünsche.
 - Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
 

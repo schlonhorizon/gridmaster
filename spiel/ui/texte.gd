@@ -6,6 +6,10 @@ var _t: Dictionary = {}
 
 func _enter_tree() -> void:
 	_t = JSON.parse_string(FileAccess.get_file_as_string("res://daten/texte.json"))
+	## Zahl und Einheit bleiben in einer Zeile.
+	var einheit := RegEx.create_from_string("(?<=[0-9}]) (?=%|€|MW|kV|km|Mio|Tsd|Uhr)")
+	for k: String in _t:
+		_t[k] = einheit.sub(_t[k], "\u00a0", true)
 
 
 ## Text zu einem Schluessel. Fehlt er, erscheint der Schluessel selbst, damit es auffaellt.
