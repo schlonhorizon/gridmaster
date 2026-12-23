@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1–7 bereit: ja** (87 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1–8 bereit: ja** (87 OK, 0 Fehler; 0 Stil-Verstöße) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**
@@ -26,9 +26,15 @@
 - **Abschnitt 7 (Anzeige-Daten):**
   - `Regeln.lage_jetzt(s, h)` (`{bedarf, geliefert, fehlt, quellen}`), `Regeln.lage_schlimmste(s)` (`{monat, stunde, gesichert, bedarf, uebrig, quellen}`), `Regeln.stromhandel(s)` (`{angeschlossen, grenze_mw, import_mwh, export_mwh, kosten, erloes}`), `Regeln.rohstoffe(s)` und `Regeln.setze_rohstoffhandel(s, rohstoff, regel)` exakt nach `docs/auftraege/runde3-absprache.md`. Zwischenspeicher in `bilanz.gd`: ~0,06 ms je Aufruf.
 
+- **Abschnitt 8 (Menü-Überarbeitung):**
+  - Aktuelles Design-System aus `origin/agent/welt` gemergt (kühleres Grau `#393E43`, einfacher 1,5-px-Umriss, `KnopfWahl`, `Werte.SCHATTEN_MENUE` / `Werte.SCHLEIER`).
+  - `spiel/menue/hauptmenue.gd`: ruhiger Verlauf links über der 3D-Welt, klarer Schriftzug (lädt automatisch Codex-Logo unter `res://modelle/menue/schriftzug.*` sobald vorhanden), klare Hierarchie (`Fortsetzen` oder `Neues Spiel` als Hauptaktion), Esc schließt offene Panels.
+  - `spiel/menue/neues_spiel_panel.gd`: „Regelwerk“-Auswahl komplett entfernt (startet immer aktuell), `KnopfWahl` für Karte & Schwierigkeit, farbige Relief-Karten-Vorschau aus `Werte.*` (lädt automatisch `res://modelle/menue/karte_buchtal.png` sobald von Codex vorhanden).
+  - `spiel/menue/pausemenue.gd`: Schleier-Hintergrund (`Werte.SCHLEIER`), Klick außerhalb schließt das Menü.
+  - `spiel/menue/menue_texte_standard.json`: alle Texte kurz und sachlich nach `docs/DESIGN.md`. `pruefe_stil.gd`: **0 Verstöße** (53 Dateien).
+
 ## Runde 3 – Offen
-- Abschnitt 8 (Menü-Überarbeitung)
-- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
+- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern, Alte Spielstände & Doku)
 
 ## Fertig (Runde 1 & 2)
 - **Runde 1 (Schritte 1–10):** Alle Regeln 1:1 zum Web-Prototyp, 48 Prüfungen (0 Abweichungen), `heute` ~26 ms, `bilanz`/`vorschau` ~0,1 ms.

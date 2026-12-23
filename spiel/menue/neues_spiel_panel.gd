@@ -1,13 +1,18 @@
-# Panel fuer „Neues Spiel“: Kartenauswahl, Firmenname, Schwierigkeit, Regelwerk.
+# Panel fuer „Neues Spiel“: Kartenauswahl, Firmenname und Schwierigkeit.
+# Startet immer mit dem aktuellen Regelwerk (2).
 class_name NeuesSpielPanel
 extends PanelContainer
 
 signal starten_gewaehlt(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int)
 signal zurueck_gewaehlt
 
+const KARTEN_BILDER: Dictionary = {
+	"buchtal": "res://modelle/menue/karte_buchtal.png",
+	"nordland": "res://modelle/menue/karte_nordland.png",
+}
+
 var _karte: String = "buchtal"
 var _schwierigkeit: String = "normal"
-var _regelwerk: int = 2
 var _firma_edit: LineEdit
 var _schw_desc: Label
 var _karte_desc: Label
@@ -21,6 +26,7 @@ func _ready() -> void:
 
 func _baue_ui() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
+	box.custom_minimum_size = Vector2(460, 0)
 	box.add_theme_constant_override(&"separation", 12)
 	add_child(box)
 
@@ -39,25 +45,37 @@ func _baue_ui() -> void:
 	k_row.add_theme_constant_override(&"separation", 8)
 	box.add_child(k_row)
 
+	var k_gruppe: ButtonGroup = ButtonGroup.new()
 	var b_buchtal: Button = Button.new()
-	b_buchtal.theme_type_variation = &"KnopfHaupt"
+	b_buchtal.toggle_mode = true
+	b_buchtal.button_group = k_gruppe
+	b_buchtal.button_pressed = true
+	b_buchtal.theme_type_variation = &"KnopfWahl"
 	b_buchtal.text = MenueTexte.t("menue.karte_buchtal")
 	b_buchtal.pressed.connect(func() -> void: _waehle_karte("buchtal"))
 	k_row.add_child(b_buchtal)
 
 	var b_nord: Button = Button.new()
-	b_nord.theme_type_variation = &"KnopfLeise"
-	b_nord.text = "%s (%s)" % [MenueTexte.t("menue.karte_nordland"), MenueTexte.t("menue.spaeter")]
+	b_nord.toggle_mode = true
+	b_nord.button_group = k_gruppe
+	b_nord.theme_type_variation = &"KnopfWahl"
+	b_nord.text = "%s · %s" % [MenueTexte.t("menue.karte_nordland"), MenueTexte.t("menue.spaeter")]
 	b_nord.disabled = true
 	k_row.add_child(b_nord)
 
+	var bild_rahmen: PanelContainer = PanelContainer.new()
+	bild_rahmen.theme_type_variation = &"Feld"
+	box.add_child(bild_rahmen)
+
 	_karte_bild = TextureRect.new()
-	_karte_bild.custom_minimum_size = Vector2(280, 120)
-	_karte_bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_karte_bild.texture = _erzeuge_karten_vorschau()
-	box.add_child(_karte_bild)
+	_karte_bild.custom_minimum_size = Vector2(420, 176)
+	_karte_bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_karte_bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_karte_bild.texture = _lade_oder_erzeuge_kartenbild("buchtal")
+	bild_rahmen.add_child(_karte_bild)
 
 	_karte_desc = Label.new()
+	_karte_desc.theme_type_variation = &"Klein"
 	_karte_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_karte_desc.text = MenueTexte.t("menue.karte_buchtal_d")
 	box.add_child(_karte_desc)
@@ -88,30 +106,17 @@ func _baue_ui() -> void:
 		btn.toggle_mode = true
 		btn.button_group = gruppe
 		btn.button_pressed = sch == _schwierigkeit
-		btn.theme_type_variation = &"KnopfLeise"
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.theme_type_variation = &"KnopfWahl"
 		btn.text = MenueTexte.t("menue.schwierigkeit." + sch)
 		btn.pressed.connect(func() -> void: _waehle_schwierigkeit(sch))
 		s_row.add_child(btn)
 
 	_schw_desc = Label.new()
+	_schw_desc.theme_type_variation = &"Klein"
 	_schw_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_schw_desc.text = MenueTexte.t("menue.schwierigkeit." + _schwierigkeit + "_d")
 	box.add_child(_schw_desc)
-
-	# Regelwerk (Standard: Regelwerk 2)
-	var rw_row: HBoxContainer = HBoxContainer.new()
-	rw_row.add_theme_constant_override(&"separation", 8)
-	box.add_child(rw_row)
-	var rw_lbl: Label = Label.new()
-	rw_lbl.theme_type_variation = &"Beschriftung"
-	rw_lbl.text = MenueTexte.t("menue.regelwerk")
-	rw_row.add_child(rw_lbl)
-	var rw_opt: OptionButton = OptionButton.new()
-	rw_opt.add_item(MenueTexte.t("menue.regelwerk_2"), 2)
-	rw_opt.add_item(MenueTexte.t("menue.regelwerk_1"), 1)
-	rw_opt.select(0)
-	rw_opt.item_selected.connect(func(idx: int) -> void: _regelwerk = rw_opt.get_item_id(idx))
-	rw_row.add_child(rw_opt)
 
 	# Aktionen
 	var akt_row: HBoxContainer = HBoxContainer.new()
@@ -124,6 +129,10 @@ func _baue_ui() -> void:
 	b_zurueck.pressed.connect(func() -> void: zurueck_gewaehlt.emit())
 	akt_row.add_child(b_zurueck)
 
+	var fueller: Control = Control.new()
+	fueller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	akt_row.add_child(fueller)
+
 	var b_start: Button = Button.new()
 	b_start.theme_type_variation = &"KnopfHaupt"
 	b_start.text = MenueTexte.t("menue.starten")
@@ -131,7 +140,7 @@ func _baue_ui() -> void:
 		var fn: String = _firma_edit.text.strip_edges()
 		if fn.is_empty():
 			fn = MenueTexte.t("menue.firma_standard")
-		starten_gewaehlt.emit(_karte, fn, _schwierigkeit, _regelwerk)
+		starten_gewaehlt.emit(_karte, fn, _schwierigkeit, 2)
 	)
 	akt_row.add_child(b_start)
 
@@ -139,6 +148,7 @@ func _baue_ui() -> void:
 func _waehle_karte(id: String) -> void:
 	_karte = id
 	_karte_desc.text = MenueTexte.t("menue.karte_" + id + "_d")
+	_karte_bild.texture = _lade_oder_erzeuge_kartenbild(id)
 
 
 func _waehle_schwierigkeit(sch: String) -> void:
@@ -146,19 +156,43 @@ func _waehle_schwierigkeit(sch: String) -> void:
 	_schw_desc.text = MenueTexte.t("menue.schwierigkeit." + sch + "_d")
 
 
-func _erzeuge_karten_vorschau() -> ImageTexture:
-	# Erzeugt eine schlichte Hoehenrelief-Vorschau aus Regeln.hoehe (ohne feste UI-Farben).
-	Regeln.lade_karte("buchtal")
-	var w: int = 96
-	var h: int = 48
-	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(w * h)
+func _lade_oder_erzeuge_kartenbild(id: String) -> Texture2D:
+	var bild_pfad: String = String(KARTEN_BILDER.get(id, ""))
+	if not bild_pfad.is_empty() and ResourceLoader.exists(bild_pfad):
+		var tex: Texture2D = load(bild_pfad) as Texture2D
+		if tex != null:
+			return tex
+	return _erzeuge_karten_vorschau(id)
+
+
+func _erzeuge_karten_vorschau(id: String) -> ImageTexture:
+	# Farbige Relief-Vorschau aus Regeln.hoehe/fluss_abstand mit Design-System-Farben (Werte.*).
+	Regeln.lade_karte(id)
+	var w: int = 160
+	var h: int = 72
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var c_wasser: Color = Werte.PLAN_WASSER.darkened(0.28)
+	var c_fluss: Color = Werte.PLAN_WASSER.darkened(0.14)
+	var c_ebene: Color = Werte.INNEN.lightened(0.10)
+	var c_hoch: Color = Werte.KONTUR.lightened(0.18)
+	var c_fremd: Color = Werte.FLAECHE.lightened(0.06)
+	var start_id: String = String(Regeln.karte().get("start", "alt"))
 	for py: int in range(h):
-		var z: float = lerpf(-75.0, 75.0, float(py) / float(h - 1))
+		var z: float = lerpf(-78.0, 78.0, float(py) / float(h - 1))
 		for px: int in range(w):
-			var x: float = lerpf(-65.0, 95.0, float(px) / float(w - 1))
+			var x: float = lerpf(-62.0, 96.0, float(px) / float(w - 1))
 			var y_val: float = Regeln.hoehe(x, z)
-			var hell: float = clampf((y_val + 3.5) / 18.0, 0.1, 0.95)
-			bytes[py * w + px] = int(round(hell * 255.0))
-	var img: Image = Image.create_from_data(w, h, false, Image.FORMAT_L8, bytes)
+			var col: Color
+			if y_val < -0.5:
+				col = c_wasser
+			elif Regeln.fluss_abstand(x, z) < 3.0:
+				col = c_fluss
+			else:
+				var t: float = clampf((y_val + 0.5) / 14.0, 0.0, 1.0)
+				var fb: Variant = Regeln.feld_bei(x, z)
+				var basis: Color = c_ebene if fb != null else c_fremd
+				col = basis.lerp(c_hoch, t)
+				if fb != null and String(fb) == start_id:
+					col = col.lerp(Werte.STROM, 0.16)
+			img.set_pixel(px, py, col)
 	return ImageTexture.create_from_image(img)

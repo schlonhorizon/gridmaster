@@ -2,11 +2,19 @@
 class_name Hauptmenue
 extends Control
 
+const LOGO_PFADE: Array[String] = [
+	"res://modelle/menue/schriftzug.png",
+	"res://modelle/menue/schriftzug.svg",
+	"res://modelle/menue/logo.png",
+	"res://modelle/menue/logo.svg",
+]
+
 var _haupt_box: VBoxContainer
 var _neues_panel: NeuesSpielPanel
 var _staende_panel: SpielstaendePanel
 var _optionen_panel: OptionenPanel
 var _fortsetzen_btn: Button
+var _neues_btn: Button
 var _fortsetzen_info: Label
 var _neuester_stand: Dictionary = {}
 
@@ -32,53 +40,61 @@ func _ready() -> void:
 	MenueTexte.wende_stil_an(flaeche)
 	schicht.add_child(flaeche)
 
+	# Ruhiger dunkler Verlauf links fuer klare Lesbarkeit ueber der 3D-Welt
+	var verlauf_rect: TextureRect = TextureRect.new()
+	verlauf_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	verlauf_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	verlauf_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	verlauf_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	verlauf_rect.texture = _erzeuge_verlauf()
+	flaeche.add_child(verlauf_rect)
+
 	var rahmen: MarginContainer = MarginContainer.new()
 	rahmen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rahmen.add_theme_constant_override(&"margin_left", 64)
-	rahmen.add_theme_constant_override(&"margin_top", 64)
+	rahmen.add_theme_constant_override(&"margin_top", 56)
 	rahmen.add_theme_constant_override(&"margin_right", 64)
-	rahmen.add_theme_constant_override(&"margin_bottom", 64)
+	rahmen.add_theme_constant_override(&"margin_bottom", 56)
 	flaeche.add_child(rahmen)
 
 	var spalten: HBoxContainer = HBoxContainer.new()
 	spalten.add_theme_constant_override(&"separation", 48)
 	rahmen.add_child(spalten)
 
-	# Linke Spalte: Titel und Hauptaktionen
+	# Linke Spalte: Schriftzug und Hauptaktionen
 	_haupt_box = VBoxContainer.new()
 	_haupt_box.custom_minimum_size = Vector2(320, 0)
 	_haupt_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_haupt_box.add_theme_constant_override(&"separation", 12)
 	spalten.add_child(_haupt_box)
 
-	var titel: Label = Label.new()
-	titel.theme_type_variation = &"Titel"
-	titel.text = MenueTexte.t("menue.titel")
-	_haupt_box.add_child(titel)
+	_baue_kopf(_haupt_box)
 
-	var unter: Label = Label.new()
-	unter.theme_type_variation = &"Beschriftung"
-	unter.text = MenueTexte.t("menue.untertitel")
-	_haupt_box.add_child(unter)
+	var luecke: Control = Control.new()
+	luecke.custom_minimum_size = Vector2(0, 12)
+	_haupt_box.add_child(luecke)
 
 	_fortsetzen_btn = Button.new()
 	_fortsetzen_btn.theme_type_variation = &"KnopfHaupt"
+	_fortsetzen_btn.custom_minimum_size = Vector2(0, 44)
 	_fortsetzen_btn.text = MenueTexte.t("menue.fortsetzen")
 	_fortsetzen_btn.pressed.connect(_fortsetzen)
 	_haupt_box.add_child(_fortsetzen_btn)
 
 	_fortsetzen_info = Label.new()
-	_fortsetzen_info.theme_type_variation = &"Beschriftung"
+	_fortsetzen_info.theme_type_variation = &"Klein"
 	_haupt_box.add_child(_fortsetzen_info)
 
-	var b_neu: Button = Button.new()
-	b_neu.theme_type_variation = &"KnopfLeise"
-	b_neu.text = MenueTexte.t("menue.neues_spiel")
-	b_neu.pressed.connect(func() -> void: _zeige_panel(_neues_panel))
-	_haupt_box.add_child(b_neu)
+	_neues_btn = Button.new()
+	_neues_btn.theme_type_variation = &"KnopfLeise"
+	_neues_btn.custom_minimum_size = Vector2(0, 40)
+	_neues_btn.text = MenueTexte.t("menue.neues_spiel")
+	_neues_btn.pressed.connect(func() -> void: _zeige_panel(_neues_panel))
+	_haupt_box.add_child(_neues_btn)
 
 	var b_staende: Button = Button.new()
 	b_staende.theme_type_variation = &"KnopfLeise"
+	b_staende.custom_minimum_size = Vector2(0, 40)
 	b_staende.text = MenueTexte.t("menue.spielstaende")
 	b_staende.pressed.connect(func() -> void:
 		_staende_panel.aktualisiere()
@@ -88,12 +104,18 @@ func _ready() -> void:
 
 	var b_opt: Button = Button.new()
 	b_opt.theme_type_variation = &"KnopfLeise"
+	b_opt.custom_minimum_size = Vector2(0, 40)
 	b_opt.text = MenueTexte.t("menue.optionen")
 	b_opt.pressed.connect(func() -> void: _zeige_panel(_optionen_panel))
 	_haupt_box.add_child(b_opt)
 
+	var trenn: Control = Control.new()
+	trenn.custom_minimum_size = Vector2(0, 8)
+	_haupt_box.add_child(trenn)
+
 	var b_ende: Button = Button.new()
-	b_ende.theme_type_variation = &"KnopfLeise"
+	b_ende.theme_type_variation = &"KnopfFlach"
+	b_ende.custom_minimum_size = Vector2(0, 36)
 	b_ende.text = MenueTexte.t("menue.beenden")
 	b_ende.pressed.connect(func() -> void: get_tree().quit())
 	_haupt_box.add_child(b_ende)
@@ -124,11 +146,61 @@ func _ready() -> void:
 	_aktualisiere_fortsetzen()
 
 
+func _baue_kopf(parent: VBoxContainer) -> void:
+	for pfad: String in LOGO_PFADE:
+		if ResourceLoader.exists(pfad):
+			var tex: Texture2D = load(pfad) as Texture2D
+			if tex != null:
+				var logo: TextureRect = TextureRect.new()
+				logo.texture = tex
+				logo.custom_minimum_size = Vector2(300, 72)
+				logo.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+				logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				parent.add_child(logo)
+				return
+
+	var titel: Label = Label.new()
+	titel.theme_type_variation = &"Zeitung"
+	titel.text = MenueTexte.t("menue.titel")
+	parent.add_child(titel)
+
+	var linie: ColorRect = ColorRect.new()
+	linie.color = Werte.STROM
+	linie.custom_minimum_size = Vector2(72, 3)
+	linie.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(linie)
+
+	var unter: Label = Label.new()
+	unter.theme_type_variation = &"Leise"
+	unter.text = MenueTexte.t("menue.untertitel")
+	parent.add_child(unter)
+
+
+func _erzeuge_verlauf() -> GradientTexture2D:
+	var g: Gradient = Gradient.new()
+	var links: Color = Werte.SCHATTEN_MENUE
+	links.a = 0.88
+	var mitte: Color = Werte.SCHATTEN_MENUE
+	mitte.a = 0.42
+	var rechts: Color = Werte.SCHATTEN_MENUE
+	rechts.a = 0.0
+	g.offsets = PackedFloat32Array([0.0, 0.34, 0.62])
+	g.colors = PackedColorArray([links, mitte, rechts])
+	var tex: GradientTexture2D = GradientTexture2D.new()
+	tex.gradient = g
+	tex.width = 256
+	tex.height = 8
+	tex.fill_from = Vector2(0.0, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	return tex
+
+
 func _aktualisiere_fortsetzen() -> void:
 	_neuester_stand = Spielstaende.neuester()
 	var hat_stand: bool = not _neuester_stand.is_empty()
 	_fortsetzen_btn.visible = hat_stand
 	_fortsetzen_info.visible = hat_stand
+	_neues_btn.theme_type_variation = &"KnopfLeise" if hat_stand else &"KnopfHaupt"
 	if hat_stand:
 		_fortsetzen_info.text = "%s · %s" % [
 			String(_neuester_stand.get("firmenname", "")),
@@ -145,6 +217,14 @@ func _zeige_panel(ziel: Control) -> void:
 func _schliesse_panels() -> void:
 	_zeige_panel(null)
 	_aktualisiere_fortsetzen()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_ESCAPE:
+			if _neues_panel.visible or _staende_panel.visible or _optionen_panel.visible:
+				_schliesse_panels()
+				get_viewport().set_input_as_handled()
 
 
 func _fortsetzen() -> void:
