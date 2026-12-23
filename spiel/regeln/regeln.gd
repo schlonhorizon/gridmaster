@@ -132,11 +132,19 @@ static func spannungen() -> Array:
 	return RegelnDaten.SPANNUNGEN
 
 
-static func firma() -> Dictionary:
+static func firma(s: Dictionary = {}) -> Dictionary:
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.gruppiert()
 	return RegelnDaten.FIRMA
 
 
-static func meilensteine() -> Array:
+static func entwicklung() -> Array:
+	return RegelnEntwicklung.BAUM
+
+
+static func meilensteine(s: Dictionary = {}) -> Array:
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.MEILENSTEINE_R2
 	return RegelnDaten.MEILENSTEINE
 
 

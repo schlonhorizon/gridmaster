@@ -64,3 +64,5 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nicht_modernisierbar` | – | Nur eigene Kraftwerke und Speicher lassen sich modernisieren |
 | `grund.max_modernisiert` | – | Schon zweimal modernisiert – Neubau oder Ausbau nötig |
 | `grund.noch_neu` | – | Anlage ist noch zu neu zum Modernisieren |
+| `grund.unbekannte_faehigkeit` | – | Unbekannte Entwicklung |
+| `grund.bedingung_skill` | `art`, optional `wert` | Erfahrungsbedingung noch nicht erfüllt (`sturm_erlebt`, `alter_ort`, `co2_hoch`, `mw`, `feld_typ`) |

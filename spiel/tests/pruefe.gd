@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_pruefe_tempo()
 	_pruefe_r2_groessen()
 	_pruefe_r2_zeit_und_alterung()
+	_pruefe_r2_entwicklung()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -706,3 +707,82 @@ func _pruefe_r2_zeit_und_alterung() -> void:
 	var mod_fertig: bool = String(akw["st"]) == "ok" and int(z_neu["mod"]) == 1 and absf(float(z_neu["max_wert"]) - 0.92) < 0.001 and float(z_neu["wert"]) > 0.90
 	var zu_frueh: String = Regeln.darf_modernisieren(s2, akw)
 	_bericht("R2 Alterung: Modernisieren stellt Zustand her (Deckel 0.92)", darf_m.is_empty() and mod_ok and im_umbau and mod_fertig and zu_frueh == "grund.noch_neu", "max=%.2f" % float(z_neu["max_wert"]))
+
+
+func _pruefe_r2_entwicklung() -> void:
+	Regeln.lade_karte("buchtal")
+	var baum: Array = Regeln.entwicklung()
+	var ids: Dictionary = {}
+	var struktur_ok: bool = baum.size() >= 35 and baum.size() <= 45
+	var zweige: Dictionary = {}
+	for k: Dictionary in baum:
+		ids[String(k["id"])] = k
+		zweige[String(k["zweig"])] = true
+		for pflicht: String in ["id", "n", "d", "abt", "zweig", "kosten", "eltern", "bedingung", "symbol", "x", "y"]:
+			if not k.has(pflicht):
+				struktur_ok = false
+	for k: Dictionary in baum:
+		for e_id: String in k["eltern"]:
+			if not ids.has(e_id):
+				struktur_ok = false
+	var hat_pfade: bool = zweige.has("Erneuerbar") and zweige.has("Klassisch") and zweige.has("Bau") and zweige.has("Netz") and zweige.has("Handel")
+	_bericht("R2 Entwicklung: Baumstruktur & 35-45 Knoten", struktur_ok and hat_pfade, "%d Faehigkeiten, Zweige=%s" % [baum.size(), str(zweige.keys())])
+
+	# Sichtbare Bedingung: sturm erst nach erstem Sturm
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2["pt"] = 10
+	var vor_sturm: String = Regeln.darf_lernen(s2, "sturm")
+	s2["st"]["stuerme"] = 1
+	var nach_sturm: String = Regeln.darf_lernen(s2, "sturm")
+	var gelernt: bool = Regeln.lerne(s2, "sturm")
+	_bericht("R2 Entwicklung: Bedingung sturm_erlebt wirkt", vor_sturm == "grund.bedingung_skill|sturm_erlebt" and nach_sturm.is_empty() and gelernt, vor_sturm)
+
+	# Verzweigung: Elternpflicht + mehrere Eltern (off_g braucht off UND wind_g)
+	var braucht_eltern: String = Regeln.darf_lernen(s2, "off_g")
+	s2["sk"]["off"] = 1
+	var braucht_zweiten: String = Regeln.darf_lernen(s2, "off_g")
+	s2["sk"]["wind_g"] = 1
+	var frei_off_g: String = Regeln.darf_lernen(s2, "off_g")
+	_bericht("R2 Entwicklung: Mehrfach-Eltern (off_g)", braucht_eltern.begins_with("grund.erst_faehigkeit|") and braucht_zweiten.begins_with("grund.erst_faehigkeit|") and frei_off_g.is_empty())
+
+	# Private Investoren schaltet pw/ps frei
+	var s_inv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_inv["st"]["mw"] = 15.0
+	var priv_ohne: int = 0
+	for _i: int in range(40):
+		s_inv["ask"] = []
+		var q: Dictionary = RegelnBauen.anfrage_erzeugen(s_inv)
+		if not q.is_empty() and (String(q["k"]) == "pw" or String(q["k"]) == "ps"):
+			priv_ohne += 1
+	s_inv["sk"]["investoren"] = 1
+	var priv_mit: int = 0
+	for _i: int in range(40):
+		s_inv["ask"] = []
+		var q: Dictionary = RegelnBauen.anfrage_erzeugen(s_inv)
+		if not q.is_empty() and (String(q["k"]) == "pw" or String(q["k"]) == "ps"):
+			priv_mit += 1
+	_bericht("R2 Entwicklung: Private Investoren schaltet pw/ps frei", priv_ohne == 0 and priv_mit > 0, "ohne=%d mit=%d" % [priv_ohne, priv_mit])
+
+	# Mehrstufige Rotoren I-III und Gasturbine I/II wirken spuerbar
+	var s_eff: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var wx_test: Dictionary = {"wind": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], "sun": 0.8, "cold": 1.0}
+	var w_ort: Dictionary = {"k": "wind", "q": 1.0, "alter": 0.0, "mod": 0}
+	var w0: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor1"] = 1
+	var w1: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor2"] = 1
+	var w2: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor3"] = 1
+	var w3: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	var g_ort: Dictionary = {"k": "gas", "alter": 0.0, "mod": 0}
+	var g0: float = RegelnDaten.leistung(s_eff, g_ort, 12, 0, wx_test)
+	var gmc0: float = Regeln.kosten_je_mwh(s_eff, g_ort)
+	s_eff["sk"]["gasturbine1"] = 1
+	s_eff["sk"]["gasturbine2"] = 1
+	var g1: float = RegelnDaten.leistung(s_eff, g_ort, 12, 0, wx_test)
+	var gmc1: float = Regeln.kosten_je_mwh(s_eff, g_ort)
+	_bericht(
+		"R2 Entwicklung: Rotoren I-III und Gasturbinen wirken",
+		w1 > w0 * 1.14 and w2 > w1 * 1.14 and w3 > w2 * 1.14 and g1 > g0 * 1.11 and gmc1 < gmc0 * 0.85,
+		"wind=%.2f->%.2f gas=%.1f->%.1f mc=%.1f->%.1f" % [w0, w3, g0, g1, gmc0, gmc1]
+	)

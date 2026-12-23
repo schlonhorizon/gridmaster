@@ -39,7 +39,17 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 		return [w_sicher, w_sicher, w_sicher]
 	if src == "wind":
 		var oq: float = q_wert if q_wert > 0.0 else 1.0
-		var rotor_fak: float = 1.2 if (RegelnDaten.hat_faehigkeit(s, "rotor") and not bool(t.get("priv", 0))) else 1.0
+		var rotor_fak: float = 1.0
+		if not bool(t.get("priv", 0)):
+			if RegelnR2.ist_r2(s):
+				if RegelnDaten.hat_faehigkeit(s, "rotor1"):
+					rotor_fak *= 1.15
+				if RegelnDaten.hat_faehigkeit(s, "rotor2"):
+					rotor_fak *= 1.15
+				if RegelnDaten.hat_faehigkeit(s, "rotor3"):
+					rotor_fak *= 1.15
+			elif RegelnDaten.hat_faehigkeit(s, "rotor"):
+				rotor_fak = 1.2
 		var wf_sum: float = 0.0
 		for sq: int in range(4):
 			wf_sum += RegelnDaten.wind_faktor(RegelnDaten.WIND_MITTEL[sq], oq)
@@ -48,9 +58,11 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 		return [0.0, mittel_w, max_w]
 	if src == "solar":
 		var oq: float = q_wert if q_wert > 0.0 else 1.0
-		var mittel_s: float = mw * _gib_solar_jahresmittel() * oq
-		return [0.0, mittel_s, mw]
-	return [mw, mw, mw]
+		var s_fak: float = 1.12 if (RegelnR2.ist_r2(s) and not bool(t.get("priv", 0)) and RegelnDaten.hat_faehigkeit(s, "solar_g")) else 1.0
+		var mittel_s: float = mw * _gib_solar_jahresmittel() * oq * s_fak
+		return [0.0, mittel_s, mw * s_fak]
+	var gas_fak: float = 1.12 if (RegelnR2.ist_r2(s) and src == "gas" and k != "alt" and RegelnDaten.hat_faehigkeit(s, "gasturbine1")) else 1.0
+	return [mw * gas_fak, mw * gas_fak, mw * gas_fak]
 
 
 static func _bedarf_stunde_interpoliert(o: Dictionary, m: int, h: float, kaelte: float) -> float:

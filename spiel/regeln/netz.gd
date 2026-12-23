@@ -148,6 +148,9 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 	var le_base: PackedInt32Array = PackedInt32Array()
 	le_base.resize(lines.size())
 	var lid_zu_idx: Dictionary = {}
+	var r2_netz: bool = RegelnR2.ist_r2(s)
+	var hat_leit: bool = r2_netz and RegelnDaten.hat_faehigkeit(s, "leittechnik")
+	var hat_verst: bool = r2_netz and RegelnDaten.hat_faehigkeit(s, "verstaerkung")
 	for li: int in range(lines.size()):
 		var l: Dictionary = lines[li]
 		lid_zu_idx[int(l["id"])] = li
@@ -159,6 +162,10 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 		var b_node: int = (ix[l["b"]] as Array[int])[lv_idx]
 		var lv_daten: Dictionary = RegelnDaten.SPANNUNGEN[lv_idx]
 		var c_l: float = float(lv_daten["cap"])
+		if hat_leit and lv_idx >= 1:
+			c_l *= 1.15
+		if hat_verst and bool(l.get("verstaerkt", 0)):
+			c_l *= 1.15
 		var c60: float = c_l * 0.6
 		var c40: float = c_l * 0.4
 		var w_l: float = 0.2 + float(l["d"]) * float(lv_daten["loss"]) * 90.0

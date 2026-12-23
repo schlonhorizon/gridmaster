@@ -118,12 +118,16 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
 	var ms: Dictionary = s["ms"]
 	var feld_anzahl: int = RegelnLand.feld_ids().size()
-	for g: Dictionary in RegelnDaten.MEILENSTEINE:
+	var r2: bool = RegelnR2.ist_r2(s)
+	var liste: Array = RegelnEntwicklung.MEILENSTEINE_R2 if r2 else RegelnDaten.MEILENSTEINE
+	for g: Dictionary in liste:
 		var gid: String = String(g["id"])
-		if not bool(ms.get(gid, 0)) and RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl):
-			ms[gid] = 1
-			s["pt"] = int(s["pt"]) + 1
-			ev.append({"t": "ziel", "id": gid})
+		if not bool(ms.get(gid, 0)):
+			var ok: bool = RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl) if r2 else RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl)
+			if ok:
+				ms[gid] = 1
+				s["pt"] = int(s["pt"]) + 1
+				ev.append({"t": "ziel", "id": gid})
 
 
 static func monat_weiter(s: Dictionary) -> Array:
