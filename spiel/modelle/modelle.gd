@@ -13,6 +13,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"umbau", "umbau_see",
 	"atom_g",
 	"kohle_g", "braun_g",
 	"bat_m", "bat_g",
@@ -66,6 +67,21 @@ static func erzeuge(art: String, saat: int = 0) -> Node3D:
 	return plan.instanz(art) if plan != null else null
 
 
+## Als zusätzlicher Knoten unter dem bisherigen Ort. Die Welt setzt an
+## Land die lokale Höhe am Kranfuß, auf See bleibt er auf dem Wasserspiegel.
+static func umbau(art: String) -> Node3D:
+	var anlage: Mesh = netz(art)
+	if anlage == null:
+		return null
+	var see: bool = art in ["off", "off_g", "bohrinsel"]
+	var kran := erzeuge("umbau_see" if see else "umbau")
+	var rand: AABB = anlage.get_aabb()
+	var s: float = clampf(rand.size.x * 0.102, 0.79, 1.24)
+	kran.scale = Vector3.ONE * s
+	kran.position = Vector3(rand.end.x * 0.62, 0, rand.end.z + 1.35 * s)
+	return kran
+
+
 static func netz(art: String) -> Mesh:
 	var plan: Bauplan = _plan(art, 0)
 	return plan.rumpf if plan != null else null
@@ -101,6 +117,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 	elif art == "baustelle" or art.begins_with("baustelle_"):
 		var stufe: int = 2 if art == "baustelle" else art.get_slice("_", 1).to_int()
 		Markierungen.baustelle(b, stufe)
+	elif art in ["umbau", "umbau_see"]:
+		Markierungen.umbau(b, art == "umbau_see")
 	elif art == "fahne":
 		Markierungen.fahne(b)
 	else:
