@@ -77,6 +77,9 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 		for p: Dictionary in q["spots"]:
 			if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < (r_neu + r_anf) * 0.94:
 				return "grund.reserviert|%s" % String(q["n"])
+	var trasse_grund: String = RegelnTrasse.darf_auf_trasse(s, x, z, r_neu, ignorier_ort)
+	if not trasse_grund.is_empty():
+		return trasse_grund
 	return ""
 
 
@@ -174,6 +177,19 @@ static func leitungsmonate(s: Dictionary, d: float, v: int) -> int:
 	return bauzeit(s, maxi(1, int(ceil(d / float(lv["mon"])))))
 
 
+static func ist_leitung_umgestuerzt(s: Dictionary, l: Dictionary) -> bool:
+	if String(l.get("st", "")) == "aus":
+		return true
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		var ids: Array = (hit as Dictionary).get("ids", [])
+		var lid: int = int(l.get("id", -1))
+		for hid: Variant in ids:
+			if int(hid) == lid:
+				return true
+	return false
+
+
 static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
 	var sites: Dictionary = s["sites"]
 	if not sites.has(a_id) or not sites.has(b_id) or a_id == b_id:
@@ -184,7 +200,9 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 	if not own.has(a["f"]) or not own.has(b["f"]):
 		return {"e": "grund.feld_fremd"}
 	var v: Array[int] = gleiche_spannungen(a, b)
-	var d: float = RegelnLand.abstand(a, b)
+	var r2: bool = RegelnR2.ist_r2(s)
+	var weg: Array = RegelnTrasse.berechne_weg(s, a_id, b_id) if r2 else []
+	var d: float = RegelnTrasse.laenge_weg(float(a["x"]), float(a["z"]), float(b["x"]), float(b["z"]), weg) if (r2 and not weg.is_empty()) else RegelnLand.abstand(a, b)
 	if v.is_empty():
 		return {"e": "grund.spannung_ungleich"}
 	var ok: Array[int] = []
@@ -210,11 +228,15 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 		}
 	var k: int = wunsch if reach.has(wunsch) else reach[reach.size() - 1]
 	var n: int = 0
+	var umgestuerzt_id: int = -1
 	for l: Dictionary in s["lines"]:
-		if int(l["v"]) == k:
-			var la: String = String(l["a"])
-			var lb: String = String(l["b"])
-			if (la == a_id and lb == b_id) or (la == b_id and lb == a_id):
+		var la: String = String(l["a"])
+		var lb: String = String(l["b"])
+		var gleiches_paar: bool = (la == a_id and lb == b_id) or (la == b_id and lb == a_id)
+		if gleiches_paar:
+			if r2 and umgestuerzt_id < 0 and ist_leitung_umgestuerzt(s, l):
+				umgestuerzt_id = int(l["id"])
+			if int(l["v"]) == k:
 				n += 1
 	var c: float = leitungskosten(d, k, s)
 	var erg: Dictionary = {
@@ -225,8 +247,18 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 		"opts": reach,
 		"n": n,
 	}
-	erg["e"] = "grund.max_leitungen" if n > 1 else darf_zahlen(s, c)
+	if r2:
+		erg["weg"] = weg
+	if r2 and umgestuerzt_id >= 0:
+		erg["umgestuerzt_id"] = umgestuerzt_id
+		erg["e"] = "grund.leitung_umgestuerzt"
+	else:
+		erg["e"] = "grund.max_leitungen" if n > 1 else darf_zahlen(s, c)
 	return erg
+
+
+static func darf_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> String:
+	return String(plane_leitung(s, a_id, b_id, wunsch).get("e", ""))
 
 
 static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
@@ -244,6 +276,8 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 		"st": "bau",
 		"n": int(p["n"]),
 	}
+	if p.has("weg") and not (p["weg"] as Array).is_empty():
+		l["weg"] = (p["weg"] as Array).duplicate(true)
 	s["cash"] = float(s["cash"]) - float(p["c"])
 	(s["lines"] as Array).append(l)
 	(s["proj"] as Array).append({
@@ -269,6 +303,8 @@ static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
 	for p: Dictionary in s["proj"]:
 		if String(p["t"]) == "fix" and int(p["id"]) == lid:
 			return "grund.reparatur_laeuft"
+	if RegelnR2.ist_r2(s) and not ist_leitung_umgestuerzt(s, l):
+		return "grund.nicht_umgestuerzt"
 	return darf_zahlen(s, reparaturkosten(l, s))
 
 

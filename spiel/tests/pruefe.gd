@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_pruefe_r2_finanzierung()
 	_pruefe_r2_verlauf_und_sturm()
 	_pruefe_r2_ideen()
+	_pruefe_r3_fehler_und_anzeige()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1027,3 +1028,80 @@ func _pruefe_r2_ideen() -> void:
 	var w_aus: Dictionary = Regeln.buergermeister_wunsch(sw)
 	RegelnIdeen.setze_test_schalter({})
 	_bericht("Idee Buergermeister-Wuensche: Erzeugung, Praemie & abschaltbar", hat_wunsch and erfuellt_ev and praemie_da and w_aus.is_empty())
+
+
+func _pruefe_r3_fehler_und_anzeige() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Reparieren sofort im Sturmmonat (s.hit) & Leitung danach direkt wieder ok
+	var s1: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s1["cash"] = 10000.0
+	var l0: Dictionary = Regeln.baue_leitung(s1, "akw", "alt", 0)
+	var sp_st: Dictionary = RegelnBauen.ort_setzen(s1, "sp", float(s1["sites"]["akw"]["x"]) + 6.0, float(s1["sites"]["akw"]["z"]))
+	var l1: Dictionary = Regeln.baue_leitung(s1, "akw", String(sp_st["id"]), 0)
+	l0["st"] = "ok"
+	l1["st"] = "ok"
+	s1["proj"] = []
+	s1["m"] = 7
+	s1["wx"] = RegelnAblauf.wetter(s1, 7)
+	var getroffen: Array = Regeln.sturm(s1, 16.0)
+	var ziel_l: Dictionary = getroffen[0] if not getroffen.is_empty() else l0
+	var darf_sofort: String = Regeln.darf_reparieren(s1, ziel_l)
+	var doppel_grund: String = Regeln.darf_leitung(s1, String(ziel_l["a"]), String(ziel_l["b"]), int(ziel_l["v"]))
+	var rep_ok: bool = Regeln.repariere(s1, ziel_l)
+	Regeln.monat_weiter(s1)
+	var wieder_ok: bool = String(ziel_l["st"]) == "ok"
+	_bericht("R3 Fehler: Sofort-Reparatur in s.hit & Grund doppelte Leitung", not getroffen.is_empty() and darf_sofort.is_empty() and doppel_grund == "grund.leitung_umgestuerzt" and rep_ok and wieder_ok)
+
+	# 2. Gebaeude auf Trasse verboten + neue Leitung umgeht Gebaeude mit l.weg
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2["cash"] = 20000.0
+	s2["own"] = RegelnLand.feld_ids()
+	var la: Dictionary = Regeln.baue_leitung(s2, "akw", "alt", 0)
+	la["st"] = "ok"
+	var ax: float = float(s2["sites"]["akw"]["x"])
+	var az: float = float(s2["sites"]["akw"]["z"])
+	var bx: float = float(s2["sites"]["alt"]["x"])
+	var bz: float = float(s2["sites"]["alt"]["z"])
+	var mx: float = (ax + bx) * 0.5
+	var mz: float = (az + bz) * 0.5
+	var auf_trasse: String = Regeln.darf_bauen(s2, "sp", mx, mz)
+	# Hindernis genau zwischen zwei Schaltpunkten in der Mitte des Startfelds setzen
+	var start_f: String = String(RegelnLand.karte()["start"])
+	var tf: Dictionary = RegelnLand.karte()["felder"][start_f]
+	var tx: float = float(tf["x"])
+	var tz: float = float(tf["z"])
+	var sp1: Dictionary = RegelnBauen.ort_setzen(s2, "uw", tx - 14.0, tz)
+	var sp2: Dictionary = RegelnBauen.ort_setzen(s2, "uw", tx + 14.0, tz)
+	RegelnBauen.ort_setzen(s2, "solar", tx, tz)
+	var plan: Dictionary = Regeln.plane_leitung(s2, String(sp1["id"]), String(sp2["id"]), 1)
+	var weg: Array = plan.get("weg", [])
+	var gebaut: Dictionary = Regeln.baue_leitung(s2, String(sp1["id"]), String(sp2["id"]), 1)
+	var umweg_ok: bool = not weg.is_empty() and weg.size() <= 3 and float(plan.get("d", 0.0)) > 28.0 and gebaut.has("weg")
+	_bericht("R3 Fehler: Trassen-Sperre & Umgehung mit l.weg", auf_trasse == "grund.auf_leitung" and umweg_ok, "knicke=%d d=%.1f e=%s" % [weg.size(), float(plan.get("d", 0.0)), String(plan.get("e", ""))])
+
+	# 3. Abschnitt 7: lage_jetzt, lage_schlimmste, stromhandel, rohstoffe + Cache-Tempo
+	var s7: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s7["cash"] = 20000.0
+	var l_a: Dictionary = Regeln.baue_leitung(s7, "akw", "alt", 0)
+	l_a["st"] = "ok"
+	s7["sites"]["alt"]["on"] = 1
+	var lj: Dictionary = Regeln.lage_jetzt(s7, 19.0)
+	var ls: Dictionary = Regeln.lage_schlimmste(s7)
+	var sh: Dictionary = Regeln.stromhandel(s7)
+	var rh: Dictionary = Regeln.rohstoffe(s7)
+	var set_ok: bool = Regeln.setze_rohstoffhandel(s7, "gas", "nichts")
+	var rh2: Dictionary = Regeln.rohstoffe(s7)
+	var t0: int = Time.get_ticks_usec()
+	for _i: int in range(50):
+		Regeln.lage_jetzt(s7, 19.2)
+		Regeln.lage_schlimmste(s7)
+	var ms_je_aufruf: float = float(Time.get_ticks_usec() - t0) / 50000.0
+	var felder_ok: bool = (
+		lj.has("bedarf") and lj.has("geliefert") and lj.has("fehlt") and lj.has("quellen")
+		and ls.has("monat") and ls.has("stunde") and ls.has("gesichert") and ls.has("bedarf") and ls.has("uebrig") and ls.has("quellen")
+		and sh.has("angeschlossen") and sh.has("grenze_mw") and sh.has("import_mwh") and sh.has("export_mwh") and sh.has("kosten") and sh.has("erloes")
+		and rh.has("gas") and (rh["gas"] as Dictionary).has("reicht_monate") and (rh["gas"] as Dictionary).has("verkaufspreis")
+		and set_ok and String((rh2["gas"] as Dictionary)["regel"]) == "nichts"
+	)
+	_bericht("R3 Anzeige: lage_jetzt, lage_schlimmste, stromhandel & rohstoffe (<1ms)", felder_ok and ms_je_aufruf < 1.0, "%.3f ms/Aufruf" % ms_je_aufruf)

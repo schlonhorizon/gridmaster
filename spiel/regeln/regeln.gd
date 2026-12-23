@@ -76,8 +76,16 @@ static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1)
 	return RegelnBauen.plane_leitung(s, a, b, wunsch)
 
 
+static func darf_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> String:
+	return RegelnBauen.darf_leitung(s, a, b, wunsch)
+
+
 static func baue_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:
 	return RegelnBauen.baue_leitung(s, a, b, wunsch)
+
+
+static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
+	return RegelnBauen.darf_reparieren(s, l)
 
 
 static func repariere(s: Dictionary, l: Dictionary) -> bool:
@@ -294,3 +302,25 @@ static func schliesse_grosskunden_vertrag(s: Dictionary, id: String) -> bool:
 
 static func buergermeister_wunsch(s: Dictionary) -> Dictionary:
 	return RegelnIdeen.buergermeister_wunsch(s)
+
+
+# --- Runde 3: Anzeige-Daten, Rohstoffe, Umwelt, Baufirmen ---
+
+static func lage_jetzt(s: Dictionary, h: float) -> Dictionary:
+	return RegelnBilanz.lage_jetzt(s, h)
+
+
+static func lage_schlimmste(s: Dictionary) -> Dictionary:
+	return RegelnBilanz.lage_schlimmste(s)
+
+
+static func stromhandel(s: Dictionary) -> Dictionary:
+	return RegelnBilanz.stromhandel(s)
+
+
+static func rohstoffe(s: Dictionary) -> Dictionary:
+	return RegelnRohstoffe.uebersicht(s)
+
+
+static func setze_rohstoffhandel(s: Dictionary, rohstoff: String, regel: String) -> bool:
+	return RegelnRohstoffe.setze_rohstoffhandel(s, rohstoff, regel)
