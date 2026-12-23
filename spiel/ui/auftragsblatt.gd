@@ -116,7 +116,7 @@ func setze(a: Dictionary, mit_kopf: bool = true) -> void:
 	Stil.leere(self)
 	if mit_kopf:
 		add_child(Stil.text(titel(a), "Titel"))
-		if unter(a):
+		if unter(a) and a.k != "leitung_sturm":
 			add_child(Stil.text(unter(a), "Leise", Color.TRANSPARENT, BREIT))
 	if a.status in ["geschafft", "verpasst"]:
 		_zeile("auftrag.praemie", Texte.geld(a.belohnung), Werte.GUT if a.status == "geschafft" else Werte.LEISE)
@@ -216,14 +216,7 @@ func _wunsch(a: Dictionary) -> void:
 			_zeile("auftrag.windpark", Texte.tausend(je))
 		taten = [[Texte.t("auftrag.wind_bauen"), func() -> void: mach.emit("bauen", "wind"), "", true], [Texte.t("auftrag.verteilen"), func() -> void: mach.emit("seite", "umwelt"), ""]]
 	elif a.k == "leitung_sturm":
-		var beste := {}
-		for l: Dictionary in Spiel.leitungen_von(a.ort):
-			if l.st == "ok" and not l.get("verstaerkt", 0) and (beste.is_empty() or Spiel.R.verstaerken_kosten(Spiel.s, l) < Spiel.R.verstaerken_kosten(Spiel.s, beste)):
-				beste = l
-		if not beste.is_empty():
-			var id := int(beste.id)
-			_zeile("auftrag.leitung", Merkzettel.name_linie(beste))
-			taten = [[Texte.t("knopf.mit_preis", [Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, beste))]), func() -> void: Spiel.verstaerke(id), Spiel.R.darf_verstaerken(Spiel.s, beste), true]]
+		_sturmleitungen(a)
 	else:
 		taten = [[Texte.t("knopf.zeigen"), func() -> void: mach.emit("ort", a.ort), ""]]
 	_zeile("auftrag.praemie", Texte.geld(a.belohnung), Werte.GUT)
@@ -233,7 +226,25 @@ func _wunsch(a: Dictionary) -> void:
 	else:
 		if float(a.folge) > 0.0:
 			_zeile("auftrag.strafe_droht", Texte.geld(a.folge))
-		_knoepfe(taten)
+		if not taten.is_empty():
+			_knoepfe(taten)
+
+
+## Welche Leitungen gemeint sind. Klick fuehrt zur Leitung, verstaerkt wird dort.
+static func gemeinte(a: Dictionary) -> Array:
+	var ids: Array = a.get("leitungen", [])
+	return Spiel.leitungen_von(a.ort).filter(func(l: Dictionary) -> bool: return ids.is_empty() or ids.any(func(i: Variant) -> bool: return int(i) == int(l.id)))
+
+
+func _sturmleitungen(a: Dictionary) -> void:
+	var alle_ := gemeinte(a)
+	var fertig := alle_.filter(func(l: Dictionary) -> bool: return bool(l.get("verstaerkt", 0))).size()
+	add_child(Stil.text(Texte.t("auftrag.sturm_erfuellt") if fertig >= int(a.ziel) else Texte.t("auftrag.sturm_eine" if int(a.ziel) <= 1 else "auftrag.sturm_mehrere", [int(a.ziel), Spiel.ort(a.ort).get("n", "")]), "Leise", Werte.GUT if fertig >= int(a.ziel) else Color.TRANSPARENT, BREIT))
+	for l: Dictionary in alle_:
+		var id := int(l.id)
+		var fest: bool = bool(l.get("verstaerkt", 0))
+		var rechts := Texte.t("ort.sturmfest") if fest else Texte.t("auftrag.im_bau_kurz") if l.st == "bau" else Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, l))
+		add_child(Klickzeile.neu(Merkzettel.name_linie(l), rechts, func() -> void: mach.emit("linie", id), Werte.GUT if fest else Werte.TEXT, "haken" if fest else "mast", Werte.GUT if fest else Werte.LEISE))
 
 
 func _bauplatz(a: Dictionary) -> void:

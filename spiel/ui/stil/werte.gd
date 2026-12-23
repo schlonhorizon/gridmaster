@@ -27,11 +27,25 @@ const DRINGEND := Color("#e2543f")
 const JA := Color("#1d9a6c")
 const NEIN := Color("#d0402b")
 
+## Farben aus docs/DESIGN.md, Abschnitt Strom zeigen. Ueberall dieselben.
 const QUELLE := {
-	solar = Color("#ffcf3a"), wind = Color("#7fdcd0"), wasser = Color("#3f97d6"), atom = Color("#f7b0cf"),
-	braun = Color("#b8622e"), kohle = Color("#c3cdcb"), gas = Color("#f0914a"), bat = Color("#35b485"), imp = Color("#a78bf5"),
-	bio = Color("#a5cf4f"), geo = Color("#d4568c"), oel = Color("#8f7350"), psw = Color("#1f93a6"),
+	atom = Color("#f29ac8"), braun = Color("#9a6540"), kohle = Color("#858b93"), wasser = Color("#4fa3e8"), bio = Color("#c3e05a"),
+	geo = Color("#e0bc94"), gas = Color("#f2954b"), oel = Color("#8f8b3e"), wind = Color("#7fe0d0"), solar = Color("#ffd257"),
+	bat = Color("#7ccb77"), psw = Color("#3f9468"), imp = Color("#b9a2ff"),
 }
+## Feste Reihenfolge, in Balken von links nach rechts, in Kurven von unten nach oben
+const FOLGE := ["atom", "braun", "kohle", "wasser", "bio", "geo", "gas", "oel", "wind", "solar", "bat", "psw", "imp"]
+## Haengt vom Wetter ab und wird gestreift gezeichnet
+const GESTREIFT := ["wind", "solar"]
+const EXPORT := Color("#9cc7a4")
+const OHNE := Color("#ff7f73")
+const STAEDTE := Color("#e9ecef")
+const INDUSTRIE := Color("#b9c1c9")
+## Schrift und Zeichen zu Import, heller als die Flaeche
+const IMPORT := Color("#cfc0ff")
+## Schrift auf einem farbigen Balken und die Fuge zwischen zwei Quellen
+const AUF_FARBE := Color("#23282c")
+const STREIFEN := Color("#0000002e")
 
 ## Wappen der Baufirmen: Grund und Zeichen
 const FIRMA := {

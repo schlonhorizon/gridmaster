@@ -223,9 +223,9 @@ static func zeile_ort(w: Dictionary) -> Array:
 		var q: Dictionary = Spiel.d.cust.get(w.id, {})
 		if q.is_empty():
 			return [Texte.t("tipp.kunde", [Texte.mw(w.mw)])]
-		var l := Spiel.zur_zeit(q.l)
+		var l := Spiel.jetzt("last", w.id)
 		if Spiel.fehlt_strom(w.id):
-			return [Texte.t("tipp.kunde_fehlt", [Texte.mw(Spiel.zur_zeit(q.s)), Texte.mw(l)]), Werte.ROT]
+			return [Texte.t("tipp.kunde_fehlt", [Texte.mw(Spiel.jetzt("kommt", w.id)), Texte.mw(l)]), Werte.ROT]
 		return [Texte.t("tipp.kunde", [Texte.mw(l)])]
 	if t.t == "g":
 		if not Spiel.d.gen.has(w.id):
@@ -239,7 +239,7 @@ static func zeile_ort(w: Dictionary) -> Array:
 		var v := Spiel.leistung(w.id)
 		return [Texte.t("tafel.grenze_ruhe") if absf(v) < 0.03 else Texte.t("tafel.grenze_kauf" if v > 0.0 else "tafel.grenze_verkauf", [Texte.mw(absf(v))])]
 	if t.has("tr") and Spiel.d.tr.has(w.id):
-		return [Texte.t("tipp.trafo", [Texte.mw(Spiel.zur_zeit(Spiel.d.tr[w.id])), Texte.mw(Spiel.trafo_kapazitaet(w))])]
+		return [Texte.t("tipp.trafo", [Texte.mw(Spiel.jetzt("tr", w.id)), Texte.mw(Spiel.trafo_kapazitaet(w))])]
 	return [Texte.t("tipp.leitungen", [Spiel.leitungen_von(w.id).size()])]
 
 

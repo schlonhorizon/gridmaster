@@ -7,6 +7,8 @@ const R := preload("res://regeln/regeln.gd")
 const REGELWERK := 2
 ## Spielstunden je Sekunde
 const TEMPO := [0.0, 0.8, 2.0, 5.0]
+## So viele Stunden vor und nach Mitternacht gehen zwei Tage ineinander ueber.
+const VORLAUF := 2.0
 
 ## Orte, Leitungen, Felder oder Geld haben sich geaendert.
 signal stand_neu
@@ -17,6 +19,8 @@ signal rechnung_neu
 signal ereignisse(liste: Array)
 signal tempo_neu
 signal sturm_los(ids: Array)
+## Die Antwort auf eine Frage mit auskunft() liegt bereit.
+signal auskunft_neu
 
 var karte_id := "buchtal"
 var firmenname := ""
@@ -44,6 +48,8 @@ var wetter: Array = []
 var geld: Dictionary = {}
 ## Oekostrom: was da ist und wer ihn bekommt, siehe Regeln.gruenstrom
 var oeko: Dictionary = {}
+## Die sechs Tage, Reserve, Netzanschluss und Preise, siehe Strombild.berechne
+var strom: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -63,6 +69,15 @@ var _monat := {nr = -1, fertig = false, erg = {}}
 var _auftraege: Array[int] = []
 var _linie_nr: Dictionary = {}
 var _gesichert := -1
+## Der Nachbartag, solange er um Mitternacht mitklingt: {d, linien, wind}
+var _neben: Dictionary = {}
+var _neben_nr := -1
+var _anteil := 0.0
+var _anteil_start := 0.0
+var _antworten: Dictionary = {}
+var _antworten_nr := -1
+var _frage: Array = []
+var _fragt := false
 
 
 # ---------- Anfangen, laden, speichern ----------
@@ -70,12 +85,15 @@ func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
 	spannungen = R.spannungen()
+	Strombild.kann("")
 
 
 func setze_stand(neu: Dictionary) -> void:
 	_nr += 1
 	s = neu
 	zeit = float(s.get("h", 7.0))
+	_neben = {}
+	_anteil = 0.0
 	_uebernimm(_rechne(s.duplicate(true)))
 	spiel_neu.emit()
 	stand_neu.emit()
@@ -142,7 +160,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -212,6 +230,7 @@ func _uebernimm(e: Dictionary) -> void:
 	wetter = e.wetter
 	geld = e.geld
 	oeko = e.oeko
+	strom = e.strom
 	netz_bilanz = e.netz
 	stromhandel = e.handel
 	umwelt = e.umwelt
@@ -286,6 +305,25 @@ func _process(dt: float) -> void:
 		return
 	if laeuft():
 		_uhr(dt * TEMPO[tempo])
+		_mische(dt * TEMPO[tempo])
+
+
+## Kurz vor und nach Mitternacht klingen beide Tage zusammen, damit nichts springt.
+func _mische(schritt: float) -> void:
+	if zeit >= 24.0 - VORLAUF:
+		if _monat.fertig and _neben_nr != _monat.nr:
+			_neben_nr = _monat.nr
+			var linien := {}
+			for i in (_monat.erg.linien as Array).size():
+				linien[_monat.erg.linien[i]] = i
+			_neben = {d = _monat.erg.d, linien = linien, wind = _monat.erg.s.wx.wind}
+		if not _neben.is_empty():
+			_anteil = minf(0.5 * smoothstep(24.0 - VORLAUF, 24.0, zeit), _anteil + schritt * 0.7)
+	elif zeit < VORLAUF and not _neben.is_empty():
+		_anteil = _anteil_start * (1.0 - smoothstep(0.0, VORLAUF, zeit))
+	else:
+		_neben = {}
+		_anteil = 0.0
 
 
 func laeuft() -> bool:
@@ -309,7 +347,7 @@ func _uhr(schritt: float) -> void:
 			stand_neu.emit()
 			sturm_los.emit(ids)
 		return
-	if 24.0 - zeit < TEMPO[tempo] * 1.0:
+	if 24.0 - zeit < maxf(VORLAUF + 0.6, TEMPO[tempo]):
 		_bereite_monat_vor()
 	if zeit >= 24.0:
 		if _monat.nr != _nr or not _monat.fertig:
@@ -319,6 +357,9 @@ func _uhr(schritt: float) -> void:
 		_monat = {nr = -1, fertig = false, erg = {}}
 		zeit = 0.0
 		_nr += 1
+		_neben = {d = d, linien = _linie_nr.duplicate(), wind = s.wx.wind}
+		_anteil_start = 1.0 - _anteil if _anteil > 0.0 else 0.5
+		_anteil = _anteil_start
 		s = e.s
 		_uebernimm(e)
 		stand_neu.emit()
@@ -650,18 +691,18 @@ func kosten_schnitt() -> float:
 ## Gesichert minus gebraucht in der haertesten Stunde des Jahres. Zaehlt, was das Netz durchlaesst.
 func reserve(b: Dictionary = {}) -> float:
 	if b.is_empty():
-		return float(schlimmste.get("uebrig", 0.0))
+		return float(strom.reserve.reserve)
 	return float(b.sicher) - float(b.bedarf_max)
 
 
 ## Was gerade gebraucht wird und was ankommt: {bedarf, geliefert, fehlt, quellen}
 func lage_jetzt() -> Dictionary:
 	var q := {}
-	for k: String in Werte.QUELLE:
+	for k: String in Werte.FOLGE:
 		if d.has(k):
-			q[k] = maxf(0.0, zur_zeit(d[k]))
-	var bedarf := zur_zeit(d.load)
-	var da := minf(bedarf, zur_zeit(d.srv))
+			q[k] = maxf(0.0, jetzt(k))
+	var bedarf := jetzt("load")
+	var da := minf(bedarf, jetzt("srv"))
 	return {bedarf = bedarf, geliefert = da, fehlt = bedarf - da if bedarf - da > 0.045 else 0.0, quellen = q}
 
 
@@ -709,14 +750,122 @@ func zur_zeit(reihe: Array, t: float = -1.0) -> float:
 	return lerpf(reihe[i], reihe[mini(23, i + 1)], x - i)
 
 
+## Was gerade ist, um Mitternacht weich zwischen den Tagen. was: Name einer Reihe der Tagesrechnung, dazu
+## "last" und "kommt" eines Kunden, "gen" und "tr" eines Orts, "linie" und "wind_wetter".
+func jetzt(was: String, id: Variant = null) -> float:
+	var v := _wert(d, _linie_nr, s.wx.wind, was, id, zeit)
+	if _anteil <= 0.0 or _neben.is_empty():
+		return 0.0 if is_nan(v) else v
+	var n := _wert(_neben.d, _neben.linien, _neben.wind, was, id, 0.0 if zeit > 12.0 else 24.0)
+	if is_nan(v):
+		return 0.0 if is_nan(n) else n * _anteil
+	return v if is_nan(n) else lerpf(v, n, _anteil)
+
+
+func _wert(tag: Dictionary, linien: Dictionary, wind: Array, was: String, id: Variant, t: float) -> float:
+	var r: Variant = null
+	match was:
+		"last", "kommt":
+			var q: Variant = tag.cust.get(id)
+			r = null if q == null else q.l if was == "last" else q.s
+		"gen", "tr":
+			r = tag[was].get(id)
+		"linie":
+			var i: int = linien.get(id, -1)
+			r = tag.line[i] if i >= 0 and i < (tag.line as Array).size() else null
+		"wind_wetter":
+			r = wind
+		_:
+			r = tag.get(was)
+	return NAN if r == null or (r as Array).is_empty() else zur_zeit(r, t)
+
+
+## Woher der Strom gerade kommt und wohin er geht, Form wie Regeln.strom_jetzt in der Absprache.
+## Ohne orte, das laeuft in jedem Bild. Einzeln steht es in strom_orte().
+func strom_jetzt() -> Dictionary:
+	var quellen: Array = []
+	for k: String in Werte.FOLGE:
+		var v := jetzt(k) if d.has(k) else 0.0
+		if v > 0.02:
+			quellen.append({art = k, mw = v})
+	var st := 0.0
+	var ind := 0.0
+	for id: String in d.cust:
+		var w := ort(id)
+		if w.is_empty():
+			continue
+		if art(w).g == "Wohnen":
+			st += jetzt("last", id)
+		else:
+			ind += jetzt("last", id)
+	var laden := jetzt("chg")
+	var ex := jetzt("exp")
+	var fehlt := maxf(0.0, jetzt("load") - jetzt("srv"))
+	var i := clampi(int(zeit), 0, 23)
+	return {quellen = quellen, abnehmer = [{gruppe = "staedte", mw = st}, {gruppe = "industrie", mw = ind}, {gruppe = "speicher", mw = laden}, {gruppe = "export", mw = ex}],
+		import = maxf(0.0, jetzt("imp")), export = ex, laden = laden, fehlt = fehlt if fehlt > Strombild.NICHTS else 0.0, abgeregelt = maxf(0.0, jetzt("lost")),
+		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i]}
+
+
+## Dasselbe nach Orten: {quellen: [{id, mw, hoechst}], abnehmer: [{id, mw}]}, das Groesste zuerst
+func strom_orte() -> Dictionary:
+	var q: Array = []
+	var a: Array = []
+	for id: String in d.gen:
+		var w := ort(id)
+		if not w.is_empty() and art(w).t == "g":
+			q.append({id = id, mw = jetzt("gen", id), hoechst = float(w.get("mw", art(w).mw)) if float(w.get("mw", 0.0)) > 0.0 else float(art(w).mw)})
+	for id: String in d.cust:
+		if not ort(id).is_empty():
+			a.append({id = id, mw = jetzt("last", id), da = jetzt("kommt", id)})
+	for l: Array in [q, a]:
+		l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.mw > y.mw)
+	return {quellen = q, abnehmer = a}
+
+
+## Was ein Anschluss oder ein Kraftwerk ausloest, siehe Strombild.auskunft. Leer, solange gerechnet wird, danach kommt auskunft_neu.
+func auskunft(mit: Dictionary, kosten: float = 0.0) -> Dictionary:
+	if _antworten_nr != _nr:
+		_antworten_nr = _nr
+		_antworten.clear()
+	var k := str(mit)
+	if _antworten.has(k):
+		return _antworten[k]
+	_frage = [k, mit, kosten]
+	_frage_weiter()
+	return {}
+
+
+func _frage_weiter() -> void:
+	if _fragt or _frage.is_empty() or strom.is_empty():
+		return
+	_fragt = true
+	var f := _frage
+	_frage = []
+	var nr := _nr
+	var kopie := s.duplicate(true)
+	var alt := strom
+	var normal := float(geld.get("erwartet", ergebnis))
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void:
+		var e := Strombild.auskunft(kopie, f[1], alt.tage, alt.reserve, normal, f[2])
+		_antwort.call_deferred(nr, f[0], e)))
+
+
+func _antwort(nr: int, k: String, e: Dictionary) -> void:
+	_fragt = false
+	if nr == _nr and _antworten_nr == _nr:
+		_antworten[k] = e
+		auskunft_neu.emit()
+	_frage_weiter()
+
+
 func reihe_linie(id: int) -> Array:
 	var i: int = _linie_nr.get(id, -1)
 	return d.line[i] if i >= 0 and i < (d.line as Array).size() else []
 
 
 func fluss(l: Dictionary) -> float:
-	var r := reihe_linie(int(l.id))
-	return 0.0 if r.is_empty() or l.st != "ok" or liegt(l) else zur_zeit(r)
+	return 0.0 if l.st != "ok" or liegt(l) else jetzt("linie", int(l.id))
 
 
 func spitze_linie(l: Dictionary) -> float:
@@ -762,21 +911,19 @@ func versorgung(id: String) -> float:
 	var q: Variant = d.cust.get(id)
 	if q == null or not s.sites.has(id) or not s.sites[id].get("on", 0):
 		return 0.0
-	return clampf(zur_zeit(q.s) / maxf(0.01, zur_zeit(q.l)), 0.0, 1.0)
+	return clampf(jetzt("kommt", id) / maxf(0.01, jetzt("last", id)), 0.0, 1.0)
 
 
 func fehlt_strom(id: String) -> bool:
-	var q: Variant = d.cust.get(id)
-	return q != null and zur_zeit(q.l) - zur_zeit(q.s) > 0.05
+	return d.cust.has(id) and jetzt("last", id) - jetzt("kommt", id) > 0.05
 
 
 func leistung(id: String) -> float:
-	var g: Variant = d.gen.get(id)
-	return 0.0 if g == null else zur_zeit(g)
+	return jetzt("gen", id)
 
 
 func wind_jetzt() -> float:
-	return clampf(zur_zeit(s.wx.wind), 0.0, 1.0)
+	return clampf(jetzt("wind_wetter"), 0.0, 1.0)
 
 
 ## Wie weit eine Baustelle ist, 0 bis 1. Nur die ersten Auftraege haben einen Bautrupp.

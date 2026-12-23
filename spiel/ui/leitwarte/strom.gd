@@ -3,7 +3,7 @@ extends Seite
 ## Zuerst die Orte: links wo Strom herkommt, rechts wo er hingeht, alles auf einer Skala. Darunter die Aussichten.
 ## Umgeschaltet das Jahr, der Tag und die Stunde mit allen, die dann laufen.
 
-const FOLGE := ["atom", "geo", "kohle", "braun", "bio", "wasser", "gas", "wind", "solar", "psw", "oel", "bat", "imp"]
+const FOLGE := Werte.FOLGE
 
 var _tage: Dictionary = {}
 var _tage_nr := -1
