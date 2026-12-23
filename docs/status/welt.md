@@ -12,6 +12,13 @@
   - Abreißen geht jederzeit: Bauwerke im Bau, beim Ausbau und mit Leitungen daran, Leitungen im Bau und umgestürzt. Karte und Rad zeigen dasselbe.
   - Hafen, Kohlehafen und Wasserkraftwerke drehen sich zum nächsten Wasser, auch in der Bauvorschau.
   - Entwicklung: Alle Äste laufen auf einer Schiene zusammen und in den gelben Knopf.
+- **2. Leitungen entwirren** ([vorher](../bilder/godot/r4/leitungen_vorher.jpg), [nachher](../bilder/godot/r4/leitungen_nachher.jpg), [von weit weg](../bilder/godot/r4/leitungen_fern.jpg)), geprüft mit fünf Umspannwerken und 18 Leitungen
+  - Jedes Bauwerk hat genau einen Anschlussmast, dort, wo es für alle Leitungen zusammen am kürzesten ist. Er zieht nur um, wenn es sich deutlich lohnt.
+  - In Umspannwerken enden die Seile an Feldern im Werk, Oberspannung auf einer Seite, Unterspannung auf der anderen, nach Richtung sortiert. Das Werk dreht sich dafür in Achtelschritten.
+  - Laufen zwei Leitungen gemeinsam, teilen sie sich Masten (zweimal gleiche Spannung oder 110 mit 20 kV) und trennen sich, wo sie auseinandergehen. Rechnerisch bleiben es zwei.
+  - Masten weichen Kreuzungen, Häusern, Wasser und anderen Masten aus. Kreuzen sich gleiche Spannungen, steht die zweite höher.
+  - Abzweigen: von einem Ort auf eine Leitung ziehen oder aus der Leitung heraus. Vorschau zeigt Mast, Weg, Länge, Dauer und Preis, rot mit Grund, wenn es nicht geht. Ein Abzweig lässt sich auf Karte und Rad umbauen.
+  - Ort oder Leitung überfahren: Verbundene Leitungen leuchten weiß bis zum nächsten Bauwerk, der Rest tritt zurück. Ab 105 Abstand wird aus den Seilen eine kräftige Linie, dicker je Spannung.
 - **7. Vorgezogen, weil es dieselbe Stelle ist**
   - Entwicklung ist breiter als das Bild und lässt sich ziehen, oben rechts springt man zu einem Bereich. Kein Name überlappt mehr. Weit herausgezoomt sieht man den ganzen Baum.
   - Beim Überfahren steht zuerst in Gelb, was es bringt, darunter ein Satz, wie es wirkt.
@@ -20,7 +27,11 @@
 ### Selbst entschieden (Runde 4)
 - Sechs Punkte im Entwicklungsbaum (Erdwärme, Biogas, Pumpspeicher, Öl) stehen weiter außen, als die Regeln vorgeben, damit kein Ast durch einen fremden Punkt läuft.
 
+- Masten, Anschlüsse und Portale der Unterspannung sind Übergangsmodelle in `welt/stuetzen.gd`. Liefert Codex `anschluss_*`, `mast_doppel_*`, `mast_misch`, `Modelle.felder` oder `Modelle.anschlussplaetze`, gelten die von selbst.
+- Zieht man auf einer Leitung los, zweigt man ab. Die Karte schiebt man daneben.
+
 ### Offen, Wünsche und nicht getestet (Runde 4)
+- Nicht getestet: die Umschaltung auf Codex-Modelle für Masten und Felder, 380 kV auf gemeinsamen Masten, Abzweigen im Netzplan.
 - Regeln: `reisse_ab` lässt Modernisierung und Ausbau eines abgerissenen Bauwerks in `s.proj` stehen. Beim Abriss einer Leitung vergleicht es `int(p.id)` auch mit Bauwerken. `Spiel.reisse_ab` räumt das bis dahin selbst auf.
 
 ## Runde 3

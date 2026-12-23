@@ -81,7 +81,7 @@ func _draw() -> void:
 			_zeichen(p - Vector2(0, r * 0.75 + 26.0), w, z, deckt)
 		if bed.gewaehlt("ort", w.id):
 			continue
-		if not h and z.is_empty() and ((e[4] == "k" and fern > 85.0) or (e[4] == "g" and fern > 140.0)):
+		if not h and z.is_empty() and (w.k == "abzw" or (e[4] == "k" and fern > 85.0) or (e[4] == "g" and fern > 140.0)):
 			continue
 		_schild(p + Vector2(0, r * 0.62 + 6.0), w.n, z, h, deckt)
 

@@ -223,7 +223,7 @@ func _stelle_masten() -> void:
 			lagen[art] = []
 		lagen[art].append(lage)
 	for a: Dictionary in trassen.anschluesse():
-		var art: String = "anschluss_" + LIEGT[a.v]
+		var art: String = a.art
 		if not lagen.has(art):
 			lagen[art] = []
 		lagen[art].append(a.lage)

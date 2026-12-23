@@ -5,7 +5,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
-const ARTEN := ["bio", "geo", "psw", "oel", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g"]
+const ARTEN := ["bio", "geo", "psw", "oel", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g", "abzw"]
 
 static var _plaene: Dictionary = {}
 
@@ -17,6 +17,9 @@ static func erzeuge(art: String) -> Node3D:
 		var plan := Bauplan.new()
 		var b := B.new()
 		match art:
+			"abzw":
+				## Nur der Schotter, den Mast stellen die Leitungen hin.
+				b.fundament(1.7, 1.7, 0.4)
 			"bio":
 				_bio(b, plan)
 			"geo":

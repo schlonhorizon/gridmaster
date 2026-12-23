@@ -215,6 +215,8 @@ func _ort(w: Dictionary) -> void:
 		_:
 			_netz(w, t)
 	_wunsch(w.id)
+	for u: Dictionary in Spiel.umwandlungen(w.id):
+		_knopf(Texte.t("ort.umwandeln", [Texte.t("art." + u.ziel), Texte.geld(u.preis)]), u.grund, func() -> void: Spiel.wandle_um(w.id, u.ziel))
 	if not bau.is_empty():
 		_im_bau(bau, true)
 	elif t.t in ["g", "k"] and w.st == "ok":

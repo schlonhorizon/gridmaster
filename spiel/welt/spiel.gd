@@ -339,6 +339,22 @@ func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
 	return int(l.id)
 
 
+## Neue Leitung von einer Stelle auf einer bestehenden zu einem Ort. Gibt die Nummer der neuen Leitung, -1 wenn es nicht geht.
+func baue_abzweig(id: int, stelle: Vector2, nach: String) -> int:
+	var e: Dictionary = R.baue_abzweig(s, id, stelle.x, stelle.y, nach)
+	if e.is_empty():
+		return -1
+	_geaendert()
+	return int(e.id)
+
+
+func wandle_um(id: String, ziel: String) -> bool:
+	if not R.wandle_um(s, id, ziel):
+		return false
+	_geaendert()
+	return true
+
+
 func repariere(ids: Array) -> bool:
 	var ja := false
 	for id: int in ids:
@@ -730,6 +746,20 @@ func baufortschritt_i(i: int) -> float:
 # ---------- Planen, ohne etwas zu aendern ----------
 func plane(a: String, b: String, wunsch: int = -1) -> Dictionary:
 	return R.plane_leitung(s, a, b, wunsch)
+
+
+func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
+	return R.plane_abzweig(s, id, stelle.x, stelle.y, nach)
+
+
+## Wozu man einen Knoten umwandeln kann: [{ziel, preis, grund}]
+func umwandlungen(id: String) -> Array:
+	var aus: Array = []
+	for ziel: String in RegelnAbzweig.UMWANDELBAR.get(ort(id).get("k", ""), []) if r2() else []:
+		var g: String = R.darf_umwandeln(s, id, ziel)
+		if not g.get_slice("|", 0) in ["grund.braucht_faehigkeit", "grund.kein_ausbau", "grund.nur_regelwerk2", "grund.spannung_passt_nicht"]:
+			aus.append({ziel = ziel, preis = RegelnAbzweig.umwandlungskosten(s, ort(id), ziel), grund = g})
+	return aus
 
 
 ## Spielstand mit einem gedachten Bauwerk "?", um Leitungen dorthin zu planen.

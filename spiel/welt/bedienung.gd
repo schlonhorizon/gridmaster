@@ -40,6 +40,8 @@ var _dreht := false
 
 var _druck := Vector2.INF
 var _druck_ort := ""
+var _druck_linie := -1
+var _stelle := Vector2.ZERO
 var _schiebt := false
 
 
@@ -171,6 +173,44 @@ func triff_leitung(p: Vector2) -> int:
 	return best
 
 
+## Leitung unter der Maus, von der man abzweigen kann, sonst -1
+func _abzweigbar(p: Vector2) -> int:
+	if not Spiel.r2():
+		return -1
+	var l := triff_leitung(p)
+	if l < 0 or Spiel.leitung(l).st != "ok" or Spiel.liegt(Spiel.leitung(l)):
+		return -1
+	return l if not bauen.zug.get("von", "") in [Spiel.leitung(l).a, Spiel.leitung(l).b] else -1
+
+
+## Stelle auf dem Land, an der die Leitung unter der Maus laeuft
+func stelle_auf(id: int, p: Vector2) -> Vector2:
+	var bild := linie_im_bild(Spiel.leitung(id))
+	var welt := leitungen.verlauf(id)
+	var lang := 0.0
+	var best := 0.0
+	var nah := INF
+	for i in bild.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, bild[i], bild[i + 1])
+		if q.distance_to(p) < nah:
+			nah = q.distance_to(p)
+			best = lang + bild[i].distance_to(q)
+			## In der Welt gehoert zu jedem Punkt im Bild genau einer auf dem Seil.
+			if bild.size() == welt.size():
+				var o := welt[i].lerp(welt[i + 1], bild[i].distance_to(q) / maxf(bild[i].distance_to(bild[i + 1]), 0.01))
+				if kamera.plan <= 0.0:
+					best = -1.0
+					lang = 0.0
+					_stelle = Vector2(o.x, o.z)
+		lang += bild[i].distance_to(bild[i + 1])
+	if best < 0.0:
+		return _stelle
+	var w := PackedVector2Array()
+	for q in welt:
+		w.append(Vector2(q.x, q.z))
+	return Leitungen._auf(w, best / maxf(lang, 0.01) * Trassen._laenge(w))[0]
+
+
 ## Zeichen ueber einer umgestuerzten Leitung, im Bild immer gleich gross
 func zeichen_stelle(l: Dictionary) -> Vector2:
 	if kamera.plan > 0.4:
@@ -223,7 +263,8 @@ func _process(_dt: float) -> void:
 		elif not bauen.zug.is_empty():
 			if not rad_offen:
 				var z := triff_ort(maus, true)
-				bauen.zieh(boden, z if z != bauen.zug.von else "")
+				var l := _abzweigbar(maus) if z.is_empty() and bauen.zug.von else -1
+				bauen.zieh(boden, z if z != bauen.zug.von else "", l, stelle_auf(l, maus) if l >= 0 else Vector2.ZERO)
 		elif not _schiebt:
 			var o := triff_ort(maus)
 			var q := triff_fahne(maus)
@@ -244,7 +285,9 @@ func _process(_dt: float) -> void:
 						unter = {art = "feld", id = f}
 	var h: Dictionary = unter if unter.get("art") in ["linie", "ort"] else auswahl
 	leitungen.hervor = {}
-	if bauen.zug.is_empty() and bauen.werkzeug.is_empty():
+	if not bauen.zug.is_empty() and bauen.zug.linie >= 0:
+		leitungen.hervor = {int(bauen.zug.linie): true}
+	elif bauen.zug.is_empty() and bauen.werkzeug.is_empty():
 		if h.get("art") == "linie":
 			leitungen.hervor = Leitungen.strang(int(h.id))
 		elif h.get("art") == "ort":
@@ -296,6 +339,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					return
 				_druck = b.position
 				_druck_ort = triff_ort(b.position, true) if bauen.werkzeug.is_empty() else ""
+				_druck_linie = _abzweigbar(b.position) if bauen.werkzeug.is_empty() and triff_ort(b.position).is_empty() else -1
 				_schiebt = false
 			MOUSE_BUTTON_RIGHT:
 				if rad_offen or bauen.werkzeug or not bauen.zug.is_empty():
@@ -312,6 +356,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif bauen.zug.is_empty() and p.distance_to(_druck) > SCHWELLE:
 			if _druck_ort:
 				bauen.fass_an(_druck_ort)
+			elif _druck_linie >= 0:
+				bauen.fass_linie(_druck_linie, stelle_auf(_druck_linie, _druck))
 			else:
 				_schiebt = true
 				kamera.ziehe_an(_druck)
@@ -339,6 +385,19 @@ func _los(p: Vector2, frei: bool) -> void:
 func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 	var von: String = bauen.zug.von
 	var nach := triff_ort(p, true)
+	if bauen.zug.linie >= 0:
+		var ort := nach if von.is_empty() else von
+		var plan: Dictionary = bauen.zug.plan
+		var linie: int = bauen.zug.linie
+		var stelle: Vector2 = bauen.zug.stelle
+		bauen.lass_leitung()
+		if not frei or ort.is_empty():
+			return
+		if plan.get("e", ""):
+			meldung.emit(Texte.grund(plan.e), Werte.ROT)
+		else:
+			Spiel.baue_abzweig(linie, stelle, ort)
+		return
 	if not frei or nach == von:
 		bauen.lass_leitung()
 		return

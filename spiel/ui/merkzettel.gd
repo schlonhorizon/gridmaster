@@ -167,6 +167,8 @@ func _bau(b: Bauen) -> Array:
 
 
 func _zug(b: Bauen) -> Array:
+	if b.zug.linie >= 0:
+		return _abzweig(b)
 	var von := Spiel.ort(b.zug.von)
 	if b.zug.nach.is_empty():
 		var d := Vector2(von.x, von.z).distance_to(b.zug.punkt)
@@ -190,6 +192,17 @@ func _zug(b: Bauen) -> Array:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
 	return z
+
+
+func _abzweig(b: Bauen) -> Array:
+	var x := Spiel.leitung(b.zug.linie)
+	var p: Dictionary = b.zug.plan
+	var name_ := Texte.t("leitung.abzweig", [Spiel.ort(x.a).n, Spiel.ort(x.b).n])
+	if p.is_empty():
+		return [[name_], [Texte.km((b.zug.stelle as Vector2).distance_to(b.zug.punkt)), Werte.LEISE]]
+	if p.get("e", ""):
+		return [[name_], [Texte.grund(p.e), Werte.ROT]]
+	return [[name_], [Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])], [Texte.geld(p.c)]]
 
 
 static func zeile_ort(w: Dictionary) -> Array:

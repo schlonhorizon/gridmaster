@@ -31,6 +31,9 @@ var masten: Dictionary = {}
 var _naechster := 0
 var _felder: Dictionary = {}
 var _punkte: Dictionary = {}
+## Woraus zuletzt gerechnet wurde, insgesamt und je Bauwerk
+var _stand := 0
+var _wahl_stand: Dictionary = {}
 
 
 # ---------- Fragen ----------
@@ -60,8 +63,8 @@ func anschluesse() -> Array:
 	var aus: Array = []
 	for id: String in _enden:
 		var e: Dictionary = _enden[id]
-		if not e.werk and not e.mast:
-			aus.append({ort = id, v = e.v, lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
+		if not e.werk:
+			aus.append({ort = id, art = ("abzweig_" if e.mast else "anschluss_") + Stuetzen.KV[e.v], lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
 	return aus
 
 
@@ -87,6 +90,15 @@ func lage_von(m: Dictionary) -> Transform3D:
 # ---------- Planen ----------
 ## Rechnet nur neu, was sich geaendert hat.
 func plane() -> void:
+	var stand := hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])
+	if stand == _stand:
+		return
+	_plane()
+	## Beim Planen drehen sich Werke, darum danach noch einmal lesen.
+	_stand = hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])
+
+
+func _plane() -> void:
 	var von_ort: Dictionary = {}
 	for l: Dictionary in Spiel.s.lines:
 		for ort: String in [l.a, l.b]:
@@ -94,15 +106,21 @@ func plane() -> void:
 				von_ort[ort] = []
 			von_ort[ort].append(l)
 	## Erst drehen sich die Werke, danach stehen die Grundrisse fest.
+	var frisch: Array[String] = []
 	for ort: String in von_ort:
-		if Stuetzen.ist_werk(Spiel.ort(ort).k):
-			_drehe_werk(ort, von_ort[ort])
+		var q := hash(von_ort[ort].map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v]))
+		if _wahl_stand.get(ort) != q:
+			_wahl_stand[ort] = q
+			frisch.append(ort)
+			if Stuetzen.ist_werk(Spiel.ort(ort).k):
+				_drehe_werk(ort, von_ort[ort])
 	var neu := _lies_grundrisse()
 	for ort: String in _enden.keys():
 		if not von_ort.has(ort):
 			_enden.erase(ort)
+			_wahl_stand.erase(ort)
 	for ort: String in von_ort:
-		if not Stuetzen.ist_werk(Spiel.ort(ort).k):
+		if (ort in frisch or neu.has(ort)) and not Stuetzen.ist_werk(Spiel.ort(ort).k):
 			_waehle_anschluss(ort, von_ort[ort])
 	_verteile_felder(von_ort)
 	_lege_wege(neu)
@@ -833,11 +851,6 @@ func _endpunkte(l: Dictionary, ort: String, u: Vector2) -> PackedVector3Array:
 	var e: Dictionary = _enden[ort]
 	if not e.werk:
 		var fuss := Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y)
-		if e.mast:
-			var aus := PackedVector3Array()
-			for q in Stuetzen.sitze("mast_" + Leitungen.EBENE[int(l.v)]):
-				aus.append(fuss + Vector3(-u.y * q.x, q.y, u.x * q.x))
-			return aus
 		return _gleiche_zahl(Stuetzen.anschluss_punkte(fuss, u, int(l.v)), int(l.v))
 	var f: Dictionary = _felder["%d|%s" % [int(l.id), ort]].f
 	var lage := Transform3D(Basis(Vector3.UP, e.w), Vector3(e.p.x, orte.hoehe_von(ort), e.p.y))

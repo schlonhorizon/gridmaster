@@ -23,7 +23,8 @@ var anschluss: Dictionary = {}
 ## In der Leiste gewaehlte Spannung, -1 = was passt
 var wunsch := -1
 
-## Leitung, die gerade gezogen wird: von, nach, wunsch, plan
+## Leitung, die gerade gezogen wird: von, nach, wunsch, plan, linie, stelle.
+## linie ist eine bestehende Leitung, von der abgezweigt wird, oder -1. Zieht man aus ihr heraus, ist von leer.
 var zug: Dictionary = {}
 
 ## Dasselbe fuer den Netzplan, der flach gezeichnet wird: Weg der Vorschau, moegliche Ziele, gedachter Platz
@@ -47,6 +48,7 @@ var _zellen: Dictionary = {}
 var _geist: Node3D
 var _band := MeshInstance3D.new()
 var _band_stoff := ShaderMaterial.new()
+var _knoten := MeshInstance3D.new()
 var _kreis := MeshInstance3D.new()
 var _kreis_stoff := ShaderMaterial.new()
 var _ringe: Array[MeshInstance3D] = []
@@ -66,7 +68,8 @@ func _ready() -> void:
 	_band.material_override = _band_stoff
 	_kreis.material_override = _kreis_stoff
 	_wahl.material_override = _ring_wahl
-	for k: GeometryInstance3D in [_band, _kreis, _wahl]:
+	_knoten.material_override = orte.stoff()
+	for k: GeometryInstance3D in [_band, _kreis, _wahl, _knoten]:
 		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		k.visible = false
 		add_child(k)
@@ -299,7 +302,7 @@ func fass_an(von: String) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = von, nach = "", wunsch = w0, plan = {}, punkt = Vector2.ZERO}
+	zug = {von = von, nach = "", wunsch = w0, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
 	var weit := 0.0
 	for v: Variant in Spiel.art(a).lv:
@@ -318,6 +321,27 @@ func fass_an(von: String) -> void:
 			_ring(n, _ring_ja, w, 0.0)
 			moeglich.append(id)
 			n += 1
+	_zeige_reichweite(n, weit, a)
+
+
+## Aus einer bestehenden Leitung eine neue herausziehen
+func fass_linie(id: int, stelle: Vector2) -> void:
+	var w0 := wunsch
+	lege_weg()
+	wunsch = w0
+	zug = {von = "", nach = "", wunsch = w0, plan = {}, punkt = stelle, linie = id, stelle = stelle}
+	reichweite = Spiel.spannungen[int(Spiel.leitung(id).v)].max
+	moeglich.clear()
+	var n := 0
+	for ort: String in Spiel.s.sites:
+		if Spiel.meins(Spiel.ort(ort)) and Spiel.plane_abzweig(id, stelle, ort).has("v"):
+			_ring(n, _ring_ja, Spiel.ort(ort), 0.0)
+			moeglich.append(ort)
+			n += 1
+	_zeige_reichweite(n, reichweite, {x = stelle.x, z = stelle.y})
+
+
+func _zeige_reichweite(n: int, weit: float, a: Dictionary) -> void:
 	for i in range(n, _ringe.size()):
 		_ringe[i].visible = false
 	if weit < 100.0:
@@ -343,13 +367,23 @@ func _ring(i: int, stoff: Material, w: Dictionary, mehr: float) -> void:
 	_ringe[i].visible = true
 
 
-func zieh(boden: Vector2, ueber: String) -> void:
+## linie und stelle: bestehende Leitung unter der Maus
+func zieh(boden: Vector2, ueber: String, linie: int = -1, stelle: Vector2 = Vector2.ZERO) -> void:
 	if zug.is_empty():
 		return
 	zug.punkt = boden
-	if zug.nach != ueber:
+	if zug.von.is_empty():
+		linie = zug.linie
+		stelle = zug.stelle
+	if zug.nach != ueber or zug.linie != linie or zug.stelle.distance_to(stelle) > 0.4:
 		zug.nach = ueber
+		zug.linie = linie
+		zug.stelle = stelle
 		plane_neu()
+	if zug.linie >= 0:
+		_zieh_abzweig(boden)
+		return
+	_knoten.visible = false
 	var a := Spiel.ort(zug.von)
 	var von := Vector2(a.x, a.z)
 	var bis := boden
@@ -363,6 +397,28 @@ func zieh(boden: Vector2, ueber: String) -> void:
 		for q: Variant in zug.plan.get("weg", []):
 			punkte.append(Vector2(float(q[0]), float(q[1])))
 	zeige_weg(punkte + [bis], f)
+
+
+## Vorschau eines Abzweigs: der Mast an der Leitung und der Weg zum Ort
+func _zieh_abzweig(boden: Vector2) -> void:
+	var p: Dictionary = zug.plan
+	var stelle := Vector2(p.x, p.z) if p.has("x") else zug.stelle as Vector2
+	var ort: String = zug.nach if zug.nach else zug.von
+	var bis := Vector2(Spiel.ort(ort).x, Spiel.ort(ort).z) if ort else boden
+	var gut: bool = str(p.get("e", "")).is_empty()
+	var punkte: Array = [stelle]
+	for q: Variant in p.get("weg", []):
+		punkte.append(Vector2(float(q[0]), float(q[1])))
+	var f := Color(1, 0.98, 0.92, 0.9)
+	if ort:
+		f = FARBE_JA if gut else FARBE_NEIN
+	zeige_weg(punkte + [bis], f)
+	var v := int(Spiel.leitung(zug.linie).v)
+	_knoten.mesh = Stuetzen.netz("abzweig_" + Stuetzen.KV[v])
+	_knoten.position = Vector3(stelle.x, land.boden(stelle.x, stelle.y), stelle.y)
+	_knoten.visible = true
+	_knoten.set_instance_shader_parameter("faerbung", Color(f, 0.75 if ort else 0.35))
+	_knoten.set_instance_shader_parameter("glut", 0.3)
 
 
 func zeige_weg(punkte: Array, farbe: Color) -> void:
@@ -381,7 +437,11 @@ func zeige_weg(punkte: Array, farbe: Color) -> void:
 
 
 func plane_neu() -> void:
-	zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch) if zug.nach else {}
+	if zug.linie >= 0:
+		var ort: String = zug.nach if zug.nach else zug.von
+		zug.plan = Spiel.plane_abzweig(zug.linie, zug.stelle, ort) if ort else {}
+	else:
+		zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch) if zug.nach else {}
 
 
 ## Naechste moegliche Spannung waehlen.
@@ -397,6 +457,7 @@ func lass_leitung() -> void:
 	zug = {}
 	weg = []
 	moeglich.clear()
+	_knoten.visible = false
 	_band.visible = false
 	_kreis.visible = false
 	for r in _ringe:

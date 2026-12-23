@@ -17,7 +17,7 @@ const SITZE := {
 ## Am Anschlussmast kommen Seile aus jeder Richtung an: quer zur Leitung und hoch, unten links, unten rechts, oben links, oben rechts
 const ANSCHLUSS := [
 	[Vector2(-0.42, 2.7), Vector2(0, 3.05), Vector2(0.42, 2.7)],
-	[Vector2(-0.8, 4.2), Vector2(0.8, 4.2), Vector2(-0.5, 5.05), Vector2(0.5, 5.05)],
+	[Vector2(-0.62, 4.35), Vector2(0.62, 4.35), Vector2(-0.4, 5.05), Vector2(0.4, 5.05)],
 	[Vector2(-1.2, 6.0), Vector2(1.2, 6.0), Vector2(-0.95, 6.9), Vector2(0.95, 6.9), Vector2(-0.6, 7.8), Vector2(0.6, 7.8)],
 ]
 ## Umspannwerke: je Seite [Ebene, Richtung in z, Abstand z, Hoehe, Plaetze quer, halbe Breite der Seile]
@@ -167,6 +167,8 @@ static func netz(art: String) -> Mesh:
 		var b := B.new()
 		if art.begins_with("anschluss_"):
 			_anschluss(b, KV.find(art.trim_prefix("anschluss_")))
+		elif art.begins_with("abzweig_"):
+			_anschluss(b, KV.find(art.trim_prefix("abzweig_")), false)
 		elif art.begins_with("vorfeld_"):
 			_vorfeld(b, art.trim_prefix("vorfeld_"))
 		else:
@@ -200,21 +202,23 @@ static func _vorfeld(b: B, k: String) -> void:
 			b.zylinder(q, h + 0.05, z, 0.09, 0.07, float(s[3]) - h - 0.05, P.KALK, 6)
 
 
-static func _anschluss(b: B, v: int) -> void:
+static func _anschluss(b: B, v: int, haus: bool = true) -> void:
 	var h: float = [2.62, 4.75, 7.5][v]
 	b.quader(0, -0.3, 0, 0.62 + v * 0.2, 0.55, 0.62 + v * 0.2, P.BETON)
 	b.zylinder(0, 0.25, 0, 0.15 + v * 0.07, 0.11 + v * 0.05, h - 0.25, P.STAHL, 8)
 	var ringe: Array = [[0.42, 2.45]]
 	if v == 1:
-		ringe = [[0.8, 3.95], [0.5, 4.8], [0.42, 2.45]]
+		ringe = [[0.62, 4.1], [0.4, 4.8]] + ([[0.42, 2.45]] if haus else [])
 	elif v == 2:
 		ringe = [[1.2, 5.75], [0.95, 6.65], [0.6, 7.55]]
 	for r: Array in ringe:
-		b.zylinder(0, r[1] - 0.05, 0, r[0] + 0.09, r[0] + 0.09, 0.1, P.STAHL, 12)
+		b.zylinder(0, r[1] - 0.03, 0, r[0] + 0.05, r[0] + 0.05, 0.07, P.STAHL, 12)
 		for i in 6:
 			var u := Vector2.from_angle(TAU * i / 6.0) * float(r[0])
 			b.zylinder(u.x, r[1] + 0.05, u.y, 0.085, 0.065, 0.2, P.KALK, 6)
 	b.zylinder(0, h, 0, 0.09, 0.07, 0.4, P.KALK, 6)
+	if not haus:
+		return
 	## Trafohaeuschen daneben, von dort geht das Kabel ins Gebaeude (Richtung -Z).
 	var g := 0.8 + v * 0.35
 	b.quader(0.62 + g * 0.5, -0.3, -0.1, g + 0.2, 0.4, g * 0.9 + 0.2, P.BETON)

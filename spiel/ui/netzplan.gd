@@ -176,7 +176,7 @@ func _vorschau_unten(px: float, g: float) -> void:
 	var b := bed.bauen
 	if b.zug.is_empty():
 		return
-	var a := bed.ort_im_bild(Spiel.ort(b.zug.von))
+	var a := bed.ort_im_bild(Spiel.ort(b.zug.von)) if b.zug.von else _p(b.zug.stelle.x, b.zug.stelle.y)
 	if b.reichweite < 100.0:
 		draw_circle(a, b.reichweite * px, Color(Werte.STROM, 0.10), true, -1.0, true)
 		draw_arc(a, b.reichweite * px, 0, TAU, 96, Color(Werte.STROM_KANTE, 0.7), 2.0, true)
