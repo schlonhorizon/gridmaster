@@ -10,6 +10,8 @@ const HANG := [0.5, 1.2, 1.9]
 const DICKE := [0.055, 0.075, 0.1]
 const PUNKT := [0.95, 1.3, 1.7]
 const TEILE := 5
+## So viele Masten gehen vom Netzanschluss nach aussen
+const FERNMASTEN := 9
 
 ## Ab dieser Entfernung wird aus vielen Seilen nach und nach eine einzige kraeftige Linie.
 const FERN := Vector2(105.0, 165.0)
@@ -27,6 +29,8 @@ var _punkte := ShaderMaterial.new()
 ## Je Modell alle Masten, die so aussehen
 var _mengen: Dictionary = {}
 var _mast_stand := 0
+## Fernleitungen vom Netzanschluss aus der Karte hinaus: Ort -> wie _da, dazu weg und masten
+var _fern: Dictionary = {}
 ## Diese Leitungen leuchten, alle anderen treten zurueck. Leer: alle gleich.
 var hervor: Dictionary = {}
 ## Abstand der Kamera, setzt die Szene
@@ -52,7 +56,8 @@ func gleiche_ab() -> void:
 			_da.erase(id)
 	for id: int in soll:
 		if not _da.has(id):
-			_da[id] = _baue(soll[id])
+			_da[id] = _baue(trassen.punkte(id).duplicate(true), int(soll[id].v), id)
+	_lege_fernleitungen()
 	_mast_stand = 0
 
 
@@ -87,9 +92,64 @@ static func straenge_von(ort: String) -> Dictionary:
 	return aus
 
 
-func _baue(l: Dictionary) -> Dictionary:
-	var v := int(l.v)
-	var stuetzen := trassen.punkte(int(l.id)).duplicate(true)
+## Vom Netzanschluss laeuft eine Fernleitung nach aussen, bis sie im Dunst verschwindet.
+func _lege_fernleitungen() -> void:
+	var soll := {}
+	for id: String in Spiel.s.sites:
+		var o: Dictionary = Spiel.ort(id)
+		if o.k in ["netz", "netz_m", "netz_g"] and o.st != "bau":
+			soll[id] = "%s|%.2f" % [o.k, trassen.orte.dreh_von(id)]
+	for id: String in _fern.keys():
+		if soll.get(id, "") != _fern[id].stand:
+			_fern[id].k.queue_free()
+			_fern.erase(id)
+	for id: String in soll:
+		if not _fern.has(id):
+			_fern[id] = _fernleitung(Spiel.ort(id), soll[id])
+
+
+func _fernleitung(o: Dictionary, stand: String) -> Dictionary:
+	var a := Modelle.aussenanschluss(o.k)
+	var v := 2 if o.k == "netz_g" else 1
+	var art := Stuetzen.mast([v])
+	var m := Vector2(o.x, o.z)
+	var u := (a.richtung as Vector2).rotated(-trassen.orte.dreh_von(o.id))
+	## Langsam ganz nach aussen drehen, damit sie die Karte auf kurzem Weg verlaesst
+	var hinaus := m.normalized() if m.length() > 1.0 else u
+	var lage := Transform3D(Basis(Vector3.UP, trassen.orte.dreh_von(o.id)), Vector3(m.x, trassen.orte.hoehe_von(o.id), m.y))
+	var tor := PackedVector3Array()
+	for q: Vector3 in a.seile:
+		tor.append(lage * q)
+	var stuetzen: Array = [Stuetzen.ordne_balken(Trassen._gleiche_zahl(tor, v), u)]
+	var masten: Array[Transform3D] = []
+	var weg := PackedVector2Array([m])
+	var p := m
+	for i in FERNMASTEN:
+		p += u * float(ABSTAND[v]) * (0.8 if i == 0 else 1.05)
+		var neu := u.slerp(hinaus, 0.3) if u.dot(hinaus) > -0.9 else u
+		var quer := (u + neu).normalized()
+		var t := Transform3D(Basis(Vector3.UP, atan2(-quer.x, -quer.y)), Vector3(p.x, maxf(land.boden(p.x, p.y), -0.2), p.y))
+		masten.append(t)
+		weg.append(p)
+		var roh := Stuetzen.sitze_fuer(art, v, true)
+		for j in roh.size():
+			roh[j] = t * roh[j]
+		stuetzen.append(Stuetzen.ordne(Trassen._gleiche_zahl(roh, v), quer))
+		u = neu
+	var e := _baue(stuetzen, v, 7)
+	e.merge({stand = stand, art = art, masten = masten, weg_flach = weg})
+	return e
+
+
+## Wege der Fernleitungen in der Ebene, damit dort keine Baeume stehen
+func fernwege() -> Dictionary:
+	var aus := {}
+	for id: String in _fern:
+		aus[id] = _fern[id].weg_flach
+	return aus
+
+
+func _baue(stuetzen: Array, v: int, saat: int) -> Dictionary:
 	var k := Node3D.new()
 	add_child(k)
 	var seil := _Band.new()
@@ -102,7 +162,7 @@ func _baue(l: Dictionary) -> Dictionary:
 		var einzeln := j < zahl
 		var weg := 0.0
 		var alt := Vector3.INF
-		var versatz := Orte.zufall(float(j), float(l.id))
+		var versatz := Orte.zufall(float(j), float(saat))
 		for i in stuetzen.size() - 1:
 			var a: Vector3 = stuetzen[i][j] if einzeln else _schnitt(stuetzen[i])
 			var b: Vector3 = stuetzen[i + 1][j] if einzeln else _schnitt(stuetzen[i + 1])
@@ -152,40 +212,48 @@ func _process(dt: float) -> void:
 		var liegt := Spiel.liegt(l)
 		stand = hash([stand, id, liegt, roundi(trassen.masten_von(id).size() * Spiel.baufortschritt(id)) if bau else -1])
 		var f := 0.0 if bau or liegt else Spiel.fluss(l)
-		var u := absf(f) / Spiel.kapazitaet(l)
-		var zeit := 1.0 - exp(-dt * 12.0)
-		e.last = lerpf(e.last, u, 1.0 - exp(-dt * 5.0))
-		e.stark = lerpf(e.stark, 1.0 if hervor.has(id) else 0.0, zeit)
-		e.leise = lerpf(e.leise, 1.0 if not hervor.is_empty() and not hervor.has(id) else 0.0, zeit)
-		e.weg = fposmod(e.weg + signf(f) * dt * (2.0 + 7.0 * sqrt(u)) * (1.0 if Spiel.tempo > 0 else 0.5), 7.0)
 		if liegt and e.lose == null:
 			e.lose = _wirf_um(e, id)
 			e.k.add_child(e.lose)
 		elif not liegt and e.lose != null:
 			e.lose.queue_free()
 			e.lose = null
-		var da := not bau and not liegt
-		var heiss := Color("#e8391f") if e.last > 0.97 else Color("#f08a2c")
-		var c := heiss if e.last > 0.8 else RUHE
-		var cf: Color = heiss if e.last > 0.8 else FERN_FARBE[e.v]
-		var strom := Color("#ff5a3a") if e.last > 0.97 else Color("#ffc13d")
-		var gross: float = clampf(0.45 + 0.55 * sqrt(e.last), 0.0, 1.0) * (1.0 - 0.75 * e.leise) * (1.0 + 0.25 * e.stark)
-		(e.seil as MeshInstance3D).visible = da and weit < 0.7
-		(e.fern as MeshInstance3D).visible = da and weit > 0.02
-		(e.licht as MeshInstance3D).visible = da and u > 0.004 and weit < 0.7
-		(e.fern_licht as MeshInstance3D).visible = da and u > 0.004 and weit >= 0.7
-		_faerbe(e.seil, c, e, 1.25)
-		_faerbe(e.fern, cf, e, FERN_BREITE[e.v] * weit)
-		for g: MeshInstance3D in [e.licht, e.fern_licht]:
-			if g.visible:
-				g.set_instance_shader_parameter("farbe", strom)
-				g.set_instance_shader_parameter("weg", e.weg)
-				g.set_instance_shader_parameter("groesse", gross)
+		_zeige(e, not bau and not liegt, f, absf(f) / Spiel.kapazitaet(l), hervor.has(id), weit, dt)
+	for id: String in _fern:
+		## Import kommt von draussen herein, die Leitung ist von innen nach aussen gelegt.
+		var f := -Spiel.leistung(id)
+		var n: Dictionary = Spiel.arten[Spiel.ort(id).k]
+		_zeige(_fern[id], true, f, clampf(absf(f) / maxf(0.1, float(n.mw)), 0.0, 1.0) * 0.79, false, weit, dt)
 	if stand != _mast_stand:
 		_mast_stand = stand
 		_stelle_masten()
 	for g: MultiMeshInstance3D in _mengen.values():
 		g.visible = weit < 0.95
+
+
+## Farbe, Dicke und Lichtpunkte einer Leitung. f in MW mit Richtung, u die Auslastung.
+func _zeige(e: Dictionary, da: bool, f: float, u: float, vorn: bool, weit: float, dt: float) -> void:
+	var zeit := 1.0 - exp(-dt * 12.0)
+	e.last = lerpf(e.last, u, 1.0 - exp(-dt * 5.0))
+	e.stark = lerpf(e.stark, 1.0 if vorn else 0.0, zeit)
+	e.leise = lerpf(e.leise, 1.0 if not hervor.is_empty() and not vorn else 0.0, zeit)
+	e.weg = fposmod(e.weg + signf(f) * dt * (2.0 + 7.0 * sqrt(u)) * (1.0 if Spiel.tempo > 0 else 0.5), 7.0)
+	var heiss := Color("#e8391f") if e.last > 0.97 else Color("#f08a2c")
+	var c := heiss if e.last > 0.8 else RUHE
+	var cf: Color = heiss if e.last > 0.8 else FERN_FARBE[e.v]
+	var strom := Color("#ff5a3a") if e.last > 0.97 else Color("#ffc13d")
+	var gross: float = clampf(0.45 + 0.55 * sqrt(e.last), 0.0, 1.0) * (1.0 - 0.75 * e.leise) * (1.0 + 0.25 * e.stark)
+	(e.seil as MeshInstance3D).visible = da and weit < 0.7
+	(e.fern as MeshInstance3D).visible = da and weit > 0.02
+	(e.licht as MeshInstance3D).visible = da and u > 0.004 and weit < 0.7
+	(e.fern_licht as MeshInstance3D).visible = da and u > 0.004 and weit >= 0.7
+	_faerbe(e.seil, c, e, 1.25)
+	_faerbe(e.fern, cf, e, FERN_BREITE[e.v] * weit)
+	for g: MeshInstance3D in [e.licht, e.fern_licht]:
+		if g.visible:
+			g.set_instance_shader_parameter("farbe", strom)
+			g.set_instance_shader_parameter("weg", e.weg)
+			g.set_instance_shader_parameter("groesse", gross)
 
 
 func _faerbe(g: MeshInstance3D, farbe: Color, e: Dictionary, dick: float) -> void:
@@ -222,6 +290,10 @@ func _stelle_masten() -> void:
 		if not lagen.has(art):
 			lagen[art] = []
 		lagen[art].append(lage)
+	for id: String in _fern:
+		if not lagen.has(_fern[id].art):
+			lagen[_fern[id].art] = []
+		lagen[_fern[id].art].append_array(_fern[id].masten)
 	for a: Dictionary in trassen.anschluesse():
 		var art: String = a.art
 		if not lagen.has(art):

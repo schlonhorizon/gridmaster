@@ -87,6 +87,11 @@ func pflanze() -> void:
 		var w := leitungen.trassen.weg(int(l.id))
 		for i in w.size() - 1:
 			frei["l%d,%s,%s" % [int(l.id), w[i], w[i + 1]]] = [w[i], w[i + 1], [1.7, 3.0, 4.4][int(l.v)]]
+	var fern := leitungen.fernwege()
+	for id: String in fern:
+		var w: PackedVector2Array = fern[id]
+		for i in w.size() - 1:
+			frei["f%s,%s,%s" % [id, w[i], w[i + 1]]] = [w[i], w[i + 1], 3.0]
 	var weg := _frei.keys().any(func(k: String) -> bool: return not frei.has(k))
 	if weg or _stehen.is_empty():
 		_stehen = _alle.duplicate()

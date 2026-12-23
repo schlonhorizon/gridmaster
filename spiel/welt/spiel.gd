@@ -87,7 +87,6 @@ func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
 	spannungen = R.spannungen()
-	Strombild.kann("")
 
 
 func setze_stand(neu: Dictionary) -> void:
@@ -831,14 +830,14 @@ func hoechstleistung(w: Dictionary) -> float:
 
 
 ## Was ein Anschluss oder ein Kraftwerk ausloest, siehe Strombild.auskunft. Leer, solange gerechnet wird, danach kommt auskunft_neu.
-func auskunft(mit: Dictionary, kosten: float = 0.0) -> Dictionary:
+func auskunft(mit: Dictionary) -> Dictionary:
 	if _antworten_nr != _nr:
 		_antworten_nr = _nr
 		_antworten.clear()
 	var k := str(mit)
 	if _antworten.has(k):
 		return _antworten[k]
-	_frage = [k, mit, kosten]
+	_frage = [k, mit]
 	_frage_weiter()
 	return {}
 
@@ -851,10 +850,8 @@ func _frage_weiter() -> void:
 	_frage = []
 	var nr := _nr
 	var kopie := s.duplicate(true)
-	var alt := strom
-	var normal := float(geld.get("erwartet", ergebnis))
 	_auftraege.append(WorkerThreadPool.add_task(func() -> void:
-		var e := Strombild.auskunft(kopie, f[1], alt.tage, alt.reserve, normal, f[2])
+		var e := Strombild.auskunft(kopie, f[1])
 		_antwort.call_deferred(nr, f[0], e)))
 
 
@@ -888,8 +885,7 @@ func speicher() -> Array:
 
 
 func setze_abregelung(id: String, wann: String) -> void:
-	if Strombild.kann("setze_abregelung"):
-		(R as Script).callv("setze_abregelung", [s, id, wann])
+	if R.setze_abregelung(s, id, wann):
 		_geaendert()
 
 
@@ -909,11 +905,11 @@ func wetterart() -> String:
 	return "sonne" if float(s.wx.sun) > 0.62 else "wolke"
 
 
-## Import und Export je Jahr, siehe Strombild.aussenhandel
+## Import und Export je Jahr, siehe Regeln.aussenhandel
 func aussenhandel() -> Array:
 	if _handel_m != int(s.m) or _handel.is_empty():
 		_handel_m = int(s.m)
-		_handel = Strombild.aussenhandel(s)
+		_handel = R.aussenhandel(s)
 	return _handel
 
 

@@ -56,7 +56,7 @@ func fertig() -> void:
 		for l: Dictionary in linien:
 			hoch = maxf(hoch, float(l.werte[h]))
 	## Liegt eine Marke weit ueber allem, wuerde sie die Kurve platt druecken. Dann steht sie oben mit einem Pfeil.
-	var grenze := maxf(hoch, 0.4) * 2.4
+	var grenze := hoch * 2.4 if hoch > 0.05 else INF
 	for m: Dictionary in marken:
 		m.drueber = float(m.wert) > grenze
 		if not m.drueber:

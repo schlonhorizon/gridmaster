@@ -23,7 +23,9 @@ func _ready() -> void:
 		Spiel.uebernimm_auftrag()
 	else:
 		Spiel.bereite_vor()
-		Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK))
+		var stand: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK)
+		RegelnHandel.stelle_netzanschluss_sicher(stand)
+		Spiel.setze_stand(stand)
 	if not InputMap.has_action("netzplan"):
 		Optionen._wende_steuerung_an()
 	add_child(licht)

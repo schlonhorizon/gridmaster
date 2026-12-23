@@ -20,7 +20,7 @@ var _tag_selbst := false
 var _tafel: Sechstage
 var _kurve: Tageskurve
 var _werte: VBoxContainer
-## Womit gerade gefragt wird: {mit, kosten, grund, tat}
+## Womit gerade gefragt wird: {mit, nr}
 var _frage: Dictionary = {}
 var _antwort: Dictionary = {}
 var _anschluss: Dictionary = {}
@@ -167,7 +167,7 @@ func _knopf(t: String, grund: String, tat: Callable, haupt: bool = false) -> But
 
 
 static func _groesse(w: Dictionary) -> String:
-	var g := Strombild.groesse(w)
+	var g: Dictionary = Spiel.R.ortsdaten(Spiel.s, w.id)
 	return Texte.t("ort." + str(g.groesse_art), [Texte.punkte(g.groesse)])
 
 
@@ -203,16 +203,16 @@ func _frage_nach(s: Array) -> void:
 	var b := bed.bauen
 	if s[0] == "zug":
 		var von: String = b.zug.von if s[1] == b.zug.nach else b.zug.nach
-		_stelle_frage({ort = s[1], von = von, v = int(b.zug.plan.get("v", 0))}, float(b.zug.plan.get("c", 0.0)))
+		_stelle_frage({ort = s[1], von = von, v = int(b.zug.plan.get("v", 0))})
 	elif s[0] == "bau":
-		_stelle_frage({bau = b.werkzeug, x = snappedf(b.platz.x, 6.0), z = snappedf(b.platz.y, 6.0), q = snappedf(b.guete, 0.05) if b.guete > 0.0 else 1.0}, Spiel.kosten(b.werkzeug))
+		_stelle_frage({bau = b.werkzeug, x = snappedf(b.platz.x, 6.0), z = snappedf(b.platz.y, 6.0), q = snappedf(b.guete, 0.05) if b.guete > 0.0 else 1.0})
 
 
-func _stelle_frage(mit: Dictionary, kosten: float) -> void:
+func _stelle_frage(mit: Dictionary) -> void:
 	if _frage.get("mit", {}) == mit and not _antwort.is_empty() and _frage.get("nr", -1) == Spiel.stand_nummer():
 		return
 	var gleich: bool = _frage.get("mit", {}) == mit and _frage.get("nr", -1) == Spiel.stand_nummer()
-	_frage = {mit = mit, kosten = kosten, nr = Spiel.stand_nummer()}
+	_frage = {mit = mit, nr = Spiel.stand_nummer()}
 	if gleich:
 		return
 	_antwort_da()
@@ -221,7 +221,7 @@ func _stelle_frage(mit: Dictionary, kosten: float) -> void:
 func _antwort_da() -> void:
 	if not visible or _frage.is_empty() or _tafel == null:
 		return
-	var a := Spiel.auskunft(_frage.mit, _frage.kosten)
+	var a := Spiel.auskunft(_frage.mit)
 	if a.is_empty():
 		return
 	_antwort = a
@@ -244,7 +244,6 @@ func _fuelle() -> void:
 		_kurve.zeige_tag(tage[_tag], _antwort.reserve if da else Spiel.strom.reserve, Spiel.strom.tage[_tag] if da and _frage.mit.has("ort") else {})
 	Stil.leere(_werte)
 	var kunde: bool = _frage.get("mit", {}).has("ort")
-	var v: Dictionary = _antwort.get("vorschau", {})
 	var warte := "…"
 	if kunde and _kurve and da and (_antwort.einzel as Dictionary).has(_tag):
 		var last: Array = _antwort.einzel[_tag]
@@ -258,7 +257,7 @@ func _fuelle() -> void:
 			_werte.add_child(Zeile.wechsel(Texte.t("ort.z_import"), Texte.punkte(i[0]), Texte.tausend(i[1])))
 		var ohne := Strombild.stunden(tage[_tag].fehlt)
 		_werte.add_child(Zeile.neu(Texte.t("ort.ohne_strom"), stundentext(ohne), Werte.ROT if not ohne.is_empty() else Werte.GUT))
-		_werte.add_child(Zeile.wechsel(Texte.t("ort.ergebnis_monat"), Texte.geld_vz(v.ergebnis[0]), Texte.geld_vz(v.ergebnis[1]), Werte.GUT if float(v.ergebnis[1]) >= 0.0 else Werte.ROT))
+		_werte.add_child(Zeile.wechsel(Texte.t("ort.ergebnis_monat"), Texte.geld_vz(float(Spiel.geld.get("erwartet", Spiel.ergebnis))), Texte.geld_vz(_antwort.ergebnis), Werte.GUT if float(_antwort.ergebnis) >= 0.0 else Werte.ROT))
 		if float(_antwort.get("kosten_mwh", 0.0)) > 0.0:
 			_werte.add_child(Zeile.neu(Texte.t("ort.k_neu"), Texte.t("lw.je_mwh", [roundi(_antwort.kosten_mwh)])))
 
@@ -372,9 +371,9 @@ func _neuer_kunde(w: Dictionary, t: Dictionary) -> void:
 			_anschluss = Auftragsblatt.anschluss(id)
 		n = _anschluss
 	_vorschau(true)
-	_stelle_frage({ort = id, von = n.get("von", ""), v = int(n.get("v", 0))}, float(n.get("preis", 0.0)))
+	_stelle_frage({ort = id, von = n.get("von", ""), v = int(n.get("v", 0))})
 	_strich()
-	_zeile("ort.strompreis", Texte.t("lw.je_mwh", [roundi(Strombild.preis(Spiel.s, w))]))
+	_zeile("ort.strompreis", Texte.t("lw.je_mwh", [roundi(Spiel.R.ortsdaten(Spiel.s, id).preis)]))
 	if float(w.get("b", 0.0)) > 0.0:
 		_zeile("ort.praemie", Texte.geld(Spiel.praemie(w)), Werte.GUT)
 	if int(w.get("due", 0)) > 0:
@@ -396,7 +395,7 @@ func _kunde(w: Dictionary) -> void:
 		_satz(Texte.t("ort.ohne_leitung"), "Fett", Werte.WARN)
 		return
 	var q: Dictionary = Spiel.d.cust[id]
-	var x := Strombild.ortsdaten(Spiel.s, id, Spiel.d)
+	var x: Dictionary = Spiel.R.ortsdaten(Spiel.s, id)
 	var wohnt: bool = Spiel.art(w).g == "Wohnen"
 	var da: Array = []
 	var fehlt: Array = []
@@ -479,7 +478,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	_zeile("ort.speichert_jetzt" if speicher else "ort.erzeugt_jetzt", func() -> String:
 		var v := Spiel.leistung(id)
 		return Texte.t("ort.laedt", [Texte.mw(-v)]) if v < -0.05 else Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, v)), Texte.mw_rund(hoechst)]))
-	var x := Strombild.ortsdaten(Spiel.s, id, Spiel.d)
+	var x: Dictionary = Spiel.R.ortsdaten(Spiel.s, id)
 	if speicher:
 		_zeile("ort.geladen", func() -> String: return Texte.t("ort.geladen_wert", [roundi(Spiel.jetzt("soc") * 100.0), Texte.tausend(t.mwh)]))
 	else:
@@ -508,18 +507,17 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 
 ## Wer bei zu viel Strom zuerst heruntergefahren wird
 func _abregeln(id: String) -> void:
-	var folge_: Array = Strombild.abregelfolge(Spiel.s)
+	var folge_: Array = Spiel.strom.abregeln
 	var i := folge_.find(id)
 	if i < 0 or folge_.size() < 2:
 		return
 	_strich()
 	_zeile("ort.z_abregeln", Texte.t("ort.platz", [i + 1, folge_.size()]))
-	if Strombild.kann("setze_abregelung"):
-		var stufen := ["zuerst", "normal", "zuletzt"]
-		var w := Wahlschiene.neu(stufen.map(func(k: String) -> Array: return [Texte.t("abregeln." + k), "", true]), func(n: int) -> void: Spiel.setze_abregelung(id, stufen[n]), true, 32.0)
-		w.wahl = maxi(0, stufen.find(Spiel.ort(id).get("abregeln", "normal")))
-		w._wo = w.wahl
-		inhalt.add_child(w)
+	var stufen := ["zuerst", "normal", "zuletzt"]
+	var w := Wahlschiene.neu(stufen.map(func(k: String) -> Array: return [Texte.t("abregeln." + k), "", true]), func(n: int) -> void: Spiel.setze_abregelung(id, stufen[n]), true, 32.0)
+	w.wahl = maxi(0, stufen.find(Spiel.ort(id).get("abregeln", "normal")))
+	w._wo = w.wahl
+	inhalt.add_child(w)
 
 
 ## Laeuft ein Projektkredit auf dieses Kraftwerk, stehen Rate und Rest dabei.
@@ -585,12 +583,17 @@ func _grenze(w: Dictionary) -> void:
 		_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
 		return
 	var g: Array = Spiel.d.gen[id]
-	var n: Dictionary = Spiel.strom.netz
+	var n: Dictionary = {import_max = 0.0, export_max = 0.0}
+	for w_: Dictionary in Spiel.strom.netz.wege:
+		if w_.id == id:
+			n = {import_max = w_.import, export_max = w_.export}
 	_tageskurve([{art = "imp", name = Texte.t("quelle.imp"), werte = g.map(func(v: float) -> float: return maxf(0.0, v)), farbe = Werte.QUELLE.imp}, {art = "", name = Texte.t("abnehmer.export"), werte = g.map(func(v: float) -> float: return maxf(0.0, -v)), farbe = Werte.EXPORT}],
 		[{wert = n.import_max, text = Texte.t("kurve.hoechstens", [Texte.mw_rund(n.import_max)]), farbe = Werte.TEXT, strich = true}])
 	_zeile("ort.gerade", func() -> Variant:
 		var v := Spiel.leistung(id)
 		return Texte.t("kopf.ausgeglichen") if absf(v) < 0.05 else [Texte.t("kopf.import", [Texte.mw(v)]), Werte.IMPORT] if v > 0.0 else [Texte.t("kopf.export", [Texte.mw(-v)]), Werte.GUT])
+	_zeile("ort.z_import_max", Texte.mw_rund(n.import_max))
+	_zeile("ort.z_export_max", Texte.mw_rund(n.export_max))
 	_zeile("begriff.import_kostet", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.import[clampi(int(Spiel.zeit), 0, 23)])]))
 	_zeile("begriff.export_bringt", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.export[clampi(int(Spiel.zeit), 0, 23)])]))
 

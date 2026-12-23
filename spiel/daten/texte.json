@@ -1017,6 +1017,8 @@
 	"ort.erzeugt_jetzt": "Erzeugt gerade",
 	"ort.speichert_jetzt": "Gerade",
 	"ort.gerade": "Gerade",
+	"ort.z_import_max": "[import:Import] höchstens",
+	"ort.z_export_max": "[export:Export] höchstens",
 	"ort.erzeugt_monat": "Erzeugt im Monat",
 	"ort.geladen_wert": "{0} % von {1}",
 	"ort.laedt_wort": "Lädt",
