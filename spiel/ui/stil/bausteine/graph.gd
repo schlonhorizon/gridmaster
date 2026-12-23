@@ -56,6 +56,11 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
+## Ohne Einblenden, wenn nur neue Zahlen kommen
+func ruhig() -> void:
+	_auf = 1.0
+
+
 func anzahl() -> int:
 	var n := 0
 	for r: Dictionary in reihen:
@@ -97,6 +102,8 @@ func _messe() -> void:
 	for r: Dictionary in reihen:
 		for i in (r.werte as Array).size():
 			var v := float(r.werte[i])
+			if is_nan(v):
+				continue
 			if r.art == "stapel":
 				stapel[i] += maxf(0.0, v)
 				hoch = maxf(hoch, stapel[i])
@@ -199,10 +206,19 @@ func _male_legende(f: Rect2) -> void:
 		x += Stil.schreibe(self, r.name, Vector2(x, 16), Werte.KLEIN, Werte.MITTEL, Werte.LEISE) + 20.0
 
 
+## NAN ist eine Luecke, dort setzt die Linie aus.
 func _male_linie(r: Dictionary) -> void:
 	var p := PackedVector2Array()
 	for i in (r.werte as Array).size():
+		if is_nan(float(r.werte[i])):
+			_male_zug(r, p)
+			p = PackedVector2Array()
+			continue
 		p.append(Vector2(_x(i), _y(lerpf(maxf(_von, 0.0), float(r.werte[i]), _auf))))
+	_male_zug(r, p)
+
+
+func _male_zug(r: Dictionary, p: PackedVector2Array) -> void:
 	if p.size() < 2:
 		if p.size() == 1:
 			draw_circle(p[0], 4.0, r.ton, true, -1.0, true)
@@ -282,6 +298,8 @@ func _male_werte(f: Rect2) -> void:
 	for r: Dictionary in reihen:
 		if _ueber < (r.werte as Array).size():
 			var v := float(r.werte[_ueber])
+			if is_nan(v):
+				continue
 			if r.art in ["linie", "flaeche"]:
 				var q := Vector2(x, _y(v))
 				draw_circle(q, 6.0, Werte.FLAECHE, true, -1.0, true)

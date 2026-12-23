@@ -11,6 +11,10 @@
 - **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Die alten Fenster der Welt verstoßen noch dagegen, sie werden in den nächsten Schritten ersetzt.
 - **Spielbildschirm mit festen Plätzen** (`ecken.gd`, `fristen.gd`, `sturmkarte.gd`, `meldungen.gd`, `ortskarte.gd`, `einfuehrung.gd`). Oben links Geld, Stromreserve, Trupps, oben rechts die Zeit, oben Mitte alles mit Frist (höchstens fünf, dann „+n“), unten rechts Meldungen (höchstens vier, Probleme zuerst, nach Ursache zusammengefasst und dort lösbar), am Ort eine kleine Karte mit Zeiger. Die Stromreserve ist eine Zahl statt „Habe ich/Brauche ich“. Beim Bauen steht die Folge am Mauszeiger, oben ändert sich nichts. Sturm: Klick auf das Symbol zeigt die gefährdeten Leitungen in der Welt, Verstärken und Trupps in Bereitschaft. Angesehen mit 0, 1, 5 und 15 Einträgen je Platz: [Tag](../bilder/godot/r2/spiel-tag.jpg), [Karte](../bilder/godot/r2/ortskarte.jpg), [Sturm](../bilder/godot/r2/sturm.jpg), [Anfrage](../bilder/godot/r2/anfrage.jpg), [15 Einträge](../bilder/godot/r2/voll-15.jpg).
 - **Netzplan** (`netzplan.gd`, Anordnung in `planlage.gd`, `legende.gd`): Orte auf einem Raster, Leitungen suchen sich einen Weg um alle fremden Orte herum, nur gerade oder im 45-Grad-Winkel, Parallele liegen nebeneinander. Was einmal liegt, bleibt liegen, wenn man weiterbaut. Der Plan zeigt zuerst das ganze Netz, lässt sich frei zoomen, und beim Verlassen ist man wieder dort, wo man war. Ziehen, Auswahlrad und Ortskarte gehen auch hier. [Bild](../bilder/godot/r2/netzplan.jpg), Anordnung von 33 Leitungen dauert 5 ms.
+- **Leitwarte** (`spiel/ui/leitwarte/`): acht Seiten, die Reiter liegen unten in der Leiste.
+  - [Übersicht](../bilder/godot/r2/leitwarte.jpg): sechs Zahlen, Strom heute, Geld je Monat und „Was ansteht“ mit der Lösung als Knopf. Alles führt per Klick weiter.
+  - [Strom](../bilder/godot/r2/leitwarte-strom.jpg): Monat im Jahr anklicken, Stunde am Tag anklicken, rechts steht, wer dann läuft. Darunter Speicher, Import, Brennstoffverträge.
+  - [Kraftwerke](../bilder/godot/r2/leitwarte-kraftwerke.jpg), [Netz](../bilder/godot/r2/leitwarte-netz.jpg), [Kunden](../bilder/godot/r2/leitwarte-kunden.jpg), [Geld](../bilder/godot/r2/leitwarte-geld.jpg), [Finanzierung](../bilder/godot/r2/leitwarte-finanzierung.jpg), [Baustellen als Zeitachse](../bilder/godot/r2/leitwarte-baustellen.jpg).
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
 ### Für das Menü (`agent/regeln`)
@@ -22,7 +26,8 @@
 - Neben den kleinen Flügeln (Karten, Baustellen) heißt der Knopf weiter „Bauen“, „Fertig“ steht nur beim Bauen und in den großen Bereichen.
 - Gibt es von einem Bauwerk nur zwei Größen, heißen sie „Klein“ und „Groß“.
 - Das Anfragefenster steht mittig über der Leiste statt genau in der Bildmitte, sonst verdeckt es die Plätze, um die es geht.
-- Klemmbrett und Firma sind entfernt. Leitwarte und Entwicklung folgen in den nächsten Schritten, bis dahin öffnen ihre Symbole eine leere Fläche.
+- **Aufteilung der Leitwarte:** Drei Fassungen standen zur Wahl: Kacheln wie in einer Büro-Software (Kästen in Kästen, unruhig), eine breite Spalte zum Rollen (man sieht nie das Ganze) und „links alles, rechts das Gewählte“. Die dritte ist es geworden, auf allen Seiten gleich: oben die Antwort in einem Satz, links die Liste oder das Bild, rechts Einzelheiten und Knöpfe. Die Entwicklung folgt im nächsten Schritt, bis dahin öffnet ihr Symbol eine leere Fläche.
+- Im Jahresbild ist „immer sicher“ eine gerade Linie, damit es zur Zahl oben links passt (`Regeln.bilanz`). `Regeln.ausblick` rechnet Wasser je Jahreszeit und kommt auf andere Werte, siehe Wünsche.
 - Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
 
 ---
@@ -74,6 +79,8 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 - Schrift: Figtree (OFL), Quelle in `spiel/ui/schrift/LIZENZEN.md`.
 
 ## Wünsche an andere
+- **Regeln (Runde 2):** `bilanz` und `ausblick` sollten denselben Wert für „gesichert“ liefern, am besten je Jahreszeit (Wasser: fest 0,72 gegen `WASSER_FAKTOR`). Im Spielstand 77 sind es 54 gegen 60 MW.
+- **Regeln (Runde 2):** Kunden können denselben Namen bekommen („Sägewerk Holzer“, „Solarpark Investor AG“ je zweimal). Eine Nummer dahinter würde helfen.
 - Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.
 
 ## Nicht getestet

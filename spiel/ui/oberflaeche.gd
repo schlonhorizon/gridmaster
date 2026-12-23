@@ -15,6 +15,7 @@ var ecken := Ecken.new()
 var fristen := Fristen.new()
 var meldungen := Meldungen.new()
 var leiste := Leiste.new()
+var leitstand := Leitwarte.new()
 var merkzettel := Merkzettel.new()
 var rad := Rad.new()
 var anfrage := Anfragefenster.new()
@@ -40,8 +41,12 @@ func _ready() -> void:
 	for c: Control in [karte, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
+	leitstand.bed = bed
+	leitstand.leiste = leiste
+	leitstand.meldungen = meldungen
 	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, fenster, tipp]:
 		flaeche.add_child(c)
+	leiste.melde_gross("leitwarte", leitstand)
 	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
 
 	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))
@@ -105,8 +110,7 @@ func leitwarte(seite: String) -> void:
 	if _fenster_offen():
 		return
 	leiste.oeffne("leitwarte")
-	if leiste.grosse.has("leitwarte"):
-		leiste.grosse.leitwarte.gehe(seite)
+	leitstand.gehe(seite)
 
 
 func _stelle_von(schritt: String) -> Rect2:
@@ -157,6 +161,7 @@ func _process(dt: float) -> void:
 	var k := bed.kamera
 	var gross := leiste.gross_offen()
 	meldungen.schmal = gross
+	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
 	var belegt: Array[Rect2] = []
 	belegt.append_array(ecken.flaechen())
 	belegt.append_array(fristen.flaechen())

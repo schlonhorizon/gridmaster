@@ -163,15 +163,15 @@ func _baue_reiter() -> void:
 	for i in liste.size():
 		var b := Symbolknopf.neu(liste[i][0], liste[i][1], func() -> void:
 			c.waehle(i)
-			_reiter_an(), Vector2(76, 62))
+			reiter_an(), Vector2(76, 62))
 		var j := i - links if i >= links else i - links + 1
 		var x := 146.0 + 86.0 * absi(j) if i >= links else -146.0 - 86.0 * absi(j)
 		b.position = Vector2(x - 38.0, -107.0)
 		_reiter.add_child(b)
-	_reiter_an()
+	reiter_an()
 
 
-func _reiter_an() -> void:
+func reiter_an() -> void:
 	var c: Control = grosse.get(bereich)
 	if c:
 		for i in _reiter.get_child_count():

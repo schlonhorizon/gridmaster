@@ -4,6 +4,7 @@ extends ScrollContainer
 ##
 ## spalten: [[Name, Anteil der Breite, rechtsbuendig]]
 ## zeilen:  [{zellen: [...], tat: Callable, hell: bool, sortier: [...]}]
+## Zwischenzeile: {kopf: Text, rechts: Text}, sortiert wird nur innerhalb ihres Abschnitts
 ## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton} | {bild, text} | {symbol, text}
 
 const HOCH := 40.0
@@ -14,34 +15,57 @@ var _zeilen: Array = []
 var _nach := -1
 var _ab := true
 var _v := Stil.stapel(0)
+## Merkt sich Sortierung und Rollstand ueber einen Neubau hinweg
+var _merk: Dictionary = {}
 
 
-static func neu(spalten: Array, zeilen: Array, nach: int = -1) -> Tabelle:
+static func neu(spalten: Array, zeilen: Array, nach: int = -1, merk: Dictionary = {}) -> Tabelle:
 	var t := Tabelle.new()
 	t._spalten = spalten
 	t._zeilen = zeilen
-	t._nach = nach
+	t._nach = merk.get("nach", nach)
+	t._ab = merk.get("ab", true)
+	t._merk = merk
 	return t
+
+
+func _init() -> void:
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 
 func _ready() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_v)
 	_baue()
+	_rolle_hin.call_deferred(int(_merk.get("rolle", 0)))
+
+
+func _rolle_hin(y: int) -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	scroll_vertical = y
+	get_v_scroll_bar().value_changed.connect(func(v: float) -> void: _merk.rolle = v)
 
 
 func _baue() -> void:
 	Stil.leere(_v)
 	if _spalten.any(func(s: Array) -> bool: return s[0] != ""):
 		_v.add_child(Reihe.neu(self, {}))
-	var l := _zeilen.duplicate()
-	if _nach >= 0:
-		l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _wert(a) > _wert(b) if _ab else _wert(a) < _wert(b))
-	for z: Dictionary in l:
-		_v.add_child(Reihe.neu(self, z))
+	var teil: Array = []
+	for z: Dictionary in _zeilen + [{kopf = ""}]:
+		if not z.has("kopf"):
+			teil.append(z)
+			continue
+		if _nach >= 0:
+			teil.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _wert(a) > _wert(b) if _ab else _wert(a) < _wert(b))
+		for x: Dictionary in teil:
+			_v.add_child(Reihe.neu(self, x))
+		teil.clear()
+		if z.kopf:
+			_v.add_child(Reihe.neu(self, z))
 
 
 func _wert(z: Dictionary) -> Variant:
@@ -94,6 +118,8 @@ class Reihe:
 				if x >= g[i] and x < g[i + 1] and t._spalten[i][0]:
 					t._ab = not t._ab if t._nach == i else true
 					t._nach = i
+					t._merk.nach = i
+					t._merk.ab = t._ab
 					t._baue.call_deferred()
 					return
 
@@ -116,6 +142,11 @@ class Reihe:
 				if i == t._nach:
 					Symbole.zeichne(self, "runter" if t._ab else "hoch", Vector2(x - b - 10.0 if rechts else x + b + 10.0, size.y * 0.5), 13, ton, 3.0)
 			draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
+			return
+		if z.has("kopf"):
+			Stil.schreibe(self, z.kopf, Vector2(12, size.y - 10.0), Werte.NORMAL, Werte.FETT)
+			Stil.schreibe(self, z.get("rechts", ""), Vector2(size.x - 12.0, size.y - 10.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE, 1.0)
+			draw_line(Vector2(12, size.y - 0.5), Vector2(size.x - 12.0, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
 			return
 		if _hell > 0.0 or z.get("hell", false):
 			draw_style_box(Stil.flaeche(Color(Werte.INNEN, 1.0 if z.get("hell", false) else _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))

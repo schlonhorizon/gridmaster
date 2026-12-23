@@ -45,6 +45,11 @@ func melde(kopf: String, ton: Color = Werte.GUT, hin: Callable = Callable(), tex
 		_neues.pop_back()
 
 
+## Was gerade schieflaeuft, das Schlimmste zuerst.
+func probleme() -> Array:
+	return _probleme
+
+
 # ---------- Probleme ----------
 func _summe(ids: Array) -> float:
 	var k := 0.0

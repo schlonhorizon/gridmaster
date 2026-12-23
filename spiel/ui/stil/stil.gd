@@ -232,6 +232,15 @@ static func strich() -> Control:
 	return c
 
 
+## Trennlinie zwischen zwei Spalten
+static func senkrecht() -> StyleBoxLine:
+	var l := StyleBoxLine.new()
+	l.color = Color(Werte.KONTUR, 0.4)
+	l.thickness = 1
+	l.vertical = true
+	return l
+
+
 ## Nimmt den freien Platz in einer Reihe oder einem Stapel ein.
 static func luft() -> Control:
 	var c := Control.new()

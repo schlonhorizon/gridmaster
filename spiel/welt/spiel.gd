@@ -368,6 +368,25 @@ func kredit() -> bool:
 	return true
 
 
+## Finanzierung aus Regelwerk 2, ziel ist das Kraftwerk, das haftet.
+func nimm_kredit(art_: String, ziel: String = "") -> bool:
+	if not R.kredit_aufnehmen(s, art_, ziel):
+		return false
+	_geaendert()
+	return true
+
+
+func tilge(i: int) -> bool:
+	if not R.sondertilgung(s, i):
+		return false
+	_geaendert()
+	return true
+
+
+func r2() -> bool:
+	return int(s.get("regelwerk", 1)) >= 2
+
+
 func vertrag(k: String) -> bool:
 	if not R.vertrag(s, k):
 		return false

@@ -3,6 +3,8 @@ extends PanelContainer
 ## Kleines Schild neben der Maus: was hier ist, was es kostet, was danach waere oder warum es nicht geht.
 
 var bed: Bedienung
+## Ueber der Leitwarte und der Entwicklung gibt es nichts aus der Welt zu sagen.
+var still := false
 var _v := Stil.stapel(0)
 var _alt: Array = []
 var _folge_fuer := ""
@@ -36,7 +38,7 @@ func _process(_dt: float) -> void:
 
 
 func _inhalt() -> Array:
-	if Spiel.halt > 0 or bed.rad_offen:
+	if still or Spiel.halt > 0 or bed.rad_offen:
 		return []
 	var b := bed.bauen
 	if b.werkzeug:

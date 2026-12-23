@@ -51,6 +51,11 @@ func geld(v: float) -> String:
 	return t("einheit.tsd", [zahl(v, 0)])
 
 
+## Fuer Achsen, wo wenig Platz ist
+func geld_kurz(v: float) -> String:
+	return ("−" if v < 0.0 else "") + (t("einheit.mio_kurz", [zahl(absf(v) / 1000.0, 0 if is_equal_approx(absf(v) / 1000.0, roundf(absf(v) / 1000.0)) else 1)]) if absf(v) >= 1000.0 else t("einheit.tsd_kurz", [zahl(absf(v), 0)]) if absf(v) > 0.5 else "0")
+
+
 func geld_vz(v: float) -> String:
 	return ("+" if v >= 0 else "−") + geld(absf(v))
 
