@@ -1,0 +1,59 @@
+name: Windows-Version
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@v4
+
+      - name: Godot- und Vorlagen-Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .werkzeuge/godot
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-linux-templates
+
+      - name: Godot 4.8 laden
+        id: godot
+        run: |
+          GODOT_BIN=$(bash tools/godot-holen.sh)
+          echo "bin=$GODOT_BIN" >> "$GITHUB_OUTPUT"
+          "$GODOT_BIN" --version
+
+      - name: Export-Vorlagen fuer Godot 4.8 laden
+        run: |
+          TPL_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          if [ ! -f "$TPL_DIR/windows_release_x86_64.exe" ]; then
+            mkdir -p "$TPL_DIR"
+            curl -fsSL -o /tmp/templates.tpz \
+              https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+            unzip -qo /tmp/templates.tpz -d /tmp/godot_tpl
+            mv /tmp/godot_tpl/templates/* "$TPL_DIR/"
+            rm -rf /tmp/templates.tpz /tmp/godot_tpl
+          fi
+          ls -lh "$TPL_DIR/windows_release_x86_64.exe"
+
+      - name: Projekt importieren
+        run: "${{ steps.godot.outputs.bin }}" --headless --path spiel --import
+
+      - name: Gridmaster.exe exportieren
+        run: |
+          mkdir -p export
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --export-release "Windows Desktop" ../export/Gridmaster.exe
+          test -s export/Gridmaster.exe
+          ls -lh export/Gridmaster.exe
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gridmaster-Windows
+          path: export/Gridmaster.exe
+          if-no-files-found: error

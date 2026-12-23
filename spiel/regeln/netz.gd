@@ -2,6 +2,8 @@
 class_name RegelnNetz
 extends RefCounted
 
+const _PROFILE_NAMEN: Array[String] = ["hh", "stadt", "band", "tag", "flug"]
+
 
 static func _null_24() -> Array[float]:
 	var a: Array[float] = []
@@ -27,70 +29,103 @@ static func _export_preis(s: Dictionary, h: int, q: int, wx: Dictionary) -> floa
 	return RegelnLand.clamp64(p, 5.0, 120.0)
 
 
-static func loese(s: Dictionary, gen: Array, dem: Array, aus: Variant = null) -> Dictionary:
+# Baut das kompakte Flussnetz fuer einen Satz aus Erzeugern, Verbrauchern, Trafos und Leitungen.
+# Nur wirklich vorhandene (Ort, Spannung)-Knoten werden angelegt; bei nur einer Spannungsebene
+# entfaellt der ueberfluessige Zwischenknoten. Mathematisch identisch zu regeln.js.
+static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dictionary:
 	var sites: Dictionary = s["sites"]
 	var ids: Array = sites.keys()
+	var lines: Array = s["lines"]
+
+	# Knotennummern nur fuer belegte (Ort, Spannung)-Paare vergeben
 	var ix: Dictionary = {}
-	var n: int = 0
+	var nn: int = 0
 	for id: String in ids:
-		ix[id] = n * 3
-		n += 1
-	var nn: int = n * 3
+		var o: Dictionary = sites[id]
+		var lvs: Array = RegelnDaten.ARTEN[o["k"]]["lv"]
+		var basis: Array[int] = [-1, -1, -1]
+		for lv_val: int in lvs:
+			basis[lv_val] = nn
+			nn += 1
+		ix[id] = basis
+
 	var quelle: int = nn
 	nn += 1
 	var senke: int = nn
 	nn += 1
-	var cnt: int = nn + gen.size() + dem.size()
 
+	# Zwischenknoten nur fuer Erzeuger/Verbraucher mit mehr als einer Spannungsebene
+	var extra_knoten: int = 0
+	for go: Dictionary in gen_orte:
+		if (RegelnDaten.ARTEN[go["k"]]["lv"] as Array).size() > 1:
+			extra_knoten += 1
+	for do_ort: Dictionary in dem_orte:
+		if (RegelnDaten.ARTEN[do_ort["k"]]["lv"] as Array).size() > 1:
+			extra_knoten += 1
+	var cnt: int = nn + extra_knoten
+
+	var max_kanten: int = (gen_orte.size() + dem_orte.size()) * 8 + ids.size() * 4 + lines.size() * 8 + 16
 	var hd: PackedInt32Array = PackedInt32Array()
 	hd.resize(cnt)
 	hd.fill(-1)
-
 	var to_arr: PackedInt32Array = PackedInt32Array()
+	to_arr.resize(max_kanten)
 	var cp_arr: PackedFloat64Array = PackedFloat64Array()
+	cp_arr.resize(max_kanten)
 	var co_arr: PackedFloat64Array = PackedFloat64Array()
+	co_arr.resize(max_kanten)
 	var nx_arr: PackedInt32Array = PackedInt32Array()
-
-	var add_edge := func(a: int, b: int, c: float, w: float) -> int:
-		var idx: int = to_arr.size()
-		to_arr.append(b)
-		cp_arr.append(c)
-		co_arr.append(w)
-		nx_arr.append(hd[a])
-		hd[a] = idx
-		to_arr.append(a)
-		cp_arr.append(0.0)
-		co_arr.append(-w)
-		nx_arr.append(hd[b])
-		hd[b] = idx + 1
-		return idx
+	nx_arr.resize(max_kanten)
+	var ec: int = 0
 
 	var ge: PackedInt32Array = PackedInt32Array()
-	ge.resize(gen.size())
-	for gi: int in range(gen.size()):
-		var g: Dictionary = gen[gi]
-		var u: int = nn
-		nn += 1
-		var go: Dictionary = g["o"]
-		var base_ix: int = int(ix[go["id"]])
-		for lv_val: int in RegelnDaten.ARTEN[go["k"]]["lv"]:
-			add_edge.call(u, base_ix + lv_val, 1e4, 0.0)
-		ge[gi] = add_edge.call(quelle, u, float(g["c"]), float(g["w"]))
+	ge.resize(gen_orte.size())
+	for gi: int in range(gen_orte.size()):
+		var go: Dictionary = gen_orte[gi]
+		var lvs: Array = RegelnDaten.ARTEN[go["k"]]["lv"]
+		var basis: Array[int] = ix[go["id"]]
+		if lvs.size() == 1:
+			var ziel: int = basis[int(lvs[0])]
+			ge[gi] = ec
+			to_arr[ec] = ziel; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[quelle]; hd[quelle] = ec; ec += 1
+			to_arr[ec] = quelle; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[ziel]; hd[ziel] = ec; ec += 1
+		else:
+			var u: int = nn
+			nn += 1
+			for lv_val: int in lvs:
+				var b_node: int = basis[lv_val]
+				to_arr[ec] = b_node; cp_arr[ec] = 1e4; co_arr[ec] = 0.0; nx_arr[ec] = hd[u]; hd[u] = ec; ec += 1
+				to_arr[ec] = u; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+			ge[gi] = ec
+			to_arr[ec] = u; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[quelle]; hd[quelle] = ec; ec += 1
+			to_arr[ec] = quelle; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[u]; hd[u] = ec; ec += 1
 
 	var de: PackedInt32Array = PackedInt32Array()
-	de.resize(dem.size())
-	for di: int in range(dem.size()):
-		var d: Dictionary = dem[di]
-		var u: int = nn
-		nn += 1
-		var do_ort: Dictionary = d["o"]
-		var base_ix: int = int(ix[do_ort["id"]])
-		for lv_val: int in RegelnDaten.ARTEN[do_ort["k"]]["lv"]:
-			add_edge.call(base_ix + lv_val, u, 1e4, 0.0)
-		de[di] = add_edge.call(u, senke, float(d["c"]), -float(d["v"]))
+	de.resize(dem_orte.size())
+	for di: int in range(dem_orte.size()):
+		var do_ort: Dictionary = dem_orte[di]
+		var lvs: Array = RegelnDaten.ARTEN[do_ort["k"]]["lv"]
+		var basis: Array[int] = ix[do_ort["id"]]
+		if lvs.size() == 1:
+			var start_n: int = basis[int(lvs[0])]
+			de[di] = ec
+			to_arr[ec] = senke; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[start_n]; hd[start_n] = ec; ec += 1
+			to_arr[ec] = start_n; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[senke]; hd[senke] = ec; ec += 1
+		else:
+			var u: int = nn
+			nn += 1
+			for lv_val: int in lvs:
+				var a_node: int = basis[lv_val]
+				to_arr[ec] = u; cp_arr[ec] = 1e4; co_arr[ec] = 0.0; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+				to_arr[ec] = a_node; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[u]; hd[u] = ec; ec += 1
+			de[di] = ec
+			to_arr[ec] = senke; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[u]; hd[u] = ec; ec += 1
+			to_arr[ec] = u; cp_arr[ec] = 0.0; co_arr[ec] = 0.0; nx_arr[ec] = hd[senke]; hd[senke] = ec; ec += 1
 
 	var hat_trafo: bool = RegelnDaten.hat_faehigkeit(s, "trafo")
-	var tr: Dictionary = {}
+	var tr_ids: Array[String] = []
+	var tr_e0: PackedInt32Array = PackedInt32Array()
+	var tr_e1: PackedInt32Array = PackedInt32Array()
 	for id: String in ids:
 		var o: Dictionary = sites[id]
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
@@ -98,76 +133,200 @@ static func loese(s: Dictionary, gen: Array, dem: Array, aus: Variant = null) ->
 			continue
 		var c_tr: float = float(t["tr"]) * (1.5 if hat_trafo else 1.0)
 		var lvs: Array = t["lv"]
-		var a_node: int = int(ix[id]) + int(lvs[0])
-		var b_node: int = int(ix[id]) + int(lvs[1])
-		tr[id] = [add_edge.call(a_node, b_node, c_tr, 0.4), add_edge.call(b_node, a_node, c_tr, 0.4)]
+		var basis: Array[int] = ix[id]
+		var a_node: int = basis[int(lvs[0])]
+		var b_node: int = basis[int(lvs[1])]
+		tr_ids.append(id)
+		tr_e0.append(ec)
+		to_arr[ec] = b_node; cp_arr[ec] = c_tr; co_arr[ec] = 0.4; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+		to_arr[ec] = a_node; cp_arr[ec] = 0.0; co_arr[ec] = -0.4; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		tr_e1.append(ec)
+		to_arr[ec] = a_node; cp_arr[ec] = c_tr; co_arr[ec] = 0.4; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		to_arr[ec] = b_node; cp_arr[ec] = 0.0; co_arr[ec] = -0.4; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
 
-	var aus_menge: Dictionary = {}
-	if aus is Array:
-		for aid: Variant in aus:
-			aus_menge[int(aid)] = true
-
-	var lines: Array = s["lines"]
-	var le: Array = []
-	le.resize(lines.size())
+	var le_base: PackedInt32Array = PackedInt32Array()
+	le_base.resize(lines.size())
+	var lid_zu_idx: Dictionary = {}
 	for li: int in range(lines.size()):
 		var l: Dictionary = lines[li]
-		if String(l["st"]) != "ok" or aus_menge.has(int(l["id"])):
-			le[li] = null
+		lid_zu_idx[int(l["id"])] = li
+		if String(l["st"]) != "ok":
+			le_base[li] = -1
 			continue
 		var lv_idx: int = int(l["v"])
-		var a_node: int = int(ix[l["a"]]) + lv_idx
-		var b_node: int = int(ix[l["b"]]) + lv_idx
+		var a_node: int = (ix[l["a"]] as Array[int])[lv_idx]
+		var b_node: int = (ix[l["b"]] as Array[int])[lv_idx]
 		var lv_daten: Dictionary = RegelnDaten.SPANNUNGEN[lv_idx]
 		var c_l: float = float(lv_daten["cap"])
+		var c60: float = c_l * 0.6
+		var c40: float = c_l * 0.4
 		var w_l: float = 0.2 + float(l["d"]) * float(lv_daten["loss"]) * 90.0
-		le[li] = [
-			add_edge.call(a_node, b_node, c_l * 0.6, w_l),
-			add_edge.call(a_node, b_node, c_l * 0.4, w_l + 2.0),
-			add_edge.call(b_node, a_node, c_l * 0.6, w_l),
-			add_edge.call(b_node, a_node, c_l * 0.4, w_l + 2.0),
-		]
+		var w_h: float = w_l + 2.0
+		le_base[li] = ec
+		# 0: a->b 60%
+		to_arr[ec] = b_node; cp_arr[ec] = c60; co_arr[ec] = w_l; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+		to_arr[ec] = a_node; cp_arr[ec] = 0.0; co_arr[ec] = -w_l; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		# 2: a->b 40%
+		to_arr[ec] = b_node; cp_arr[ec] = c40; co_arr[ec] = w_h; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+		to_arr[ec] = a_node; cp_arr[ec] = 0.0; co_arr[ec] = -w_h; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		# 4: b->a 60%
+		to_arr[ec] = a_node; cp_arr[ec] = c60; co_arr[ec] = w_l; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		to_arr[ec] = b_node; cp_arr[ec] = 0.0; co_arr[ec] = -w_l; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+		# 6: b->a 40%
+		to_arr[ec] = a_node; cp_arr[ec] = c40; co_arr[ec] = w_h; nx_arr[ec] = hd[b_node]; hd[b_node] = ec; ec += 1
+		to_arr[ec] = b_node; cp_arr[ec] = 0.0; co_arr[ec] = -w_h; nx_arr[ec] = hd[a_node]; hd[a_node] = ec; ec += 1
+
+	to_arr.resize(ec)
+	cp_arr.resize(ec)
+	co_arr.resize(ec)
+	nx_arr.resize(ec)
 
 	var dist_arr: PackedFloat64Array = PackedFloat64Array()
 	dist_arr.resize(cnt)
+	var pot_arr: PackedFloat64Array = PackedFloat64Array()
+	pot_arr.resize(cnt)
 	var pe: PackedInt32Array = PackedInt32Array()
 	pe.resize(cnt)
-	var inq: PackedByteArray = PackedByteArray()
-	inq.resize(cnt)
-	inq.fill(0)
+	var done: PackedByteArray = PackedByteArray()
+	done.resize(cnt)
+	var heap_node: PackedInt32Array = PackedInt32Array()
+	heap_node.resize(cnt * 4 + 16)
+	var heap_dist: PackedFloat64Array = PackedFloat64Array()
+	heap_dist.resize(cnt * 4 + 16)
 
-	var q_arr: PackedInt32Array = PackedInt32Array()
+	return {
+		"cnt": cnt,
+		"quelle": quelle,
+		"senke": senke,
+		"hd": hd,
+		"to": to_arr,
+		"base_cp": cp_arr,
+		"co": co_arr,
+		"nx": nx_arr,
+		"ge": ge,
+		"de": de,
+		"tr_ids": tr_ids,
+		"tr_e0": tr_e0,
+		"tr_e1": tr_e1,
+		"le_base": le_base,
+		"lid_zu_idx": lid_zu_idx,
+		"dist": dist_arr,
+		"pot": pot_arr,
+		"pe": pe,
+		"done": done,
+		"heap_node": heap_node,
+		"heap_dist": heap_dist,
+	}
+
+
+# Minimale-Kosten-Fluss per Primal-Dual-Dijkstra mit Johnson-Potenzialen.
+# Initiale Potenziale (0 ueberall, -1500 an Senke) machen alle reduzierten Kosten >= 0.
+static func _spfa_loesen(g: Dictionary, cp_arr: PackedFloat64Array) -> void:
+	var cnt: int = int(g["cnt"])
+	var quelle: int = int(g["quelle"])
+	var senke: int = int(g["senke"])
+	var hd: PackedInt32Array = g["hd"]
+	var to_arr: PackedInt32Array = g["to"]
+	var co_arr: PackedFloat64Array = g["co"]
+	var nx_arr: PackedInt32Array = g["nx"]
+	var dist_arr: PackedFloat64Array = g["dist"]
+	var pot_arr: PackedFloat64Array = g["pot"]
+	var pe: PackedInt32Array = g["pe"]
+	var done: PackedByteArray = g["done"]
+	var heap_node: PackedInt32Array = g["heap_node"]
+	var heap_dist: PackedFloat64Array = g["heap_dist"]
+
+	pot_arr.fill(0.0)
+	pot_arr[senke] = -1500.0
+
 	for _it: int in range(900):
 		dist_arr.fill(1e9)
+		done.fill(0)
 		dist_arr[quelle] = 0.0
-		q_arr.resize(1)
-		q_arr[0] = quelle
-		var qi: int = 0
-		while qi < q_arr.size():
-			var u: int = q_arr[qi]
-			qi += 1
-			inq[u] = 0
-			var du: float = dist_arr[u]
+		var hsize: int = 1
+		heap_node[0] = quelle
+		heap_dist[0] = 0.0
+		var senke_erreicht: bool = false
+
+		while hsize > 0:
+			var u: int = heap_node[0]
+			var du: float = heap_dist[0]
+			hsize -= 1
+			if hsize > 0:
+				var last_n: int = heap_node[hsize]
+				var last_d: float = heap_dist[hsize]
+				var pos: int = 0
+				while true:
+					var lch: int = (pos << 1) + 1
+					if lch >= hsize:
+						break
+					var rch: int = lch + 1
+					var best: int = rch if (rch < hsize and heap_dist[rch] < heap_dist[lch]) else lch
+					if last_d <= heap_dist[best]:
+						break
+					heap_node[pos] = heap_node[best]
+					heap_dist[pos] = heap_dist[best]
+					pos = best
+				heap_node[pos] = last_n
+				heap_dist[pos] = last_d
+
+			if done[u] != 0:
+				continue
+			done[u] = 1
+			if u == senke:
+				senke_erreicht = true
+				break
+
+			var pu: float = pot_arr[u]
 			var e: int = hd[u]
 			while e >= 0:
 				if cp_arr[e] > 1e-6:
 					var v_node: int = to_arr[e]
-					var nd: float = du + co_arr[e]
-					if nd < dist_arr[v_node] - 1e-6:
-						dist_arr[v_node] = nd
-						pe[v_node] = e
-						if inq[v_node] == 0:
-							inq[v_node] = 1
-							q_arr.append(v_node)
+					if done[v_node] == 0:
+						var rc: float = co_arr[e] + pu - pot_arr[v_node]
+						if rc < 0.0:
+							rc = 0.0
+						var nd: float = du + rc
+						if nd < dist_arr[v_node] - 1e-9:
+							dist_arr[v_node] = nd
+							pe[v_node] = e
+							if hsize >= heap_node.size():
+								var neu_gr: int = heap_node.size() * 2
+								heap_node.resize(neu_gr)
+								heap_dist.resize(neu_gr)
+							var p: int = hsize
+							hsize += 1
+							while p > 0:
+								var par: int = (p - 1) >> 1
+								if heap_dist[par] <= nd:
+									break
+								heap_node[p] = heap_node[par]
+								heap_dist[p] = heap_dist[par]
+								p = par
+							heap_node[p] = v_node
+							heap_dist[p] = nd
 				e = nx_arr[e]
-		if dist_arr[senke] > -1e-5:
+
+		if not senke_erreicht:
 			break
+		var d_senke: float = dist_arr[senke]
+		var echte_kosten: float = d_senke + pot_arr[senke] - pot_arr[quelle]
+		if echte_kosten > -1e-5:
+			break
+
+		for i: int in range(cnt):
+			if done[i] != 0:
+				pot_arr[i] += dist_arr[i]
+			else:
+				pot_arr[i] += d_senke
+
 		var f: float = 1e9
 		var v_cur: int = senke
 		while v_cur != quelle:
 			var edge_idx: int = pe[v_cur]
-			if cp_arr[edge_idx] < f:
-				f = cp_arr[edge_idx]
+			var c_edge: float = cp_arr[edge_idx]
+			if c_edge < f:
+				f = c_edge
 			v_cur = to_arr[edge_idx ^ 1]
 		v_cur = senke
 		while v_cur != quelle:
@@ -176,40 +335,82 @@ static func loese(s: Dictionary, gen: Array, dem: Array, aus: Variant = null) ->
 			cp_arr[edge_idx ^ 1] += f
 			v_cur = to_arr[edge_idx ^ 1]
 
+
+static func loese(s: Dictionary, gen: Array, dem: Array, aus: Variant = null) -> Dictionary:
+	var gen_orte: Array = []
+	gen_orte.resize(gen.size())
+	for gi: int in range(gen.size()):
+		gen_orte[gi] = gen[gi]["o"]
+	var dem_orte: Array = []
+	dem_orte.resize(dem.size())
+	for di: int in range(dem.size()):
+		dem_orte[di] = dem[di]["o"]
+
+	var g: Dictionary = _baue_graph(s, gen_orte, dem_orte)
+	var cp_arr: PackedFloat64Array = g["base_cp"]
+	var co_arr: PackedFloat64Array = g["co"]
+	var ge: PackedInt32Array = g["ge"]
+	var de: PackedInt32Array = g["de"]
+	for gi: int in range(gen.size()):
+		var e: int = ge[gi]
+		var w: float = float(gen[gi]["w"])
+		cp_arr[e] = float(gen[gi]["c"])
+		co_arr[e] = w
+		co_arr[e ^ 1] = -w
+	for di: int in range(dem.size()):
+		var e: int = de[di]
+		var v: float = float(dem[di]["v"])
+		cp_arr[e] = float(dem[di]["c"])
+		co_arr[e] = -v
+		co_arr[e ^ 1] = v
+
+	var le_base: PackedInt32Array = g["le_base"]
+	if aus is Array:
+		var lid_zu_idx: Dictionary = g["lid_zu_idx"]
+		for aid: Variant in aus:
+			var aid_i: int = int(aid)
+			if lid_zu_idx.has(aid_i):
+				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				if eb >= 0:
+					cp_arr[eb] = 0.0
+					cp_arr[eb + 2] = 0.0
+					cp_arr[eb + 4] = 0.0
+					cp_arr[eb + 6] = 0.0
+
+	_spfa_loesen(g, cp_arr)
+
 	var g_erg: Array[float] = []
 	g_erg.resize(ge.size())
 	for gi: int in range(ge.size()):
 		g_erg[gi] = cp_arr[ge[gi] ^ 1]
-
 	var d_erg: Array[float] = []
 	d_erg.resize(de.size())
 	for di: int in range(de.size()):
 		d_erg[di] = cp_arr[de[di] ^ 1]
-
 	var l_erg: Array[float] = []
-	l_erg.resize(le.size())
-	for li: int in range(le.size()):
-		var eintrag: Variant = le[li]
-		if eintrag == null:
+	l_erg.resize(le_base.size())
+	for li: int in range(le_base.size()):
+		var eb: int = le_base[li]
+		if eb < 0:
 			l_erg[li] = 0.0
 		else:
-			var es: Array = eintrag
-			l_erg[li] = cp_arr[int(es[0]) ^ 1] + cp_arr[int(es[1]) ^ 1] - cp_arr[int(es[2]) ^ 1] - cp_arr[int(es[3]) ^ 1]
-
+			l_erg[li] = cp_arr[eb + 1] + cp_arr[eb + 3] - cp_arr[eb + 5] - cp_arr[eb + 7]
 	var t_erg: Dictionary = {}
-	for tid: String in tr:
-		var es: Array = tr[tid]
-		t_erg[tid] = absf(cp_arr[int(es[0]) ^ 1] - cp_arr[int(es[1]) ^ 1])
-
+	var tr_ids: Array[String] = g["tr_ids"]
+	var tr_e0: PackedInt32Array = g["tr_e0"]
+	var tr_e1: PackedInt32Array = g["tr_e1"]
+	for ti: int in range(tr_ids.size()):
+		t_erg[tr_ids[ti]] = absf(cp_arr[tr_e0[ti] ^ 1] - cp_arr[tr_e1[ti] ^ 1])
 	return {"g": g_erg, "d": d_erg, "l": l_erg, "t": t_erg}
 
 
 static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = {}) -> Dictionary:
 	var q: int = RegelnDaten.jahreszeit(m)
 	var lines: Array = s["lines"]
+	var n_lines: int = lines.size()
 	var line_fluesse: Array = []
-	line_fluesse.resize(lines.size())
-	for li: int in range(lines.size()):
+	line_fluesse.resize(n_lines)
+	for li: int in range(n_lines):
 		line_fluesse[li] = _null_24()
 	var off_arr: Array = []
 	off_arr.resize(24)
@@ -241,20 +442,36 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	for src_k: String in RegelnDaten.QUELLEN:
 		d_erg[src_k] = _null_24()
 
-	var cs: Array = RegelnDaten.kunden(s)
+	# Schnelle Vorab-Indizes fuer angeschlossene Orte
+	var hat_irgend_leitung: Dictionary = {}
+	var hat_fertige_leitung: Dictionary = {}
+	for l: Dictionary in lines:
+		var la: String = String(l["a"])
+		var lb: String = String(l["b"])
+		hat_irgend_leitung[la] = true
+		hat_irgend_leitung[lb] = true
+		if String(l["st"]) != "bau":
+			hat_fertige_leitung[la] = true
+			hat_fertige_leitung[lb] = true
+
+	var cs: Array = []
 	var gs: Array = []
-	for x: Dictionary in RegelnDaten.alle_orte(s, "g"):
-		if not RegelnDaten.leitungen_von(s, String(x["id"])).is_empty():
-			gs.append(x)
 	var ns: Array = []
-	for x: Dictionary in RegelnDaten.alle_orte(s, "n"):
-		var hat_fertige: bool = false
-		for l: Dictionary in RegelnDaten.leitungen_von(s, String(x["id"])):
-			if String(l["st"]) != "bau":
-				hat_fertige = true
-				break
-		if hat_fertige:
-			ns.append(x)
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) != "ok":
+			continue
+		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		if tt == "c":
+			if bool(o.get("on", 0)):
+				cs.append(o)
+		elif tt == "g":
+			if hat_irgend_leitung.has(id):
+				gs.append(o)
+		elif tt == "n":
+			if hat_fertige_leitung.has(id):
+				ns.append(o)
 
 	var d_cust: Dictionary = d_erg["cust"]
 	for c: Dictionary in cs:
@@ -282,14 +499,103 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			soc[bid] = start_soc * bat_mwh
 			be += bat_mwh
 
+	# Graph einmal fuer alle Stunden dieses Tages bauen
+	var gen_orte: Array = []
+	gen_orte.append_array(gs)
+	gen_orte.append_array(ns)
+	var dem_orte: Array = []
+	dem_orte.append_array(cs)
+	dem_orte.append_array(bat)
+	dem_orte.append_array(ns)
+	var graph: Dictionary = _baue_graph(s, gen_orte, dem_orte)
+
+	var base_cp: PackedFloat64Array = graph["base_cp"]
+	var co_arr: PackedFloat64Array = graph["co"]
+	var ge: PackedInt32Array = graph["ge"]
+	var de: PackedInt32Array = graph["de"]
+	var tr_ids: Array[String] = graph["tr_ids"]
+	var tr_e0: PackedInt32Array = graph["tr_e0"]
+	var tr_e1: PackedInt32Array = graph["tr_e1"]
+	var le_base: PackedInt32Array = graph["le_base"]
+	var lid_zu_idx: Dictionary = graph["lid_zu_idx"]
+
+	# Ausfall-Indizes vorab aufloesen
+	var aus_eb: PackedInt32Array = PackedInt32Array()
+	var opt_aus: Variant = opt.get("out", null)
+	if opt_aus is Array:
+		for aid: Variant in opt_aus:
+			var aid_i: int = int(aid)
+			if lid_zu_idx.has(aid_i):
+				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				if eb >= 0:
+					aus_eb.append(eb)
+	var hat_aus: bool = not aus_eb.is_empty()
+	var opt_ab: int = int(opt.get("from", 0))
+
+	# Vorberechnete Metadaten fuer schnelle Stunden-Schleife
+	var n_gs: int = gs.size()
+	var n_ns: int = ns.size()
+	var n_gen: int = n_gs + n_ns
+	var n_cs: int = cs.size()
+	var n_bat: int = bat.size()
+	var nc: int = n_cs
+	var nb: int = n_cs + n_bat
+
+	var gs_src: Array[String] = []
+	var gs_id: Array[String] = []
+	var gs_priv: PackedByteArray = PackedByteArray()
+	var gs_mc: PackedFloat64Array = PackedFloat64Array()
+	gs_src.resize(n_gs)
+	gs_id.resize(n_gs)
+	gs_priv.resize(n_gs)
+	gs_mc.resize(n_gs)
+	for gi: int in range(n_gs):
+		var g_ort: Dictionary = gs[gi]
+		var t: Dictionary = RegelnDaten.ARTEN[g_ort["k"]]
+		gs_src[gi] = String(t["src"])
+		gs_id[gi] = String(g_ort["id"])
+		gs_priv[gi] = 1 if bool(t.get("priv", 0)) else 0
+		gs_mc[gi] = 0.0 if gs_src[gi] == "bat" else RegelnDaten.kosten_je_mwh(s, g_ort)
+
+	var ns_id: Array[String] = []
+	ns_id.resize(n_ns)
+	for ni: int in range(n_ns):
+		ns_id[ni] = String(ns[ni]["id"])
+
+	var cs_id: Array[String] = []
+	var cs_pr: PackedFloat64Array = PackedFloat64Array()
+	var cs_cust_l: Array = []
+	var cs_cust_s: Array = []
+	cs_id.resize(n_cs)
+	cs_pr.resize(n_cs)
+	cs_cust_l.resize(n_cs)
+	cs_cust_s.resize(n_cs)
+	for ci: int in range(n_cs):
+		var c_ort: Dictionary = cs[ci]
+		var cid: String = String(c_ort["id"])
+		cs_id[ci] = cid
+		cs_pr[ci] = float(c_ort["pr"]) if (c_ort.has("pr") and float(c_ort["pr"]) != 0.0) else float(RegelnDaten.ARTEN[c_ort["k"]]["pr"])
+		cs_cust_l[ci] = d_cust[cid]["l"]
+		cs_cust_s[ci] = d_cust[cid]["s"]
+
+	var bat_id: Array[String] = []
+	bat_id.resize(n_bat)
+	for bi: int in range(n_bat):
+		bat_id[bi] = String(bat[bi]["id"])
+
+	var line_loss_fak: PackedFloat64Array = PackedFloat64Array()
+	line_loss_fak.resize(n_lines)
+	for li: int in range(n_lines):
+		var l_obj: Dictionary = lines[li]
+		line_loss_fak[li] = float(l_obj["d"]) * float(RegelnDaten.SPANNUNGEN[int(l_obj["v"])]["loss"])
+
 	var stunden: Array = opt["hours"] if opt.has("hours") else range(24)
 	var rule: Dictionary = s["rule"]
 	var rule_bat: bool = bool(rule["bat"])
 	var rule_imp: bool = bool(rule["imp"])
 	var kaelte: float = float(wx.get("cold", 1.0))
 	var flaute: bool = bool(wx.get("calm", 0))
-	var opt_aus: Variant = opt.get("out", null)
-	var opt_ab: int = int(opt.get("from", 0))
+	var c_imp_wert: float = grenz_mw * (0.7 if flaute else 1.0)
 
 	var d_load: Array[float] = d_erg["load"]
 	var d_srv: Array[float] = d_erg["srv"]
@@ -302,132 +608,186 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var d_solar: Array[float] = d_erg["solar"]
 	var d_fuel: Dictionary = d_erg["fuel"]
 	var d_tr: Dictionary = d_erg["tr"]
+	var rev_sum: float = 0.0
+	var impc_sum: float = 0.0
+	var ppa_sum: float = 0.0
+	var expr_sum: float = 0.0
+	var comp_sum: float = 0.0
+	var lossc_sum: float = 0.0
+	var e_sum: float = 0.0
+	var u_sum: float = 0.0
+	var green_sum: float = 0.0
+
+	var gen_c_buf: PackedFloat64Array = PackedFloat64Array()
+	gen_c_buf.resize(n_gen)
+	var gen_w_buf: PackedFloat64Array = PackedFloat64Array()
+	gen_w_buf.resize(n_gen)
+	var dem_c_buf: PackedFloat64Array = PackedFloat64Array()
+	dem_c_buf.resize(n_cs)
 
 	for h_var: Variant in stunden:
 		var h: int = int(h_var)
-		var gen: Array = []
-		var dem: Array = []
 		var abend: bool = h >= 16 and h <= 22
 		var pot: float = 0.0
+		var cp_arr: PackedFloat64Array = base_cp.duplicate()
 
-		for g: Dictionary in gs:
-			var t: Dictionary = RegelnDaten.ARTEN[g["k"]]
-			var src: String = String(t["src"])
+		# Erzeuger-Kanten aktualisieren
+		for gi: int in range(n_gs):
+			var src: String = gs_src[gi]
+			var c_val: float
+			var w_val: float
 			if src == "bat":
-				gen.append({
-					"o": g,
-					"src": "bat",
-					"c": minf(bat_mw, float(soc[g["id"]])),
-					"w": 75.0 if (abend and rule_bat) else 600.0,
-				})
-				continue
-			var c_val: float = RegelnDaten.leistung(s, g, h, m, wx)
-			var w_val: float = RegelnDaten.kosten_je_mwh(s, g)
-			if src == "wind" or src == "solar":
-				pot += c_val
-			gen.append({"o": g, "src": src, "c": c_val, "w": w_val})
+				c_val = minf(bat_mw, float(soc[gs_id[gi]]))
+				w_val = 75.0 if (abend and rule_bat) else 600.0
+			else:
+				c_val = RegelnDaten.leistung(s, gs[gi], h, m, wx)
+				w_val = gs_mc[gi]
+				if src == "wind" or src == "solar":
+					pot += c_val
+			gen_c_buf[gi] = c_val
+			gen_w_buf[gi] = w_val
+			var e: int = ge[gi]
+			cp_arr[e] = c_val
+			co_arr[e] = w_val
+			co_arr[e ^ 1] = -w_val
 
 		var pi: float = _import_preis(s, h, q, wx)
 		var pe: float = _export_preis(s, h, q, wx)
-		var c_imp: float = grenz_mw * (0.7 if flaute else 1.0)
 		var w_imp: float = pi if rule_imp else maxf(260.0, pi)
-		for n_ort: Dictionary in ns:
-			gen.append({"o": n_ort, "src": "imp", "c": c_imp, "w": w_imp, "p": pi})
+		for ni: int in range(n_ns):
+			var idx: int = n_gs + ni
+			gen_c_buf[idx] = c_imp_wert
+			gen_w_buf[idx] = w_imp
+			var e: int = ge[idx]
+			cp_arr[e] = c_imp_wert
+			co_arr[e] = w_imp
+			co_arr[e ^ 1] = -w_imp
 
-		for c: Dictionary in cs:
-			dem.append({"o": c, "c": RegelnDaten.bedarf(s, c, m, h, kaelte), "v": 1500.0})
-		var nc: int = dem.size()
-		for b: Dictionary in bat:
-			dem.append({"o": b, "c": minf(bat_mw, (bat_mwh - float(soc[b["id"]])) / 0.9), "v": 58.0})
-		var nb: int = dem.size()
-		for n_ort: Dictionary in ns:
-			dem.append({"o": n_ort, "c": grenz_mw, "v": minf(pe, pi - 3.0)})
+		# Verbraucher-, Speicherlade- und Export-Kanten aktualisieren
+		for ci: int in range(n_cs):
+			var lc: float = RegelnDaten.bedarf(s, cs[ci], m, h, kaelte)
+			dem_c_buf[ci] = lc
+			var e: int = de[ci]
+			cp_arr[e] = lc
+			co_arr[e] = -1500.0
+			co_arr[e ^ 1] = 1500.0
+		for bi: int in range(n_bat):
+			var bc: float = minf(bat_mw, (bat_mwh - float(soc[bat_id[bi]])) / 0.9)
+			var e: int = de[nc + bi]
+			cp_arr[e] = bc
+			co_arr[e] = -58.0
+			co_arr[e ^ 1] = 58.0
+		var v_exp: float = minf(pe, pi - 3.0)
+		for ni: int in range(n_ns):
+			var e: int = de[nb + ni]
+			cp_arr[e] = grenz_mw
+			co_arr[e] = -v_exp
+			co_arr[e ^ 1] = v_exp
 
-		var aktive_aus: Variant = opt_aus if (opt_aus != null and h >= opt_ab) else null
-		var f: Dictionary = loese(s, gen, dem, aktive_aus)
-		var fg: Array[float] = f["g"]
-		var fd_arr: Array[float] = f["d"]
-		var fl: Array[float] = f["l"]
-		var ft: Dictionary = f["t"]
+		if hat_aus and h >= opt_ab:
+			for ai: int in range(aus_eb.size()):
+				var eb: int = aus_eb[ai]
+				cp_arr[eb] = 0.0
+				cp_arr[eb + 2] = 0.0
+				cp_arr[eb + 4] = 0.0
+				cp_arr[eb + 6] = 0.0
+
+		_spfa_loesen(graph, cp_arr)
 
 		var off_h: Array = []
-		off_h.resize(gen.size())
-		for k: int in range(gen.size()):
-			var g_eintrag: Dictionary = gen[k]
-			var g_src: String = String(g_eintrag["src"])
-			var g_w: float = 75.0 if g_src == "bat" else (float(g_eintrag["p"]) if g_eintrag.has("p") else float(g_eintrag["w"]))
-			var v: float = fg[k]
-			off_h[k] = {"id": g_eintrag["o"]["id"], "src": g_src, "c": float(g_eintrag["c"]), "w": g_w, "g": v}
-
-			var src_arr: Array[float] = d_erg[g_src]
-			src_arr[h] += v
-			var go: Dictionary = g_eintrag["o"]
-			(d_gen[go["id"]] as Array[float])[h] = v
-			if g_src == "imp":
-				d_erg["impc"] = float(d_erg["impc"]) + v * pi
-			elif g_src == "bat":
-				soc[go["id"]] = float(soc[go["id"]]) - v
-			elif bool(RegelnDaten.ARTEN[go["k"]].get("priv", 0)):
-				d_erg["ppa"] = float(d_erg["ppa"]) + v * float(g_eintrag["w"])
-			elif float(g_eintrag["w"]) != 0.0:
-				d_fuel[g_src] = float(d_fuel.get(g_src, 0.0)) + v * float(g_eintrag["w"])
+		off_h.resize(n_gen)
+		for gi: int in range(n_gs):
+			var g_src: String = gs_src[gi]
+			var gid: String = gs_id[gi]
+			var v: float = cp_arr[ge[gi] ^ 1]
+			var g_w: float = 75.0 if g_src == "bat" else gen_w_buf[gi]
+			off_h[gi] = {"id": gid, "src": g_src, "c": gen_c_buf[gi], "w": g_w, "g": v}
+			(d_erg[g_src] as Array[float])[h] += v
+			(d_gen[gid] as Array[float])[h] = v
+			if g_src == "bat":
+				soc[gid] = float(soc[gid]) - v
+			elif gs_priv[gi] != 0:
+				ppa_sum += v * gen_w_buf[gi]
+			elif gen_w_buf[gi] != 0.0:
+				d_fuel[g_src] = float(d_fuel.get(g_src, 0.0)) + v * gen_w_buf[gi]
 			if g_src == "solar" or g_src == "wind" or g_src == "wasser":
-				d_erg["green"] = float(d_erg["green"]) + v
+				green_sum += v
+
+		var d_imp_arr: Array[float] = d_erg["imp"]
+		for ni: int in range(n_ns):
+			var idx: int = n_gs + ni
+			var nid: String = ns_id[ni]
+			var v: float = cp_arr[ge[idx] ^ 1]
+			off_h[idx] = {"id": nid, "src": "imp", "c": c_imp_wert, "w": pi, "g": v}
+			d_imp_arr[h] += v
+			(d_gen[nid] as Array[float])[h] = v
+			impc_sum += v * pi
 		off_arr[h] = off_h
 
-		for k: int in range(cs.size()):
-			var c: Dictionary = cs[k]
-			var cid: String = String(c["id"])
-			var l_val: float = float(dem[k]["c"])
-			var v: float = fd_arr[k]
-			d_load[h] += l_val
-			d_srv[h] += v
-			var dc: Dictionary = d_cust[cid]
-			(dc["l"] as Array[float])[h] = l_val
-			(dc["s"] as Array[float])[h] = v
-			var preis_c: float = float(c["pr"]) if (c.has("pr") and float(c["pr"]) != 0.0) else float(RegelnDaten.ARTEN[c["k"]]["pr"])
-			d_erg["rev"] = float(d_erg["rev"]) + v * preis_c
-			d_erg["E"] = float(d_erg["E"]) + l_val
-			var u_val: float = maxf(0.0, l_val - v)
+		var h_load: float = 0.0
+		var h_srv: float = 0.0
+		for ci: int in range(n_cs):
+			var l_val: float = dem_c_buf[ci]
+			var v: float = cp_arr[de[ci] ^ 1]
+			h_load += l_val
+			h_srv += v
+			(cs_cust_l[ci] as Array[float])[h] = l_val
+			(cs_cust_s[ci] as Array[float])[h] = v
+			rev_sum += v * cs_pr[ci]
+			e_sum += l_val
+			var u_val: float = l_val - v
 			if u_val > 0.01:
-				d_erg["U"] = float(d_erg["U"]) + u_val
-				d_erg["comp"] = float(d_erg["comp"]) + u_val * 150.0
+				u_sum += u_val
+				comp_sum += u_val * 150.0
+		d_load[h] = h_load
+		d_srv[h] = h_srv
 
-		for k: int in range(bat.size()):
-			var b: Dictionary = bat[k]
-			var bid: String = String(b["id"])
-			var v: float = fd_arr[nc + k]
+		for bi: int in range(n_bat):
+			var bid: String = bat_id[bi]
+			var v: float = cp_arr[de[nc + bi] ^ 1]
 			d_chg[h] += v
-			soc[bid] = minf(bat_mwh, float(soc[bid]) + v * 0.9)
-			d_soc[h] += float(soc[bid]) / be
+			var neu_soc: float = minf(bat_mwh, float(soc[bid]) + v * 0.9)
+			soc[bid] = neu_soc
+			d_soc[h] += neu_soc / be
 
-		for k: int in range(ns.size()):
-			var n_ort: Dictionary = ns[k]
-			var v: float = fd_arr[nb + k]
+		for ni: int in range(n_ns):
+			var nid: String = ns_id[ni]
+			var v: float = cp_arr[de[nb + ni] ^ 1]
 			d_exp[h] += v
-			d_erg["expr"] = float(d_erg["expr"]) + v * pe
-			(d_gen[n_ort["id"]] as Array[float])[h] -= v
+			expr_sum += v * pe
+			(d_gen[nid] as Array[float])[h] -= v
 
 		d_lost[h] = maxf(0.0, pot - d_wind[h] - d_solar[h])
-		for k: int in range(fl.size()):
-			var v: float = fl[k]
-			(line_fluesse[k] as Array[float])[h] = v
-			var l_obj: Dictionary = lines[k]
-			d_loss[h] += absf(v) * float(l_obj["d"]) * float(RegelnDaten.SPANNUNGEN[int(l_obj["v"])]["loss"])
-		d_erg["lossc"] = float(d_erg["lossc"]) + d_loss[h] * 85.0
-		for tid: String in ft:
+		var h_loss: float = 0.0
+		for li: int in range(n_lines):
+			var eb: int = le_base[li]
+			var v: float = 0.0 if eb < 0 else (cp_arr[eb + 1] + cp_arr[eb + 3] - cp_arr[eb + 5] - cp_arr[eb + 7])
+			(line_fluesse[li] as Array[float])[h] = v
+			h_loss += absf(v) * line_loss_fak[li]
+		d_loss[h] = h_loss
+		lossc_sum += h_loss * 85.0
+
+		for ti: int in range(tr_ids.size()):
+			var tid: String = tr_ids[ti]
 			if not d_tr.has(tid):
 				d_tr[tid] = _null_24()
-			(d_tr[tid] as Array[float])[h] = float(ft[tid])
+			(d_tr[tid] as Array[float])[h] = absf(cp_arr[tr_e0[ti] ^ 1] - cp_arr[tr_e1[ti] ^ 1])
 
 	var end_soc: Dictionary = {}
-	for b: Dictionary in bat:
-		var bid: String = String(b["id"])
+	for bi: int in range(n_bat):
+		var bid: String = bat_id[bi]
 		end_soc[bid] = float(soc[bid]) / bat_mwh
 	d_erg["end"] = end_soc
 
-	for schluessel: String in ["rev", "impc", "ppa", "expr", "comp", "lossc"]:
-		d_erg[schluessel] = float(d_erg[schluessel]) * 0.03
+	d_erg["rev"] = rev_sum * 0.03
+	d_erg["impc"] = impc_sum * 0.03
+	d_erg["ppa"] = ppa_sum * 0.03
+	d_erg["expr"] = expr_sum * 0.03
+	d_erg["comp"] = comp_sum * 0.03
+	d_erg["lossc"] = lossc_sum * 0.03
+	d_erg["E"] = e_sum
+	d_erg["U"] = u_sum
+	d_erg["green"] = green_sum
 	var fuels_summe: float = 0.0
 	for fk: String in d_fuel:
 		var v: float = float(d_fuel[fk]) * 0.03
@@ -450,49 +810,104 @@ static func ausblick(s: Dictionary) -> Dictionary:
 	var jahr_start: int = int(sm / 12) * 12
 	var mon: Array = []
 	var hard: Dictionary = {"load": 0.0, "m": sm, "h": 19}
-	var cs: Array = RegelnDaten.kunden(s)
-	var gs: Array = []
-	for g: Dictionary in RegelnDaten.alle_orte(s, "g"):
-		for l: Dictionary in RegelnDaten.leitungen_von(s, String(g["id"])):
-			if String(l["st"]) != "bau":
-				gs.append(g)
-				break
-	var ns: Array = []
-	for n_ort: Dictionary in RegelnDaten.alle_orte(s, "n"):
-		for l: Dictionary in RegelnDaten.leitungen_von(s, String(n_ort["id"])):
-			if String(l["st"]) != "bau":
-				ns.append(n_ort)
-				break
 
-	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
-	for k: int in range(12):
-		var m: int = jahr_start + k
-		var q: int = RegelnDaten.jahreszeit(m)
+	var hat_fertige: Dictionary = {}
+	for l: Dictionary in s["lines"]:
+		if String(l["st"]) != "bau":
+			hat_fertige[String(l["a"])] = true
+			hat_fertige[String(l["b"])] = true
+
+	var cs: Array = []
+	var gs: Array = []
+	var ns: Array = []
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) != "ok":
+			continue
+		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		if tt == "c":
+			if bool(o.get("on", 0)):
+				cs.append(o)
+		elif tt == "g" and hat_fertige.has(id):
+			gs.append(o)
+		elif tt == "n" and hat_fertige.has(id):
+			ns.append(o)
+
+	# Spitzenlast und Stunde pro Jahreszeit (4 statt 12 Durchlaeufe)
+	var gew: PackedFloat64Array = PackedFloat64Array()
+	gew.resize(20)
+	gew.fill(0.0)
+	for c: Dictionary in cs:
+		var t: Dictionary = RegelnDaten.ARTEN[c["k"]]
+		var p_idx: int = _PROFILE_NAMEN.find(String(t["p"]))
+		if p_idx >= 0:
+			var mw: float = float(c["mw"])
+			var w: float = float(t["w"])
+			var kf: float = 1.0 + (w - 1.0) * 0.35
+			var ks: float = 1.0 - (w - 1.0) * 0.35
+			gew[0 * 5 + p_idx] += mw * kf
+			gew[1 * 5 + p_idx] += mw * ks
+			gew[2 * 5 + p_idx] += mw * kf
+			gew[3 * 5 + p_idx] += mw * w
+
+	var q_pk: PackedFloat64Array = PackedFloat64Array()
+	var q_ph: PackedInt32Array = PackedInt32Array()
+	q_pk.resize(4)
+	q_ph.resize(4)
+	var p_hh: Array = RegelnDaten.PROFILE["hh"]
+	var p_st: Array = RegelnDaten.PROFILE["stadt"]
+	var p_ba: Array = RegelnDaten.PROFILE["band"]
+	var p_ta: Array = RegelnDaten.PROFILE["tag"]
+	var p_fl: Array = RegelnDaten.PROFILE["flug"]
+	for sq: int in range(4):
+		var base: int = sq * 5
+		var g0: float = gew[base]
+		var g1: float = gew[base + 1]
+		var g2: float = gew[base + 2]
+		var g3: float = gew[base + 3]
+		var g4: float = gew[base + 4]
 		var pk: float = 0.0
 		var ph: int = 19
 		for h: int in range(24):
-			var v: float = 0.0
-			for c: Dictionary in cs:
-				v += RegelnDaten.bedarf(s, c, m, h, 1.0)
+			var v: float = g0 * float(p_hh[h]) + g1 * float(p_st[h]) + g2 * float(p_ba[h]) + g3 * float(p_ta[h]) + g4 * float(p_fl[h])
 			if v > pk:
 				pk = v
 				ph = h
+		q_pk[sq] = pk
+		q_ph[sq] = ph
+
+	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
+	var q_sure: PackedFloat64Array = PackedFloat64Array()
+	var q_exp: PackedFloat64Array = PackedFloat64Array()
+	q_sure.resize(4)
+	q_exp.resize(4)
+	for sq: int in range(4):
 		var sure: float = float(ns.size()) * grenz_mw * 0.7
 		var exp_val: float = 0.0
+		var ph_q: int = q_ph[sq]
 		for g: Dictionary in gs:
 			var t: Dictionary = RegelnDaten.ARTEN[g["k"]]
 			var src: String = String(t["src"])
 			var tmw: float = float(t["mw"])
 			if src == "wind":
 				var oq: float = float(g["q"]) if (g.has("q") and float(g["q"]) != 0.0) else 1.0
-				exp_val += tmw * RegelnDaten.wind_faktor(RegelnDaten.WIND_MITTEL[q], oq)
+				exp_val += tmw * RegelnDaten.wind_faktor(RegelnDaten.WIND_MITTEL[sq], oq)
 			elif src == "solar":
-				exp_val += tmw * RegelnDaten.sonne_um(float(ph) + 0.5, q) * 0.8
+				exp_val += tmw * RegelnDaten.sonne_um(float(ph_q) + 0.5, sq) * 0.8
 			elif src == "wasser":
-				sure += tmw * RegelnDaten.WASSER_FAKTOR[q]
+				sure += tmw * RegelnDaten.WASSER_FAKTOR[sq]
 			else:
 				sure += tmw
-		mon.append({"m": m, "pk": pk, "ph": ph, "sure": sure, "exp": sure + exp_val})
+		q_sure[sq] = sure
+		q_exp[sq] = sure + exp_val
+
+	for k: int in range(12):
+		var m: int = jahr_start + k
+		var sq: int = RegelnDaten.jahreszeit(m)
+		var pk: float = q_pk[sq]
+		var ph: int = q_ph[sq]
+		mon.append({"m": m, "pk": pk, "ph": ph, "sure": q_sure[sq], "exp": q_exp[sq]})
 		if pk > float(hard["load"]) + 1e-6:
 			hard = {"load": pk, "m": m, "h": ph}
 
@@ -503,16 +918,11 @@ static func ausblick(s: Dictionary) -> Dictionary:
 	var hard_m: int = int(hard["m"])
 	var hard_h: int = int(hard["h"])
 	var d_hart: Dictionary = rechne_tag(s, hard_m, wx_hart, {"hours": [hard_h], "soc": 1.0})
-	var sure_hard: float = 0.0
-	for eintrag: Dictionary in mon:
-		if int(eintrag["m"]) == hard_m:
-			sure_hard = float(eintrag["sure"])
-			break
 	return {
 		"mon": mon,
 		"peak": hard,
 		"safe": minf(float(hard["load"]), float((d_hart["srv"] as Array[float])[hard_h])),
-		"sure": sure_hard,
+		"sure": q_sure[RegelnDaten.jahreszeit(hard_m)],
 	}
 
 
@@ -523,24 +933,141 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 	wind_arr.fill(0.4)
 	var wx: Dictionary = {"wind": wind_arr, "sun": 0.6, "cold": 1.0}
 	var m: int = int(int(s["m"]) / 12) * 12 + 9
-	var basis: Dictionary = rechne_tag(s, m, wx, {"hours": [h], "soc": 0.8, "out": null, "from": 0})
-	var b_cust: Dictionary = basis["cust"]
+	var q: int = RegelnDaten.jahreszeit(m)
+
+	var lines: Array = s["lines"]
+	var hat_irgend_leitung: Dictionary = {}
+	var hat_fertige_leitung: Dictionary = {}
+	for l: Dictionary in lines:
+		var la: String = String(l["a"])
+		var lb: String = String(l["b"])
+		hat_irgend_leitung[la] = true
+		hat_irgend_leitung[lb] = true
+		if String(l["st"]) != "bau":
+			hat_fertige_leitung[la] = true
+			hat_fertige_leitung[lb] = true
+
+	var cs: Array = []
+	var gs: Array = []
+	var ns: Array = []
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) != "ok":
+			continue
+		var tt: String = String(RegelnDaten.ARTEN[o["k"]]["t"])
+		if tt == "c":
+			if bool(o.get("on", 0)):
+				cs.append(o)
+		elif tt == "g" and hat_irgend_leitung.has(id):
+			gs.append(o)
+		elif tt == "n" and hat_fertige_leitung.has(id):
+			ns.append(o)
+
+	var bat: Array = []
+	for g: Dictionary in gs:
+		if String(g["k"]) == "bat":
+			bat.append(g)
+
+	var gen_orte: Array = []
+	gen_orte.append_array(gs)
+	gen_orte.append_array(ns)
+	var dem_orte: Array = []
+	dem_orte.append_array(cs)
+	dem_orte.append_array(bat)
+	dem_orte.append_array(ns)
+
+	# Graph genau einmal bauen und mit Stunde 19 belegen
+	var graph: Dictionary = _baue_graph(s, gen_orte, dem_orte)
+	var base_cp: PackedFloat64Array = graph["base_cp"]
+	var co_arr: PackedFloat64Array = graph["co"]
+	var ge: PackedInt32Array = graph["ge"]
+	var de: PackedInt32Array = graph["de"]
+	var le_base: PackedInt32Array = graph["le_base"]
+	var lid_zu_idx: Dictionary = graph["lid_zu_idx"]
+
+	var bat_mw: float = float(RegelnDaten.ARTEN["bat"]["mw"])
+	var bat_mwh: float = float(RegelnDaten.ARTEN["bat"]["mwh"])
+	var grenz_mw: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
+	var rule: Dictionary = s["rule"]
+	var rule_bat: bool = bool(rule["bat"])
+	var rule_imp: bool = bool(rule["imp"])
+	var bat_cap: float = minf(bat_mw, 0.8 * bat_mwh)
+	var bat_chg_cap: float = minf(bat_mw, (bat_mwh - 0.8 * bat_mwh) / 0.9)
+
+	for gi: int in range(gs.size()):
+		var g_ort: Dictionary = gs[gi]
+		var src: String = String(RegelnDaten.ARTEN[g_ort["k"]]["src"])
+		var c_val: float = bat_cap if src == "bat" else RegelnDaten.leistung(s, g_ort, h, m, wx)
+		var w_val: float = (75.0 if rule_bat else 600.0) if src == "bat" else RegelnDaten.kosten_je_mwh(s, g_ort)
+		var e: int = ge[gi]
+		base_cp[e] = c_val
+		co_arr[e] = w_val
+		co_arr[e ^ 1] = -w_val
+
+	var pi: float = _import_preis(s, h, q, wx)
+	var pe: float = _export_preis(s, h, q, wx)
+	var w_imp: float = pi if rule_imp else maxf(260.0, pi)
+	for ni: int in range(ns.size()):
+		var e: int = ge[gs.size() + ni]
+		base_cp[e] = grenz_mw
+		co_arr[e] = w_imp
+		co_arr[e ^ 1] = -w_imp
+
+	var n_cs: int = cs.size()
+	var cs_load: PackedFloat64Array = PackedFloat64Array()
+	cs_load.resize(n_cs)
+	var cs_ids: Array[String] = []
+	cs_ids.resize(n_cs)
+	for ci: int in range(n_cs):
+		var c_ort: Dictionary = cs[ci]
+		var lc: float = RegelnDaten.bedarf(s, c_ort, m, h, 1.0)
+		cs_load[ci] = lc
+		cs_ids[ci] = String(c_ort["id"])
+		var e: int = de[ci]
+		base_cp[e] = lc
+		co_arr[e] = -1500.0
+		co_arr[e ^ 1] = 1500.0
+	for bi: int in range(bat.size()):
+		var e: int = de[n_cs + bi]
+		base_cp[e] = bat_chg_cap
+		co_arr[e] = -58.0
+		co_arr[e ^ 1] = 58.0
+	var v_exp: float = minf(pe, pi - 3.0)
+	for ni: int in range(ns.size()):
+		var e: int = de[n_cs + bat.size() + ni]
+		base_cp[e] = grenz_mw
+		co_arr[e] = -v_exp
+		co_arr[e ^ 1] = v_exp
+
+	# Basislauf ohne Leitungsausfall
+	var cp_basis: PackedFloat64Array = base_cp.duplicate()
+	_spfa_loesen(graph, cp_basis)
+	var basis_grenze: PackedFloat64Array = PackedFloat64Array()
+	basis_grenze.resize(n_cs)
+	for ci: int in range(n_cs):
+		var u_b: float = maxf(0.0, cs_load[ci] - cp_basis[de[ci] ^ 1])
+		basis_grenze[ci] = 0.05 + u_b
+
 	var r: Dictionary = {}
-	var cs: Array = RegelnDaten.kunden(s)
-	var liste: Array = s["lines"] if nur.is_empty() else nur
+	var liste: Array = lines if nur.is_empty() else nur
 	for l: Dictionary in liste:
 		if String(l["st"]) != "ok":
 			continue
 		var lid: int = int(l["id"])
-		var d: Dictionary = rechne_tag(s, m, wx, {"hours": [h], "soc": 0.8, "out": [lid], "from": 0})
-		var d_cust: Dictionary = d["cust"]
+		var cp_test: PackedFloat64Array = base_cp.duplicate()
+		if lid_zu_idx.has(lid):
+			var eb: int = le_base[int(lid_zu_idx[lid])]
+			if eb >= 0:
+				cp_test[eb] = 0.0
+				cp_test[eb + 2] = 0.0
+				cp_test[eb + 4] = 0.0
+				cp_test[eb + 6] = 0.0
+		_spfa_loesen(graph, cp_test)
 		var dunkel: Array[String] = []
-		for c: Dictionary in cs:
-			var cid: String = String(c["id"])
-			var u_aus: float = float((d_cust[cid]["l"] as Array[float])[h]) - float((d_cust[cid]["s"] as Array[float])[h])
-			var u_basis: float = maxf(0.0, float((b_cust[cid]["l"] as Array[float])[h]) - float((b_cust[cid]["s"] as Array[float])[h]))
-			if u_aus > 0.05 + u_basis:
-				dunkel.append(cid)
+		for ci: int in range(n_cs):
+			if cs_load[ci] - cp_test[de[ci] ^ 1] > basis_grenze[ci]:
+				dunkel.append(cs_ids[ci])
 		r[lid] = dunkel
 	return r
 
