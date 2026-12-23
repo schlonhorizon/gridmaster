@@ -3,6 +3,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Wasser := preload("res://modelle/wasser.gd")
 const Kohle := preload("res://modelle/kohle.gd")
 const Gaskraft := preload("res://modelle/gaskraft.gd")
 const Windpark := preload("res://modelle/windpark.gd")
@@ -17,12 +18,7 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 		"solar":
 			_solarpark(b)
 		"wasser":
-			b.quader(0, 0, 0, 6.4, 2.4, 1.8, P.BETON)
-			b.quader(-2.2, 0, 1.1, 1.9, 2.7, 2.2, P.PUTZ)
-			b.quader(-2.2, 2.7, 1.1, 2.05, 0.25, 2.34, P.ZIEGEL)
-			b.fenster(-2.2, 1.7, 2.21, 1.4, 0.6)
-			for i: int in 3:
-				b.quader(-0.45 + i * 1.35, 0, 0.93, 1, 1.8, 0.16, P.BLAU)
+			Wasser.baue(b)
 		"bat":
 			b.quader(0, 0, 0, 5.2, 0.13, 4.1, P.KIES)
 			var anzeige := B.new()

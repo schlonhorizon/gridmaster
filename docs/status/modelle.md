@@ -16,10 +16,11 @@
 - [Hafen](../bilder/modelle/hafen.png). Zwei Containerbrücken, ein Frachter, gestapelte Container und ein Lagerhaus in einem Mesh. Reflexe, Poller und Seitenfenster nach Sichtprüfung ergänzt. Das Becken gehört zum Modell und weist nach +Z.
 - [Stahlwerk](../bilder/modelle/stahl.png). Hochofen, Winderhitzer, Walzhalle, zwei Kamine und zwei schaltbar leuchtende Gießpfannen. Helle Kaminringe, Rohrkupplungen und Gleisenden im zweiten Bild überprüft.
 - [Stein- und Braunkohle](../bilder/modelle/kohle.png). Profilierte Kühltürme mit offener Mündung, getrennte Dampf- und Rauchmarker, Förderbänder und Kohlelager. Lagerplatte am zweiten Turm gekürzt und Übergabestellen an der Halle ergänzt.
+- [Wasserkraft](../bilder/modelle/wasser.png). Maschinenhaus, drei Schütze und eine Bedienbrücke mit Winden. Überlagerte Seitenflächen durch geschlossene Wehrpfeiler ersetzt und Wasserlauf deutlicher gemacht.
 
 ## Offen
 
-- Weitere Gruppen ab Wasserkraft, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Speicher, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
