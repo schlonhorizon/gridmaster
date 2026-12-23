@@ -60,6 +60,7 @@ const ARTEN: Dictionary = {
 	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "modell": "alt", "stufe": 1, "rw": 1, "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0, "co2": 0.55, "leben": 72},
 	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "lv": [1], "r": 5.0},
 	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "modell": "sp", "stufe": 1, "rw": 1, "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
+	"abzw": {"t": "k", "art": "Abzweig", "modell": "abzw", "stufe": 1, "rw": 2, "c": 50.0, "mon": 1, "up": 0.5, "lv": [0, 1, 2], "r": 1.2, "d": "Leitungsabzweig gleicher Spannung."},
 	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "modell": "uw", "stufe": 1, "rw": 1, "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
 	"uw3": {"b": "Netz", "t": "k", "art": "Großumspannwerk", "modell": "uw3", "stufe": 1, "rw": 1, "c": 2300.0, "mon": 3, "up": 22.0, "lv": [1, 2], "tr": 130.0, "r": 5.5, "skill": "hv", "d": "Verbindet 110 kV mit 380 kV. Schafft 130 MW."},
 	# Erneuerbar (Stufe 1 + R2-Groessen)
@@ -256,18 +257,29 @@ static func wind_faktor(w: float, q: float) -> float:
 	return minf(1.0, 1.1 * pow(v, 1.25))
 
 
+static func _saison_faktor_r2(m: int, w: float, kaelte: float) -> float:
+	# Sanfter Jahresverlauf (kein harter Quartalssprung): Winter hoch (w * kaelte), Sommer niedriger.
+	var winkel: float = (float(m % 12) - 10.5) * PI / 6.0
+	var t: float = 0.5 + 0.5 * cos(winkel) # 1.0 im Winter (m=10/11), 0.0 im Sommer (m=4/5)
+	var k_sommer: float = 1.0 - (w - 1.0) * 0.35
+	var k_winter: float = w * kaelte
+	return k_sommer + (k_winter - k_sommer) * t
+
+
 static func bedarf(s: Dictionary, o: Dictionary, m: int, h: int, kaelte: float = 1.0) -> float:
-	var _s_unused: Dictionary = s
 	var c: Dictionary = ARTEN[o["k"]]
-	var q: int = jahreszeit(m)
 	var w: float = float(c["w"])
 	var k: float
-	if q == 3:
-		k = w * kaelte
-	elif q == 1:
-		k = 1.0 - (w - 1.0) * 0.35
+	if RegelnR2.ist_r2(s):
+		k = _saison_faktor_r2(m, w, kaelte)
 	else:
-		k = 1.0 + (w - 1.0) * 0.35
+		var q: int = jahreszeit(m)
+		if q == 3:
+			k = w * kaelte
+		elif q == 1:
+			k = 1.0 - (w - 1.0) * 0.35
+		else:
+			k = 1.0 + (w - 1.0) * 0.35
 	var prof: Array = PROFILE[c["p"]]
 	return float(o["mw"]) * float(prof[h]) * k
 

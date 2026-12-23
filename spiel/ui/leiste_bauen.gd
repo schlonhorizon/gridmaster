@@ -2,21 +2,24 @@ class_name LeisteBauen
 extends Control
 ## Inhalt der Leiste beim Bauen: Kategorien unten, Bauwerke darueber, Einzelheiten im Fluegel.
 
-const KATEGORIEN := [["leitungen", -366.0], ["umspannwerke", -238.0], ["kraftwerke", 238.0], ["speicher", 366.0]]
+## Name, Platz, Symbol
+const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 178.0, "werk"], ["speicher", 290.0, "speicher"], ["rohstoffe", 402.0, "hacke"]]
 const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
 ## Was in welcher Kategorie an welchem Platz liegt. Zahlen sind Spannungen.
 const INHALT := {
 	leitungen = [0, 1, 2],
 	umspannwerke = ["sp", "uw", "uw3"],
-	kraftwerke = ["wind", "solar", "wasser", "off", "gas", "kohle", "braun", "atom"],
-	speicher = [null, null, null, null, "bat"],
+	erneuerbar = [null, "wind", "solar", "wasser", "off", "bio", "geo"],
+	klassisch = [null, "gas", "kohle", "braun", "oel", "atom"],
+	speicher = [null, null, null, null, "bat", "psw"],
+	rohstoffe = ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g"],
 }
 const NAME := ["klein", "mittel", "gross"]
 const BREIT := 378.0
 
 var bed: Bedienung
 var leiste: Leiste
-var kategorie := "kraftwerke"
+var kategorie := "erneuerbar"
 ## Gewaehlter Eintrag, null = keiner
 var wahl: Variant = null
 ## Zuletzt gezeigter Eintrag, bleibt beim Zuklappen stehen
@@ -37,7 +40,7 @@ var _hin := Button.new()
 
 func _ready() -> void:
 	for e: Array in KATEGORIEN:
-		var b := Symbolknopf.neu(e[0], Texte.t("leiste." + e[0]), waehle_kategorie.bind(e[0]), Vector2(66, 58), 28.0)
+		var b := Symbolknopf.neu(e[2], Texte.t("leiste." + e[0]), waehle_kategorie.bind(e[0]), Vector2(66, 58), 28.0)
 		b.position = Vector2(float(e[1]) - 33.0, -59.0)
 		add_child(b)
 		_kat[e[0]] = b
@@ -67,7 +70,9 @@ func _ready() -> void:
 
 func _eintrag(i: int) -> Variant:
 	var l: Array = INHALT[kategorie]
-	return l[i] if i < l.size() else null
+	var e: Variant = l[i] if i < l.size() else null
+	## Was es im gewaehlten Regelwerk nicht gibt, bleibt weg.
+	return null if e is String and _groessen(e).is_empty() else e
 
 
 func _ist(e: Variant) -> bool:
@@ -92,7 +97,7 @@ static func alle() -> Array[String]:
 	var l: Array[String] = []
 	for k: String in INHALT:
 		for e: Variant in INHALT[k]:
-			if e is String:
+			if e is String and not _groessen(e).is_empty():
 				l.append(e)
 	return l
 
@@ -251,7 +256,9 @@ static func kennzahlen(k: String) -> String:
 		return Texte.t("leiste.trafo", [Texte.t("spannung.%d" % int(t.lv[0])).trim_suffix(" kV"), Texte.t("spannung.%d" % int(t.lv[1])), Texte.mw_rund(Spiel.trafo_kapazitaet({k = k}))])
 	if k == "sp":
 		return Texte.t("leiste.schaltpunkt")
-	if t.get("src", "") == "bat":
+	if t.t == "r":
+		return rohstoffzeile(k)
+	if t.get("src", "") in ["bat", "psw"]:
 		return Texte.t("leiste.speicher_abend", [Texte.mw_rund(t.mw)])
 	var vorher := Spiel.bilanz()
 	var nachher := Spiel.vorschau({art = "bauen", k = k})
@@ -260,6 +267,16 @@ static func kennzahlen(k: String) -> String:
 	if sicher >= mittel - 0.05:
 		return Texte.t("leiste.immer", [Texte.mw_rund(sicher)])
 	return Texte.t("leiste.schnitt", [Texte.mw_rund(mittel), Texte.mw_rund(sicher)]) if sicher > 0.05 else Texte.t("leiste.schnitt_nacht" if t.get("src", "") == "solar" else "leiste.schnitt_nie", [Texte.mw_rund(mittel)])
+
+
+## Foerdermenge, Lager oder Hafen in einer Zeile. Mit o fuer eine bestimmte Anlage oder Stelle: {q, roh}
+static func rohstoffzeile(k: String, o: Dictionary = {}) -> String:
+	var t: Dictionary = Spiel.arten[k]
+	if k == "kohlehafen":
+		return Texte.t("leiste.hafen", [Texte.tausend(t.kap)])
+	if t.has("kap"):
+		return Texte.t("leiste.lager", [Texte.tausend(t.kap)])
+	return Texte.t("leiste.foerdert" if o.has("q") else "leiste.foerdert_max", [Texte.tausend(float(t.foerd) * float(o.get("q", 1.0))), Texte.t("rohstoff." + str(o.get("roh", t.roh)))])
 
 
 func _male_fluegel() -> void:

@@ -184,6 +184,8 @@ func _ort(w: Dictionary) -> void:
 			_erzeuger(w, t)
 		"n":
 			_grenze(w)
+		"r":
+			_rohstoff(w, t)
 		_:
 			_netz(w, t)
 	if not bau.is_empty():
@@ -225,6 +227,17 @@ func _kunde(w: Dictionary, _t: Dictionary) -> void:
 		_satz(Texte.t("ort.knapp", [int(float(e.auslastung) * 100.0)]), "Fett", Werte.ROT)
 	elif Spiel.leitungen_von(id).size() == 1:
 		_satz(Texte.t("ort.eine_leitung"), "Fett", Werte.WARN)
+	_vertrag(id)
+
+
+## Liefervertrag mit einem Grosskunden: laeuft er, wie lange noch, sonst abschliessen
+func _vertrag(id: String) -> void:
+	var rest := Spiel.vertrag_rest(id)
+	if rest > 0:
+		_zeile("ort.vertrag", Texte.t("ort.vertrag_bis", [Texte.monate(rest)]), Werte.GUT, Texte.t("ort.vertrag_tipp"))
+	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, id) as String).is_empty():
+		_knopf(Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(id))
+		Tipp.an(inhalt.get_child(-1), Texte.t("ort.vertrag_tipp"))
 
 
 ## Ein Text, der mit der Uhr laeuft.
@@ -243,7 +256,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	var am_netz: bool = Spiel.d.gen.has(id)
 	var e := Spiel.ertrag(w)
 	var netto: float = e.get("netto", 0.0)
-	if w.k == "bat" or str(t.get("src", "")) == "bat":
+	if str(t.get("src", "")) in ["bat", "psw"]:
 		_kopf(w.n, Texte.geld_vz(-float(e.get("unterhalt", 0.0))), Werte.LEISE)
 	else:
 		_kopf(w.n, Texte.geld_vz(netto), Werte.GUT if netto >= 0.0 else Werte.ROT)
@@ -259,7 +272,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	_kurven([{name = "", werte = Spiel.d.gen[id], ton = Werte.QUELLE.get(src, Werte.LEISE), art = "flaeche"}])
 	var satz := _satz("")
 	_laufend(satz, func() -> String: return Texte.t("ort.liefert", [Texte.zahl(Spiel.leistung(id)), Texte.mw_rund(mw)]) if Spiel.leistung(id) >= -0.05 else Texte.t("ort.laedt", [Texte.mw(-Spiel.leistung(id))]))
-	if src == "bat":
+	if src in ["bat", "psw"]:
 		_zeile("ort.geladen", func() -> String: return Texte.t("brett.prozent", [roundi(Spiel.zur_zeit(Spiel.d.soc) * 100.0)]))
 	else:
 		_zeile("ort.genutzt", Texte.t("brett.prozent", [roundi(float(e.auslastung) * 100.0)]))
@@ -327,12 +340,30 @@ func _grenze(w: Dictionary) -> void:
 	_kopf(w.n, Texte.geld_vz(netto) if Spiel.d.gen.has(id) else "", Werte.GUT if netto >= 0.0 else Werte.ROT)
 	if not Spiel.d.gen.has(id):
 		_satz(Texte.t("ort.grenze"))
+		_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
 		return
 	_kurven([{name = "", werte = Spiel.d.gen[id], ton = Werte.QUELLE.imp, art = "flaeche"}])
 	var satz := _satz("")
 	_laufend(satz, func() -> String:
 		var v := Spiel.leistung(id)
 		return Texte.t("tafel.grenze_ruhe") if absf(v) < 0.03 else Texte.t("tafel.grenze_kauf" if v > 0.0 else "tafel.grenze_verkauf", [Texte.mw(absf(v))]))
+
+
+## Foerderanlage, Lager oder Hafen: was herauskommt und was sie kostet
+func _rohstoff(w: Dictionary, t: Dictionary) -> void:
+	_kopf(w.n)
+	var alle: Dictionary = RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)
+	if w.k == "kohlehafen":
+		_zeile("ort.hafen", Texte.t("ort.hafen_wert"), Werte.GUT)
+	elif t.has("kap"):
+		var drin := 0.0
+		for r: String in ["braunkohle", "steinkohle"] if w.k == "lager_k" else ["gas", "oel"]:
+			drin += float(alle[r].vorrat) if r != "oel" else 0.0
+		_zeile("ort.lagert", Texte.t("ort.lagert_wert", [Texte.punkte(drin), Texte.tausend(t.kap)]))
+	else:
+		_zeile("ort.foerdert", Texte.t("rohstoff." + str(w.get("roh", t.roh))))
+		_zeile("lw.foerderung", Texte.t("ort.foerdert_wert", [Texte.tausend(float(t.foerd) * float(w.get("q", 1.0)))]))
+	_zeile("lw.unterhalt", Texte.t("ecke.geld_monat", [Texte.geld_vz(-float(t.up))]))
 
 
 # ---------- Leitung ----------
@@ -399,9 +430,15 @@ func _feld(id: String) -> void:
 		_satz(Texte.t("feld." + id))
 	for i: String in Spiel.s.sites:
 		var w := Spiel.ort(i)
-		if w.f == id:
+		if w.f == id and Spiel.art(w).t != "n":
 			inhalt.add_child(Zeile.neu(w.n, Texte.mw_rund(Spiel.R.spitze(w)) if Spiel.art(w).t == "c" else ""))
 	_zeile("tafel.wind", Texte.guete(Spiel.R.wind(f.x, f.z)))
+	var roh := Merkzettel.vorkommen_in(id)
+	for r: String in roh:
+		inhalt.add_child(Zeile.neu(Texte.t("feld.vorkommen") if r == roh[0] else "", Texte.t("rohstoff." + r)))
+	if Merkzettel.hat_grenze(id):
+		_zeile("feld.grenze", Texte.t("ort.grenze"))
+		_zeile("lw.grenze_braucht", Texte.t("feld.grenze_110"))
 	if Spiel.gehoert(id):
 		return
 	var c: Dictionary = f.cond

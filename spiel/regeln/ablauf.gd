@@ -111,6 +111,7 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 						b *= 0.70 + 0.30 * RegelnLand.clamp64(ans_f / 100.0, 0.0, 1.0)
 				s["cash"] = float(s["cash"]) + b
 				if o.has("due") and int(o["due"]) != 0:
+					RegelnAuftraege.vermerke_anschluss(s, o, true)
 					o.erase("due")
 					st["anf"] = int(st["anf"]) + 1
 				ev.append({"t": "join", "id": id, "b": b})
@@ -157,12 +158,14 @@ static func monat_weiter(s: Dictionary) -> Array:
 		sturm(s, float(wx["storm"]))
 
 	var d: Dictionary = RegelnNetz.heute(s)
-	var pf: float = RegelnNetz.ergebnis(s, d)
+	var d_monat: Dictionary = RegelnFinanzlage.monatsmix(s, d) if RegelnR2.ist_r2(s) else d
+	var pf: float = RegelnNetz.ergebnis(s, d_monat)
 	var roh_monat: Dictionary = {}
 	var umw_monat: Dictionary = {}
 	if RegelnR2.ist_r2(s):
-		roh_monat = RegelnRohstoffe.berechne_monat(s, d, true)
-		umw_monat = RegelnUmwelt.buche_monat(s, d, ev)
+		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true)
+		umw_monat = RegelnUmwelt.buche_monat(s, d_monat, ev)
+		RegelnOekostrom.buche_monat(s, d_monat)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -177,18 +180,18 @@ static func monat_weiter(s: Dictionary) -> Array:
 	for sk: String in RegelnDaten.QUELLEN:
 		if sk == "bat" or sk == "psw":
 			continue
-		if d.has(sk):
-			var s_arr: Array = d[sk]
+		if d_monat.has(sk):
+			var s_arr: Array = d_monat[sk]
 			for h: int in range(24):
 				gsum += float(s_arr[h])
 
-	if float(d["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
+	if float(d_monat["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
 		st["ruhe"] = int(st["ruhe"]) + 1
 	else:
 		st["ruhe"] = 0
 	st["best"] = maxi(int(st["best"]), int(st["ruhe"]))
 	st["mw"] = maxf(float(st["mw"]), pk)
-	st["gruen"] = float(d["green"]) / gsum if gsum != 0.0 else 0.0
+	st["gruen"] = float(d_monat["green"]) / gsum if gsum != 0.0 else 0.0
 	if s.get("hit", null) != null and float(d["U"]) < 0.05:
 		st["sturm"] = int(st["sturm"]) + 1
 
@@ -205,15 +208,26 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var hist_eintrag: Dictionary = {
 		"m": int(s["m"]),
 		"pf": RegelnLand.js_round(pf),
-		"E": RegelnLand.runde_stellen(float(d["E"]), 1),
-		"U": RegelnLand.runde_stellen(float(d["U"]), 2),
+		"E": RegelnLand.runde_stellen(float(d_monat["E"]), 1),
+		"U": RegelnLand.runde_stellen(float(d_monat["U"]), 2),
 		"cash": RegelnLand.js_round(float(s["cash"])),
 		"pk": RegelnLand.runde_stellen(pk, 1),
 	}
 	if RegelnR2.ist_r2(s):
-		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d_monat, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
 		for rk: String in r2_hist:
 			hist_eintrag[rk] = r2_hist[rk]
+		var ereignis_tag: String = ""
+		if s.get("hit", null) is Dictionary and not ((s["hit"] as Dictionary).get("ids", []) as Array).is_empty():
+			ereignis_tag = "sturm"
+		elif int(s.get("kris", 0)) > 0:
+			ereignis_tag = "krise"
+		elif bool(wx.get("calm", 0)):
+			ereignis_tag = "flaute"
+		elif bool(wx.get("hitze", 0)):
+			ereignis_tag = "hitze"
+		if not ereignis_tag.is_empty():
+			hist_eintrag["ereignis"] = ereignis_tag
 	(s["hist"] as Array).append(hist_eintrag)
 
 	var hit: Variant = s.get("hit", null)
@@ -241,7 +255,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		s["hit"] = null
 
 	if RegelnR2.ist_r2(s):
-		RegelnFinanz.buche_monat(s)
+		RegelnFinanz.buche_monat(s, d_monat, ev)
 	else:
 		var loans_neu: Array = []
 		for x: Dictionary in s["loans"]:
@@ -356,7 +370,14 @@ static func monat_weiter(s: Dictionary) -> Array:
 	for o: Dictionary in ort_liste:
 		if o.has("due") and int(o["due"]) != 0 and sm >= int(o["due"]):
 			s["cash"] = float(s["cash"]) - 150.0
-			RegelnBauen.reisse_ab(s, o)
+			if RegelnR2.ist_r2(s):
+				RegelnAuftraege.vermerke_anschluss(s, o, false)
+				st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - 5.0, 0.0, 100.0), 1)
+			if bool(o.get("req", 0)):
+				RegelnBauen.reisse_ab(s, o)
+			else:
+				o.erase("due")
+				o.erase("auftrag_angenommen")
 			ev.append({"t": "weg", "n": o["n"]})
 		if String(RegelnDaten.ARTEN[o["k"]]["t"]) == "c" and not bool(o.get("on", 0)) and o.has("m") and int(o["m"]) == sm and own.has(o["f"]):
 			ev.append({"t": "ask", "id": o["id"]})
@@ -366,10 +387,15 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if int(q["until"]) > sm:
 			ask_neu.append(q)
 	s["ask"] = ask_neu
-	if sm >= int(s["nq"]) and ask_neu.size() < 2:
+	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 2) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
+	if sm >= int(s["nq"]) and max_ask:
 		var q_neu: Dictionary = RegelnBauen.anfrage_erzeugen(s)
 		if not q_neu.is_empty():
-			s["nq"] = sm + 3 + int(floor(RegelnLand.zufall(s) * 3.0))
+			if RegelnR2.ist_r2(s):
+				var abst: int = RegelnAuftraege.anfrage_abstand(s)
+				s["nq"] = sm + abst + int(floor(RegelnLand.zufall(s) * 2.0))
+			else:
+				s["nq"] = sm + 3 + int(floor(RegelnLand.zufall(s) * 3.0))
 			ev.append({"t": "anfrage", "id": q_neu["id"]})
 		else:
 			s["nq"] = sm + 1

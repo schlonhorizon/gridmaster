@@ -47,6 +47,8 @@ func _inhalt() -> Array:
 		return _zug(b)
 	if b.ansicht and not str(bed.unter.get("art", "")) in ["ort", "linie"] and get_viewport().gui_get_hovered_control() == null:
 		var q := Bauen.guete_bei(b.ansicht, bed.boden)
+		if Bauen.VORKOMMEN.has(b.ansicht):
+			return _vorkommen(b.ansicht, q) if Spiel.feld_bei(bed.boden.x, bed.boden.y) else []
 		return [[Texte.t("leitung." + b.ansicht, [Texte.guete(q)])], [Texte.t("karten.ertrag", [roundi(q * 100.0)]), Werte.LEISE]] if Spiel.feld_bei(bed.boden.x, bed.boden.y) else []
 	if bed.unter.is_empty() or get_viewport().gui_get_hovered_control() != null:
 		return []
@@ -55,7 +57,61 @@ func _inhalt() -> Array:
 			return [] if bed.gewaehlt("ort", bed.unter.id) else _ort(Spiel.ort(bed.unter.id))
 		"linie":
 			return [] if bed.gewaehlt("linie", bed.unter.id) else _linie(Spiel.leitung(bed.unter.id))
+		"feld":
+			return [] if bed.gewaehlt("feld", bed.unter.id) else _feld(bed.unter.id)
 	return []
+
+
+func _vorkommen(art: String, q: float) -> Array:
+	if q < 0.01:
+		return [[Texte.t("karten." + art)], [Texte.t("karten.nichts"), Werte.LEISE]]
+	var v: Dictionary = Spiel.R.vorkommen(bed.boden.x, bed.boden.y)
+	var z: Array = []
+	for r: String in ["braunkohle", "steinkohle"] if art == "kohle" else [art]:
+		if float(v[r]) > 0.0:
+			z.append([Texte.t("karten.vorkommen", [Texte.t("rohstoff." + r), roundi(float(v[r]) * 100.0)])])
+	if q < 0.3:
+		z.append([Texte.t("karten.zu_wenig"), Werte.LEISE])
+	return z
+
+
+## Was ein Gebiet bringt, das noch nicht gekauft ist
+func _feld(id: String) -> Array:
+	var f: Dictionary = Spiel.felder()[id]
+	var z: Array = [[f.n], [Texte.t("feld.kaufen", [Texte.geld(f.preis)])]]
+	var roh := vorkommen_in(id)
+	if not roh.is_empty():
+		z.append([Texte.t("feld.vorkommen") + ": " + ", ".join(roh.map(func(r: String) -> String: return Texte.t("rohstoff." + r)))])
+	if hat_grenze(id):
+		z.append([Texte.t("feld.grenze") + ": " + Texte.t("feld.grenze_text"), Werte.STROM])
+	return z
+
+
+static func hat_grenze(feld: String) -> bool:
+	var g := SeiteStrom.grenzort()
+	return not g.is_empty() and Spiel.ort(g).f == feld
+
+
+static var _roh: Dictionary = {}
+
+
+## Rohstoffe, die sich in einem Gebiet foerdern lassen
+static func vorkommen_in(feld: String) -> Array:
+	var k := Spiel.karte_id + feld
+	if not _roh.has(k):
+		var da: Dictionary = {}
+		var f: Dictionary = Spiel.felder()[feld]
+		var r := float(Spiel.R.karte().R)
+		for i in range(-6, 7):
+			for j in range(-6, 7):
+				var p := Vector2(f.x + i * r / 6.0, f.z + j * r / 6.0)
+				if Spiel.feld_bei(p.x, p.y) == feld:
+					var v: Dictionary = Spiel.R.vorkommen(p.x, p.y)
+					for x: String in v:
+						if float(v[x]) >= 0.3:
+							da[x] = true
+		_roh[k] = da.keys()
+	return _roh[k]
 
 
 ## Was von der Stromreserve bleibt, wenn man das tut. Leer, wenn sich nichts aendert.
@@ -86,8 +142,17 @@ func _bau(b: Bauen) -> Array:
 	if b.grund:
 		return [[Texte.grund(b.grund), Werte.ROT]]
 	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + b.werkzeug), Texte.geld(c)])]]
-	if b.guete > 0.0:
+	if t.has("vork"):
+		z.append([Texte.t("leitung.vorkommen", [roundi(b.guete * 100.0)]), Werte.GUT if b.guete > 0.7 else Werte.LEISE])
+	elif b.guete > 0.0:
 		z.append([Texte.t("leitung.wind" if t.src == "wind" else "leitung.sonne", [Texte.guete(b.guete)]), Werte.GUT if b.guete > 1.0 else Werte.LEISE])
+	if t.t == "r":
+		var o := {}
+		if t.has("vork"):
+			var v: Dictionary = Spiel.R.vorkommen(b.platz.x, b.platz.y)
+			o = {q = b.guete, roh = t.roh if t.roh != "gas_oel" else "oel" if float(v.oel) > float(v.gas) else "gas"}
+		z.append([LeisteBauen.rohstoffzeile(b.werkzeug, o)])
+		return z
 	var f := folge({art = "bauen", k = b.werkzeug, x = b.platz.x, z = b.platz.y})
 	if not f.is_empty():
 		z.append(f)
@@ -150,9 +215,11 @@ static func zeile_ort(w: Dictionary) -> Array:
 		if not Spiel.d.gen.has(w.id):
 			return [Texte.t("tipp.ohne"), Werte.WARN]
 		return [Texte.t("tipp.liefert", [Texte.mw(Spiel.leistung(w.id)), Texte.mw(w.get("mw", t.get("mw", 0.0)))])]
+	if t.t == "r":
+		return [LeisteBauen.rohstoffzeile(w.k, w)]
 	if t.t == "n":
 		if not Spiel.d.gen.has(w.id):
-			return [Texte.t("tipp.ohne")]
+			return [Texte.t("feld.grenze_text")]
 		var v := Spiel.leistung(w.id)
 		return [Texte.t("tafel.grenze_ruhe") if absf(v) < 0.03 else Texte.t("tafel.grenze_kauf" if v > 0.0 else "tafel.grenze_verkauf", [Texte.mw(absf(v))])]
 	if t.has("tr") and Spiel.d.tr.has(w.id):

@@ -50,18 +50,28 @@ func _zahlen(rein: float, raus: float) -> void:
 # ---------- Posten ----------
 func _posten() -> Array:
 	var d := Spiel.d
-	var p: Dictionary = RegelnR2.monatsverlauf_details(Spiel.s, d, 0.0, 0.0)
+	var roh: Dictionary = RegelnRohstoffe.berechne_monat(Spiel.s, d, false) if Spiel.r2() else {}
+	var p: Dictionary = RegelnR2.monatsverlauf_details(Spiel.s, d, 0.0, 0.0, roh, Spiel.umwelt)
 	var rein: Array = []
 	var gruppen: Dictionary = {}
 	for id: String in d.cust:
 		var g: String = Spiel.art(Spiel.ort(id)).get("g", "Wohnen")
 		gruppen[g] = float(gruppen.get(g, 0.0)) + float(Spiel.ertrag(Spiel.ort(id)).einnahmen)
+	## Auf die Tagesrechnung abgeglichen, damit die Summe zur Leiste oben passt.
+	var alle := 0.0
 	for g: String in gruppen:
-		rein.append([Texte.t("gruppe." + g), gruppen[g], "kunden", Werte.GUT])
+		alle += float(gruppen[g])
+	for g: String in gruppen:
+		rein.append([Texte.t("gruppe." + g), float(gruppen[g]) * float(d.rev) / maxf(alle, 0.001), "kunden", Werte.GUT])
 	rein.append([Texte.t("lw.stromverkauf"), float(d.expr), "strom", Werte.QUELLE.imp])
+	rein.append([Texte.t("lw.rohstoffverkauf"), float(p.einnahmen.get("rohstoffe", 0.0)), "rohstoffe", Werte.QUELLE.kohle])
 	var raus: Array = []
 	for q: String in d.fuel:
 		raus.append([Texte.t("lw.brennstoff_von", [Texte.t("quelle." + q)]), float(d.fuel[q]), "rohstoffe", Werte.QUELLE.get(q, GRAU)])
+	## Eigene Foerderung und Vorrat senken die Rechnung, Einkauf ins Lager erhoeht sie.
+	var spart := float(roh.get("ersparnis", 0.0))
+	rein.append([Texte.t("lw.eigene_rohstoffe"), maxf(0.0, spart), "rohstoffe", Werte.GUT])
+	raus.append([Texte.t("lw.einkauf_lager"), maxf(0.0, -spart), "rohstoffe", GRAU])
 	raus.append([Texte.t("lw.co2"), float(d.get("co2c", 0.0)), "werke", GRAU])
 	raus.append([Texte.t("lw.stromkauf"), float(d.impc), "strom", Werte.QUELLE.imp])
 	raus.append([Texte.t("brett.fremd"), float(d.ppa), "werke", GRAU])
@@ -78,6 +88,8 @@ func _posten() -> Array:
 	raus.append([Texte.t("lw.unterhalt_werke"), werke, "werke", GRAU])
 	raus.append([Texte.t("brett.verwaltung"), float(p.ausgaben.unterhalt) - raten - werke, "", GRAU])
 	raus.append([Texte.t("brett.raten"), raten, "finanzen", GRAU])
+	for e: Array in [["transport", "lw.transport", "rohstoffe"], ["umwelt", "lw.strafe", "umwelt"], ["steuer", "lw.steuer", ""]]:
+		raus.append([Texte.t(e[1]), float(p.ausgaben.get(e[0], 0.0)), e[2], Werte.ROT if e[0] == "umwelt" else GRAU])
 	return _ordne(rein, raus)
 
 
@@ -85,7 +97,8 @@ func _posten() -> Array:
 func _jahr(h: Array) -> Array:
 	var art := {strom = ["lw.kunden", "kunden", Werte.GUT], export = ["lw.stromverkauf", "strom", Werte.QUELLE.imp], rohstoffe = ["lw.rohstoffverkauf", "rohstoffe", Werte.QUELLE.kohle],
 		brennstoff = ["lw.brennstoff", "rohstoffe", Werte.QUELLE.gas], co2 = ["lw.co2", "werke", GRAU], ppa = ["brett.fremd", "werke", GRAU], verlust = ["brett.verluste", "netz", GRAU],
-		ausfall = ["brett.ausfall", "netz", Werte.ROT], unterhalt = ["lw.unterhalt", "werke", GRAU], zinsen = ["lw.zins", "finanzen", GRAU], tilgung = ["lw.tilgung", "finanzen", GRAU]}
+		ausfall = ["brett.ausfall", "netz", Werte.ROT], unterhalt = ["lw.unterhalt", "werke", GRAU], zinsen = ["lw.zins", "finanzen", GRAU], tilgung = ["lw.tilgung", "finanzen", GRAU],
+		transport = ["lw.transport", "rohstoffe", GRAU], umwelt = ["lw.strafe", "umwelt", Werte.ROT], steuer = ["lw.steuer", "", GRAU]}
 	art["import"] = ["lw.stromkauf", "strom", Werte.QUELLE.imp]
 	var aus: Array = []
 	for was: String in ["einnahmen", "ausgaben"]:

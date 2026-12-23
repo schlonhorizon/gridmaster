@@ -31,6 +31,8 @@ var gewaehlt := -1:
 var legende := true
 ## Kleine Fassung fuer Karten: ohne Achsen und Legende
 var klein := false
+## So hoch reicht die Achse mindestens, zum Beispiel 100 bei Prozent
+var mindestens := 0.0
 var _ueber := -1
 var _auf := 0.0
 var _von := 0.0
@@ -122,6 +124,7 @@ func _messe() -> void:
 		_von = tief
 		_bis = maxf(hoch * 1.06, tief + 0.001)
 		return
+	hoch = maxf(hoch, mindestens)
 	var s := schritt(maxf(hoch - tief, 0.001) / 4.0)
 	_bis = ceilf(hoch / s - 0.001) * s
 	_von = floorf(tief / s + 0.001) * s

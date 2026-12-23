@@ -300,4 +300,46 @@ Regeln.setze_rohstoffhandel(s: Dictionary, rohstoff: String, regel: String) -> b
 ```
 `lage_jetzt` und `lage_schlimmste` nutzen einen Zustands-Zwischenspeicher (< 0,1 ms je Aufruf bei unverändertem Stand).
 
+---
+
+## 11. Runde 3: Rohstoffe, Umwelt & Baufirmen
+
+### Rohstoffe & neue Bauwerke (Abschnitt 4)
+```gdscript
+RegelnLand.vorkommen(x: float, z: float) -> Dictionary
+Regeln.vorkommen(x: float, z: float) -> Dictionary
+# {"braunkohle": 0..1, "steinkohle": 0..1, "gas": 0..1, "oel": 0..1, "waerme": 0..1}
+```
+- Vorkommen liegen fest je Karte in `spiel/regeln/vorkommen_<id>.json` (für `buchtal`: Braunkohle im Kesselrevier, Steinkohle in Kesselrevier & Hochtal, Gas in Altdorf/Kesselrevier/Bucht, Öl an Küste/Bucht, Erdwärme im Hochtal).
+- Neue Bauwerke (R2, Freischaltung über den 58-Knoten-Baum):
+  - Kraftwerke: `bio` / `bio_m` (erneuerbar, sicher, +15 % Leistung nahe Dorf), `geo` / `geo_g` (auf `waerme`, sicher, erneuerbar), `oel` / `oel_g` (günstig im Bau, teuer & schmutzig im Betrieb).
+  - Speicher: `psw` (Pumpspeicher, nur im Hochtal `t == "G"`, großer Speicher).
+  - Rohstoffe: `tagebau` (`braunkohle`), `bergwerk` (`steinkohle`), `gasfeld` (`gas`), `bohrinsel` (Meer, `gas`/`oel`), `kohlehafen` (Küste: −15 % Einkauf, 0,78× Export bis 18.000 MWh/Monat), `lager_k` (Kohlelager), `lager_g` (Gasspeicher).
+- Reihenfolge im Monat: eigene Förderung → Vorrat → Einkauf; Überschuss füllt erst Lager und wird nach Regel (`"nichts"`, `"ueberschuss"`, `"alles"`) verkauft. Verkaufspreis liegt immer strikt unter dem Einkaufspreis (kein Arbitrage-Gewinn).
+- Entfernung zwischen Förderung/Hafen und Kraftwerk kostet Transport (`min(12, dist * 0,14)` €/MWh). Förderung im 20-km-Umkreis um Dörfer/Kleinstädte senkt deren Zufriedenheit (−5 %) und belastet Luftqualität.
+- Monatsverlauf `s["hist"]` ergänzt `einnahmen.rohstoffe`, `ausgaben.transport` und `rohstoffe`.
+
+### Umwelt & Szenarien (Abschnitt 5)
+```gdscript
+Regeln.umwelt(s: Dictionary) -> Dictionary
+# {"co2_monat": float, "co2_je_mwh": float, "anteil_erneuerbar": float, "luft": float,
+#  "grenzwert": float, "ziel": float, "strafe": float, "ansehen": float}
+
+Regeln.szenarien() -> Array
+# Daten aus spiel/regeln/szenarien.json (nur_erneuerbar, klimaziel_200, energieautark)
+```
+- CO₂-Grenzwerte (t/MWh): Entspannt `0,0` (kein Grenzwert), Normal `0,68 → 0,36` über 8 Jahre, Hart `0,48 → 0,22`.
+- Überschreitung kostet eine monatliche Umweltabgabe (`ausgaben.umwelt`, Ereignis `umwelt_strafe`) und senkt `st.ansehen` (wirkt auf Bonität und Kunden-Anschlussprämien). Verlauf steht in `s["hist"][i]["umwelt"]`.
+
+### Baufirmen (Abschnitt 6)
+```gdscript
+Regeln.baufirmen(s: Dictionary) -> Array
+# je Angebot: {"id", "name", "preisfaktor", "tempo", "risiko", "laufzeit", "text", "aktiv", "rest_monate", "freigeschaltet"}
+
+Regeln.schliesse_bauvertrag(s: Dictionary, id: String) -> bool
+Regeln.kuendige_bauvertrag(s: Dictionary) -> bool
+```
+- Vier Vertragsarten (`eigen`, `rundum` 12 Mon. Festpreis ohne eigenen Trupp, `projekt` je Bauwerk 1 Monat schneller, `billig` 0,84× mit 30 % Risiko auf Verzug oder +15 % Nachforderung). Freischaltung über `baufirmen_sk` im Zweig Bau.
+
+
 

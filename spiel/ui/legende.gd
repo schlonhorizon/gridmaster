@@ -20,16 +20,18 @@ func _ready() -> void:
 func _baue() -> void:
 	var da: Array = []
 	var grenze := false
+	var roh := false
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
 		var t := Spiel.art(w)
 		if Spiel.meins(w) and t.t == "g" and not da.has(t.src):
 			da.append(t.src)
+		roh = roh or t.t == "r" and Spiel.meins(w)
 		grenze = grenze or t.t == "n" and Spiel.meins(w)
 	da = Werte.QUELLE.keys().filter(func(q: String) -> bool: return da.has(q))
-	if str([da, grenze]) == _quellen:
+	if str([da, grenze, roh]) == _quellen:
 		return
-	_quellen = str([da, grenze])
+	_quellen = str([da, grenze, roh])
 	Stil.leere(_spalten)
 	var a := Stil.stapel(4)
 	for i in 3:
@@ -48,6 +50,8 @@ func _baue() -> void:
 	o.add_child(_ort({k = "uw"}, "", 8.0, Texte.t("plan.netz")))
 	if grenze:
 		o.add_child(_ort({k = "grenz"}, "", 10.0, Texte.t("plan.grenze")))
+	if roh:
+		o.add_child(_ort({k = "bergwerk"}, "", 9.0, Texte.t("leiste.rohstoffe")))
 	_spalten.add_child(o)
 	var spalte: VBoxContainer = null
 	for i in da.size():

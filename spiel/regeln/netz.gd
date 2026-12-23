@@ -1191,6 +1191,9 @@ static func erreichbar(s: Dictionary) -> Dictionary:
 
 
 static func ergebnis(s: Dictionary, d: Dictionary) -> float:
+	if RegelnR2.ist_r2(s):
+		var d_mix: Dictionary = d if bool(d.get("ist_mix", false)) else RegelnFinanzlage.monatsmix(s, d)
+		return RegelnFinanzlage.ergebnis_aus_mix(s, d_mix)
 	var vor_steuer: float = (
 		float(d["rev"]) + float(d["expr"])
 		- float(d["fuels"]) - float(d.get("co2c", 0.0))
@@ -1198,9 +1201,4 @@ static func ergebnis(s: Dictionary, d: Dictionary) -> float:
 		- float(d["comp"]) - float(d["lossc"])
 		- RegelnDaten.fixkosten(s)
 	)
-	if RegelnR2.ist_r2(s):
-		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
-		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d)
-		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"])
-		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
 	return vor_steuer

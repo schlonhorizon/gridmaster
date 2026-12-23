@@ -1,8 +1,8 @@
 # Status: welt
 
-**Runde 3 läuft.** Runde 2 und 1 stehen unten.
+**Runde 3 ist fertig**, alle sieben Abschnitte. Runde 2 und 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 2 ja (`e0cc3db`), Runde 3 Abschnitt 1 ja · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `8105237`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 3
 
@@ -23,20 +23,76 @@
   - Bauen-Knopf mit Schaufel.
   - [Größenwahl mit Bildern](../bilder/godot/r3/groessen.jpg), darunter MW und Preis. Leitungen als Bild mit Masten und Seilen. Kommt `leitung_20/110/380` von Codex, gilt das.
   - [Mögliche Bauplätze](../bilder/godot/r3/bauplaetze.jpg) zeigen das Gebäude, das kommt, hell in einem ruhigen Ring. Ausgewählt wird er gelb. Rot gibt es dort nicht mehr.
-- **4. Leitwarte** (Umwelt und Baufirmen fehlen noch, die Regeln liefern sie noch nicht)
+- **4. Leitwarte**
   - Reiter unten mit Namen neben dem Symbol.
   - [Strom](../bilder/godot/r3/lw-strom.jpg): Rechts steht je Quelle eine Zeile, günstig zuerst, mit Leistung, Auslastung und Preis. Was im Tagesbild fehlt, ist eine gestreifte Fläche „Fehlt“. Dazu Import und Verkauf über die Grenzleitung.
   - [Netz](../bilder/godot/r3/lw-netz.jpg): oben Leitungen, voll, umgestürzt, ohne zweiten Weg (Klick zeigt die Gruppe). Gruppiert nach Problem, Feld oder Spannung, Gruppen klappen zu und zeigen eine Summe, dazu Suche und Sortierung. Kunden genauso, nach Art, Feld oder Versorgung.
   - [Geld](../bilder/godot/r3/lw-geld.jpg): Geldfluss als Bild, links Einnahmen, rechts Ausgaben, für den Monat oder die letzten zwölf.
   - [Finanzierung](../bilder/godot/r3/lw-finanzierung.jpg): Bewertung oben, vier Angebote nebeneinander mit gleichen Zeilen, der niedrigste Zins ist grün. Laufende Kredite mit Restschuld, Rate und Restlaufzeit.
   - [Rohstoffe](../bilder/godot/r3/lw-rohstoffe.jpg): Förderung, Einkauf, Verbrauch, Verkauf, Vorrat und Preise je Rohstoff, Verkaufsregel und Festpreis.
+  - [Umwelt](../bilder/godot/r3/lw-umwelt.jpg): Erneuerbare, CO₂ je MWh, Luft, Ansehen, Abstand zum Grenzwert mit Strafe, Strommix, CO₂ je Kraftwerk und der Verlauf.
+  - [Baustellen](../bilder/godot/r3/lw-bauvertraege.jpg): die vier Bauverträge nebeneinander, jede Zeile dasselbe Merkmal.
+- **5. Texte:** alle 990 durchgegangen, 325 geändert. Ein Begriff je Sache: Bedarf, Spitzenbedarf (Kunde), Spitzenlast (Netz), Gesichert, Durchschnitt, Import, Export, Auslastung, Anschluss. Die 30 wichtigsten:
+
+  | Vorher | Jetzt |
+  |---|---|
+  | Dir gehört eine winzige Stromfirma mit einem alten Kraftwerk. Altdorf sitzt noch im Dunkeln. | Du übernimmst ein kleines Stromnetz mit einem alten Kraftwerk. Altdorf hat noch keinen Strom. |
+  | Das Geld ist weg | Insolvenz |
+  | Mehr als 1,5 Mio. € Schulden trägt die Bank nicht mit. | Mehr als 1,5 Mio. € im Minus. |
+  | Gas kostet jetzt {0} € je MWh und steigt weiter. Auch Kohle und Import ziehen an. Das dauert ein paar Monate. | Gas kostet {0} € je MWh und steigt weiter. Kohle und Import werden ebenfalls teurer. |
+  | Das Gebaute ist weg, Geld gibt es keins zurück. | Keine Erstattung. |
+  | Zieh mit der Maus vom alten Kraftwerk nach Altdorf. | Mit gedrückter Maustaste vom Kraftwerk nach Altdorf ziehen. |
+  | Mehr Strom | Zweites Kraftwerk |
+  | 20 kV reicht nur 20 km. Bau eins bei Altdorf und eins an der Küste. | 20 kV reicht nur 20 km. Je eins bei Altdorf und an der Küste bauen. |
+  | Läuft, aber es kommt etwas auf dich zu. | Handlungsbedarf |
+  | Etwas läuft schief. | Störungen |
+  | Was ansteht | Anstehend |
+  | {0} wartet auf Strom | {0} wartet auf Anschluss |
+  | {0} wird alt | {0} veraltet |
+  | Läuft gut. Lass es, wie es ist. | Keine Maßnahme nötig |
+  | Schon zweimal modernisiert. Ein neues ist die bessere Wahl. | Schon zweimal modernisiert. Ersetzen empfohlen. |
+  | Verdient gerade nichts, hilft aber, wenn Strom knapp wird. | Unrentabel, sichert aber die Winterreserve |
+  | Der Strom ist wert | Stromwert |
+  | {0} Stück mit zusammen {1}, sie bringen {2} im Monat. | {0} Kraftwerke, {1}, {2} im Monat |
+  | Alle {0} Bautrupps haben zu tun. | Alle {0} Bautrupps im Einsatz |
+  | Nach dem ersten Monat siehst du hier mehr. | Daten ab dem zweiten Monat |
+  | Kauft im Ausland, sobald es billiger ist als deine Kraftwerke | Kauft, sobald Import günstiger ist als eigener Strom |
+  | Sucht einen Platz und braucht {0}. | Sucht einen Standort. Bedarf {0}. |
+  | Will hier einen Windpark mit {0} bauen. Du kaufst den Strom für {1} € je MWh. | Windpark mit {0}. Abnahmepreis {1} € je MWh. |
+  | {0} hat aufgegeben | {0} abgesprungen |
+  | Neues Jahr | Bedarf gestiegen |
+  | im Schnitt {0}, bei Flaute nichts | Durchschnitt {0}, bei Flaute 0 |
+  | 380 kV musst du erst freischalten | 380 kV nicht freigeschaltet |
+  | Die Bank vertraut dir nicht genug | Bewertung zu niedrig |
+  | Der Strom kam aus der Steckdose. Mehr gibt es nicht zu berichten. | Keine besonderen Vorkommnisse. |
+  | Strom für den Abend aufheben | Batteriespeicher |
+
+- **6. Mehr Spiel**
+  - Baumenü mit sechs Kategorien: Leitungen, Umspannwerke, Erneuerbar, Klassisch, Speicher, [Rohstoffe](../bilder/godot/r3/rohstoffe-bauen.jpg). Nie mehr als sieben Bilder gleichzeitig.
+  - [Neue Bauwerke](../bilder/godot/r3/neue-bauwerke.jpg) stehen als einfache Übergangsmodelle in `welt/uebergang.gd`. Sobald Codex ein eigenes liefert, gilt das von selbst (Biogas schon).
+  - [Karten](../bilder/godot/r3/karte-gas.jpg) für Kohle, Gas, Öl und Erdwärme. Beim Bauen einer Förderanlage erscheint die passende Karte von selbst.
+  - Grenzleitung: Am [gesperrten Gebiet](../bilder/godot/r3/gebiet.jpg), an der Leitung selbst und auf der Seite Strom steht „Import und Export“ und dass sie 110 kV braucht.
+  - Geld: eigene Posten für Import, Export, Rohstoffverkauf, eigene Rohstoffe, Einkauf ins Lager, Transport, Strafe und Steuer. Die Summe stimmt mit der Zahl oben links überein.
+  - [Entwicklungsbaum](../bilder/godot/r3/entwicklung.jpg) mit allen neuen Zweigen, ohne überlappende Namen. [Meilensteine](../bilder/godot/r3/meilensteine.jpg) mit Fortschritt und Belohnung.
+  - Wetterbericht beim Überfahren des Wettersymbols, Lieferverträge an Kunden und auf der Seite Kunden, Bürgermeisterwünsche als Stern oben in der Mitte.
+  - Umgefallene Masten und Leitungsbilder [von Codex](../bilder/godot/r3/umgestuerzt-nah.jpg) eingebaut, ebenso Montagekran und neues Menü.
+- **7. Durchspielen** (2560 × 1440, simulierte Mausklicks)
+  - Neues Spiel bis Jahr 4 mit Bauen, Leitungen, Freischalten, Gebiet kaufen, Anfragen, Zeitung und Stürmen. Der Testspieler geht zweimal in Jahr 4 pleite, siehe Wünsche.
+  - [Dorf mit sechs Leitungen](../bilder/godot/r3/dorf-leitungen.jpg), [gedreht](../bilder/godot/r3/dorf-gedreht.jpg), [drei davon umgestürzt](../bilder/godot/r3/dorf-sturm.jpg) (für den Test von Hand ausgelöst). Drei Klicks starten die Reparatur im selben Monat, zum Monatswechsel stehen alle wieder.
+- **Prüfungen:** `tests/pruefe.gd` 87 OK, `pruefe_stil.gd` 0 Verstöße, Import und Start ohne Fehler. Laufen mehrere Godot-Prozesse gleichzeitig, reißt in `pruefe.gd` die Zeitmessung „heute stand_77_m50 (< 60 ms)“ (66 bis 73 ms). Allein bestand sie dreimal hintereinander.
 
 ### Selbst entschieden (Runde 3)
+- Übersteigt der Einkauf ins Lager die Ersparnis durch eigene Rohstoffe, steht er als eigene Ausgabe da, statt den Brennstoff teurer aussehen zu lassen.
+- Im Entwicklungsbaum rückt jede enge Spalte eine halbe Reihe hoch, damit die Namen Platz haben.
 - Ausgaben sind grau statt rot, denn Rot steht nur noch für Probleme. Rot sind Entschädigungen und ein Verlust. Brennstoffe haben ihre Quellenfarbe.
 - Im Netzplan gibt es kein Bau-Rad auf freier Fläche, weil der Plan die Orte verschoben zeigt.
 - Kurze Leitungen haben keinen Mast. Fallen sie um, liegt trotzdem einer da, sonst sieht man zu wenig.
 
 ### Offen, Wünsche und nicht getestet (Runde 3)
+- Regeln, Balancing: Auf Normal verdient ein kleines Netz zu wenig. In Monat 31 sind 9,6 MW alle versorgt, trotzdem stehen −55 Tsd. € im Monat da. Der Testspieler (nur Gas, keine Kredite, keine Modernisierung) ist dadurch zweimal zwischen Monat 36 und 44 insolvent. Ein Mensch spielt besser, knapp wirkt es trotzdem.
+- Modelle: Erdwärme, Pumpspeicher, Ölkraftwerk und die sieben Rohstoffbauwerke sind noch Übergangsmodelle.
+- Die Meldungen zu Bauverzug, Nachforderung, CO₂-Strafe und erfülltem Wunsch sind nur mit von Hand ausgelösten Ereignissen geprüft, nicht im laufenden Spiel.
+- Nicht getestet: „Ablösen“ und Haftungsauswahl in der Finanzierung, Linux und exportierter Build.
 - Regeln: Bei alten Ständen ist das Monatsergebnis jetzt negativ (Stand Monat 64: vorher +2,71 Mio. €, mit den neuen Regeln −358 Tsd. €). Bitte prüfen, ob das so gewollt ist.
 - Regeln: `lage_schlimmste` zählt Speicher nicht mit, `bilanz().sicher` schon (Stand Monat 64: 50,0 gegen 54,1 MW). Oben links steht jetzt der Wert ohne Speicher.
 

@@ -43,6 +43,8 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.feld_eigen` | – | Gehört dir |
 | `grund.kein_nachbar` | – | Grenzt noch nicht an dein Gebiet |
 | `grund.bedingung_offen` | – | Bedingung noch nicht erfüllt |
+| `grund.feld_erstes_jahr` | `monate` | Zweites Feld erst ab Jahr 2 (noch {0} Mon.) |
+| `grund.feld_abstand` | `monate` | Nächstes Feld erst in {0} Monaten verfügbar |
 
 ## Firma (`darf_lernen`)
 
@@ -67,6 +69,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.unbekannte_faehigkeit` | – | Unbekannte Entwicklung |
 | `grund.bedingung_skill` | `art`, optional `wert` | Erfahrungsbedingung noch nicht erfüllt (`sturm_erlebt`, `alter_ort`, `co2_hoch`, `mw`, `feld_typ`) |
 | `grund.kredit_limit` | – | Maximale Anzahl laufender Kredite dieser Art erreicht |
+| `grund.deckung_zu_niedrig` | – | Erwarteter Ertrag deckt die Kreditrate nicht (mind. 1,3× nötig) |
 | `grund.ziel_fehlt` | – | Kein Kraftwerk für diesen Kredit gewählt |
 | `grund.kein_kredit_ziel` | – | Nur eigene Kraftwerke oder Speicher können als Sicherheit dienen |
 | `grund.bereits_verpfaendet` | – | Dieses Kraftwerk haftet bereits für einen Kredit |
@@ -87,3 +90,36 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
 | `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |
+
+## Runde 4: Geldlage & GuV (`geld_lage`, `guv`)
+
+| Schlüssel | Parameter | Bedeutung |
+|---|---|---|
+| `geld.grund.sturm` | – | Sturmschaden |
+| `geld.grund.krise` | – | Gaskrise |
+| `geld.grund.flaute` | – | Dunkelflaute |
+| `geld.grund.hitze` | – | Hitzewelle |
+| `geld.grund.ausfall` | – | Versorgungsausfall |
+| `geld.grund.brennstoff` | – | Brennstoff & CO₂ |
+| `geld.grund.stromhandel` | – | Import & Export |
+| `geld.grund.umwelt` | – | CO₂-Abgabe |
+| `geld.grund.rohstoffe` | – | Rohstoffe & Transport |
+| `geld.grund.ausbau` | – | Netz & Kraftwerke verändert |
+| `geld.grund.zinsen` | – | Kreditkosten |
+| `geld.grund.jahreszeit` | – | Jahreszeit |
+| `geld.grund.steuer` | – | Unternehmenssteuer |
+| `guv.strom` | – | Stromverkauf |
+| `guv.export` | – | Stromexport |
+| `guv.rohstoffe` | – | Rohstoffverkauf |
+| `guv.brennstoff` | – | Brennstoff |
+| `guv.co2` | – | CO₂-Abgabe |
+| `guv.import` | – | Stromimport |
+| `guv.ppa` | – | Fremdstrom |
+| `guv.ausfall` | – | Entschädigung |
+| `guv.verlust` | – | Netzverluste |
+| `guv.transport` | – | Rohstofftransport |
+| `guv.umwelt` | – | Umweltstrafe |
+| `guv.unterhalt` | – | Unterhalt |
+| `guv.zinsen` | – | Zinsen |
+| `guv.tilgung` | – | Tilgung |
+| `guv.steuer` | – | Steuer |

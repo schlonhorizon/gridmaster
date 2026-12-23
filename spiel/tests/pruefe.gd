@@ -25,6 +25,12 @@ func _initialize() -> void:
 	_pruefe_r3_rohstoffe_und_bauwerke()
 	_pruefe_r3_umwelt_und_szenarien()
 	_pruefe_r3_baufirmen()
+	_pruefe_r4_geld_ruhig()
+	_pruefe_r4_auftraege()
+	_pruefe_r4_oekostrom()
+	_pruefe_r4_abzweig_umwandeln_abriss()
+	_pruefe_r4_ruhiger_anfang()
+	_pruefe_r4_projektkredit()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -810,9 +816,11 @@ func _pruefe_r2_finanzierung() -> void:
 	var ok_bank: bool = Regeln.kredit_aufnehmen(s2, "bank")
 	_bericht("R2 Finanz: Bankkredit & Bonitaet", ok_bank and String(bon0["note"]) in ["A", "B", "C", "D", "E"] and float(ang_bank["zins"]) > 0.05, "note=%s zins=%.1f%%" % [bon0["note"], float(ang_bank["zins"]) * 100.0])
 
-	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss
+	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss (fertiges Kraftwerk)
 	s2["cash"] = 10000.0
 	var kw: Dictionary = Regeln.baue(s2, "gas", -17.6, -15.24)
+	kw["st"] = "ok"
+	s2["proj"] = []
 	var ang_proj: Dictionary = Regeln.kredit_angebot(s2, "projekt", String(kw["id"]))
 	var ok_proj: bool = Regeln.kredit_aufnehmen(s2, "projekt", String(kw["id"]))
 	var doppelt: String = Regeln.darf_kredit(s2, "projekt", String(kw["id"]))
@@ -1370,4 +1378,437 @@ func _pruefe_r3_baufirmen() -> void:
 		and proj_ok and mon_proj == 2 and not p_schnell.is_empty() and zurueck_eigen
 		and billig_ok and c_billig < c_eigen * 0.90,
 		"eigen=%.0f rundum=%.0f billig=%.0f" % [c_eigen, c_rund, c_billig]
+	)
+
+	# Alte Spielstaende (ohne R3-Felder: weg, vorrat, roh_regel, baufirma, ansehen, wind_monate) laden & laufen sauber
+	var s_alt: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_alt.erase("vorrat")
+	s_alt.erase("roh_regel")
+	s_alt.erase("baufirma")
+	(s_alt["px"] as Dictionary).erase("oel")
+	(s_alt["st"] as Dictionary).erase("ansehen")
+	(s_alt["st"] as Dictionary).erase("wind_monate")
+	var l_alt: Dictionary = Regeln.baue_leitung(s_alt, "akw", "alt", 0)
+	l_alt.erase("weg")
+	l_alt["st"] = "ok"
+	s_alt["sites"]["alt"]["on"] = 1
+	s_alt["proj"] = []
+	var d_alt: Dictionary = Regeln.heute(s_alt)
+	var lj_alt: Dictionary = Regeln.lage_jetzt(s_alt, 12.0)
+	var ls_alt: Dictionary = Regeln.lage_schlimmste(s_alt)
+	var um_alt: Dictionary = Regeln.umwelt(s_alt)
+	var rh_alt: Dictionary = Regeln.rohstoffe(s_alt)
+	var bf_alt: Array = Regeln.baufirmen(s_alt)
+	var sh_alt: Dictionary = Regeln.stromhandel(s_alt)
+	Regeln.monat_weiter(s_alt)
+	var alt_ok: bool = (
+		d_alt.has("rev") and lj_alt.has("bedarf") and ls_alt.has("gesichert")
+		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() == 4
+		and sh_alt.has("angeschlossen") and not l_alt.has("weg")
+	)
+	_bericht("R3 Kompatibilitaet: Alte Spielstaende ohne R3-Felder laufen fehlerfrei", alt_ok)
+
+
+func _pruefe_r4_geld_ruhig() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Stabilitaet ohne Umbau/Sturm/Krise (kleines, mittleres und grosses profitables Netz):
+	#    kein normaler Monat darf > 20 % vom Mittel der umliegenden 6 Monate (3 davor, 3 danach) abweichen
+	var stufen_ok: bool = true
+	var detail_teile: Array[String] = []
+	for groesse_idx: int in range(3):
+		var s: Dictionary = Regeln.neues_spiel(77 + groesse_idx * 13, 2, "normal")
+		s["cash"] = 80000.0
+		s["own"] = RegelnLand.feld_ids()
+		s["sites"]["akw"]["alter"] = 0.0
+		var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+		l0["st"] = "ok"
+		s["sites"]["alt"]["on"] = 1
+		s["sites"]["alt"]["mw"] = 2.0 if groesse_idx == 0 else (14.0 if groesse_idx == 1 else 30.0)
+		if groesse_idx == 0:
+			var w0: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+			var b0: Dictionary = RegelnBauen.ort_setzen(s, "bio", -8.0, 12.0)
+			for l_add: Dictionary in [
+				Regeln.baue_leitung(s, String(w0["id"]), "akw", 0),
+				Regeln.baue_leitung(s, String(b0["id"]), "alt", 0),
+				Regeln.baue_leitung(s, "alt", "saege", 0),
+				Regeln.baue_leitung(s, "alt", "muehl", 0),
+			]:
+				if not l_add.is_empty():
+					l_add["st"] = "ok"
+			s["sites"]["saege"]["on"] = 1
+			s["sites"]["muehl"]["on"] = 1
+		if groesse_idx >= 1:
+			var g1: Dictionary = RegelnBauen.ort_setzen(s, "gas", 8.0, -6.0)
+			var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+			var uw1: Dictionary = RegelnBauen.ort_setzen(s, "uw", 2.0, 2.0)
+			for l_add: Dictionary in [
+				Regeln.baue_leitung(s, String(uw1["id"]), "akw", 0),
+				Regeln.baue_leitung(s, String(g1["id"]), String(uw1["id"]), 0),
+				Regeln.baue_leitung(s, String(w1["id"]), String(uw1["id"]), 0),
+			]:
+				if not l_add.is_empty():
+					l_add["st"] = "ok"
+		if groesse_idx >= 2:
+			var gm: Dictionary = RegelnBauen.ort_setzen(s, "gas_m", 16.0, 6.0)
+			var wm: Dictionary = RegelnBauen.ort_setzen(s, "wind_m", -16.0, 12.0)
+			var uw2: Dictionary = RegelnBauen.ort_setzen(s, "uw", 6.0, 8.0)
+			for l_add: Dictionary in [
+				Regeln.baue_leitung(s, String(uw2["id"]), "akw", 0),
+				Regeln.baue_leitung(s, String(gm["id"]), String(uw2["id"]), 1),
+				Regeln.baue_leitung(s, String(wm["id"]), String(uw2["id"]), 0),
+			]:
+				if not l_add.is_empty():
+					l_add["st"] = "ok"
+		s["proj"] = []
+		var pfs: Array[float] = []
+		for _m: int in range(16):
+			s["kris"] = 0
+			s["px"] = {"gas": 98, "kohle": 68, "oel": 132}
+			var wx_akt: Dictionary = s["wx"]
+			wx_akt.erase("storm")
+			wx_akt.erase("calm")
+			wx_akt.erase("hitze")
+			wx_akt["cold"] = 1.0
+			var h_vor: int = (s["hist"] as Array).size()
+			Regeln.monat_weiter(s)
+			for id_g: String in s["sites"]:
+				if s["sites"][id_g].has("alter"):
+					s["sites"][id_g]["alter"] = 0.0
+			# Kundenwachstum im Jahreswechsel fuer den Test konstant halten
+			s["sites"]["alt"]["mw"] = 2.0 if groesse_idx == 0 else (14.0 if groesse_idx == 1 else 30.0)
+			if groesse_idx == 0:
+				s["sites"]["saege"]["mw"] = 1.4
+				s["sites"]["muehl"]["mw"] = 1.2
+			pfs.append(float((s["hist"][h_vor] as Dictionary)["pf"]))
+		var max_abw: float = 0.0
+		for i: int in range(3, pfs.size() - 3):
+			var sum_umg: float = 0.0
+			for j: int in range(i - 3, i + 4):
+				if j != i:
+					sum_umg += pfs[j]
+			var mittel: float = sum_umg / 6.0
+			if absf(mittel) > 25.0:
+				var abw: float = absf(pfs[i] - mittel) / absf(mittel)
+				if abw > max_abw:
+					max_abw = abw
+		if max_abw > 0.20:
+			stufen_ok = false
+		detail_teile.append("g%d=%.1f%%" % [groesse_idx, max_abw * 100.0])
+	_bericht("R4 Geld: Ruhige Monatsrechnung (klein/mittel/gross <= 20% Abweichung)", stufen_ok, ", ".join(detail_teile))
+
+	# 2. geld_lage (mit Grund bei > 10% Abweichung), guv (1 & 12 Mon.), vermoegen & Tempo
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2["cash"] = 30000.0
+	var g_kr: Dictionary = RegelnBauen.ort_setzen(s2, "gas", 10.0, -4.0)
+	var l_a: Dictionary = Regeln.baue_leitung(s2, "akw", "alt", 0)
+	var l_g: Dictionary = Regeln.baue_leitung(s2, String(g_kr["id"]), "akw", 0)
+	l_a["st"] = "ok"
+	l_g["st"] = "ok"
+	s2["sites"]["alt"]["on"] = 1
+	s2["sites"]["alt"]["mw"] = 8.0
+	s2["proj"] = []
+	Regeln.monat_weiter(s2)
+	# Gaskrise ausloesen fuer klare >10% Abweichung im Folgemonat
+	s2["kris"] = 5
+	s2["px"]["gas"] = 185
+	Regeln.monat_weiter(s2)
+	s2["kris"] = 0
+	s2["px"]["gas"] = 98
+	var gl: Dictionary = Regeln.geld_lage(s2)
+	var guv1: Dictionary = Regeln.guv(s2, 1)
+	var guv12: Dictionary = Regeln.guv(s2, 12)
+	var vm: Dictionary = Regeln.vermoegen(s2)
+	var gl_ok: bool = (
+		gl.has("erwartet") and gl.has("schnitt_12") and gl.has("letzter") and gl.has("gruende")
+		and not (gl["gruende"] as Array).is_empty()
+	)
+	var guv_ok: bool = (
+		guv1.has("einnahmen") and guv1.has("ausgaben") and guv1.has("ergebnis")
+		and guv12.has("ergebnis") and not (guv1["einnahmen"] as Array).is_empty()
+	)
+	var vm_ok: bool = (
+		vm.has("anlagen") and vm.has("kasse") and vm.has("schulden") and vm.has("eigenkapital")
+		and absf(float(vm["anlagen"]) + float(vm["kasse"]) - float(vm["schulden"]) - float(vm["eigenkapital"])) < 0.2
+	)
+	_bericht(
+		"R4 Geld: geld_lage (mit Grund), guv (1/12 Mon.) & vermoegen",
+		gl_ok and guv_ok and vm_ok,
+		"erw=%.0f letzter=%.0f gruende=%d ek=%.0f" % [float(gl["erwartet"]), float(gl["letzter"]), (gl["gruende"] as Array).size(), float(vm["eigenkapital"])]
+	)
+
+
+func _pruefe_r4_auftraege() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	s["st"]["mw"] = 12.0
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l0["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. Bauplatz-Frist 12 Monate, Anschluss-Frist 24 Monate, Ablehnen kostenlos
+	var q: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+	var frist_bauplatz: int = int(q.get("until", 0)) - int(s["m"])
+	var liste1: Array[Dictionary] = Regeln.auftraege(s)
+	var hat_felder: bool = not liste1.is_empty()
+	for a: Dictionary in liste1:
+		for pflicht: String in ["id", "art", "ort", "k", "name", "status", "fortschritt", "ziel", "bis", "belohnung", "folge"]:
+			if not a.has(pflicht):
+				hat_felder = false
+	var cash_vor_abl: float = float(s["cash"])
+	var abl_ok: bool = Regeln.lehne_ab(s, String(q["id"]))
+	var abl_gratis: bool = absf(float(s["cash"]) - cash_vor_abl) < 0.001
+
+	# 2. Annehmen macht Bauplatz zu laufendem Anschluss mit 24 Monaten Frist und Folge
+	var q2: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+	var ann_ok: bool = Regeln.nimm_an(s, String(q2["id"]))
+	var liste2: Array[Dictionary] = Regeln.auftraege(s)
+	var hat_laufend_24: bool = false
+	for a: Dictionary in liste2:
+		if String(a["art"]) == "anschluss" and String(a["status"]) == "laeuft" and int(a["bis"]) == int(s["m"]) + 24 and float(a["folge"]) > 0.0:
+			hat_laufend_24 = true
+			break
+
+	# 3. Neues Feld staffelt Kunden nacheinander statt alle auf einmal
+	s["st"]["orte"] = 5
+	s["st"]["mw"] = 20.0
+	s["m"] = 14
+	var kauf_ok: bool = Regeln.kaufe_feld(s, "kueste")
+	var kueste_ms: Array[int] = []
+	for id_k: String in s["sites"]:
+		var ok: Dictionary = s["sites"][id_k]
+		if String(ok["f"]) == "kueste" and String(RegelnDaten.ARTEN[ok["k"]]["t"]) == "c":
+			kueste_ms.append(int(ok.get("m", 0)))
+	kueste_ms.sort()
+	var gestaffelt: bool = kueste_ms.size() >= 2 and kueste_ms[-1] > kueste_ms[0]
+
+	_bericht(
+		"R4 Auftraege: Einheitliche Liste, 12/24 Mon. Fristen, kostenloses Ablehnen & Feld-Staffelung",
+		frist_bauplatz == 12 and hat_felder and abl_ok and abl_gratis and ann_ok and hat_laufend_24 and kauf_ok and gestaffelt,
+		"frist=%d kueste_m=%s" % [frist_bauplatz, str(kueste_ms)]
+	)
+
+
+func _pruefe_r4_oekostrom() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var l1: Dictionary = Regeln.baue_leitung(s, "alt", "muehl", 0)
+	var l2: Dictionary = Regeln.baue_leitung(s, String(w1["id"]), "akw", 0)
+	for lx: Dictionary in [l0, l1, l2]:
+		lx["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["muehl"]["on"] = 1
+	s["sites"]["muehl"]["mw"] = 6.0
+	s["proj"] = []
+
+	# Altdorf auf Oekostrom setzen -> Altdorf wird zuerst bedient, Summe bekommt <= erzeugt
+	var set_ok: bool = Regeln.setze_tarif(s, "alt", "gruen")
+	var g1: Dictionary = Regeln.gruenstrom(s)
+	var orte1: Dictionary = g1["orte"]
+	var alt_ant: float = float((orte1["alt"] as Dictionary)["anteil"])
+	var muehl_ant: float = float((orte1["muehl"] as Dictionary)["anteil"])
+	var sum_bek: float = 0.0
+	for oid: String in orte1:
+		sum_bek += float((orte1[oid] as Dictionary)["bekommt"])
+	var keine_doppelzaehlung: bool = sum_bek <= float(g1["erzeugt"]) + 0.5
+	var prio_ok: bool = alt_ant >= muehl_ant and String(s["sites"]["alt"].get("tarif", "")) == "gruen"
+
+	# Preis-Aufschlag bei voller Deckung vs. Malus bei Unterdeckung (Topf reicht nicht fuer beide)
+	var pf_normal: float = Regeln.ergebnis(s, Regeln.heute(s))
+	s["sites"]["alt"]["tarif"] = "normal"
+	var pf_ohne_tarif: float = Regeln.ergebnis(s, Regeln.heute(s))
+	# Jetzt beide auf gruen bei hoher Last -> Unterdeckung senkt Ertrag
+	Regeln.setze_tarif(s, "alt", "gruen")
+	Regeln.setze_tarif(s, "muehl", "gruen")
+	s["sites"]["muehl"]["mw"] = 25.0
+	var g_knapp: Dictionary = Regeln.gruenstrom(s)
+	var knapp_anteil: float = float((g_knapp["orte"]["alt"] as Dictionary)["anteil"])
+	var tarif_effekt_ok: bool = (pf_normal > pf_ohne_tarif if alt_ant >= 0.95 else true) and knapp_anteil < 0.95
+
+	# Monatswechsel schreibt gruen_hist je Ort
+	Regeln.monat_weiter(s)
+	var hist_ok: bool = s["sites"]["alt"].has("gruen_hist") and (s["sites"]["alt"]["gruen_hist"] as Array).size() == 1
+	_bericht(
+		"R4 Oekostrom: Herkunftsnachweise, Vorrang fuer Gruen-Tarif, keine Doppelzaehlung & Jahresmittel",
+		set_ok and keine_doppelzaehlung and prio_ok and tarif_effekt_ok and hist_ok,
+		"erz=%.0f alt=%.0f%% muehl=%.0f%% knapp=%.0f%%" % [float(g1["erzeugt"]), alt_ant * 100.0, muehl_ant * 100.0, knapp_anteil * 100.0]
+	)
+
+
+func _pruefe_r4_abzweig_umwandeln_abriss() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l0["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. Abzweigen von bestehender Leitung akw -> alt nach saege (ca. 19 km, passt fuer 20 kV)
+	var mx: float = (float(s["sites"]["akw"]["x"]) + float(s["sites"]["alt"]["x"])) * 0.5
+	var mz: float = (float(s["sites"]["akw"]["z"]) + float(s["sites"]["alt"]["z"])) * 0.5
+	var plan: Dictionary = Regeln.plane_abzweig(s, int(l0["id"]), mx, mz, "saege")
+	var erg: Dictionary = Regeln.baue_abzweig(s, int(l0["id"]), mx, mz, "saege")
+	var abzw_id: String = String((erg.get("ort", {}) as Dictionary).get("id", ""))
+	var abzw_ok: bool = (
+		String(plan.get("e", "")).is_empty()
+		and not abzw_id.is_empty()
+		and String(s["sites"][abzw_id]["k"]) == "abzw"
+		and (s["lines"] as Array).size() == 3
+		and RegelnDaten.leitungen_von(s, abzw_id).size() == 3
+	)
+
+	# 2. Umwandeln: abzw -> uw am selben Platz, alle 3 Leitungen bleiben dran!
+	var darf_u: String = Regeln.darf_umwandeln(s, abzw_id, "uw") if not abzw_id.is_empty() else "leer"
+	var umw_ok: bool = Regeln.wandle_um(s, abzw_id, "uw") if not abzw_id.is_empty() else false
+	Regeln.monat_weiter(s)
+	Regeln.monat_weiter(s)
+	var nach_umw: bool = not abzw_id.is_empty() and String(s["sites"][abzw_id]["k"]) == "uw" and String(s["sites"][abzw_id]["st"]) == "ok" and RegelnDaten.leitungen_von(s, abzw_id).size() == 3
+
+	# 3. Abreissen geht immer (im Bau, mit Leitungen dran): gleicher Monat = 100 %, spaeter anteilig
+	var cash_vor_bau: float = float(s["cash"])
+	var g_bau: Dictionary = Regeln.baue(s, "gas", 6.0, 12.0)
+	var l_bau: Dictionary = Regeln.baue_leitung(s, String(g_bau["id"]), "alt", 0)
+	Regeln.reisse_ab(s, g_bau)
+	var refund_100: bool = absf(float(s["cash"]) - cash_vor_bau) < 1.0 and not s["sites"].has(String(g_bau["id"])) and not l_bau.is_empty()
+
+	# Im Folgemonat anteilige Erstattung (gas braucht 3 Mon., nach 1 Mon. Bau noch 2/3 uebrig)
+	s["proj"] = []
+	var g_bau2: Dictionary = Regeln.baue(s, "gas", 6.0, 12.0)
+	var kosten_g2: float = Regeln.baukosten_fuer(s, "gas")
+	Regeln.monat_weiter(s)
+	var cash_vor_abriss2: float = float(s["cash"])
+	Regeln.reisse_ab(s, g_bau2)
+	var erstattung2: float = float(s["cash"]) - cash_vor_abriss2
+	var refund_anteil: bool = erstattung2 > kosten_g2 * 0.50 and erstattung2 < kosten_g2 * 0.85
+
+	_bericht(
+		"R4 Leitungen: Abzweigen (abzw), Umwandeln (-> uw) & Abreissen (100% / anteilig)",
+		abzw_ok and darf_u.is_empty() and umw_ok and nach_umw and refund_100 and refund_anteil,
+		"e=%s umw=%s erst=%.0f/%.0f" % [String(plan.get("e", "")), String(s["sites"].get(abzw_id, {}).get("k", "")), erstattung2, kosten_g2]
+	)
+
+
+func _pruefe_r4_ruhiger_anfang() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	s["st"]["orte"] = 5
+	s["st"]["mw"] = 20.0
+	# Im ersten Jahr (m < 12) ist das zweite Feld sichtbar gesperrt
+	s["m"] = 5
+	var grund_j1: String = Regeln.darf_feld(s, "kueste")
+	var kauf_j1: bool = Regeln.kaufe_feld(s, "kueste")
+	# Ab Monat 12 darf das zweite Feld gekauft werden
+	s["m"] = 12
+	var grund_j2: String = Regeln.darf_feld(s, "kueste")
+	var kauf_j2: bool = Regeln.kaufe_feld(s, "kueste")
+	# Direkt danach (m=15) gilt der Feldkauf-Abstand (10 Mon. auf Normal)
+	s["m"] = 15
+	var grund_abstand: String = Regeln.darf_feld(s, "revier")
+	var kauf_frueh: bool = Regeln.kaufe_feld(s, "revier")
+	# Nach 10 Monaten (m=22) ist das naechste Feld wieder frei
+	s["m"] = 22
+	var grund_frei: String = Regeln.darf_feld(s, "revier")
+	var kauf_frei: bool = Regeln.kaufe_feld(s, "revier")
+	# Regelwerk 1 bleibt unveraendert (kein Jahr-2-Zwang)
+	var s1: Dictionary = Regeln.neues_spiel(77, 1, "normal")
+	s1["cash"] = 30000.0
+	s1["st"]["orte"] = 5
+	s1["m"] = 3
+	var r1_frei: bool = Regeln.darf_feld(s1, "kueste").is_empty()
+	_bericht(
+		"R4 Anfang: Erstes Jahr auf Startfeld, danach Feldkauf-Abstand (R1 unveraendert)",
+		grund_j1 == "grund.feld_erstes_jahr|7" and not kauf_j1 and grund_j2.is_empty() and kauf_j2 and grund_abstand == "grund.feld_abstand|7" and not kauf_frueh and grund_frei.is_empty() and kauf_frei and r1_frei,
+		"j1=%s abst=%s" % [grund_j1, grund_abstand]
+	)
+
+
+func _pruefe_r4_projektkredit() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 20000.0
+	s["own"] = ["alt", "berg"]
+	var gx: float = 6.0
+	var gz: float = 12.0
+	# 1. Gas mit Vertrag bekommt mehr als Gas ohne Vertrag und mehr LTV als Wind ohne
+	var ang_gas_ohne: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
+	s["vt"]["gas"] = {"p": 102, "n": 12}
+	var ang_gas_mit: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
+	var ang_wind: Dictionary = Regeln.projektangebot(s, "wind", gx, gz)
+	# Wasser am Bergfluss suchen (eingerastete Koordinaten im Hochtal pruefen)
+	var ang_wasser: Dictionary = {}
+	for wx_i: int in range(14, 46, 2):
+		for wz_i: int in range(28, 88, 2):
+			var cand: Dictionary = Regeln.projektangebot(s, "wasser", float(wx_i), float(wz_i))
+			if bool(cand.get("moeglich", false)):
+				ang_wasser = cand
+				break
+		if not ang_wasser.is_empty():
+			break
+	var bank_a: Dictionary = Regeln.kredit_angebot(s, "bank")
+	var ltv_gas_mit: float = float(ang_gas_mit["betrag"]) / Regeln.baukosten_fuer(s, "gas")
+	var ltv_gas_ohne: float = float(ang_gas_ohne["betrag"]) / Regeln.baukosten_fuer(s, "gas")
+	var ltv_wind: float = float(ang_wind["betrag"]) / Regeln.baukosten_fuer(s, "wind")
+	var ltv_wasser: float = float(ang_wasser.get("betrag", 0.0)) / Regeln.baukosten_fuer(s, "wasser")
+	var felder_ok: bool = true
+	for pflicht: String in ["moeglich", "grund", "eigenanteil", "betrag", "zins", "laufzeit", "rate", "ertrag", "deckung"]:
+		if not ang_gas_mit.has(pflicht):
+			felder_ok = false
+	var vergleich_ok: bool = (
+		felder_ok
+		and bool(ang_gas_mit["moeglich"]) and bool(ang_wasser.get("moeglich", false))
+		and ltv_gas_mit > ltv_gas_ohne + 0.05
+		and ltv_wasser > ltv_wind + 0.05
+		and float(ang_gas_mit["deckung"]) >= 1.30
+		and float(ang_gas_mit["zins"]) > float(bank_a["zins"])
+		and int(ang_gas_mit["laufzeit"]) == 60
+	)
+
+	# 2. Bauen mit {"bezahlen": "projekt"}: Eigenanteil statt Vollpreis, +1 Monat Bauzeit, Kredit angelegt
+	var cash_vor: float = float(s["cash"])
+	var o_proj: Dictionary = Regeln.baue(s, "gas", gx, gz, {"bezahlen": "projekt"})
+	var gezahlt: float = cash_vor - float(s["cash"])
+	var bau_mon_norm: int = RegelnBauen.bauzeit(s, int(RegelnDaten.ARTEN["gas"]["mon"]))
+	var bau_mon_proj: int = int((s["proj"][0] as Dictionary)["of"]) if not (s["proj"] as Array).is_empty() else 0
+	var gebaut_ok: bool = (
+		not o_proj.is_empty()
+		and absf(gezahlt - float(ang_gas_mit["eigenanteil"])) < 1.0
+		and bau_mon_proj == bau_mon_norm + 1
+		and (s["loans"] as Array).size() == 1
+		and bool((s["loans"][0] as Dictionary).get("projekt_neu", 0))
+	)
+
+	# 3. Traegt sich das Kraftwerk 6 Monate nicht (nicht angeschlossen -> 0 Ertrag), verwertet die Bank es OHNE Firmenhaftung
+	o_proj["st"] = "ok"
+	s["proj"] = []
+	var verwertet_ev: bool = false
+	var cash_nach_verwertung: float = 0.0
+	var cash_vor_verwertung: float = 0.0
+	for _i: int in range(8):
+		cash_vor_verwertung = float(s["cash"])
+		var evs: Array = Regeln.monat_weiter(s)
+		for e: Dictionary in evs:
+			if String(e.get("t", "")) == "projekt_verwertet":
+				verwertet_ev = true
+				cash_nach_verwertung = float(s["cash"])
+				break
+		if verwertet_ev:
+			break
+	# Keine Restschuld von ~1400 aus Firmenkasse abgezogen (nur normale Monatsrate/Fixkosten)
+	var non_recourse_ok: bool = (
+		verwertet_ev
+		and not s["sites"].has(String(o_proj["id"]))
+		and (s["loans"] as Array).is_empty()
+		and (cash_vor_verwertung - cash_nach_verwertung) < 500.0
+	)
+	_bericht(
+		"R4 Projektkredit: DSCR >= 1.3, Wasser/Gas+Vertrag > Wind, +1 Mon. & Non-Recourse-Verwertung",
+		vergleich_ok and gebaut_ok and non_recourse_ok,
+		"ltv gas+=%.0f%% gas-=%.0f%% wind=%.0f%% wasser=%.0f%% zins=%.1f%%" % [ltv_gas_mit * 100.0, ltv_gas_ohne * 100.0, ltv_wind * 100.0, ltv_wasser * 100.0, float(ang_gas_mit["zins"]) * 100.0]
 	)

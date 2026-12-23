@@ -88,12 +88,66 @@ static func kuendige_bauvertrag(s: Dictionary) -> bool:
 	return RegelnBaufirmen.kuendige_bauvertrag(s)
 
 
+# --- Runde 4: Geldlage, GuV, Vermoegen, Auftraege, Oekostrom, Abzweige, Projektkredit, Spannweite ---
+
+static func geld_lage(s: Dictionary) -> Dictionary:
+	return RegelnFinanzlage.geld_lage(s)
+
+
+static func guv(s: Dictionary, monate: int = 1) -> Dictionary:
+	return RegelnFinanzlage.guv(s, monate)
+
+
+static func vermoegen(s: Dictionary) -> Dictionary:
+	return RegelnFinanzlage.vermoegen(s)
+
+
+static func auftraege(s: Dictionary) -> Array[Dictionary]:
+	return RegelnAuftraege.auftraege(s)
+
+
+static func nimm_an(s: Dictionary, id: String) -> bool:
+	return RegelnAuftraege.nimm_an(s, id)
+
+
+static func lehne_ab(s: Dictionary, id: String) -> bool:
+	return RegelnAuftraege.lehne_ab(s, id)
+
+
+static func setze_tarif(s: Dictionary, ort_id: String, tarif: String) -> bool:
+	return RegelnOekostrom.setze_tarif(s, ort_id, tarif)
+
+
+static func gruenstrom(s: Dictionary) -> Dictionary:
+	return RegelnOekostrom.berechne(s)
+
+
+static func plane_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary:
+	return RegelnAbzweig.plane_abzweig(s, leitung_id, x, z, nach)
+
+
+static func baue_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, nach: String) -> Dictionary:
+	return RegelnAbzweig.baue_abzweig(s, leitung_id, x, z, nach)
+
+
+static func darf_umwandeln(s: Dictionary, ort_id: String, ziel: String) -> String:
+	return RegelnAbzweig.darf_umwandeln(s, ort_id, ziel)
+
+
+static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
+	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
+
+
+static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	return RegelnFinanz.projektangebot(s, k, x, z)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 
 
-static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
-	return RegelnBauen.baue(s, k, x, z)
+static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) -> Dictionary:
+	return RegelnBauen.baue(s, k, x, z, opt)
 
 
 static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:

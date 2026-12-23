@@ -201,38 +201,58 @@ static func _erzeuge_wunsch(s: Dictionary) -> Dictionary:
 	var ort: Dictionary = staedte[idx]
 	var oid: String = String(ort["id"])
 	var oname: String = String(ort.get("n", oid))
+	var st: Dictionary = s.get("st", {})
 	var art_idx: int = int(sm / 12) % 3
-	if art_idx == 0:
-		return {
-			"id": "w_%d" % sm,
-			"art": "ohne_ausfall",
-			"ort": oid,
-			"ort_name": oname,
-			"ziel": 6,
-			"fortschritt": 0,
-			"bis": sm + 10,
-			"belohnung": 450.0,
-		}
-	if art_idx == 1:
+
+	# Nur Ziele vergeben, die zum Stand des Spielers passen und erreichbar sind
+	if art_idx == 1 and sm >= 12:
 		return {
 			"id": "w_%d" % sm,
 			"art": "gruen_anteil",
 			"ort": oid,
 			"ort_name": oname,
+			"status": "neu",
 			"ziel": 55,
 			"fortschritt": 0,
-			"bis": sm + 10,
-			"belohnung": 600.0,
+			"laufzeit": 48,
+			"bis": sm + 12,
+			"belohnung": 850.0,
+			"folge": 0.0,
 		}
+	if art_idx == 2 and int(st.get("stuerme", 0)) >= 1:
+		var hat_unverst: bool = false
+		for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
+			if String(l["st"]) == "ok" and not bool(l.get("verstaerkt", 0)):
+				hat_unverst = true
+				break
+		if hat_unverst:
+			return {
+				"id": "w_%d" % sm,
+				"art": "leitung_sturm",
+				"ort": oid,
+				"ort_name": oname,
+				"status": "neu",
+				"ziel": 1,
+				"fortschritt": 0,
+				"laufzeit": 36,
+				"bis": sm + 12,
+				"belohnung": 650.0,
+				"folge": 0.0,
+			}
+	var ziel_m: int = 12 if sm >= 24 else 6
+	var lauf_m: int = 48 if ziel_m >= 12 else 36
 	return {
 		"id": "w_%d" % sm,
-		"art": "leitung_sturm",
+		"art": "ohne_ausfall",
 		"ort": oid,
 		"ort_name": oname,
-		"ziel": 1,
+		"status": "neu",
+		"ziel": ziel_m,
 		"fortschritt": 0,
-		"bis": sm + 10,
-		"belohnung": 500.0,
+		"laufzeit": lauf_m,
+		"bis": sm + 12,
+		"belohnung": 750.0 if ziel_m >= 12 else 600.0,
+		"folge": 0.0,
 	}
 
 
@@ -243,6 +263,7 @@ static func aktualisiere_wunsch(s: Dictionary, d: Dictionary, ev: Array) -> void
 	var w_var: Variant = s.get("wunsch", null)
 	if w_var is Dictionary and not (w_var as Dictionary).is_empty():
 		var w: Dictionary = w_var
+		var wst: String = String(w.get("status", "laeuft"))
 		var art: String = String(w["art"])
 		var oid: String = String(w["ort"])
 		var erfuellt: bool = false
@@ -262,9 +283,17 @@ static func aktualisiere_wunsch(s: Dictionary, d: Dictionary, ev: Array) -> void
 				w["fortschritt"] = 0
 			erfuellt = int(w["fortschritt"]) >= int(w["ziel"])
 		elif art == "gruen_anteil":
-			var g_proz: int = int(round(float((s["st"] as Dictionary).get("gruen", 0.0)) * 100.0))
+			# In Runde 4 (Abschnitt 3) wird der 12-Monats-Schnitt fuer diesen Ort benutzt, sonst Netz-Anteil
+			var ort_hist: Array = (s.get("sites", {}).get(oid, {}) as Dictionary).get("gruen_hist", [])
+			var g_anteil: float = float((s["st"] as Dictionary).get("gruen", 0.0))
+			if not ort_hist.is_empty():
+				var g_sum: float = 0.0
+				for v: Variant in ort_hist:
+					g_sum += float(v)
+				g_anteil = g_sum / float(ort_hist.size())
+			var g_proz: int = int(round(g_anteil * 100.0))
 			w["fortschritt"] = g_proz
-			erfuellt = g_proz >= int(w["ziel"])
+			erfuellt = g_proz >= int(w["ziel"]) and (ort_hist.is_empty() or ort_hist.size() >= 12)
 		elif art == "leitung_sturm":
 			var hat_verst: bool = false
 			for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
@@ -278,11 +307,18 @@ static func aktualisiere_wunsch(s: Dictionary, d: Dictionary, ev: Array) -> void
 			var bel: float = float(w["belohnung"])
 			s["cash"] = float(s["cash"]) + bel
 			s["st"]["wuensche"] = int((s["st"] as Dictionary).get("wuensche", 0)) + 1
+			s["st"]["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float((s["st"] as Dictionary).get("ansehen", 100.0)) + 5.0, 0.0, 100.0), 1)
+			RegelnAuftraege.vermerke_wunsch(s, w, true)
 			ev.append({"t": "wunsch_erfuellt", "id": String(w["id"]), "ort": oid, "b": bel})
 			s["wunsch"] = null
 		elif sm >= int(w["bis"]):
+			if wst == "laeuft":
+				var folge_c: float = float(w.get("folge", 150.0))
+				s["cash"] = float(s["cash"]) - folge_c
+				s["st"]["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float((s["st"] as Dictionary).get("ansehen", 100.0)) - 6.0, 0.0, 100.0), 1)
+				RegelnAuftraege.vermerke_wunsch(s, w, false)
 			s["wunsch"] = null
-	elif sm >= 6 and sm % 12 == 6:
+	elif sm >= 6 and sm % 12 == 6 and RegelnAuftraege.offene_anzahl(s) < 3:
 		var neu: Dictionary = _erzeuge_wunsch(s)
 		if not neu.is_empty():
 			s["wunsch"] = neu

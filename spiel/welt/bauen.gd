@@ -5,6 +5,9 @@ extends Node3D
 const FARBE_JA := Color("#1d9a6c")
 const FARBE_NEIN := Color("#d0402b")
 const FARBE_KNAPP := Color("#f2a81d")
+const KARTE_LEER := Color("#efe9dc")
+## Farben der Karten fuer das, was im Boden liegt
+const VORKOMMEN := {kohle = Color("#3a2c26"), gas = Color("#e0681c"), oel = Color("#4c3a66"), waerme = Color("#cf3558"), braunkohle = Color("#3a2c26"), steinkohle = Color("#3a2c26"), gas_oel = Color("#4c3a66")}
 
 var land: Land
 var orte: Orte
@@ -35,7 +38,7 @@ var _raster: Image
 var _raster_bild: ImageTexture
 var _raster_ecke := Vector2i.ZERO
 var _raster_an := 0.0
-## Kartenansicht: "", wind oder sonne
+## Kartenansicht: "", wind, sonne, kohle, gas, oel oder waerme
 var ansicht := ""
 var _ansicht_an := 0.0
 var _werte: Dictionary = {}
@@ -77,6 +80,7 @@ func nimm(k: String) -> void:
 	platz = Vector2.INF
 	_baue_geist(k)
 	_geist.visible = false
+	_lade_karte(_soll_karte())
 	erneuere()
 
 
@@ -113,6 +117,7 @@ func probe(k: String, p: Vector2) -> void:
 
 func lege_weg() -> void:
 	werkzeug = ""
+	_lade_karte(ansicht)
 	wunsch = -1
 	grund = ""
 	anschluss = {}
@@ -175,7 +180,27 @@ func _guete(p: Vector2) -> float:
 			return Spiel.R.wind(p.x, p.y)
 		"solar":
 			return Spiel.R.sonne(p.x, p.y)
+	if Spiel.arten[werkzeug].has("vork"):
+		return vorkommen(Spiel.arten[werkzeug].vork, p)
 	return 0.0
+
+
+## Anteil von 0 bis 1. Kohle und gas_oel fassen zwei Rohstoffe zusammen.
+static func vorkommen(art: String, p: Vector2) -> float:
+	var v: Dictionary = Spiel.R.vorkommen(p.x, p.y)
+	match art:
+		"kohle":
+			return maxf(v.braunkohle, v.steinkohle)
+		"gas_oel":
+			return maxf(v.gas, v.oel)
+	return float(v.get(art, 0.0))
+
+
+## Farbe der Karte, t von 0 (nichts) bis 1 (reich)
+static func farbe_karte(art: String, t: float) -> Color:
+	if not VORKOMMEN.has(art):
+		return farbe_guete(lerpf(0.72, 1.4, t))
+	return Color(KARTE_LEER.lerp(VORKOMMEN[art], smoothstep(0.0, 0.85, t)), 0.62)
 
 
 static func farbe_guete(q: float) -> Color:
@@ -196,13 +221,22 @@ func _fuelle_raster() -> void:
 		var z: Vector2i = _offen.pop_back()
 		var p := _ort(z)
 		if Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
-			_raster.set_pixelv(z - _raster_ecke, farbe_guete(_guete(p)))
+			_raster.set_pixelv(z - _raster_ecke, farbe_guete(1.05 + 0.35 * _guete(p) if Spiel.arten[werkzeug].has("vork") else _guete(p)))
 	_raster_bild.update(_raster)
 
 
 # ---------- Kartenansicht ----------
 func zeige_karte(art: String) -> void:
 	ansicht = art
+	_lade_karte(art)
+
+
+## Beim Foerdern zeigt die Karte von selbst, wo etwas liegt.
+func _soll_karte() -> String:
+	return ansicht if werkzeug.is_empty() else str(Spiel.arten[werkzeug].get("vork", ""))
+
+
+func _lade_karte(art: String) -> void:
 	if art.is_empty():
 		return
 	if not _werte.has(art):
@@ -226,12 +260,12 @@ func _rechne_werte(art: String) -> ImageTexture:
 	for j in N:
 		for i in N:
 			var q: float = zeilen[j][i]
-			bild.set_pixel(i, j, Color(farbe_guete(q).srgb_to_linear(), q))
+			bild.set_pixel(i, j, Color((farbe_karte(art, q) if VORKOMMEN.has(art) else farbe_guete(q)).srgb_to_linear(), q))
 	return ImageTexture.create_from_image(bild)
 
 
 static func guete_bei(art: String, p: Vector2) -> float:
-	return Spiel.R.wind(p.x, p.y) if art == "wind" else Spiel.R.sonne(p.x, p.y)
+	return vorkommen(art, p) if VORKOMMEN.has(art) else Spiel.R.wind(p.x, p.y) if art == "wind" else Spiel.R.sonne(p.x, p.y)
 
 
 ## Zeigt die Vorschau an der Stelle unter der Maus.
@@ -248,7 +282,7 @@ func ziele(boden: Vector2) -> void:
 	if grund.is_empty():
 		grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
 	guete = _guete(p)
-	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() else {}
+	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true
 	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
 	_faerbe_geist(Color(FARBE_JA, 0.28) if grund.is_empty() else Color(FARBE_NEIN, 0.6))
@@ -256,6 +290,9 @@ func ziele(boden: Vector2) -> void:
 
 # ---------- Leitung ziehen ----------
 func fass_an(von: String) -> void:
+	## Foerderanlagen und Lager haengen nicht am Netz.
+	if (Spiel.art(Spiel.ort(von)).lv as Array).is_empty():
+		return
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
@@ -400,7 +437,7 @@ func _process(dt: float) -> void:
 		_raster_an = an
 		RenderingServer.global_shader_parameter_set("raster_an", an)
 	## Beim Bauen zaehlt das Raster, die Karte tritt zurueck.
-	an = move_toward(_ansicht_an, 0.0 if ansicht.is_empty() or not werkzeug.is_empty() else 1.0, dt / 0.25)
+	an = move_toward(_ansicht_an, 0.0 if _soll_karte().is_empty() else 1.0, dt / 0.25)
 	if an != _ansicht_an:
 		_ansicht_an = an
 		RenderingServer.global_shader_parameter_set("wert_an", an)
