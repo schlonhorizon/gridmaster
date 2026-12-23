@@ -673,6 +673,8 @@
 	"problem.defekt_1": "Kraftwerk ausgefallen",
 	"problem.defekt_n": "{0} Kraftwerke ausgefallen",
 	"problem.defekt_text": "{0}, Reparatur bis nächsten Monat",
+	"problem.ohne_1": "Kraftwerk ohne Leitung",
+	"problem.ohne_n": "{0} Kraftwerke ohne Leitung",
 	"problem.fehlt": "{0} fehlen",
 	"problem.repariert_kurz": "in Arbeit",
 	"problem.last": "{0} von {1}",

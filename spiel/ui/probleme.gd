@@ -112,6 +112,12 @@ func frische_auf() -> void:
 			kaputt.append(id)
 	if not kaputt.is_empty():
 		l.append({schluessel = "defekt", symbol = "werkzeug", ton = Werte.ROT, kopf = Texte.t("problem.defekt_1") if kaputt.size() == 1 else Texte.t("problem.defekt_n", [kaputt.size()]), text = Texte.t("problem.defekt_text", [Spiel.ort(kaputt[0]).n]) if kaputt.size() == 1 else "", mehr = _kuerze(kaputt.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if kaputt.size() > 1 else [], hin = func() -> void: bed.zeige("ort", kaputt[0])})
+	## Ein Kraftwerk ohne Leitung liefert nichts und kostet trotzdem Unterhalt.
+	var ohne: Array = Spiel.s.sites.keys().filter(func(id: String) -> bool:
+		var o := Spiel.ort(id)
+		return o.st == "ok" and Spiel.meins(o) and Spiel.art(o).t == "g" and Spiel.art(o).has("b") and not Spiel.art(o).get("priv", 0) and Spiel.leitungen_von(id).is_empty())
+	if not ohne.is_empty():
+		l.append({schluessel = "ohne_leitung", symbol = "stecker", ton = Werte.WARN, kopf = Texte.t("problem.ohne_1") if ohne.size() == 1 else Texte.t("problem.ohne_n", [ohne.size()]), text = Spiel.ort(ohne[0]).n, mehr = _kuerze(ohne.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if ohne.size() > 1 else [], hin = func() -> void: bed.zeige("ort", ohne[0])})
 	var voll: Array = []
 	for x: Dictionary in Spiel.s.lines:
 		if x.st == "ok" and not Spiel.liegt(x) and not genannt.has(int(x.id)) and Spiel.spitze_linie(x) > Spiel.kapazitaet(x) * 0.985:

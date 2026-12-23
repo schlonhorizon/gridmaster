@@ -31,6 +31,8 @@ func stelle(m: Vector2, radius: float, belegt: Array[Rect2] = []) -> void:
 	var r := maxf(0.0, radius)
 	size = get_combined_minimum_size()
 	var bild := Rect2(Vector2.ZERO, get_viewport_rect().size).grow(-10.0)
+	## Die Leiste oben liegt ueber allem.
+	bild = bild.grow_side(SIDE_TOP, -Kopfleiste.HOCH)
 	var best := 1e9
 	var wahl := _seite
 	var wo := Rect2()

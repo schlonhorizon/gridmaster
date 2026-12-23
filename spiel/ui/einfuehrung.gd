@@ -105,11 +105,11 @@ static func _kette() -> Array:
 		["reserve", "flaute", _gelesen("reserve"), true, true],
 		## Die Regeln legen die Flaute in Monat 8 bis 10. Wer spaeter baut, erlebt sie nicht mehr.
 		["flaute", "flaute", _gelesen("flaute") or m > 10 and not stille, hell and stille, true],
-		["sicher", "flaute", not _werke(["bat", "psw", "gas"]).is_empty() or m >= 16, true, false],
+		["sicher", "flaute", _werke(["bat", "psw", "gas"]).any(_am_netz) or m >= 16, true, false],
 		["spannung", "netz", _gelesen("spannung"), true, true],
 		["punkt", "netz", not (s.sk as Dictionary).is_empty() or int(s.pt) == 0, true, false],
-		["winter", "winter", _gelesen("winter") or m >= 12, m >= 9, true],
-		["auftrag", "winter", _gelesen("auftrag") or m >= 14, not _anfrage().is_empty(), true],
+		["winter", "winter", _gelesen("winter") or m >= 12, hell and m >= 9, true],
+		["auftrag", "winter", _gelesen("auftrag") or m >= 14, hell and not _anfrage().is_empty(), true],
 	]
 
 
@@ -123,15 +123,16 @@ static func _spaeter() -> Array:
 		if Spiel.ort(id).k == "uw":
 			uw += 1
 	var heute := Spiel.d
+	var hell := Spiel.zeit >= 8.0
 	return [
 		["sturm", "", _gelesen("sturm"), _umgestuerzt() >= 0 and Spiel.halt == 0, true],
-		["voll", "", _gelesen("voll"), _volle() >= 0, true],
-		["export", "", _gelesen("export"), heute.has("exp") and Strombild.summe(heute.exp) > 1.0, true],
-		["abregeln", "", _gelesen("abregeln"), heute.has("load") and Strombild.summe(Strombild.form(heute).abgeregelt) > 1.0 and not Spiel.strom.abregeln.is_empty(), true],
+		["voll", "", _gelesen("voll"), hell and _volle() >= 0, true],
+		["export", "", _gelesen("export"), hell and heute.has("exp") and Strombild.summe(heute.exp) > 1.0, true],
+		["abregeln", "", _gelesen("abregeln"), hell and heute.has("load") and Strombild.summe(Strombild.form(heute).abgeregelt) > 1.0 and not Spiel.strom.abregeln.is_empty(), true],
 		["feld", "", felder > 1, m >= 12 and not _kaufbar().is_empty(), false],
 		["uw", "", uw > 0, felder > 1, false],
-		["gruen", "", _gelesen("gruen"), m >= 14 and not _werke(["wind", "solar", "wasser", "bio", "geo"]).is_empty(), true],
-		["projekt", "", _gelesen("projekt"), m >= 16, true],
+		["gruen", "", _gelesen("gruen"), hell and m >= 14 and not _werke(["wind", "solar", "wasser", "bio", "geo"]).is_empty(), true],
+		["projekt", "", _gelesen("projekt"), hell and m >= 16, true],
 		["rohstoffe", "", _gelesen("rohstoffe"), ["gasfeld_sk", "tagebau_sk", "bergwerk_sk", "bohrinsel_sk"].any(Spiel.hat), true],
 	]
 

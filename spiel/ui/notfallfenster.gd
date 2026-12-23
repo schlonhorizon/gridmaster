@@ -17,7 +17,7 @@ var _orte: Array[String] = []
 var _liste := Stil.stapel(0)
 var _summe: Label
 var _los: Button
-var _balken := ProgressBar.new()
+var _balken: ProgressBar
 var _druck := Vector2.INF
 var _zieht := false
 
@@ -109,10 +109,9 @@ func _waehle() -> void:
 	titel(Texte.t("notfall.waehlen"), Texte.t("notfall.waehlen_text"), false)
 	_summe = Stil.text("", "Fett")
 	inhalt.add_child(_summe)
+	_balken = ProgressBar.new()
 	_balken.show_percentage = false
 	_balken.custom_minimum_size.y = 8
-	if _balken.get_parent():
-		_balken.get_parent().remove_child(_balken)
 	inhalt.add_child(_balken)
 	var rolle := ScrollContainer.new()
 	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
