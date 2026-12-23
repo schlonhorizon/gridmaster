@@ -621,7 +621,8 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 	var r2: bool = RegelnR2.ist_r2(s)
 	var hat_inv: bool = RegelnDaten.hat_faehigkeit(s, "investoren")
 	var passend: Array = []
-	for eintrag: Dictionary in RegelnDaten.ANFRAGEN_VORLAGEN:
+	var vorlagen: Array = RegelnDaten.ANFRAGEN_VORLAGEN_R2 if r2 else RegelnDaten.ANFRAGEN_VORLAGEN
+	for eintrag: Dictionary in vorlagen:
 		var ek: String = String(eintrag["k"])
 		if r2 and not hat_inv and (ek == "pw" or ek == "ps"):
 			continue
@@ -702,10 +703,19 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 		for qx: Dictionary in s["ask"]:
 			vorhanden[String(qx.get("n", ""))] = true
 		if vorhanden.has(gew_name):
-			var nr: int = 2
-			while vorhanden.has("%s %d" % [gew_name, nr]):
-				nr += 1
-			gew_name = "%s %d" % [gew_name, nr]
+			# Zuerst einen noch nicht vergebenen echten Namen aus derselben Vorlage waehlen (keine Kopien "Name 2")
+			var frei_namen: Array[String] = []
+			for cand: Variant in namen:
+				var cs: String = String(cand)
+				if not vorhanden.has(cs):
+					frei_namen.append(cs)
+			if not frei_namen.is_empty():
+				gew_name = frei_namen[int(floor(RegelnLand.zufall(s) * float(frei_namen.size())))]
+			else:
+				var nr: int = 2
+				while vorhanden.has("%s %d" % [gew_name, nr]):
+					nr += 1
+				gew_name = "%s %d" % [gew_name, nr]
 	var mw_wert: float
 	if t.has("mw") and float(t["mw"]) != 0.0:
 		mw_wert = float(t["mw"])
@@ -720,6 +730,8 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 		"until": int(s["m"]) + RegelnAuftraege.bauplatz_frist(s),
 		"spots": sp,
 	}
+	if r2:
+		anfrage["modell"] = String(q.get("modell", qk))
 	if String(t["t"]) == "c":
 		for p: Dictionary in sp:
 			var pd: float = float(p["d"])
@@ -759,6 +771,8 @@ static func antworte(s: Dictionary, id: String, platz: int) -> Dictionary:
 		"due": int(s["m"]) + frist,
 		"req": 1,
 	}
+	if q.has("modell"):
+		extra["modell"] = String(q["modell"])
 	if p.has("pr") and float(p["pr"]) != 0.0:
 		extra["pr"] = float(p["pr"])
 		extra["b"] = float(p["b"])

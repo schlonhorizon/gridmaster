@@ -416,7 +416,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if int(q["until"]) > sm:
 			ask_neu.append(q)
 	s["ask"] = ask_neu
-	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 2) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
+	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 1) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
 	if sm >= int(s["nq"]) and max_ask:
 		var q_neu: Dictionary = RegelnBauen.anfrage_erzeugen(s)
 		if not q_neu.is_empty():
@@ -438,6 +438,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 		var hat_b: bool = false
 		var alter_schritt: float = 0.7 if RegelnDaten.hat_faehigkeit(s, "wartung") else 1.0
 		var up_fak: float = RegelnR2.unterhalt_faktor(s)
+		# Runde 5 Abschnitt 5: Hoechstens 1 Schaden im selben Monat (ausser bei schwerem Sturm)
+		var hatte_sturm_schaden: bool = hit is Dictionary and not ((hit as Dictionary).get("ids", []) as Array).is_empty()
+		var defekt_diesen_monat: bool = false
 		for id_s: String in sites:
 			var o_a: Dictionary = sites[id_s]
 			var t_a: Dictionary = RegelnDaten.ARTEN[o_a["k"]]
@@ -460,10 +463,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
 				var ris: float = float(z_a["ausfall_risiko"])
-				# Keine zufaelligen Defekte im ersten Jahr oder waehrend der Einfuehrung (Runde 5 Abschnitt 4)
+				# Keine zufaelligen Defekte im ersten Jahr, waehrend der Einfuehrung, bei Sturmschaden oder nach bereits 1 Defekt
 				var schutz_anfang: bool = sm < 12 or int(s.get("tut", 0)) > 0
-				if not schutz_anfang and ris > 0.0 and RegelnLand.zufall(s) < ris:
+				if not schutz_anfang and not hatte_sturm_schaden and not defekt_diesen_monat and ris > 0.0 and RegelnLand.zufall(s) < ris:
 					o_a["st"] = "defekt"
+					defekt_diesen_monat = true
 					var not_kosten: float = float(t_a.get("up", 10.0)) * 3.0 * up_fak
 					s["cash"] = float(s["cash"]) - not_kosten
 					st["ausfaelle"] = int(st.get("ausfaelle", 0)) + 1

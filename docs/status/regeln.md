@@ -39,9 +39,12 @@
     4. Geplante Einführungs-Flaute in Jahr 1 (Monat 8–10 sobald ein Windpark steht, einmalig): Import steigt wieder deutlich (23,1 MWh/Tag); kleiner Batteriespeicher (`bat`) ist in R2 ohne Skill sofort baubar, sodass echte Wahl zwischen Speicher und Gas besteht.
     5. Leitung voll (20 kV = 8 MW): frühes Umspannwerk (`uw`, ohne späte Fähigkeit) hebt den Engpass sofort auf.
     6. Erster Winter, danach genau **1 Anfrage** (`s.nq = 11` in R2); **keine zufälligen Defekte, Stürme oder Hitzewellen** im ersten Jahr oder während der Einführung.
+- **Abschnitt 5 (Weniger auf einmal) — fertig & geprüft:**
+  - Anfragen-Takt in R2 (`auftraege.gd`, `ablauf.gd`): im ersten Jahr genau 1 Bauplatz-Anfrage (`m=11`), danach höchstens **1 offene Bauplatz-Anfrage** gleichzeitig und mindestens **8 Monate Abstand** (`Entspannt: 9`, `Normal/Hart: 8`; geprüft: `monate=[11, 19, 28, 36]`, `ask_max=1`).
+  - `ANFRAGEN_VORLAGEN_R2` in `spiel/regeln/daten.gd` (R1-Vorlagen unberührt): **12 eigene erfundene Namen je Art** ohne „Name 2“-Kopien, jede Vorlage trägt ein eigenes `modell`-Feld (inkl. `molkerei`, `baeckerei`, `tischlerei`, `papier`, `moebel`, `fahrrad`), das auf `ask`, `auftraege()` und den platzierten `site` übertragen wird.
+  - Schadensbegrenzung (`ablauf.gd`): höchstens **1 Defekt je Monat** und keine altersbedingten Defekte im selben Monat wie ein Sturmschaden.
 
 ## Runde 5 – Offen
-- Abschnitt 5: Weniger auf einmal (Anfragen-Takt, ≥ 12 erfundene Namen & eigene `modell`-Vorlagen, max. 1 Schaden/Monat)
 - Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)
 - Abschluss: Balancing mit beiden Spielern, Einführungs-Prüfung, Doku & CI
 

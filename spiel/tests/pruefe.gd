@@ -37,6 +37,7 @@ func _initialize() -> void:
 	_pruefe_r5_stromdaten_und_ertrag()
 	_pruefe_r5_notfall()
 	_pruefe_r5_einfuehrung()
+	_pruefe_r5_weniger_auf_einmal()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2514,4 +2515,96 @@ func _pruefe_r5_einfuehrung() -> void:
 			str(schritt1_ok), str(schritt2_ok), imp2_tag, str(schritt3_ok), imp3_tag,
 			str(schritt4_ok), imp_flaute, str(schritt5_ok), str(schritt6_ok), anfragen_j1, defekte_j1, stuerme_j1,
 		]
+	)
+
+
+func _pruefe_r5_weniger_auf_einmal() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Mindestens 12 erfundene Namen je Vorlage & alle 6 neuen Modelle (molkerei, baeckerei, tischlerei, papier, moebel, fahrrad)
+	var vorlagen_ok: bool = true
+	var modelle_gesehen: Dictionary = {}
+	for v: Dictionary in RegelnDaten.ANFRAGEN_VORLAGEN_R2:
+		var namen: Array = v.get("n", [])
+		if namen.size() < 12 or not v.has("modell"):
+			vorlagen_ok = false
+		var lokal: Dictionary = {}
+		for nm: Variant in namen:
+			var nms: String = String(nm)
+			if lokal.has(nms):
+				vorlagen_ok = false
+			lokal[nms] = true
+		modelle_gesehen[String(v.get("modell", ""))] = true
+	for pflicht_m: String in ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad"]:
+		if not modelle_gesehen.has(pflicht_m):
+			vorlagen_ok = false
+
+	# 2. Keine "Name 2"-Kopien & modell-Feld wird auf Anfrage und gebauten Ort uebertragen
+	var s_n: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_n["cash"] = 80000.0
+	s_n["own"] = RegelnLand.feld_ids()
+	s_n["st"]["mw"] = 30.0
+	var keine_kopie: bool = true
+	var modell_uebertragen: bool = false
+	for _i: int in range(18):
+		s_n["ask"] = []
+		var qx: Dictionary = RegelnBauen.anfrage_erzeugen(s_n)
+		if qx.is_empty():
+			continue
+		var qname: String = String(qx["n"])
+		if qname.ends_with(" 2") or qname.ends_with(" 3"):
+			keine_kopie = false
+		if not qx.has("modell"):
+			keine_kopie = false
+		var gesetzt: Dictionary = Regeln.antworte(s_n, String(qx["id"]), 0)
+		if not gesetzt.is_empty() and String(gesetzt.get("modell", "")) == String(qx["modell"]):
+			modell_uebertragen = true
+
+	# 3. Anfragen-Takt: max. 1 offene Bauplatz-Anfrage & mindestens 8 Monate Abstand
+	var s_t: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_t["cash"] = 80000.0
+	for paar_t: Array in [["akw", "alt"], ["alt", "muehl"], ["alt", "saege"]]:
+		s_t["proj"] = []
+		var l_t: Dictionary = Regeln.baue_leitung(s_t, String(paar_t[0]), String(paar_t[1]), 0)
+		if not l_t.is_empty():
+			l_t["st"] = "ok"
+	s_t["sites"]["alt"]["on"] = 1
+	s_t["sites"]["muehl"]["on"] = 1
+	s_t["sites"]["saege"]["on"] = 1
+	s_t["proj"] = []
+	var anf_monate: Array[int] = []
+	var max_offene_ask: int = 0
+	for _m: int in range(36):
+		var ev_t: Array = Regeln.monat_weiter(s_t)
+		max_offene_ask = maxi(max_offene_ask, (s_t["ask"] as Array).size())
+		for et: Dictionary in ev_t:
+			if String(et.get("t", "")) == "anfrage":
+				anf_monate.append(int(s_t["m"]))
+				# Anfrage ablehnen, damit der naechste Takt messbar ist
+				Regeln.lehne_ab(s_t, String(et["id"]))
+	var abstand_ok: bool = max_offene_ask <= 1 and anf_monate.size() >= 3
+	for i: int in range(1, anf_monate.size()):
+		if anf_monate[i] - anf_monate[i - 1] < 8:
+			abstand_ok = false
+
+	# 4. Hoechstens 1 Defekt pro Monat (und 0 Defekte bei Sturmschaden)
+	var s_d: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_d["cash"] = 150000.0
+	s_d["m"] = 24
+	for gi: int in range(5):
+		var gk: Dictionary = RegelnBauen.ort_setzen(s_d, "gas", -14.0 + float(gi) * 6.0, -10.0)
+		gk["alter"] = 120.0
+	var max_defekte_monat: int = 0
+	for _m: int in range(24):
+		var ev_d: Array = Regeln.monat_weiter(s_d)
+		var def_m: int = 0
+		for ed: Dictionary in ev_d:
+			if String(ed.get("t", "")) == "defekt":
+				def_m += 1
+		max_defekte_monat = maxi(max_defekte_monat, def_m)
+
+	_bericht(
+		"R5 Weniger auf einmal: >=12 Namen/Art, modell-Feld, >=8 Mon. Takt, max. 1 Ask & max. 1 Defekt/Monat",
+		vorlagen_ok and keine_kopie and modell_uebertragen and abstand_ok and max_defekte_monat <= 1,
+		"ask_max=%d monate=%s def_max=%d" % [max_offene_ask, str(anf_monate), max_defekte_monat]
 	)
