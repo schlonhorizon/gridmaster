@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Leitwarte, Bauen offen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Barlow:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; font-family: Barlow, sans-serif; font-size: 15px; line-height: 1.3; color: #ffffff; background: #14212b">
+<img src="{{bild}}" alt="Spielwelt" style="position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover">
+
+<div style="position: absolute; left: 24px; top: 24px; height: 76px; display: flex; background: #14212b; border-radius: 6px; font-variant-numeric: tabular-nums">
+  <div style="padding: 0 24px; display: flex; flex-direction: column; justify-content: center">
+    <div style="font-family: 'Barlow Condensed'; font-weight: 600; font-size: 30px; line-height: 1">6,84 Mio. €</div>
+    <div style="color: #6fd6a4; font-weight: 600; margin-top: 5px">+412 Tsd. im Monat</div>
+  </div>
+  <div style="width: 1px; margin: 14px 0; background: #3a4d59"></div>
+  <div style="padding: 0 24px; display: flex; align-items: center; gap: 16px">
+    <svg width="92" height="54" viewBox="0 0 92 54" role="img" aria-label="Gesicherte Leistung gegen Spitzenbedarf">
+      <path d="M8 48 A38 38 0 0 1 84 48" fill="none" stroke="#3a4d59" stroke-width="7"></path>
+      <path d="{{bogen}}" fill="none" stroke="{{ton}}" stroke-width="7"></path>
+      <line x1="46" y1="48" x2="{{nx}}" y2="{{ny}}" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"></line>
+      <circle cx="46" cy="48" r="4" fill="#ffffff"></circle>
+    </svg>
+    <div>
+      <div style="font-family: 'Barlow Condensed'; font-weight: 600; font-size: 30px; line-height: 1; color: {{ton}}">{{reserve}}</div>
+      <div style="color: #a9b7bf; margin-top: 5px">{{reserveText}}</div>
+    </div>
+  </div>
+  <div style="width: 1px; margin: 14px 0; background: #3a4d59"></div>
+  <div style="padding: 0 20px 0 24px; display: flex; align-items: center; gap: 12px">
+    <div style="margin-right: 6px">
+      <div style="font-family: 'Barlow Condensed'; font-weight: 600; font-size: 30px; line-height: 1">1 frei</div>
+      <div style="color: #a9b7bf; margin-top: 5px">Bautrupps</div>
+    </div>
+    <sc-for list="{{bau}}" as="b" hint-placeholder-count="2">
+      <div style="position: relative; width: 52px; height: 52px">
+        <svg width="52" height="52" viewBox="0 0 52 52" role="img" aria-label="{{b.name}}"><circle cx="26" cy="26" r="23" fill="#233642" stroke="#3a4d59" stroke-width="4"></circle><circle cx="26" cy="26" r="23" fill="none" stroke="#ffc629" stroke-width="4" stroke-dasharray="{{b.strich}}" transform="rotate(-90 26 26)"></circle></svg>
+        <img src="{{b.bild}}" alt="" style="position: absolute; left: 7px; top: 11px; width: 38px">
+      </div>
+    </sc-for>
+  </div>
+</div>
+
+<div style="position: absolute; left: 960px; top: 24px; transform: translateX(-50%); display: flex; gap: 14px">
+  <sc-for list="{{fristen}}" as="f" hint-placeholder-count="2">
+    <button aria-label="{{f.name}}" style="all: unset; cursor: pointer; position: relative; width: 76px; height: 76px">
+      <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="34" fill="#14212b" stroke="#3a4d59" stroke-width="5"></circle><circle cx="38" cy="38" r="34" fill="none" stroke="{{f.ton}}" stroke-width="5" stroke-dasharray="{{f.strich}}" transform="rotate(-90 38 38)"></circle><path d="{{f.pfad}}" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <img src="{{f.bild}}" alt="" style="position: absolute; left: 10px; top: 14px; width: 56px; display: {{f.zeige}}">
+      <span style="position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); background: {{f.ton}}; color: {{f.schrift}}; font-family: 'Barlow Condensed'; font-weight: 700; font-size: 16px; line-height: 1; padding: 4px 7px; border-radius: 3px; white-space: nowrap">{{f.rest}}</span>
+    </button>
+  </sc-for>
+</div>
+
+<div style="position: absolute; right: 24px; top: 24px; height: 76px; display: flex; align-items: center; background: #14212b; border-radius: 6px; padding: 0 12px 0 24px; gap: 22px">
+  <div>
+    <div style="font-family: 'Barlow Condensed'; font-weight: 600; font-size: 24px; line-height: 1">September, Jahr 3</div>
+    <div style="color: #a9b7bf; margin-top: 6px">{{uhr}}</div>
+  </div>
+  <div style="display: flex; gap: 4px">
+    <sc-for list="{{tempo}}" as="t" hint-placeholder-count="4">
+      <button aria-label="{{t.name}}" style="all: unset; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 3px; background: {{t.grund}}"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><path d="{{t.pfad}}" fill="{{t.farbe}}"></path></svg></button>
+    </sc-for>
+  </div>
+</div>
+
+<sc-if value="{{tag}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 912px; top: 440px; width: 316px; background: #14212b; border-radius: 6px; padding: 18px 20px 20px; box-sizing: border-box">
+  <svg width="40" height="24" viewBox="0 0 40 24" aria-hidden="true" style="position: absolute; left: -38px; top: 60px"><path d="M40 0 L0 14 L40 24 Z" fill="#14212b"></path></svg>
+  <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: 'Barlow Condensed'; font-weight: 600; font-size: 24px">Mühlbach</span><span style="color: #a9b7bf">Dorf</span></div>
+  <svg width="276" height="64" viewBox="0 0 276 64" role="img" aria-label="Verbrauch über den Tag" style="display: block; margin: 12px 0 4px"><path d="M0 50 C30 54 46 52 66 32 C86 16 104 30 130 34 C160 38 176 26 200 8 C220 -2 240 20 276 46 L276 64 L0 64 Z" fill="#233642"></path><path d="M0 50 C30 54 46 52 66 32 C86 16 104 30 130 34 C160 38 176 26 200 8 C220 -2 240 20 276 46" fill="none" stroke="#ffc629" stroke-width="2.5"></path><line x1="161" y1="0" x2="161" y2="64" stroke="#ffffff" stroke-width="1"></line></svg>
+  <div style="display: grid; grid-template-columns: 1fr auto; row-gap: 7px; margin-top: 12px; text-align: left"><span style="color: #a9b7bf">Braucht gerade</span><span style="font-weight: 600; text-align: right">1,8 MW</span><span style="color: #a9b7bf">Höchstens</span><span style="font-weight: 600; text-align: right">3,1 MW</span><span style="color: #a9b7bf">Zahlt im Monat</span><span style="font-weight: 600; color: #6fd6a4">214 Tsd. €</span></div>
+  <div style="border-top: 1px solid #3a4d59; margin-top: 14px; padding-top: 12px">Hängt an nur einer Leitung.</div>
+</div>
+</sc-if>
+
+<div style="position: absolute; right: 24px; bottom: 24px; width: 320px; display: flex; flex-direction: column; gap: 6px">
+  <sc-for list="{{meldungen}}" as="m" hint-placeholder-count="2">
+    <div style="background: #14212b; border-radius: 6px; padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 12px">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="12" fill="{{m.ton}}"></circle><path d="{{m.pfad}}" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <div style="flex: 1"><div style="font-weight: 600">{{m.kopf}}</div><div style="color: #a9b7bf">{{m.text}}</div></div>
+      <sc-if value="{{m.knopf}}" hint-placeholder-val="{{ false }}"><button style="all: unset; cursor: pointer; background: #ffc629; color: #14212b; font-weight: 600; border-radius: 3px; padding: 12px 12px">{{m.knopf}}</button></sc-if>
+    </div>
+  </sc-for>
+</div>
+
+<div style="position: absolute; left: 960px; bottom: 24px; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px">
+  <sc-if value="{{offen}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; background: #14212b; border-radius: 6px; padding: 8px">
+      <sc-for list="{{links}}" as="k" hint-placeholder-count="4"><button onClick="{{k.waehle}}" style="all: unset; cursor: pointer; width: 118px; box-sizing: border-box; padding: 8px 6px 10px; text-align: center; border-radius: 3px; background: {{k.grund}}; opacity: {{k.deck}}"><img src="{{k.bild}}" alt="" style="width: 104px; height: 76px; object-fit: contain; display: block; margin: 0 auto"><span style="display: block; font-weight: 600; margin-top: 4px">{{k.name}}</span><span style="display: block; color: {{k.preisfarbe}}; font-size: 13px; margin-top: 2px">{{k.preis}}</span></button></sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{zu}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; background: #14212b; border-radius: 6px; padding: 6px">
+      <sc-for list="{{menueL}}" as="k" hint-placeholder-count="2"><button style="all: unset; cursor: pointer; position: relative; width: 104px; padding: 11px 0 10px; text-align: center; border-radius: 3px"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="{{k.pfad}}" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="display: block; font-weight: 600; margin-top: 4px">{{k.name}}</span><sc-if value="{{k.punkte}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 60px; top: 4px; min-width: 22px; height: 22px; border-radius: 11px; background: #ffc629; color: #14212b; font-weight: 600; font-size: 14px; line-height: 22px">{{k.punkte}}</span></sc-if></button></sc-for>
+    </div>
+  </sc-if>
+
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+    <sc-if value="{{offen}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 2px; background: #14212b; border-radius: 6px; padding: 5px; width: 132px; box-sizing: border-box">
+        <button style="all: unset; cursor: pointer; text-align: center; padding: 6px 0; border-radius: 3px; color: #a9b7bf; font-weight: 600">Netz</button>
+        <button style="all: unset; cursor: pointer; text-align: center; padding: 6px 0; border-radius: 3px; background: #ffffff; color: #14212b; font-weight: 600">Kraftwerke</button>
+        <button style="all: unset; cursor: pointer; text-align: center; padding: 6px 0; border-radius: 3px; color: #a9b7bf; font-weight: 600">Speicher</button>
+      </div>
+    </sc-if>
+    <button onClick="{{schalte}}" style="all: unset; cursor: pointer; position: relative; width: 132px; height: 116px; text-align: center; color: #14212b">
+      <svg width="132" height="116" viewBox="0 0 132 116" aria-hidden="true" style="position: absolute; inset: 0"><path d="M38 3 L94 3 Q99 3 101.500 7.500 L128 53 Q131 58 128 63 L101.500 108.500 Q99 113 94 113 L38 113 Q33 113 30.500 108.500 L4 63 Q1 58 4 53 L30.500 7.500 Q33 3 38 3 Z" fill="#ffc629" stroke="#14212b" stroke-width="5"></path><path d="{{knopfPfad}}" fill="none" stroke="#14212b" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="position: absolute; left: 0; right: 0; bottom: 22px; font-family: 'Barlow Condensed'; font-weight: 700; font-size: 22px; line-height: 1">{{knopf}}</span>
+    </button>
+  </div>
+
+  <sc-if value="{{zu}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; background: #14212b; border-radius: 6px; padding: 6px">
+      <sc-for list="{{menueR}}" as="k" hint-placeholder-count="3"><button style="all: unset; cursor: pointer; position: relative; width: 104px; padding: 11px 0 10px; text-align: center; border-radius: 3px"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="{{k.pfad}}" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="display: block; font-weight: 600; margin-top: 4px">{{k.name}}</span><sc-if value="{{k.punkte}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 60px; top: 4px; min-width: 22px; height: 22px; border-radius: 11px; background: #ffc629; color: #14212b; font-weight: 600; font-size: 14px; line-height: 22px">{{k.punkte}}</span></sc-if></button></sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{offen}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; background: #14212b; border-radius: 6px; padding: 8px">
+      <sc-for list="{{rechts}}" as="k" hint-placeholder-count="4"><button onClick="{{k.waehle}}" style="all: unset; cursor: pointer; width: 118px; box-sizing: border-box; padding: 8px 6px 10px; text-align: center; border-radius: 3px; background: {{k.grund}}; opacity: {{k.deck}}"><img src="{{k.bild}}" alt="" style="width: 104px; height: 76px; object-fit: contain; display: block; margin: 0 auto"><span style="display: block; font-weight: 600; margin-top: 4px">{{k.name}}</span><span style="display: block; color: {{k.preisfarbe}}; font-size: 13px; margin-top: 2px">{{k.preis}}</span></button></sc-for>
+    </div>
+  </sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"abend":{"editor":"boolean","default":false},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+state = { offen: null, wahl: 'Solarpark' };
+renderVals() {
+  const abend = this.props.abend ?? false, B = (i) => '/_blob/' + i;
+  const offen = this.state.offen ?? !abend;
+  const ring = (r, a) => (2 * Math.PI * r * a).toFixed(1) + ' 999';
+  const haken = 'M7 12.5 L10.5 16 L17 9', ruf = 'M12 6 L12 13 M12 17.5 L12 17.6';
+  const teil = (name, preis, bild, zu) => ({ name, preis, bild: B(bild), deck: zu ? 0.55 : 1, preisfarbe: '#c3ced4',
+    grund: this.state.wahl === name ? '#33505f' : 'transparent', waehle: () => this.setState({ wahl: name }) });
+  const w = abend ? 2.55 : 0.95, p = (a) => (46 - 38 * Math.cos(a)).toFixed(1) + ' ' + (48 - 38 * Math.sin(a)).toFixed(1);
+  const na = abend ? 0.75 : 2.3;
+  return {
+    abend, tag: !abend, offen, zu: !offen, bild: B(abend ? 'e24168da1401f75400bf44e97d80cf78' : '5bd659e6a467430ee549d8d811a107fa'),
+    schalte: () => this.setState({ offen: !offen }), knopf: offen ? 'Fertig' : 'Bauen',
+    knopfPfad: offen ? 'M56 32 L76 52 M76 32 L56 52' : 'M50 52 L66 36 M58 28 Q70 24 78 40 L72 42 L66 36 Z',
+    ton: abend ? '#ff8573' : '#6fd6a4', bogen: 'M8 48 A38 38 0 0 1 ' + p(na), nx: 46 - 30 * Math.cos(na), ny: 48 - 30 * Math.sin(na),
+    reserve: abend ? '1,3 MW fehlen' : '4,2 MW', reserveText: abend ? 'im Dezember um 18 Uhr' : 'Reserve in der Spitze', uhr: abend ? '19 Uhr, Sturm zieht auf' : '14 Uhr, sonnig',
+    bau: [{ name: 'Speicher, 60 Prozent fertig', bild: B('be571d281289993263166c12f195dcf0'), strich: ring(23, .6), anteil: '60%' }, { name: 'Umspannwerk, 25 Prozent fertig', bild: B('71cf59ab27bcf94cc819f369cdd3cac5'), strich: ring(23, .25), anteil: '25%' }],
+    fristen: [...(abend ? [{ name: 'Sturm in 6 Tagen', rest: '6 Tage', ton: '#d7372b', schrift: '#ffffff', strich: ring(34, .3), anteil: '30%', zeige: 'none', bild: '', pfad: 'M20 32 H46 Q54 32 54 25 Q54 19 48 19 M20 41 H56 M20 50 H42 Q49 50 49 56' }] : []),
+      { name: 'Stahlwerk will Strom, noch 4 Monate', rest: '4 Monate', ton: '#ffc629', schrift: '#14212b', strich: ring(34, .45), anteil: '45%', zeige: 'block', bild: B('ab2cd8c9e5145c69728c355553cfec5f'), pfad: '' },
+      { name: 'Rechenzentrum sucht einen Platz, noch 9 Monate', rest: '9 Monate', ton: '#ffc629', schrift: '#14212b', strich: ring(34, .8), anteil: '80%', zeige: 'block', bild: B('d6d1ffb5a72f6e08e14bddc9a2bbf90c'), pfad: '' }],
+    tempo: [['Pause', 'M5 1 H9 V15 H5 Z M13 1 H17 V15 H13 Z'], ['Normal', 'M6 1 L17 8 L6 15 Z'], ['Schnell', 'M2 1 L11 8 L2 15 Z M11 1 L20 8 L11 15 Z'], ['Sehr schnell', 'M0 2 L7 8 L0 14 Z M7 2 L14 8 L7 14 Z M14 2 L21 8 L14 14 Z']].map(([name, pfad], i) => ({ name, pfad, grund: i === 1 ? '#ffffff' : 'transparent', farbe: i === 1 ? '#14212b' : '#ffffff' })),
+    meldungen: abend ? [{ kopf: 'Leitung umgestürzt', text: 'Ersatzweg hält noch', ton: '#d7372b', pfad: ruf, knopf: 'Reparieren' }, { kopf: 'Leitung voll', text: 'Gaskraftwerk nach Mühlbach', ton: '#b25b00', pfad: ruf }]
+      : [{ kopf: 'Leitung voll', text: 'Gaskraftwerk nach Mühlbach', ton: '#b25b00', pfad: ruf }, { kopf: 'Windpark fertig', text: 'liefert bis zu 6 MW', ton: '#1e8e5a', pfad: haken }],
+    menueL: [{ name: 'Netzplan', pfad: 'M5 22 H12 L20 14 V6 M20 14 H24 M5 22 m-2 0 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M20 6 m-2 0 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0' }, { name: 'Karten', pfad: 'M4 8 L10 5 L18 8 L24 5 V20 L18 23 L10 20 L4 23 Z M10 5 V20 M18 8 V23' }, { name: 'Entwicklung', punkte: '1', pfad: 'M14 24 V16 M14 16 L6 10 V5 M14 16 L22 10 V5 M14 16 V5' }],
+    menueR: [{ name: 'Leitwarte', pfad: 'M4 6 H24 V19 H4 Z M10 24 H18 M8 15 L12 11 L15 13 L20 9' }, { name: 'Baustellen', punkte: '2', pfad: 'M7 24 V5 H22 M7 9 L11 5 M18 5 V12 M15 12 H21 V17 H15 Z M4 24 H12' }, { name: 'Menü', pfad: 'M5 8 H23 M5 14 H23 M5 20 H23' }],
+    links: [teil('Windpark', '1,80 Mio. €', '395cb886fb6b3ccef514121b509cbbc8'), teil('Solarpark', '950 Tsd. €', 'ceea847a01b1a66498c6329c8edb8051'), teil('Wasserkraft', '3,20 Mio. €', '3dc168c323e1aab80b3d6178fb6bb274'), teil('Wind auf See', 'gesperrt', 'ca97558483553f2a2b87e174becf6685', 1)],
+    rechts: [teil('Gas', '1,90 Mio. €', 'af3469eacc304cabb8d3cacd2f1ee57b'), teil('Steinkohle', '4,70 Mio. €', 'adf5440d273e7d5cd54d769509a56608'), teil('Braunkohle', '5,20 Mio. €', '24a0b53ca6aa840018b247b01d9fac40'), teil('Kernkraft', 'gesperrt', 'b069eea32ff6912a594ff5b10f0e9333', 1)]
+  };
+}
+}
+</script>
+</body>
+</html>
