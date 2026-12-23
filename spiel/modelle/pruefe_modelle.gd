@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"anschluss_mv": 1.9, "anschluss_hv": 1.9, "anschluss_ehv": 1.9,
 	"geo": 4.8, "geo_g": 6.2,
 	"bio": 3.4, "bio_m": 4.4,
 	"mast_liegt_mv": 3.8, "mast_liegt_hv": 8.2, "mast_liegt_ehv": 11.4, "seil_liegt": 3.5,
@@ -94,6 +95,14 @@ func _init() -> void:
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	_umbau()
+	for art: String in Modelle.ORTE + Modelle.SIEDLUNG.keys():
+		for stufe: int in (3 if art in Modelle.SIEDLUNG else 1):
+			var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art, stufe)
+			_pruefe(plaetze.size() >= 4 and plaetze.size() <= 6, art + " Anschlusszahl")
+			for platz: Dictionary in plaetze:
+				_pruefe(platz.richtung.is_normalized() and platz.ort.is_finite(), art + " Anschlusslage")
+				if art.begins_with("wasser") or art in ["hafen", "kohlehafen"]:
+					_pruefe(platz.richtung.y <= 0, art + " Anschluss im Wasser")
 	for art: String in ORTE.keys() + SYMBOLE:
 		_symbol(art)
 	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [

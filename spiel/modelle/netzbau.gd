@@ -132,3 +132,27 @@ static func _grenze(b: B, plan: Bauplan, h: float) -> void:
 		for j: int in [-1, 1]:
 			leuchte.balken(Vector3(1.52 * i, y, 0), Vector3(1.06 * i, y + j * 0.24, 0), 0.12, 0.17, P.KALK)
 	plan.teil("Licht1", leuchte.netz(), Vector3(0, h - 0.83, -1.79))
+
+
+static func anschluss(b: B, punkte: PackedVector3Array) -> void:
+	var h: float = punkte[0].y
+	var r: float = absf(punkte[0].x)
+	b.fundament(1.47, 1.33, 0.19)
+	b.quader(0, 0.03, -0.97, 0.53, 0.126, 1.356, P.STAHL)
+	b.quader(0, 0.156, -1.02, 0.254, 0.092, 1.224, P.GELB)
+	b.quader(0, 0.15, 0, 1.237, 0.943, 1.141, P.KESSEL)
+	b.quader(0, 1.093, 0, 1.329, 0.158, 1.232, P.PETROL)
+	for i: int in 5:
+		b.quader((i - 2) * 0.211, 0.312, 0.599, 0.117, 0.612, 0.136, P.PETROL)
+	b.quader(0, 0.489, 0.686, 0.356, 0.313, 0.063, P.GELB)
+	b.zylinder(0, 1.251, 0, r * 0.348, 0.153, h - 1.639, P.STAHL)
+	for p: Vector3 in punkte:
+		var kopf: Vector3 = p - Vector3.UP * 0.438
+		b.balken(Vector3(0, h - 0.438, 0), kopf, 0.221, 0.178, P.EISEN)
+		if h > 3:
+			b.balken(Vector3(0, h - 1.21, 0), kopf, 0.107, 0.106, P.STAHL)
+		b.rohr(kopf, p, 0.113, P.ROTBRAUN)
+		for y: float in [0.09, 0.26]:
+			b.zylinder(p.x, h - y, p.z, 0.16, 0.145, 0.071, P.KALK)
+		b.rohr(Vector3(0, 1.206, 0), Vector3(p.x * 0.62, 1.353, p.z), 0.053, P.GELB)
+		b.rohr(Vector3(p.x * 0.62, 1.353, p.z), kopf, 0.043, P.GELB)
