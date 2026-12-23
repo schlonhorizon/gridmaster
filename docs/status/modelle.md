@@ -18,7 +18,8 @@
 - **2a · Leitungen** (`4284364`) · bereit `leitung_20`, `leitung_110`, `leitung_380`. Je ein Feld mit drei, vier oder sechs durchhängenden Leitern und versetzten Stromimpulsen. Helle Traversen, Isolatoren und Seile für die dunkle Menüleiste nachbearbeitet. [leitungen](../bilder/modelle/r3/leitungen.png)
 - **2b · Leitungsschäden** (`5b39570`) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
 - **Abgleich mit Regelwerk 2** (`d93f351`) · `origin/agent/regeln` auf `e1434d2` mit Bauwerksradien und Menüpfaden übernommen. Import, Spielstart, Modelltest und Leitungsvorschau in der neuen Leiste geprüft. `Modellbilder` verwendet intern die Ebenenindizes 0–2 und lädt die unveränderten Schlüssel mit Spannungswert.
-- **3a · Biogas** (dieser Commit) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
+- **3a · Biogas** (`767c7ba`) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
+- **3b · Geothermie** (dieser Commit) · bereit `geo`, `geo_g`. Bohrköpfe mit Manometern, Rücklauf, Vorlauf und ein bzw. drei Wärmetauscher auf Karte und in der Vorschau geprüft. [geothermie](../bilder/modelle/r3/geothermie.png)
 
 ### Offen
 

@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"geothermie": [["geo", "geo_g"]],
 	"biogas": [["bio", "bio_m"]],
 	"schaeden": [["mast_liegt_mv", "mast_liegt_hv", "mast_liegt_ehv", "seil_liegt"]],
 	"leitungen": [["leitung_20", "leitung_110", "leitung_380"]],
