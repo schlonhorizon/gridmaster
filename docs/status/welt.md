@@ -2,7 +2,7 @@
 
 **Runde 3 ist fertig**, alle sieben Abschnitte. Runde 2 und 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `HIER`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Runde 3 komplett (Commit `8105237`, enthält `agent/regeln` bis `e1434d2` und `agent/modelle` bis `767c7ba`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 3
 
