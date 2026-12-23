@@ -1,15 +1,17 @@
 # Status der Modelle
 
-**Bereit zum Einbauen:** ja, ab dem Commit `modelle: Alle 54 Modelle als schlichte Fassung bereitstellen` auf `agent/modelle`.
+**Bereit zum Einbauen:** ja, ab `32fc0ed` auf `agent/modelle`.
 
 ## Fertig
 
 - Schritt 1. Alle 26 Orte und 28 Einzelmeshes, Palette, Baukasten und gemeinsame Meshes mit flachen Normalen. Alle sechs Masten und Portale haben Seilpunkte.
 - Godot 4.8 stable. Import und Projektstart mit fünf Frames erfolgreich. Eine erste Laufzeitprobe erzeugte alle 54 Modelle, prüfte die Bodenkontakte und ermittelte die Radien einschließlich der Rotorkreise. Die Grundflächen passen zu den Vorgaben aus `regeln.js`.
 
+- Schritt 2. [Galerie](../../spiel/modelle/README.md) mit Bildexport, Tag, Nacht, Stromausfall und Gruppenwahl. [Tag](../bilder/modelle/schlicht.png) und [Nacht](../bilder/modelle/schlicht-nacht.png) der ersten Fassung mit Godot Forward+ gerendert und angesehen. Helle Wiese gedämpft, abgeschnittene Ränder behoben und Gasfenster mit abgeschaltetem Strom geprüft.
+
 ## Offen
 
-- Galerie mit Tag und Nacht, Ausarbeitung und Bildkontrolle je Gruppe, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Ausarbeitung und Bildkontrolle je Gruppe, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
@@ -24,4 +26,4 @@
 
 ## Nicht getestet
 
-- Zusammenspiel mit der fertigen Welt, Fenster bei Nacht und bei Stromausfall, Sichtprüfung und Export.
+- Zusammenspiel mit der fertigen Welt, vollständiger Bildserienlauf, Export und Linux.

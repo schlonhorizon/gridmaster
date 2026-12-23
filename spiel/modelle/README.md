@@ -1,0 +1,32 @@
+# Modellgalerie
+
+Im Projektverzeichnis oberhalb von `spiel/` mit Godot 4.8 Standard starten.
+
+```sh
+godot --path spiel res://modelle/galerie.tscn
+godot --path spiel res://modelle/galerie.tscn -- --gruppe=netz --bild=res://../docs/bilder/modelle/netz.png
+godot --path spiel res://modelle/galerie.tscn -- --gruppe=haeuser --nacht --aus --bild=user://ausfall.png
+godot --path spiel res://modelle/galerie.tscn -- --ordner=user://modellbilder
+```
+
+Unter Windows kann `godot` durch `.\.werkzeuge\Godot_v4.8-stable_win64_console.exe` ersetzt werden.
+Bilder brauchen einen Grafiktreiber. Für Linux ohne Bildschirm eignet sich `xvfb-run godot --rendering-driver opengl3`.
+
+| Taste | Funktion |
+| --- | --- |
+| ← und → | Gruppe wechseln |
+| Pos1 | Gesamtansicht |
+| Q und E | Kamera drehen |
+| N | Tag oder Nacht |
+| S | Stromversorgung umschalten |
+| Esc | Beenden |
+
+`--gruppe` nimmt auch einzelne Modellschlüssel an. Bei gleichnamigen Gruppen hat die Gruppe Vorrang.
+Mit `--winkel=28` wird die Blickrichtung in Grad gewählt. Die Kamera blickt aus 40 Grad Neigung in der
+Gruppenansicht aus 60 Einheiten Abstand auf die Modelle. Der orthogonale Bildausschnitt passt sich an.
+`--saat=1` wählt eine Farbvariante. `--ordner` rendert die Übersicht und alle Gruppen in einem Durchgang.
+Dateipfade können absolut sein oder mit `res://` oder `user://` beginnen.
+
+Die Galerie ist eine eigene Testszene ohne Spielregeln. Sie überschreibt das Material pro Knoten,
+sodass die Modelle weiterhin ihr gemeinsames Material behalten. Der Testshader wertet für Fenster
+die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schlüssel.
