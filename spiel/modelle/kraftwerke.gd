@@ -3,12 +3,15 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Windpark := preload("res://modelle/windpark.gd")
 
 
 static func baue(b: B, plan: Bauplan, art: String) -> void:
 	match art:
-		"wind", "off":
-			_wind(b, plan, art == "off")
+		"wind":
+			Windpark.land(b, plan)
+		"off":
+			_wind(b, plan, true)
 		"solar":
 			for z: int in [-2, 0, 2]:
 				for i: int in [-1, 0, 1]:
