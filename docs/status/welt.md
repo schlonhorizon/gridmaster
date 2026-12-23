@@ -1,6 +1,6 @@
 # Status: welt
 
-**Bereit zum Einbauen:** nein
+**Bereit zum Einbauen:** ja, `3f986ec` auf `agent/welt`. Alle 12 Schritte sind gebaut. Enthält `agent/regeln` bis `ab16c89` und `agent/modelle` bis `2d2a84b`.
 
 ## Fertig
 - Schritt 1 (Land und Kamera): Gelände als ein Mesh aus `hoehe`, Farben nach Feldart, Wasser mit Ufersaum, Fluss. Fremde Felder liegen blass im Dunst mit weichem Rand. Kamera mit WASD oder Pfeiltasten, Ziehen, Mausrad zum Mauszeiger.
@@ -11,13 +11,30 @@
 - Schritt 6 (Bilanz): oben immer sichtbar, Vorschau beim Überfahren von Baumenü, Anfragen, Fahnen und wartenden Kunden.
 - Schritt 7 (Nachrichten): Anfragen als Fenster mit Fahnen in der Welt, weggeklickt als Symbol mit Restzeit. Probleme rechts mit Grund und Reparieren-Knopf, Meldungen unten rechts.
 - Schritt 8 (Auswahlrad): Klick auf freie Fläche oder Loslassen einer Leitung im Leeren. Zeigt nur, was dort geht, mit Gesamtpreis samt Leitung. Ist das Ziel zu weit oder hat es eine andere Spannung, schlägt das Rad eine Zwischenstation vor und baut beide Leitungen mit.
-- Schritt 9 (Netzplan): `N` oder Knopf oben, Kamera hebt sich und kippt, Stelle und Zoom bleiben. Linien nach Spannung und Auslastung, Pfeile in Flussrichtung, Legende.
+- Schritt 9 (Netzplan): `N` oder Knopf oben, Kamera hebt sich und kippt, Stelle und Zoom bleiben. Linien nach Spannung und Auslastung, Pfeile in Flussrichtung, Legende. Leitungen ziehen und das Auswahlrad gehen auch hier, mit Vorschau.
 - Schritt 10 (Firma und Klemmbrett): Fähigkeiten mit Punkten, Meilensteine; Klemmbrett mit Geld, Kraftwerken samt Merit Order, Netz, Kunden, Baustellen.
-- Schritt 11 (Einführung): neun Schritte links oben, beim Ziehen der ersten Leitungen zeigt eine Linie den Weg.
+- Schritt 11 (Einführung): neun Schritte links oben, beim Ziehen der ersten Leitungen zeigt eine Linie den Weg. Mit Mausklicks von Beginn bis August durchgespielt: Leitung, Zeit, Punkt, Mühlbach und Gaskraftwerk schalten jeweils zum nächsten Schritt weiter.
+- Schritt 12 (Tempo): Messung unten.
 - Echte Regeln (`agent/regeln`) und Modelle (`agent/modelle`) eingebaut, der Regeln-Ersatz ist gelöscht.
 
+## Tempo
+`stand_77_m50`, 1600 × 900, RTX 4070, Forward+, ohne Bildsynchronisierung.
+
+| Ansicht | Bilder je Sekunde | längstes Bild | Zeichenaufrufe | Dreiecke |
+|---|---|---|---|---|
+| normal (Weite 130) | 396 | 5,0 ms | 462 | 480 000 |
+| nah (60) | 437 | 4,4 ms | 374 | 598 000 |
+| weit (260) | 397 | 7,4 ms | 462 | 466 000 |
+| Tempo 3 über zwei Monatswechsel | 361 | 13,2 ms | 453 | 479 000 |
+| Netzplan | 185 | 9,3 ms | 449 | 21 000 |
+
+Behoben: Die Bäume wurden nach jedem Bau alle neu gesetzt, jetzt nur die betroffenen (Bauen vorher 17 ms, jetzt 4 ms). Die Wahl eines Bauwerks sortierte das ganze Raster langsam (vorher 74 ms, jetzt 2 ms). Im Netzplan wird die Welt darunter nicht mehr gezeichnet.
+
+Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen des Netzplans (rund 5 ms).
+
 ## Offen
-- Schritt 12
+- In `texte.json` stehen rund 35 Schlüssel, die nichts mehr benutzt.
+- Die Knöpfe haben noch keine Symbole, `spiel/modelle/symbole/` gibt es noch nicht.
 
 ## Selbst entschieden
 - Das Gelände wird einmal beim Start in mehreren Threads berechnet und als Gitter gehalten. Die Welt fragt die Höhe danach aus dem Gitter ab.
@@ -32,4 +49,7 @@
 - Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.
 
 ## Nicht getestet
+- Eine lange Partie von Hand. Durchgespielt sind die ersten Monate, spätere Lagen (Sturm, Anfragen, Pleite, volles Netz) mit vorbereiteten Spielständen.
+- Alle Felder gekauft, Kernkraft und Wind auf See im laufenden Spiel
+- Schwächere Rechner. Die Messung sagt nichts darüber, wie es auf einem Laptop läuft.
 - Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer
