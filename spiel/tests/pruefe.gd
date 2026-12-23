@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_pruefe_land()
 	_pruefe_bauen()
 	_pruefe_netz_und_tag()
+	_pruefe_verlauf()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -362,3 +363,127 @@ func _pruefe_netz_und_tag() -> void:
 				if k_erst.is_empty():
 					k_erst = "leitung %d: ist=%s soll=%s" % [lid, str(l_ist), str(l_soll)]
 		_bericht("Netz kritisch %s" % fall, k_ok, k_erst if not k_ok else "%d Leitungen" % k_ist.size())
+
+
+func _finde_leitung(s: Dictionary, lid: int) -> Dictionary:
+	for l: Dictionary in s["lines"]:
+		if int(l["id"]) == lid:
+			return l
+	return {}
+
+
+func _fuehre_aktion_aus(s: Dictionary, akt: Dictionary) -> void:
+	var fn: String = String(akt["f"])
+	var a: Array = akt["a"]
+	match fn:
+		"place":
+			Regeln.baue(s, String(a[0]), float(a[1]), float(a[2]))
+		"buildLine":
+			var wunsch: int = int(a[2]) if (a.size() >= 3 and a[2] != null) else -1
+			Regeln.baue_leitung(s, String(a[0]), String(a[1]), wunsch)
+		"fix":
+			var arg0: Dictionary = a[0]
+			var l: Dictionary = _finde_leitung(s, int(arg0["leitung"]))
+			Regeln.repariere(s, l)
+		"cancel":
+			Regeln.nimm_zurueck(s, a[0])
+		"scrap":
+			var arg0: Dictionary = a[0]
+			if arg0.has("leitung"):
+				Regeln.reisse_ab(s, _finde_leitung(s, int(arg0["leitung"])))
+			else:
+				Regeln.reisse_ab(s, arg0)
+		"loan":
+			Regeln.kredit(s)
+		"deal":
+			Regeln.vertrag(s, String(a[0]))
+		"buyField":
+			Regeln.kaufe_feld(s, String(a[0]))
+		"answer":
+			var platz: int = int(a[1]) if (a.size() >= 2 and a[1] != null) else -1
+			Regeln.antworte(s, String(a[0]), platz)
+		"learn":
+			Regeln.lerne(s, String(a[0]))
+		_:
+			assert(false, "Unbekannte Aktion im Verlauf: " + fn)
+
+
+func _pruefe_verlauf() -> void:
+	var tol: float = 0.001
+	for seed_nr: int in [77, 231]:
+		var daten: Dictionary = _lade_json("res://tests/pruefdaten/verlauf_%d.json" % seed_nr)
+		Regeln.lade_karte(String(daten["karte"]))
+		var s: Dictionary = Regeln.neues_spiel(int(daten["seed"]))
+		var monate: Array = daten["monate"]
+		var fehler_detail: String = ""
+		var max_cash_abw: float = 0.0
+		var max_tag_abw: float = 0.0
+
+		for mi: int in range(monate.size()):
+			var schritt: Dictionary = monate[mi]
+			for akt: Dictionary in schritt["akt"]:
+				_fuehre_aktion_aus(s, akt)
+			var d_tag: Dictionary = Regeln.heute(s)
+			var ev: Array = Regeln.monat_weiter(s)
+			var danach: Dictionary = schritt["danach"]
+			var tag_soll: Dictionary = schritt["tag"]
+
+			# Tageswerte vergleichen
+			for tk: String in ["E", "U", "rev", "fuels", "impc", "expr", "comp", "lossc"]:
+				var abw: float = absf(float(d_tag[tk]) - float(tag_soll[tk]))
+				if abw > max_tag_abw:
+					max_tag_abw = abw
+				if abw > tol and fehler_detail.is_empty():
+					fehler_detail = "Monat %d tag.%s: ist=%.6f soll=%.6f" % [mi, tk, float(d_tag[tk]), float(tag_soll[tk])]
+
+			# Zustand nach Monatswechsel vergleichen
+			var cash_abw: float = absf(float(s["cash"]) - float(danach["cash"]))
+			if cash_abw > max_cash_abw:
+				max_cash_abw = cash_abw
+			if int(s["m"]) != int(danach["m"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d m: ist=%d soll=%d" % [mi, int(s["m"]), int(danach["m"])]
+			elif int(s["rs"]) != int(danach["rs"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d rs: ist=%d soll=%d" % [mi, int(s["rs"]), int(danach["rs"])]
+			elif cash_abw > tol and fehler_detail.is_empty():
+				fehler_detail = "Monat %d cash: ist=%.6f soll=%.6f" % [mi, float(s["cash"]), float(danach["cash"])]
+			elif int(s["st"]["orte"]) != int(danach["orte"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d orte: ist=%d soll=%d" % [mi, int(s["st"]["orte"]), int(danach["orte"])]
+			elif absf(float(s["st"]["mw"]) - float(danach["mw"])) > tol and fehler_detail.is_empty():
+				fehler_detail = "Monat %d mw: ist=%.6f soll=%.6f" % [mi, float(s["st"]["mw"]), float(danach["mw"])]
+			elif int(s["st"]["ruhe"]) != int(danach["ruhe"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ruhe: ist=%d soll=%d" % [mi, int(s["st"]["ruhe"]), int(danach["ruhe"])]
+			elif int(s["pt"]) != int(danach["pt"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d pt: ist=%d soll=%d" % [mi, int(s["pt"]), int(danach["pt"])]
+			elif (s["lines"] as Array).size() != int(danach["leitungen"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d leitungen: ist=%d soll=%d" % [mi, (s["lines"] as Array).size(), int(danach["leitungen"])]
+
+			var anf_ist: Array = []
+			for q: Dictionary in s["ask"]:
+				anf_ist.append(String(q["id"]))
+			if anf_ist != danach["anfragen"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d anfragen: ist=%s soll=%s" % [mi, str(anf_ist), str(danach["anfragen"])]
+
+			var ziele_ist: Array = s["ms"].keys()
+			if ziele_ist != danach["ziele"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ziele: ist=%s soll=%s" % [mi, str(ziele_ist), str(danach["ziele"])]
+
+			var ev_ist: Array = []
+			for e: Dictionary in ev:
+				ev_ist.append(String(e["t"]))
+			if ev_ist != danach["ereignisse"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ereignisse: ist=%s soll=%s" % [mi, str(ev_ist), str(danach["ereignisse"])]
+
+			# Hinweis: pruefdaten.js speicherte px als Referenz (Endwert in Monat 59)
+			if mi == monate.size() - 1 and fehler_detail.is_empty():
+				var px_soll: Dictionary = danach["px"]
+				if int(s["px"]["gas"]) != int(px_soll["gas"]) or int(s["px"]["kohle"]) != int(px_soll["kohle"]):
+					fehler_detail = "Monat %d px: ist=%s soll=%s" % [mi, str(s["px"]), str(px_soll)]
+
+			if not fehler_detail.is_empty():
+				break
+
+		_bericht(
+			"Verlauf %d (%d Monate)" % [seed_nr, monate.size()],
+			fehler_detail.is_empty(),
+			fehler_detail if not fehler_detail.is_empty() else "max_cash=%.6f, max_tag=%.6f" % [max_cash_abw, max_tag_abw]
+		)
