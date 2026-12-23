@@ -68,11 +68,11 @@ Die Entwürfe zeigen 2560 × 1440 bei 100 %, Fließtext 16 Pixel. Bei 1920 × 10
 
 Gleiche Probleme werden zusammengefasst: „Leitung umgestürzt, 2 Orte ohne Strom“ statt drei Meldungen. Jeder Platz wird mit 0, 1, 5 und 15 Einträgen getestet. Nichts darf überlaufen oder sich überdecken.
 
-## Stromanzeige oben links: jetzt und im schlimmsten Fall
-Bisher stand dort nur die Lücke der härtesten Stunde in Rot. Leon hat dadurch dauernd geglaubt, dass gerade etwas brennt. Deshalb zwei getrennte Angaben:
-1. **Jetzt** (Blitz): was gerade verbraucht wird und ob es reicht. „8,1 MW, alle versorgt“ in Grün oder „12,4 MW, 1,3 fehlen“ in Rot. Rot gibt es nur, wenn in diesem Moment jemand keinen Strom hat.
-2. **Schlimmster Fall** (Schneeflocke, bei Hitze Sonne): „2 MW übrig im Dezember“ in Weiß oder „3 MW knapp im Dezember“ in Gelb. Nie rot, das ist eine Vorschau.
-Beim Überfahren je eine kleine Tafel mit Bild statt Sätzen: ein Balken „hast du“, ein Balken „brauchst du“, darunter die Quellen in ihren Farben. Klick öffnet die passende Seite der Leitwarte.
+## Leiste oben links und Liste links (Entwurf J)
+Bild: `docs/entwuerfe/J-uebersicht.jpg`, Quelltext daneben. Zahlen darin sind Beispiele. Ersetzt die getrennten Stromangaben aus Runde 3.
+- **Strom als zwei Balken auf einer Skala.** Erzeugung: voll bis „sicher“, gestreift bis „höchstens“. Verbrauch: voll bis „mindestens“, gestreift bis „höchstens“. Weißer Strich ist jetzt. Der Teil des Verbrauchs, den die sichere Erzeugung nicht deckt, ist gelb. Rot nur, wenn gerade jemand keinen Strom hat.
+- **Geld** zeigt den normalen Monat, nicht den Zufall des Tages.
+- **Liste links** am Bildrand: nächster Schritt, Aufträge, Probleme. Höchstens sechs Zeilen, einklappbar. Einzelheiten öffnen sich direkt daneben.
 
 ## Texte
 Die Texte im Spiel klingen noch nach KI. Regeln:
