@@ -4,7 +4,6 @@ extends Node3D
 
 const STADT := {dorf = [5.4, 2.5], kstadt = [7.6, 2.5], stadt = [10.8, 2.5], gstadt = [14.6, 2.55]}
 const HOCH := {dorf = 0.0, kstadt = 1.6, stadt = 6.4, gstadt = 13.0}
-const ROST := Color("#7d6a4f")
 const RUSS := Color("#2b2a2b")
 const HAEUSER := ["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]
 
@@ -515,11 +514,16 @@ func _altere(e: Dictionary, o: Dictionary) -> void:
 	if o.st == "defekt":
 		w = -2.0
 	elif o.st == "ok" and Spiel.meins(o):
-		w = clampf(remap(float(Spiel.R.zustand(Spiel.s, o).wert), 0.6, 0.1, 0.0, 0.34), 0.0, 0.34)
+		w = clampf(remap(float(Spiel.R.zustand(Spiel.s, o).wert), 0.6, 0.1, 0.0, 1.0), 0.0, 1.0)
 	if is_equal_approx(w, e.alt):
 		return
 	e.alt = w
-	var f := Color(ROST, w) if w >= 0.0 else Color(RUSS, 0.6)
+	if w > 0.0:
+		Modelle.setze_alter(e.modell, w)
+	else:
+		for g: MeshInstance3D in e.teile:
+			g.set_instance_shader_parameter("alter", 0.0)
+	var f := Color(RUSS, 0.6 if w < 0.0 else 0.0)
 	for g: MeshInstance3D in e.teile:
 		if not g in e.ladung:
 			g.set_instance_shader_parameter("faerbung", f)

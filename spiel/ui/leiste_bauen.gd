@@ -309,12 +309,14 @@ func _male_fluegel() -> void:
 		Stil.schreibe(_fluegel, Stil.kuerze(Texte.grund(a.grund), b - 14.0, Werte.FLUEGEL), Vector2(14, y), Werte.FLUEGEL, Werte.MITTEL, Werte.ROT)
 	else:
 		var x := 14.0
-		for i in 3:
-			var k: String = ["eigen", "monatsrate", "ertrag"][i]
-			var w := float(a[["eigenanteil", "rate", "ertrag"][i]])
-			Stil.schreibe(_fluegel, Texte.geld(w), Vector2(x, y), Werte.FLUEGEL, Werte.FETT, Werte.GUT if i == 2 else Werte.TEXT)
+		## Die Bank rechnet mit einem schwachen Wetterjahr, darum stehen beide Ertraege da.
+		var beide: bool = a.get("p90_aktiv", false) and absf(float(a.ertrag_normal) - float(a.ertrag_schwach)) >= 1.0
+		for i in 4 if beide else 3:
+			var k: String = ["eigen", "monatsrate", "normal" if beide else "ertrag", "schwach"][i]
+			var w := float(a[["eigenanteil", "rate", "ertrag_normal" if beide else "ertrag", "ertrag_schwach"][i]])
+			Stil.schreibe(_fluegel, Texte.geld(w), Vector2(x, y), Werte.FLUEGEL, Werte.FETT, Werte.TEXT if i < 2 else Werte.GUT if w >= float(a.rate) else Werte.WARN)
 			Stil.schreibe(_fluegel, Texte.t("projekt." + k), Vector2(x, y + 20.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
-			x += 122.0
+			x += 96.0 if beide else 122.0
 
 
 func stelle(da: Dictionary) -> void:
