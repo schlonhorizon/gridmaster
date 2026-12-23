@@ -88,7 +88,7 @@ static func _handel() -> Array:
 		oben = [Texte.t("kopf.export", [Texte.mw(j.export)]), Werte.GUT]
 		unten = [Texte.t("kopf.bringt", [roundi(j.preis_export)]), Werte.LEISE]
 	if j.fehlt > 0.0:
-		unten = [Texte.t("kopf.ohne_strom", [Texte.mw(j.fehlt)]), Werte.ROT]
+		unten = [Texte.t("kopf.notstrom", [Texte.mw(j.fehlt)]), Werte.WARN] if Spiel.mit_notstrom() else [Texte.t("kopf.ohne_strom", [Texte.mw(j.fehlt)]), Werte.ROT]
 	elif j.abgeregelt > 0.05:
 		unten = [Texte.t("kopf.abgeregelt", [Texte.mw(j.abgeregelt)]), Werte.WARN]
 	return [oben, unten]
@@ -230,7 +230,7 @@ class Balken:
 		for q: Dictionary in j.quellen:
 			a.append([q.art, float(q.mw), Werte.QUELLE[q.art], Texte.t("quelle." + str(q.art))])
 		if float(j.fehlt) > 0.0:
-			a.append(["fehlt", float(j.fehlt), Werte.OHNE, Texte.t("begriff.fehlt")])
+			a.append(["fehlt", float(j.fehlt), Werte.WARN if Spiel.mit_notstrom() else Werte.OHNE, Texte.t("notfall.notstrom" if Spiel.mit_notstrom() else "begriff.fehlt")])
 		var b: Array = []
 		for e: Dictionary in j.abnehmer:
 			if float(e.mw) > 0.02:

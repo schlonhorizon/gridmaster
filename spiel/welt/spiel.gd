@@ -161,7 +161,11 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie)}
+	## Nach jeder Aenderung neu pruefen, ob heute Strom fehlt. Einmal entschieden, bleibt es dabei.
+	if not notfall_entschieden(kopie):
+		kopie.notfall = null
+		RegelnNotfall.pruefe(kopie, tag)
+	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -223,6 +227,8 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 
 
 func _uebernimm(e: Dictionary) -> void:
+	if r2() and not notfall_entschieden(s):
+		s.notfall = e.notfall
 	d = e.d
 	o = e.o
 	ergebnis = e.ergebnis
@@ -632,7 +638,7 @@ func wartet(w: Dictionary) -> bool:
 	if not meins(w):
 		return false
 	if art(w).t == "c":
-		return not w.get("on", 0) and int(w.get("m", 0)) <= int(s.m)
+		return not w.get("on", 0) and not w.get("gekuendigt", 0) and int(w.get("m", 0)) <= int(s.m)
 	return bool(w.get("due", 0))
 
 
@@ -965,15 +971,57 @@ static func _in(ids: Array, id: int) -> bool:
 	return false
 
 
+## Orte, die das Notfallfenster zur Probe dunkel zeigt
+var probe_dunkel: Array[String] = []
+
+
+static func notfall_entschieden(von: Dictionary) -> bool:
+	var n: Variant = von.get("notfall")
+	return n is Dictionary and int(n.monat) == int(von.m) and bool(n.entschieden)
+
+
+## Fehlt heute Strom, und es ist noch nichts entschieden? Kurz bevor es dunkel wird, muss eine Wahl her.
+func notfall_offen() -> bool:
+	var n: Variant = s.get("notfall")
+	return n is Dictionary and int(n.monat) == int(s.m) and not n.entschieden and zeit >= float(n.von) - 0.5
+
+
+func mit_notstrom() -> bool:
+	return notfall_entschieden(s) and s.notfall.wahl == "notstrom"
+
+
+func entscheide_notfall(was: String, orte: Array[String]) -> bool:
+	if not R.notfall_entscheide(s, was, orte if was == "abschalten" else []):
+		return false
+	_geaendert()
+	return true
+
+
+## Nach der Wahl gilt sie statt der Tagesrechnung: Mit Notstrom bleibt es ueberall hell, sonst sind nur die gewaehlten Orte dunkel.
+## -1, wenn die Tagesrechnung gilt.
+func _nach_notfall(id: String) -> float:
+	if id in probe_dunkel:
+		return 0.0
+	if not notfall_entschieden(s) or zeit < float(s.notfall.von) or zeit >= float(s.notfall.bis):
+		return -1.0
+	return 0.0 if id in s.notfall.abgeschaltet else 1.0
+
+
 ## Anteil des Bedarfs, der gerade ankommt. 0, wenn nicht am Netz.
 func versorgung(id: String) -> float:
 	var q: Variant = d.cust.get(id)
 	if q == null or not s.sites.has(id) or not s.sites[id].get("on", 0):
 		return 0.0
+	var n := _nach_notfall(id)
+	if n >= 0.0:
+		return n
 	return clampf(jetzt("kommt", id) / maxf(0.01, jetzt("last", id)), 0.0, 1.0)
 
 
 func fehlt_strom(id: String) -> bool:
+	var n := _nach_notfall(id)
+	if n >= 0.0:
+		return n < 0.5
 	return d.cust.has(id) and jetzt("last", id) - jetzt("kommt", id) > 0.05
 
 

@@ -122,8 +122,45 @@ func frische_auf() -> void:
 		l.append({schluessel = "voll", symbol = "mast", ton = Werte.WARN, kopf = Texte.t("problem.volle", [voll.size()]), text = Merkzettel.name_linie(Spiel.leitung(voll[0])), mehr = _kuerze(voll.map(func(i: int) -> Array: return [Merkzettel.name_linie(Spiel.leitung(i)), _last(i)])), hin = func() -> void:
 			var i := voll.find(bed.auswahl.get("id", -1) if bed.auswahl.get("art") == "linie" else -1)
 			bed.zeige("linie", voll[(i + 1) % voll.size()])})
+	_notfall(l)
 	liste = l
 	neu.emit()
+
+
+## Nach einem Notfall bleibt der Grund stehen, bis er behoben ist.
+func _notfall(l: Array) -> void:
+	var lehre: Dictionary = Spiel.s.get("lehre", {})
+	var grund := str(lehre.get("notfall", ""))
+	if grund.is_empty():
+		return
+	var jetzt := Spiel.notfall_entschieden(Spiel.s)
+	var r := Spiel.reserve()
+	if not jetzt:
+		var da: bool = l.any(func(e: Dictionary) -> bool: return e.schluessel == "liegt") if grund == "sturm" else l.any(func(e: Dictionary) -> bool: return str(e.schluessel).begins_with("voll") or e.ton == Werte.ROT) if grund == "engpass" else r < 0.0
+		if not da:
+			lehre.erase("notfall")
+			return
+		## Fuer Leitungen steht der Grund schon als eigener Eintrag da.
+		if grund in ["sturm", "engpass"]:
+			return
+	var n: Dictionary = Spiel.s.notfall if jetzt else {}
+	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + grund), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
+	if jetzt:
+		e.mehr = [[Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT], [Texte.t("notfall.dauer"), Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])]]
+		for id: String in n.abgeschaltet:
+			(e.mehr as Array).append([Spiel.ort(id).n, Texte.t("notfall.aus")])
+		e.mehr = _kuerze(e.mehr)
+		if not (n.abgeschaltet as Array).is_empty():
+			e.hin = func() -> void: bed.zeige("ort", n.abgeschaltet[0])
+	if grund not in ["sturm", "engpass"]:
+		if r < 0.0:
+			(e.mehr as Array).append([Texte.t("begriff.reserve"), "−" + Texte.mw(-r), Werte.ROT])
+		e.loesung = [Texte.t("knopf.kraftwerk"), func() -> void: kraftwerk_bauen.emit(), true]
+		## Derselbe Mangel steht sonst doppelt da.
+		for i in range(l.size() - 1, -1, -1):
+			if l[i].schluessel == "erzeugung":
+				l.remove_at(i)
+	l.push_front(e)
 
 
 func _last(id: int) -> String:

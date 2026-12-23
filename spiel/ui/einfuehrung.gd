@@ -215,6 +215,11 @@ static func kapitel() -> Array:
 	return KAPITEL.map(func(k: String) -> Array: return [k, not offen.has(k)])
 
 
+## Der Grund eines Notfalls bleibt gemerkt, bis er behoben ist (siehe Problemliste).
+static func merke_notfall(n: Dictionary) -> void:
+	_stand().notfall = str(n.ursache)
+
+
 # ---------- Liste links ----------
 func eintrag() -> Dictionary:
 	var e := _aktuell

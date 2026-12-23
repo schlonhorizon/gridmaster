@@ -15,6 +15,8 @@ var gefahr: Array = []
 var weg: Array = []
 ## Waehrend der Einfuehrung wartet nur dieser Ort sichtbar auf Anschluss, sonst null
 var nur: Variant = null
+## Beim Abschalten im Notfall: {Ort: gewaehlt}
+var wahl: Dictionary = {}
 var _belegt: Array[Rect2] = []
 
 
@@ -64,12 +66,16 @@ func _draw() -> void:
 		var w := Spiel.ort(id)
 		var h: bool = bed.unter.get("id") is String and bed.unter.get("id") == id
 		var z := zustand(w)
+		if wahl.has(id):
+			z = "aus" if wahl[id] else "an"
+		elif not wahl.is_empty() and z == "will":
+			z = ""
 		if z == "will" and nur != null and nur != id:
 			z = ""
 		if not Spiel.meins(w) and not h:
 			continue
 		var t: String = Spiel.art(w).t
-		var rang := (1000.0 if h else 0.0) + (500.0 if z in ["fehlt", "will", "defekt"] else 0.0) + (100.0 if t == "c" else 40.0 if t == "g" else 0.0) + float(w.get("mw", 0.0))
+		var rang := (1000.0 if h else 0.0) + (500.0 if z in ["fehlt", "will", "defekt", "an", "aus"] else 0.0) + (100.0 if t == "c" else 40.0 if t == "g" else 0.0) + float(w.get("mw", 0.0))
 		liste.append([rang, w, z, h, t])
 	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var fern := bed.kamera.weite
@@ -103,6 +109,12 @@ func _zeichen(p: Vector2, w: Dictionary, z: String, deckt: float) -> void:
 		"will":
 			draw_arc(p, kreis - 3.5, 0, TAU, 32, Color(Werte.STROM, deckt), 2.0, true)
 			Symbole.zeichne(self, "stecker", p, 17, Color(Werte.STROM, deckt), 2.6)
+		"an":
+			draw_arc(p, kreis - 3.5, 0, TAU, 32, Color(Werte.STROM, deckt), 2.0, true)
+			Symbole.zeichne(self, "strom", p, 17, Color(Werte.STROM, deckt), 2.6)
+		"aus":
+			draw_circle(p, kreis, Color(Werte.ROT, deckt), true, -1.0, true)
+			Symbole.zeichne(self, "kreuz", p, 15, Color(Werte.AUF_STROM, deckt), 3.4)
 		"defekt":
 			draw_arc(p, kreis - 3.5, 0, TAU, 32, Color(Werte.ROT, deckt), 2.0, true)
 			Symbole.zeichne(self, "werkzeug", p, 17, Color(Werte.ROT, deckt), 2.6)

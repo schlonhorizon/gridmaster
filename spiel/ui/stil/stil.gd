@@ -114,7 +114,7 @@ static func thema() -> Theme:
 			["ListeLinks", Doppelkasten.neu(Vector4(0, Werte.RUND_AUSSEN, Werte.RUND_AUSSEN, 0), [false, true, true, true], Vector4(0, 4, 0, 0))],
 			["Lasche", Doppelkasten.neu(Vector4(Werte.RUND_AUSSEN, 0, 0, Werte.RUND_AUSSEN), [true, true, false, true], Vector4(12, 0, 14, 0))],
 			["Kopf", Doppelkasten.neu(Vector4.ZERO, [false, false, false, true], Vector4.ZERO)],
-			["Tipp", _tipp()], ["Erklaerung", _erklaerung(Werte.KONTUR)], ["TippFest", _erklaerung(Werte.TEXT)], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
+			["Tipp", _tipp()], ["Erklaerung", _erklaerung(Werte.KONTUR)], ["TippFest", _erklaerung(Werte.TEXT)], ["Feld", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Mulde", flaeche(Werte.MULDE, 10.0, Vector2(16, 12))], ["Zeile", flaeche(Werte.INNEN, 10.0, Vector2(12, 8))], ["Ohne", leer()]]:
 		t.set_type_variation(e[0], "PanelContainer")
 		t.set_stylebox("panel", e[0], e[1])
 

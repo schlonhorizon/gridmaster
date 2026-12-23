@@ -29,6 +29,7 @@ var netzplan := Netzplan.new()
 var legende := Legende.new()
 var bilder := Modellbilder.new()
 var zeitung := Zeitung.new()
+var notfall := Notfallfenster.new()
 var foto := Fotomodus.new()
 var kompass := Kompass.new()
 var pause: Pausemenue
@@ -66,7 +67,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -105,7 +106,9 @@ func _ready() -> void:
 	rad.groesse = leiste.bauen.bauart
 	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)
-	for f: Fenster in [fenster, anfrage, zeitung]:
+	notfall.bed = bed
+	notfall.entschieden.connect(_nach_notfall)
+	for f: Fenster in [fenster, anfrage, zeitung, notfall]:
 		f.zu_gemacht.connect(_naechstes.call_deferred)
 
 	Stil.passe_an(get_window())
@@ -205,6 +208,8 @@ func zurueck(mit_menue: bool = true) -> void:
 		anfrage.schliesse()
 	elif zeitung.visible:
 		zeitung.schliesse()
+	elif notfall.visible:
+		notfall.zurueck()
 	elif fenster.visible:
 		if fenster.weg_klickbar:
 			fenster.schliesse()
@@ -232,6 +237,12 @@ func _process(dt: float) -> void:
 		## Die Optionen setzen den Massstab des Fensters selbst, hier gilt der eigene.
 		Stil.groesse = clampf(float(Optionen.hole().oberflaeche.ui_skala) / 100.0, 0.7, 1.5)
 		Stil.passe_an(get_window())
+	if Spiel.notfall_offen() and not Spiel.s.over and not _fenster_offen() and not foto.visible:
+		bed.brich_ab()
+		rad.zu()
+		leiste.oeffne("")
+		bed.waehle("", "")
+		notfall.zeige()
 	if _werkzeug != bed.bauen.werkzeug:
 		_werkzeug = bed.bauen.werkzeug
 		frische_auf()
@@ -278,6 +289,7 @@ func _process(dt: float) -> void:
 	schilder.gesperrt.assign(belegt)
 	schilder.gefahr = fristen.gefahr()
 	schilder.weg = lehre.zeig if lehre.visible else []
+	schilder.wahl = notfall.wahl()
 	schilder.nur = lehre.ziel() if Einfuehrung.fuehrt() else null
 	netzplan.gesperrt.assign(belegt)
 
@@ -400,6 +412,25 @@ static func _bauname(id: String) -> String:
 	return Merkzettel.name_linie(l) if not l.is_empty() else ""
 
 
+## Was die Wahl im Notfall bewirkt hat
+func _nach_notfall() -> void:
+	var n: Dictionary = Spiel.s.notfall
+	Einfuehrung.merke_notfall(n)
+	if n.wahl == "notstrom":
+		meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(n.notstrom_kosten)), "notfall")
+	else:
+		var a: Array = n.abgeschaltet
+		meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(a[0]).n]) if a.size() == 1 else Texte.t("meldung.abgeschaltet_n", [a.size()]), Werte.ROT, _zeige_ort(a[0]), Texte.t("meldung.entschaedigung", [Texte.geld_vz(-float(n.entschaedigung))]), "notfall")
+		for id: String in a:
+			if Spiel.ort(id).get("gekuendigt", 0):
+				meldungen.melde(Texte.t("meldung.gekuendigt", [Spiel.ort(id).n]), Werte.ROT, _zeige_ort(id), Texte.t("meldung.gekuendigt_text", [int(Spiel.ort(id).ausfaelle)]), "stecker")
+		if Spiel.s.over:
+			_warten.clear()
+			_zeige_bald(_pleite)
+		elif Spiel.s.st.get("lizenz_warnung", 0):
+			meldungen.melde(Texte.t("meldung.lizenz"), Werte.ROT, Callable(), Texte.t("meldung.lizenz_text", [int(Spiel.s.st.notfaelle_ausfall), RegelnNotfall.LIZENZ_VERLUST_HART]), "schild")
+
+
 func _sturm(ids: Array) -> void:
 	zeitung.sturm(ids)
 	bed.zeige("linie", ids[0])
@@ -487,8 +518,9 @@ func _pleite() -> void:
 	Spiel.tempo = 0
 	fenster.oeffne(480)
 	fenster.weg_klickbar = false
-	fenster.titel(Texte.t("fenster.pleite"), "", false)
-	fenster.satz(Texte.t("fenster.pleite_text"))
+	var lizenz: bool = Spiel.s.get("over_grund", "") == "lizenz_verlust"
+	fenster.titel(Texte.t("fenster.lizenz" if lizenz else "fenster.pleite"), "", false)
+	fenster.satz(Texte.t("fenster.lizenz_text" if lizenz else "fenster.pleite_text"))
 	fenster.knoepfe([[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, true]])
 
 
@@ -499,7 +531,7 @@ func _neues_spiel() -> void:
 
 
 func _fenster_offen() -> bool:
-	return fenster.visible or anfrage.visible or zeitung.visible
+	return fenster.visible or anfrage.visible or zeitung.visible or notfall.visible
 
 
 ## Ein Spielstand kann schon verloren sein, wenn er geladen wird.

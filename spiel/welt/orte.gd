@@ -363,7 +363,8 @@ func _zeichne_haeuser(dt: float) -> void:
 				s *= 1.0 + 0.24 * sin(maxf(0.0, _huepf(h)) * PI)
 			var b := Basis(Vector3.UP, roundf(h.r * 3.0) * PI * 0.5 + (h.r - 0.5) * 0.3).scaled(Vector3(1.12, 1.05 * s, 1.12))
 			m.set_instance_transform(i, Transform3D(b, h.pos))
-			m.set_instance_custom_data(i, Color(1.0 if _hell(h) else 0.0, zufall(h.pos.x, h.pos.z), 0, 0))
+			var hell := _hell(h)
+			m.set_instance_custom_data(i, Color(1.0 if hell else 0.0, zufall(h.pos.x, h.pos.z), 1.0 if not hell and not _welle.has(h.ort) and Spiel.ort(h.ort).get("on", 0) else 0.0, 0))
 
 
 ## Eigene Idee: Beim ersten Strom geht das Licht Haus fuer Haus an, von der Leitung aus durch den Ort.
@@ -422,8 +423,10 @@ func _process(dt: float) -> void:
 		if alt != p:
 			var neu := move_toward(alt, p, dt * 2.5)
 			_strom[id] = neu
+			var aus := 1.0 - neu if t.t == "c" and o.get("on", 0) and not _welle.has(id) else 0.0
 			for g: MeshInstance3D in e.teile:
 				g.set_instance_shader_parameter("strom", neu)
+				g.set_instance_shader_parameter("aus", aus)
 			for g: MeshInstance3D in e.lichter:
 				g.set_instance_shader_parameter("glut", neu * 1.2)
 			if STADT.has(o.k):
