@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1 & 2 bereit: ja** (Import/Netzanschluss/Abregelung + `strom_jetzt`, `typtage`, `reserve`, `anschlussvorschau`, `aussenhandel`, `ortsdaten`, `netze`, `ertrag`-Doppelzählung behoben; 105 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1–3 bereit: ja** (Import/Netzanschluss/Abregelung + `strom_jetzt`/`typtage`/`reserve`/`anschlussvorschau`/`aussenhandel`/`ortsdaten`/`netze`/`ertrag`-Korrektur + Notfall bei Stromausfall; 106 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
@@ -22,9 +22,17 @@
     - `Regeln.ortsdaten(s, ort_id, h = 12.0)`: einheitlich `{groesse, groesse_art, kurve, jetzt, spitze, spitze_stunde, mwh_monat}`, Kunden zusätzlich `{preis, zahlt}`, Kraftwerke `{hoechst, kosten_mwh: {brennstoff, co2, betrieb, summe}}` (keine Einnahmen bei Kraftwerken).
     - Hauptthread-Caches + Schnell-Raster bei großen Netzen: geprüft mit **20 Feldern & 59 Orten** (`typtage` kalt 228,8 ms, warm + `reserve` + `strom_jetzt` 0,70 ms).
   - **Doppelzählung in `ertrag()` behoben (`spiel/regeln/r2.gd` & `spiel/regeln/finanzlage.gd`):** Kraftwerke haben 0 € Einnahmen (`netto = -ausgaben`), Kunden tragen echte Einnahmen inkl. Ökostrom-Tarif und Zufriedenheit, Grenzpunkte teilen Handel sauber ohne Doppelzählung; geprüft: `Summe(ertrag aller Orte) + firmenkosten_netto == Monatsergebnis` mit **0,000 Tsd. € Abweichung**.
+- **Abschnitt 3 (Stromausfall ist ein Notfall) — bereit: ja:**
+  - `spiel/regeln/notfall.gd`:
+    - `s["notfall"]` (`{ursache, fehlt_mw, von, bis, orte, ...}` oder `null`) löst in Regelwerk 2 erst ab **≥ 0,2 MW für ≥ 1 volle Stunde** aus (nie bei kurzen Schwankungen, nie während aktiver Einführung `tut > 0`), einmal je Notfall/Monat.
+    - `Regeln.notfall_optionen(s)`: liefert `{aktiv, notfall, notstrom: {moeglich, grund, max_mw, kosten, preis_mwh}, abschalten: {benoetigt_mw, orte: [{id, name, mw, entschaedigung, ausfaelle_bisher, kuendigt_bei}]}}`.
+    - `Regeln.notfall_entscheide(s, wahl, orte = [])`:
+      - `"notstrom"`: sofort, sehr teuer (120 Tsd. € Grundgebühr + 520 €/MWh), begrenzte Kapazität (`4–20 MW`), schützt Vertrauen und verhindert Kundenausfall.
+      - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 3× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen).
+      - Auf **Hart**: Vorwarnung (`lizenz_warnung`) nach 3 Ausfall-Notfällen, **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`, `lizenz_verlust`) nach 5 Ausfall-Notfällen.
+    - Neue Textschlüssel (`grund.kein_notfall`, `grund.notstrom_zu_klein`, `notfall.ursache.*`, `ereignis.notfall_*`, `ereignis.kunde_kuendigt`, `ereignis.lizenz_*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
 
 ## Runde 5 – Offen
-- Abschnitt 3: Stromausfall als Notfall (`s.notfall`, `notfall_optionen`, `notfall_entscheide`, Kundenkündigung, Lizenzverlust)
 - Abschnitt 4: Geskripteter Anfang
 - Abschnitt 5: Weniger auf einmal (Anfragen-Takt, ≥ 12 erfundene Namen & eigene `modell`-Vorlagen, max. 1 Schaden/Monat)
 - Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)

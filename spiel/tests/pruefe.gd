@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_pruefe_r4_kleinigkeiten()
 	_pruefe_r5_import_und_abregelung()
 	_pruefe_r5_stromdaten_und_ertrag()
+	_pruefe_r5_notfall()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2275,4 +2276,124 @@ func _pruefe_r5_stromdaten_und_ertrag() -> void:
 		"R5 Tempo: 20 Felder & %d Orte (typtage kalt < 400 ms, warm < 5 ms)" % (s_big["sites"] as Dictionary).size(),
 		t_tt_kalt < 400.0 and t_warm < 5.0,
 		"kalt=%.1f ms warm=%.2f ms" % [t_tt_kalt, t_warm]
+	)
+
+
+func _pruefe_r5_notfall() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Kleine Schwankung (< 0,2 MW) loest KEINEN Notfall aus; echter Mangel (>= 0,2 MW fuer >= 1 h) schon
+	var s_kl: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_kl["cash"] = 30000.0
+	var lk0: Dictionary = Regeln.baue_leitung(s_kl, "akw", "alt", 0)
+	lk0["st"] = "ok"
+	s_kl["sites"]["alt"]["on"] = 1
+	s_kl["proj"] = []
+	# alt = 2 MW < akw 2,7 + netz 4,0 -> kein Notfall
+	var nf_kein: Variant = Regeln.notfall_pruefen(s_kl)
+	var opt_kein: Dictionary = Regeln.notfall_optionen(s_kl)
+	# Jetzt alt auf 8,0 MW im Winter (braucht 10,8 MW, Leitung/Supply reicht nicht -> echter Notfall!)
+	s_kl["m"] = 10
+	s_kl["sites"]["alt"]["mw"] = 8.0
+	var nf1: Variant = Regeln.notfall_pruefen(s_kl)
+	var nf1_ok: bool = (
+		nf_kein == null and not bool(opt_kein["aktiv"])
+		and nf1 is Dictionary
+		and float((nf1 as Dictionary)["fehlt_mw"]) >= 0.2
+		and int((nf1 as Dictionary)["von"]) >= 0 and int((nf1 as Dictionary)["bis"]) > int((nf1 as Dictionary)["von"])
+		and not ((nf1 as Dictionary)["orte"] as Array).is_empty()
+		and String((nf1 as Dictionary)["ursache"]) != ""
+	)
+
+	# 2. Einmal entscheiden je Notfall: Notstrom teuer, sofort, schuetzt Vertrauen; zweiter Aufruf blockiert
+	var opt1: Dictionary = Regeln.notfall_optionen(s_kl)
+	var ns1: Dictionary = opt1["notstrom"]
+	var kasse_vor: float = float(s_kl["cash"])
+	var ans_vor: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
+	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 120.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
+	var doppelt_block: bool = not Regeln.notfall_entscheide(s_kl, "notstrom")
+	var kasse_nach: float = float(s_kl["cash"])
+	var ans_nach: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
+	var kein_neu_selber_monat: Variant = Regeln.notfall_pruefen(s_kl)
+	var notstrom_ok: bool = (
+		ns_ok and doppelt_block
+		and kasse_nach < kasse_vor - 100.0
+		and absf(ans_nach - ans_vor) < 0.01
+		and kein_neu_selber_monat is Dictionary and bool((kein_neu_selber_monat as Dictionary)["entschieden"])
+	)
+
+	# 3. Zu grosser Mangel -> Notstrom nicht moeglich (begrenzte Menge), Abschalten kostet Entschaedigung & Vertrauen
+	var s_ab: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_ab["cash"] = 30000.0
+	s_ab["m"] = 10
+	var la0: Dictionary = Regeln.baue_leitung(s_ab, "akw", "alt", 0)
+	la0["st"] = "ok"
+	s_ab["proj"] = []
+	var la1: Dictionary = Regeln.baue_leitung(s_ab, "alt", "muehl", 0)
+	la1["st"] = "ok"
+	s_ab["sites"]["alt"]["on"] = 1
+	s_ab["sites"]["alt"]["mw"] = 18.0
+	s_ab["sites"]["muehl"]["on"] = 1
+	s_ab["sites"]["muehl"]["mw"] = 4.0
+	s_ab["proj"] = []
+	Regeln.notfall_pruefen(s_ab)
+	var opt_ab: Dictionary = Regeln.notfall_optionen(s_ab)
+	var ns_zu_klein: bool = not bool(opt_ab["notstrom"]["moeglich"]) and String(opt_ab["notstrom"]["grund"]) == "grund.notstrom_zu_klein"
+	var zu_wenig_wahl: bool = not Regeln.notfall_entscheide(s_ab, "abschalten", ["muehl"])
+	var kasse_ab0: float = float(s_ab["cash"])
+	var ans_ab0: float = float(s_ab["st"]["ansehen"])
+	var ab_ok: bool = Regeln.notfall_entscheide(s_ab, "abschalten", ["alt"])
+	var ab_folgen: bool = float(s_ab["cash"]) < kasse_ab0 - 100.0 and float(s_ab["st"]["ansehen"]) < ans_ab0 - 5.0 and int(s_ab["sites"]["alt"].get("ausfaelle", 0)) == 1
+
+	# 4. Wiederholte Ausfaelle -> Kunde kuendigt (Normal bei 3, Hart bei 2) & Hart: Lizenzwarnung (3) + Lizenzverlust (5)
+	var s_h: Dictionary = Regeln.neues_spiel(77, 2, "hart")
+	s_h["cash"] = 50000.0
+	s_h["m"] = 10
+	for paar_h: Array in [["akw", "alt"], ["alt", "muehl"], ["alt", "saege"]]:
+		s_h["proj"] = []
+		var lh_x: Dictionary = Regeln.baue_leitung(s_h, String(paar_h[0]), String(paar_h[1]), 0)
+		if not lh_x.is_empty():
+			lh_x["st"] = "ok"
+	s_h["sites"]["alt"]["on"] = 1
+	s_h["sites"]["alt"]["mw"] = 6.0
+	s_h["sites"]["muehl"]["on"] = 1
+	s_h["sites"]["muehl"]["mw"] = 4.0
+	s_h["sites"]["saege"]["on"] = 1
+	s_h["sites"]["saege"]["mw"] = 2.0
+	s_h["proj"] = []
+	var kuendigung_gesehen: bool = false
+	var warnung_gesehen: bool = false
+	var verlust_gesehen: bool = false
+	for runde: int in range(6):
+		s_h["m"] = 10 + runde
+		s_h["notfall"] = null
+		if runde >= 2:
+			s_h["sites"]["muehl"]["on"] = 1
+			s_h["sites"]["muehl"].erase("gekuendigt")
+			s_h["sites"]["muehl"]["mw"] = 8.0
+		Regeln.notfall_pruefen(s_h)
+		var ev_n: Array = []
+		var wahl_orte: Array = ["alt", "muehl"] if bool(s_h["sites"]["alt"].get("on", 0)) else ["muehl", "saege"]
+		RegelnNotfall.entscheide(s_h, "abschalten", wahl_orte, ev_n)
+		for e_x: Dictionary in ev_n:
+			var et: String = String(e_x.get("t", ""))
+			if et == "kunde_kuendigt":
+				kuendigung_gesehen = true
+			elif et == "lizenz_warnung":
+				warnung_gesehen = true
+			elif et == "lizenz_verlust":
+				verlust_gesehen = true
+	var hart_ok: bool = (
+		kuendigung_gesehen
+		and not bool(s_h["sites"]["alt"].get("on", 0))
+		and warnung_gesehen
+		and verlust_gesehen
+		and bool(s_h.get("over", 0))
+		and String(s_h.get("over_grund", "")) == "lizenz_verlust"
+	)
+
+	_bericht(
+		"R5 Notfall: Ausloeser (>=0,2 MW), Notstrom, Abschalten, Kundenkuendigung & Lizenzverlust auf Hart",
+		nf1_ok and notstrom_ok and ns_zu_klein and zu_wenig_wahl and ab_ok and ab_folgen and hart_ok,
+		"fehlt=%.1f ns=%.0f kuend=%s warn=%s liz=%s" % [float((nf1 as Dictionary).get("fehlt_mw", 0.0)) if nf1 is Dictionary else 0.0, float(ns1.get("kosten", 0.0)), str(kuendigung_gesehen), str(warnung_gesehen), str(verlust_gesehen)]
 	)

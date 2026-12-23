@@ -95,7 +95,7 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
-		if String(t["t"]) == "c" and not bool(o.get("on", 0)) and own.has(o["f"]) and int(o.get("m", 0)) <= sm:
+		if String(t["t"]) == "c" and not bool(o.get("on", 0)) and not bool(o.get("gekuendigt", 0)) and own.has(o["f"]) and int(o.get("m", 0)) <= sm:
 			var erreichbar_flag: bool = false
 			for v: int in t["lv"]:
 				if c.has("%s%d" % [id, v]):
@@ -159,6 +159,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var d: Dictionary = RegelnNetz.heute(s)
 	var d_monat: Dictionary = RegelnFinanzlage.monatsmix(s, d) if RegelnR2.ist_r2(s) else d
+	if RegelnR2.ist_r2(s):
+		var nf_v: Variant = RegelnNotfall.pruefe(s, d)
+		if nf_v is Dictionary:
+			var nf_d: Dictionary = nf_v
+			if not bool(nf_d.get("entschieden", false)):
+				RegelnNotfall.entscheide(s, "abschalten", [], ev)
+			if bool(nf_d.get("entschieden", false)):
+				# Notstrom oder Notfall-Entschaedigung decken den Ausfall ab (keine Doppelbelastung ueber d.comp)
+				d_monat = d_monat.duplicate(false)
+				d_monat["comp"] = 0.0
 	var pf: float = RegelnNetz.ergebnis(s, d_monat)
 	var roh_monat: Dictionary = {}
 	var umw_monat: Dictionary = {}
@@ -468,6 +478,10 @@ static func monat_weiter(s: Dictionary) -> Array:
 	s["wx"] = wetter(s, sm)
 	if bool((s["wx"] as Dictionary).get("hitze", 0)):
 		ev.append({"t": "hitze"})
+	if RegelnR2.ist_r2(s):
+		s["notfall"] = null
+		if not bool(s.get("over", 0)):
+			RegelnNotfall.pruefe(s)
 	return ev
 
 
@@ -510,11 +524,14 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["px"]["oel"] = 132
 		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
 		s["bereitschaft"] = 0
+		s["notfall"] = null
 		s["st"]["stuerme"] = 0
 		s["st"]["modernisiert"] = 0
 		s["st"]["ausgebaut"] = 0
 		s["st"]["krisen"] = 0
 		s["st"]["ausfaelle"] = 0
+		s["st"]["ansehen"] = 100.0
+		s["st"]["notfaelle_ausfall"] = 0
 	var sites: Dictionary = s["sites"]
 	for o: Dictionary in k["orte"]:
 		var kopie: Dictionary = o.duplicate(true)

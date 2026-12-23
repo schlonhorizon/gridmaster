@@ -188,3 +188,19 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `skill.foerderung_sk.wirkung` | Wind, Solar, Wasser, Biogas, Geothermie und Speicher werden dauerhaft billiger und staatlich bezuschusst. |
 | `skill.ruf.wirkung` | Jeder neu angeschlossene Ort und jede erfüllte Anfrage bringt dir doppelt so viel Startprämie in die Kasse. |
 | `skill.hafenhandel.wirkung` | Senkt Steinkohle-Einkaufspreise um 15 % und erlaubt den Verkauf überschüssiger Kohle über See. |
+
+## Runde 5 – Notfall bei Stromausfall & Ereignisse
+| Schlüssel | Bedeutung / kurzer Vorschlag |
+|---|---|
+| `grund.kein_notfall` | Derzeit liegt kein Notfall vor. |
+| `grund.notstrom_zu_klein` | Der fehlende Strom übersteigt die verfügbare Notstrom-Menge. |
+| `notfall.ursache.sturm` | Leitung nach Sturm ausgefallen |
+| `notfall.ursache.flaute` | Flaute ohne Wind |
+| `notfall.ursache.hitze` | Hitzewelle mindert Kraftwerksleistung |
+| `notfall.ursache.engpass` | Leitung oder Umspannwerk überlastet |
+| `notfall.ursache.ueberlast` | Verbrauch übersteigt eigene Kraftwerke und Import |
+| `ereignis.notfall_notstrom` | Notstrom eingesetzt ({mw} MW, {kosten} Tsd. €) |
+| `ereignis.notfall_abgeschaltet` | Kunden abgeschaltet (Entschädigung {entschaedigung} Tsd. €) |
+| `ereignis.kunde_kuendigt` | {n} kündigt den Anschluss nach wiederholten Ausfällen |
+| `ereignis.lizenz_warnung` | Warnung: Bei weiteren Ausfällen droht der Verlust der Lizenz ({anzahl}/{grenze}) |
+| `ereignis.lizenz_verlust` | Lizenz nach wiederholten Stromausfällen entzogen |
