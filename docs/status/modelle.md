@@ -7,11 +7,12 @@
 ### Fertig
 
 - `origin/main` bis ed183c0 übernommen (3cadf96).
-- **Strommast und getrennte Pfeile für Import und Export** (dieser Commit) · bereit. `import` zum Mast, `export` vom Mast weg. In der Kartenprobe mit `--handel` bei 18, 32 und 48 Pixeln verglichen. [handel](../bilder/modelle/zusatz/handel.png)
+- **Strommast und getrennte Pfeile für Import und Export** (2f098b0) · bereit. `import` zum Mast, `export` vom Mast weg. In der Kartenprobe mit `--handel` bei 18, 32 und 48 Pixeln verglichen. [handel](../bilder/modelle/zusatz/handel.png)
+- **Straßen- und Uferdorf mit Wasserturm und Mühle** (dieser Commit) · bereit. `Modelle.dorfmodell(einwohner, form = 0)` behält das Kirchdorf, Form 1 liefert `strassendorf_1` bis `_8`, Form 2 `uferdorf_1` bis `_8` mit Ufer nach +Z. Unveränderte Bestandsgeometrie und Anschlüsse in allen Stufen getestet. Uferformen zur Vergleichbarkeit an Land gezeigt. [dorf1](../bilder/modelle/zusatz/dorf1.png) · [dorf2](../bilder/modelle/zusatz/dorf2.png) · [strassendorf1](../bilder/modelle/zusatz/strassendorf1.png) · [strassendorf2](../bilder/modelle/zusatz/strassendorf2.png) · [uferdorf1](../bilder/modelle/zusatz/uferdorf1.png) · [uferdorf2](../bilder/modelle/zusatz/uferdorf2.png)
 
 ### Offen
 
-Punkte 2–7
+Punkte 3–7
 
 ### Selbst entschieden
 

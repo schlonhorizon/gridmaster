@@ -15,6 +15,10 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"strassendorf_1", "strassendorf_2", "strassendorf_3", "strassendorf_4",
+	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
+	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
+	"uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8",
 	"dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8",
 	"notstrom",
 	"molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad",
@@ -91,16 +95,17 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 
 
 ## Nur die Darstellung. Die Einwohnerzahl liefert das Regelwerk.
-static func dorfmodell(einwohner: int) -> String:
-	return "dorf_%d" % clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)
+static func dorfmodell(einwohner: int, form: int = 0) -> String:
+	var typ: String = ["dorf", "strassendorf", "uferdorf"][posmod(form, 3)]
+	return "%s_%d" % [typ, clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)]
 
 
 ## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
-	if schluessel.begins_with("dorf_") and schluessel in ORTE:
+	if schluessel.get_slice("_", 0) in ["dorf", "strassendorf", "uferdorf"] and schluessel in ORTE:
 		# Auf das ausgewachsene Dorf ausrichten, damit der Anschluss stehen bleibt.
-		schluessel = "dorf_8"
+		schluessel = schluessel.get_slice("_", 0) + "_8"
 	if schluessel in SIEDLUNG:
 		var anteil: float = 0.94 if schluessel == "dorf" else 0.84
 		var r: float = SIEDLUNG[schluessel] * minf(1, anteil + 0.08 * maxi(0, stufe)) + 1.41
@@ -117,7 +122,7 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 			umriss.append(Vector2(p.x, p.z))
 		_huellen[schluessel] = Geometry2D.convex_hull(umriss)
 	var h: PackedVector2Array = _huellen[schluessel]
-	var ufer: bool = schluessel in ["hafen", "kohlehafen"] or schluessel.begins_with("wasser")
+	var ufer: bool = schluessel in ["hafen", "kohlehafen", "uferdorf_8"] or schluessel.begins_with("wasser")
 	for seite: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		if ufer and seite == Vector2.DOWN:
 			continue
@@ -219,6 +224,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Landesnetz.baue(b, art)
 	elif art == "notstrom":
 		Markierungen.notstrom(b)
+	elif art.begins_with("strassendorf_") or art.begins_with("uferdorf_"):
+		Siedlung.zeile(b, art.get_slice("_", 1).to_int(), art.begins_with("uferdorf_"))
 	elif art.begins_with("dorf_"):
 		Siedlung.dorf(b, art.get_slice("_", 1).to_int())
 	elif SEILPUNKTE.has(art):
