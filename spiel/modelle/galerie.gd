@@ -1,0 +1,287 @@
+extends Node3D
+## Eigenständige Galerie. Die Beschriftungen sind die Schlüssel der Schnittstelle.
+## Aufruf und Tastatur siehe README.md in diesem Ordner.
+
+const B := preload("res://modelle/baukasten.gd")
+const P := preload("res://modelle/palette.gd")
+const FENSTERSHADER := preload("res://modelle/galerie.gdshader")
+const NEIGUNG := 40.0
+const ABSTAND := 60.0
+const GRUPPEN := {
+	"alle": [
+		["sp", "uw", "uw3", "grenz", "mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380"],
+		["wind", "solar", "alt", "gas", "wasser", "bat", "off"],
+		["kohle", "braun", "atom", "stahl", "chemie"],
+		["saege", "kuehl", "fabrik", "rz", "hafen", "flug"],
+		["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "kirche", "rathaus", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4"],
+		["hochhaus_1", "hochhaus_2", "hochhaus_3", "nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3", "busch", "fels_1", "fels_2", "baustelle", "fahne"],
+	],
+	"netz": [["sp", "uw", "uw3", "grenz"], ["mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380"]],
+	"wind": [["wind"]],
+	"solar": [["solar"]],
+	"gas": [["alt", "gas"]],
+	"haeuser": [["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "kirche", "rathaus"],
+		["stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]],
+	"natur": [["nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3"], ["busch", "fels_1", "fels_2"]],
+	"hafen": [["hafen"]],
+	"stahl": [["stahl"]],
+	"kohle": [["kohle", "braun"]],
+	"wasser": [["wasser"]],
+	"speicher": [["bat"]],
+	"atom": [["atom"]],
+	"off": [["off"]],
+	"kunden": [["saege", "kuehl", "fabrik", "rz"], ["chemie", "flug"]],
+	"markierungen": [["baustelle", "fahne"]],
+}
+
+class Exponat:
+	var ort: Node3D
+	var rahmen: Rect2
+	var schild: Label
+
+var _kamera := Camera3D.new()
+var _sonne := DirectionalLight3D.new()
+var _umgebung := Environment.new()
+var _fenster := ShaderMaterial.new()
+var _lichter: Array[MeshInstance3D] = []
+var _ausstellung := Node3D.new()
+var _reihe: String = "alle"
+var _nacht: bool = false
+var _strom: bool = true
+var _saat: int = 0
+var _winkel: float = 28.0
+var _bild: String = ""
+var _ordner: String = ""
+
+
+func _ready() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		var wert: String = argument.get_slice("=", 1)
+		match argument.get_slice("=", 0):
+			"--gruppe": _reihe = wert
+			"--bild": _bild = wert
+			"--ordner": _ordner = wert
+			"--nacht": _nacht = true
+			"--aus": _strom = false
+			"--saat": _saat = wert.to_int()
+			"--winkel": _winkel = wert.to_float()
+	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten():
+		push_error("Unbekannte Gruppe " + _reihe)
+		get_tree().quit(1)
+		return
+	_aufbauen()
+	if _ordner != "":
+		for gruppe: String in GRUPPEN:
+			_reihe = gruppe
+			_zeigen()
+			if not await _speichern(_ordner.path_join(gruppe + ".png")):
+				get_tree().quit(1)
+				return
+		get_tree().quit()
+		return
+	_zeigen()
+	if _bild != "":
+		var ok: bool = await _speichern(_bild)
+		get_tree().quit(0 if ok else 1)
+	else:
+		get_viewport().size_changed.connect(_zeigen)
+
+
+func _aufbauen() -> void:
+	_fenster.shader = FENSTERSHADER
+	_kamera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_kamera.far = 250.0
+	add_child(_kamera)
+	_kamera.current = true
+	_umgebung.background_mode = Environment.BG_COLOR
+	_umgebung.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_umgebung.tonemap_exposure = 0.85
+	_umgebung.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_umgebung.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	_umgebung.ssao_radius = 0.86
+	_umgebung.ssao_intensity = 2.1
+	_kamera.environment = _umgebung
+	_sonne.rotation_degrees = Vector3(-55, -29, 0)
+	_sonne.shadow_enabled = true
+	_sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sonne.directional_shadow_max_distance = 135.0
+	_sonne.directional_shadow_blend_splits = true
+	_sonne.shadow_bias = 0.035
+	_sonne.shadow_normal_bias = 0.7
+	add_child(_sonne)
+	add_child(_ausstellung)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	_wiese()
+
+
+func _wiese() -> void:
+	var b := B.new()
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 432
+	for x: int in range(-27, 27):
+		for z: int in range(-27, 27):
+			var a := Vector3(x * 6.0, -0.003, z * 6.0)
+			var u: Vector3 = a + Vector3.RIGHT * 6.0
+			var v: Vector3 = a + Vector3.BACK * 6.0
+			var w: Vector3 = v + Vector3.RIGHT * 6.0
+			var m: Vector3 = a + Vector3(zufall.randf_range(1, 5), 0, zufall.randf_range(1, 5))
+			var ecken := PackedVector3Array([a, v, w, u, a])
+			for i: int in 4:
+				b.dreieck(ecken[i], ecken[i + 1], m, P.WIESE.lerp(P.LIND, zufall.randf_range(0, 0.32)))
+	var wiese := MeshInstance3D.new()
+	wiese.mesh = b.netz()
+	wiese.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(wiese)
+
+
+func _beleuchten() -> void:
+	_sonne.light_color = Color("99b6ff") if _nacht else Color("fff1d9")
+	_sonne.light_energy = 0.36 if _nacht else 1.01
+	_umgebung.ambient_light_color = Color("7083c1") if _nacht else Color("e2efff")
+	_umgebung.ambient_light_energy = 0.34 if _nacht else 0.48
+	_fenster.set_shader_parameter("nacht", _nacht)
+	_fenster.set_shader_parameter("strom", _strom)
+	for licht: MeshInstance3D in _lichter:
+		var material: StandardMaterial3D = licht.material_override
+		var ladung: bool = String(licht.name).begins_with("Ladung")
+		material.emission_enabled = _nacht and _strom
+		material.emission = P.MINT if ladung else P.LAMPE
+		material.albedo_color = Color.WHITE if _strom else P.EISEN
+
+
+func _zeigen() -> void:
+	for kind: Node in _ausstellung.get_children():
+		kind.free()
+	_lichter.clear()
+	_kamera.rotation_degrees = Vector3(-NEIGUNG, _winkel, 0)
+	var zeilen: Array = GRUPPEN.get(_reihe, [[_reihe]])
+	var reihen: Array[Array] = []
+	for zeile: Array in zeilen:
+		var exponate: Array[Exponat] = []
+		for art: String in zeile:
+			exponate.append(_exponat(art))
+		reihen.append(exponate)
+	_beleuchten()
+	_anordnen(reihen)
+
+
+func _exponat(art: String) -> Exponat:
+	var e := Exponat.new()
+	e.ort = Modelle.erzeuge(art, _saat)
+	_ausstellung.add_child(e.ort)
+	for kind: Node in e.ort.get_children():
+		if kind is MeshInstance3D:
+			if kind.material_override == null:
+				kind.material_override = _fenster
+			else:
+				_lichter.append(kind)
+			var daten: Array = kind.mesh.surface_get_arrays(0)
+			var relativ: Transform3D = Transform3D(_kamera.basis.inverse(), Vector3.ZERO) * kind.transform
+			for p: Vector3 in daten[Mesh.ARRAY_VERTEX]:
+				var ort: Vector3 = relativ * p
+				e.rahmen = e.rahmen.expand(Vector2(ort.x, -ort.y))
+	e.schild = Label.new()
+	e.schild.text = art
+	e.schild.add_theme_font_size_override("font_size", 15 if _reihe == "alle" else 21)
+	e.schild.add_theme_color_override("font_color", P.KALK)
+	var grund := StyleBoxFlat.new()
+	grund.bg_color = Color("203533e0")
+	grund.set_corner_radius_all(4)
+	grund.content_margin_left = 9
+	grund.content_margin_right = 9
+	grund.content_margin_top = 3
+	grund.content_margin_bottom = 4
+	e.schild.add_theme_stylebox_override("normal", grund)
+	_ausstellung.add_child(e.schild)
+	e.schild.reset_size()
+	return e
+
+
+# In der Bildebene messen, damit die Beschriftung auch bei schrägem
+# Blickwinkel unter dem Modell bleibt. Die Modelle selbst bleiben auf Y = 0.
+func _anordnen(reihen: Array[Array]) -> void:
+	var bild: Vector2 = get_viewport().get_visible_rect().size
+	var abstand: float = 14.0 if _reihe == "alle" else 46.0
+	var schild: float = 38.0 if _reihe == "alle" else 64.0
+	var hoehen := PackedFloat32Array()
+	var summe: float = 0
+	var massstab: float = 1000
+	for zeile: Array in reihen:
+		var h: float = 0
+		var breite: float = 0
+		for e: Exponat in zeile:
+			h = maxf(h, e.rahmen.size.y)
+			breite += e.rahmen.size.x
+		hoehen.append(h)
+		summe += h
+		massstab = minf(massstab, (bild.x - abstand * (zeile.size() + 1)) / breite)
+	massstab = minf(massstab, (bild.y - (abstand + schild) * reihen.size() - abstand) / summe)
+	massstab = maxf(massstab, 0.5)
+	var platz: float = (bild.y - massstab * summe - reihen.size() * schild) / (reihen.size() + 1)
+	var y: float = platz
+	_kamera.size = bild.y / massstab
+	# Bei der Gesamtansicht darf die vordere Schnittebene die Wiese nicht kappen.
+	_kamera.position = _kamera.basis.z * maxf(ABSTAND, 0.5 * _kamera.size / tan(deg_to_rad(NEIGUNG)) + 6.0)
+	var vorn: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(_winkel))
+	for i: int in reihen.size():
+		var zeile: Array = reihen[i]
+		var breite: float = 0
+		for e: Exponat in zeile:
+			breite += maxf(e.rahmen.size.x * massstab, e.schild.size.x)
+		var luecke: float = (bild.x - breite) / (zeile.size() + 1)
+		var x: float = luecke
+		y += hoehen[i] * massstab
+		for e: Exponat in zeile:
+			var w: float = maxf(e.rahmen.size.x * massstab, e.schild.size.x)
+			x += 0.5 * w
+			var seitlich: float = (x - bild.x * 0.5) / massstab - e.rahmen.get_center().x
+			var laengs: float = (y - bild.y * 0.5) / massstab - e.rahmen.end.y
+			e.ort.position = _kamera.basis.x * seitlich + vorn * laengs / sin(deg_to_rad(NEIGUNG))
+			e.schild.position = Vector2(x - e.schild.size.x * 0.5, y + schild * 0.18).round()
+			x += 0.5 * w + luecke
+		y += platz + schild
+
+
+func _speichern(pfad: String) -> bool:
+	if DisplayServer.get_name() == "headless":
+		push_error("Zum Rendern wird ein Grafiktreiber benötigt.")
+		return false
+	var ziel: String = ProjectSettings.globalize_path(pfad)
+	var fehler: Error = DirAccess.make_dir_recursive_absolute(ziel.get_base_dir())
+	if fehler != OK:
+		push_error(error_string(fehler))
+		return false
+	for i: int in 4:
+		await RenderingServer.frame_post_draw
+	var bild: Image = get_viewport().get_texture().get_image()
+	fehler = bild.save_png(ziel)
+	if fehler != OK:
+		push_error(error_string(fehler))
+		return false
+	print("Gespeichert ", ziel)
+	return true
+
+
+func _unhandled_key_input(ereignis: InputEvent) -> void:
+	if not ereignis is InputEventKey or not ereignis.pressed or ereignis.echo:
+		return
+	match ereignis.keycode:
+		KEY_N:
+			_nacht = not _nacht
+			_beleuchten()
+		KEY_S:
+			_strom = not _strom
+			_beleuchten()
+		KEY_LEFT, KEY_RIGHT:
+			var schritt: int = 1 if ereignis.keycode == KEY_RIGHT else -1
+			var gruppen: Array = GRUPPEN.keys()
+			_reihe = gruppen[posmod(gruppen.find(_reihe) + schritt, gruppen.size())]
+			_zeigen()
+		KEY_Q, KEY_E:
+			_winkel += 20.0 if ereignis.keycode == KEY_E else -20.0
+			_zeigen()
+		KEY_HOME:
+			_reihe = "alle"
+			_zeigen()
+		KEY_ESCAPE:
+			get_tree().quit()

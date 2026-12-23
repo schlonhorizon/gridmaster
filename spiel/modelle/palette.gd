@@ -33,7 +33,7 @@ const GELB := Color("ffb52e")
 const LAMPE := Color("ffdf8a")
 const MINT := Color("57dab0")
 
-const WIESE := Color("99be74")
+const WIESE := Color("72ae6c")
 const NADEL := Color("417d59")
 const TANNE := Color("326956")
 const LAUB := Color("7ea94d")
