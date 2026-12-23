@@ -77,10 +77,11 @@ static func _finde_startplatz(s: Dictionary) -> Array[float]:
 			if d_akw < 8.5 or d_akw > 18.5:
 				continue
 			var zu_nah: bool = false
+			var r_netz: float = float(RegelnDaten.ARTEN["netz"]["r"])
 			for sid: String in sites:
 				var o: Dictionary = sites[sid]
 				var r_o: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
-				if RegelnLand.hypot(float(o["x"]) - rx, float(o["z"]) - rz) < (3.8 + r_o) * 1.05:
+				if RegelnLand.hypot(float(o["x"]) - rx, float(o["z"]) - rz) < (r_netz + r_o) * 1.05:
 					zu_nah = true
 					break
 			if zu_nah:

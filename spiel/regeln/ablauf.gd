@@ -503,9 +503,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 		RegelnIdeen.bereinige_vertraege(s)
 		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
 
-	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
+	if sm % 12 == 5 and (s["lines"] as Array).size() > 1 and (not RegelnR2.ist_r2(s) or sm >= 12):
 		ev.append({"t": "warn"})
-	elif RegelnR2.ist_r2(s) and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
+	elif RegelnR2.ist_r2(s) and sm >= 12 and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn_nah"})
 	if float(s["cash"]) < -1500.0:
 		s["over"] = 1
@@ -514,9 +514,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if bool((s["wx"] as Dictionary).get("hitze", 0)):
 		ev.append({"t": "hitze"})
 	if RegelnR2.ist_r2(s):
-		s["notfall"] = null
-		if not bool(s.get("over", 0)):
-			RegelnNotfall.pruefe(s)
+		var nf_vor: Variant = s.get("notfall", null)
+		if not RegelnNotfall.sturm_notfall_fortsetzen(s, nf_vor, sm):
+			s["notfall"] = null
+			if not bool(s.get("over", 0)):
+				RegelnNotfall.pruefe(s)
 	return ev
 
 
