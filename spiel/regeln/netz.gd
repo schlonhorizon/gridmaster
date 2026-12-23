@@ -1181,10 +1181,13 @@ static func erreichbar(s: Dictionary) -> Dictionary:
 
 
 static func ergebnis(s: Dictionary, d: Dictionary) -> float:
-	return (
+	var vor_steuer: float = (
 		float(d["rev"]) + float(d["expr"])
 		- float(d["fuels"]) - float(d.get("co2c", 0.0))
 		- float(d["impc"]) - float(d["ppa"])
 		- float(d["comp"]) - float(d["lossc"])
 		- RegelnDaten.fixkosten(s)
 	)
+	if RegelnR2.ist_r2(s):
+		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
+	return vor_steuer

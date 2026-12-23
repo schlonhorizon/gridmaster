@@ -430,7 +430,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 			var t: Dictionary = RegelnDaten.ARTEN[kopie["k"]]
 			kopie["stufe"] = int(t.get("stufe", 1))
 			if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
-				kopie["alter"] = 96.0 if String(kopie["k"]) == "alt" else 0.0
+				kopie["alter"] = 58.0 if String(kopie["k"]) == "alt" else 0.0
 				kopie["mod"] = 0
 		sites[String(kopie["id"])] = kopie
 	s["wx"] = wetter(s, 0)

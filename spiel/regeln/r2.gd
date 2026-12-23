@@ -7,47 +7,53 @@ const SCHWIERIGKEITEN: Dictionary = {
 	"entspannt": {
 		"n": "Entspannt",
 		"d": "Mehr Startgeld, faire Preise, milde Zinsen und längere Fristen.",
-		"start_cash": 4800.0,
-		"preis_fak": 1.08,
-		"zins_fak": 0.75,
-		"ausfall_strafe": 120.0,
+		"start_cash": 5200.0,
+		"preis_fak": 0.98,
+		"zins_fak": 0.70,
+		"ausfall_strafe": 130.0,
 		"frist": 13,
-		"inf_bau": 0.030,
-		"inf_up": 0.025,
-		"inf_preis": 0.020,
-		"co2_start": 15.0,
-		"co2_schritt": 7.0,
-		"alter_ausfall_fak": 0.6,
+		"netz_mw_kosten": 13.0,
+		"kw_up_fak": 1.20,
+		"inf_bau": 0.055,
+		"inf_up": 0.080,
+		"inf_preis": 0.015,
+		"co2_start": 16.0,
+		"co2_schritt": 8.0,
+		"alter_ausfall_fak": 0.55,
 	},
 	"normal": {
 		"n": "Normal",
 		"d": "Fordernde Wirtschaft mit spürbarem Kostendruck, CO₂-Preis und Alterung.",
-		"start_cash": 3400.0,
-		"preis_fak": 0.94,
+		"start_cash": 4300.0,
+		"preis_fak": 0.92,
 		"zins_fak": 1.00,
-		"ausfall_strafe": 240.0,
+		"ausfall_strafe": 205.0,
 		"frist": 10,
-		"inf_bau": 0.045,
-		"inf_up": 0.040,
-		"inf_preis": 0.015,
-		"co2_start": 25.0,
-		"co2_schritt": 10.0,
-		"alter_ausfall_fak": 1.0,
+		"netz_mw_kosten": 16.5,
+		"kw_up_fak": 1.40,
+		"inf_bau": 0.074,
+		"inf_up": 0.111,
+		"inf_preis": 0.008,
+		"co2_start": 24.0,
+		"co2_schritt": 12.0,
+		"alter_ausfall_fak": 1.00,
 	},
 	"hart": {
 		"n": "Hart",
 		"d": "Knappes Kapital, hohe Zinsen, strenge Ausfallstrafen und kurze Fristen.",
-		"start_cash": 2400.0,
-		"preis_fak": 0.84,
-		"zins_fak": 1.35,
-		"ausfall_strafe": 360.0,
+		"start_cash": 3900.0,
+		"preis_fak": 0.90,
+		"zins_fak": 1.20,
+		"ausfall_strafe": 245.0,
 		"frist": 7,
-		"inf_bau": 0.060,
-		"inf_up": 0.055,
-		"inf_preis": 0.010,
-		"co2_start": 35.0,
-		"co2_schritt": 14.0,
-		"alter_ausfall_fak": 1.4,
+		"netz_mw_kosten": 17.6,
+		"kw_up_fak": 1.46,
+		"inf_bau": 0.078,
+		"inf_up": 0.115,
+		"inf_preis": 0.006,
+		"co2_start": 26.0,
+		"co2_schritt": 13.0,
+		"alter_ausfall_fak": 1.20,
 	},
 }
 
@@ -128,6 +134,15 @@ static func co2_je_mwh(s: Dictionary, o: Dictionary) -> float:
 
 static func co2_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	return co2_je_mwh(s, o) * co2_preis(s)
+
+
+static func gewinnsteuer(s: Dictionary, pf_vor_steuer: float) -> float:
+	# Progressive Unternehmenssteuer/Regulierungsabgabe ab 120 Tsd. EUR Monatsgewinn (gleich fuer alle Schwierigkeiten).
+	if not ist_r2(s) or pf_vor_steuer <= 120.0:
+		return 0.0
+	var stufe1: float = minf(pf_vor_steuer - 120.0, 480.0) * 0.30
+	var stufe2: float = maxf(0.0, pf_vor_steuer - 600.0) * 0.65
+	return stufe1 + stufe2
 
 
 # --- Alterung und Modernisieren (B3) ---
@@ -362,6 +377,8 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var lossc: float = float(d["lossc"])
 	var fix_ges: float = RegelnDaten.fixkosten(s)
 	var unterhalt: float = maxf(0.0, fix_ges - zinsen - tilgung)
+	var pf_vor: float = rev + expr - fuels - co2c - impc - ppa - comp - lossc - fix_ges
+	var steuer: float = gewinnsteuer(s, pf_vor)
 
 	var kw_up: float = 0.0
 	var up_fak: float = unterhalt_faktor(s)
@@ -396,6 +413,7 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 			"unterhalt": RegelnLand.runde_stellen(unterhalt, 2),
 			"zinsen": RegelnLand.runde_stellen(zinsen, 2),
 			"tilgung": RegelnLand.runde_stellen(tilgung, 2),
+			"steuer": RegelnLand.runde_stellen(steuer, 2),
 		},
 		"preise": {
 			"kunde_avg": RegelnLand.runde_stellen(kunde_avg, 1),
@@ -439,7 +457,8 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0)
 		var strafe: float = float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0
 		var ein: float = s_sum * pr_eff * 0.03
-		var aus_up: float = float(o["mw"]) * 4.0 * up_fak if bool(o.get("on", 0)) else 0.0
+		var netz_mw: float = float(schwierigkeit_daten(s).get("netz_mw_kosten", 4.0)) if r2 else 4.0
+		var aus_up: float = float(o["mw"]) * netz_mw * up_fak if bool(o.get("on", 0)) else 0.0
 		var aus_comp: float = u_sum * strafe * 0.03
 		return {
 			"id": id,
@@ -470,7 +489,9 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		else:
 			brenn = mwh_tag * f_mc * 0.03
 		var co2_k: float = mwh_tag * c_mc * 0.03
-		var up_k: float = float(t.get("up", 0.0)) * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
+		var kw_up_fak: float = float(schwierigkeit_daten(s).get("kw_up_fak", 1.0)) if r2 else 1.0
+		var off_fak: float = 2.0 if (r2 and String(t.get("modell", "")) == "off" and int(t.get("stufe", 1)) == 1) else 1.0
+		var up_k: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 		var ausgaben: float = brenn + ppa_k + co2_k + up_k
 
 		var srv_sum: float = 0.0
