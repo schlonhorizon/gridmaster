@@ -5,10 +5,10 @@
 ## Fertig
 - Schritt 1 (Gerüst und Prüflauf): `spiel/regeln/regeln.gd` mit allen Vertragsfunktionen aus `docs/SCHNITTSTELLEN.md`, aufgeteilt in `daten.gd`, `land.gd`, `bauen.gd`, `netz.gd`, `ablauf.gd`, `bilanz.gd`, `TEXTSCHLUESSEL.md` und Prüflauf `spiel/tests/pruefe.gd`.
 - Schritt 2 (Land): 32-Bit-Zufall (`zufall`, `rs` bitgenau wie JS `R(s)`), `hash_wert`, `noise`, Felder, `hoehe`, `fluss_abstand`, `gelaende`, `wind`, `sonne`, `einrasten`, `hat_wasser`, `nachbar`. Gegen alle 441 Proben in `land.json` geprüft: maximale Abweichung 0,0000005 (Toleranz 0,0001).
-- Schritt 3 (Bauen): `darf_bauen`, `baue`, `plane_leitung`, `baue_leitung`, `repariere`, `nimm_zurueck`, `reisse_ab`, `darf_feld`, `kaufe_feld`, `darf_lernen`, `lerne`, `kredit`, `vertrag`, `anfrage_erzeugen`, `antworte`. Gegen alle 8 `rechnung_*.json` geprüft: 640 Bauplatz-Proben und 480 Leitungsplan-Proben mit 0 Abweichungen inkl. exakter Satz-zu-Textschlüssel-Zuordnung (15 OK, 0 Fehler).
+- Schritt 3 (Bauen): `darf_bauen`, `baue`, `plane_leitung`, `baue_leitung`, `repariere`, `nimm_zurueck`, `reisse_ab`, `darf_feld`, `kaufe_feld`, `darf_lernen`, `lerne`, `kredit`, `vertrag`, `anfrage_erzeugen`, `antworte`. Gegen alle 8 `rechnung_*.json` geprüft: 640 Bauplatz-Proben und 480 Leitungsplan-Proben mit 0 Abweichungen.
+- Schritt 4 (Netz und Tag): `loese` (Minimale-Kosten-Fluss mit `PackedInt32Array`/`PackedFloat64Array`), `rechne_tag`, `heute`, `ausblick`, `kritisch`, `ergebnis`, `erreichbar`. Gegen alle 8 `stand_*.json`/`rechnung_*.json` geprüft: maximale Abweichung 0,000001 bei `heute` und `ausblick`, 0 Abweichungen bei `kritisch` (39 OK, 0 Fehler).
 
 ## Offen
-- Schritt 4: Netz und Tag (`heute`, `ausblick`, `kritisch`)
 - Schritt 5: Ganzer Verlauf (`verlauf_77.json`, `verlauf_231.json`)
 - Schritt 6: Neues (`bilanz`, `vorschau`)
 - Schritt 7: Tempo (`heute` auf `stand_77_m50` < 60 ms)
@@ -21,9 +21,10 @@
 - `meilensteine()` liefert reine Daten (`id`, `n`, `d`); die Bedingungsprüfung liegt in `RegelnDaten.ziel_erfuellt`.
 - Alle Gründe und Fehlermeldungen folgen einheitlich dem Schema `grund.<schluessel>` bzw. `grund.<schluessel>|arg1|...`, dokumentiert in `spiel/regeln/TEXTSCHLUESSEL.md`.
 - `js_round` rundet wie JS `Math.round` (`floor(x + 0.5)`) statt GDScript-`round`, damit negative Koordinaten beim Bauraster (`einrasten`) exakt übereinstimmen.
+- `kritisch()` verwendet `int`-Leitungsnummern als Dictionary-Schlüssel (gemäß `docs/SCHNITTSTELLEN.md`).
 
 ## Wünsche an andere
 - Bereich Welt (`spiel/daten/texte.json`): Die in `spiel/regeln/TEXTSCHLUESSEL.md` gelisteten Schlüssel `grund.*` in `texte.json` eintragen.
 
 ## Nicht getestet
-- Schritte 4 bis 10 noch nicht umgesetzt.
+- Schritte 5 bis 10 noch nicht umgesetzt.

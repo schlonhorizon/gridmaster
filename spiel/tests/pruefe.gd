@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_pruefe_geruest()
 	_pruefe_land()
 	_pruefe_bauen()
+	_pruefe_netz_und_tag()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -247,3 +248,117 @@ func _pruefe_bauen() -> void:
 
 	_bericht("Bauen: darf_bauen (%d Proben)" % bau_gesamt, bau_fehler == 0, bau_erst if bau_fehler > 0 else "0 Abweichungen")
 	_bericht("Bauen: plane_leitung (%d Proben)" % leit_gesamt, leit_fehler == 0, leit_erst if leit_fehler > 0 else "0 Abweichungen")
+
+
+func _pruefe_netz_und_tag() -> void:
+	var faelle: Array[String] = [
+		"77_m3", "77_m14", "77_m30", "77_m50",
+		"231_m3", "231_m14", "231_m30", "231_m50",
+	]
+	var tol: float = 0.001
+	var stunden_felder: Array[String] = [
+		"load", "srv", "exp", "chg", "lost", "loss", "soc",
+		"solar", "wind", "wasser", "atom", "braun", "kohle", "bat", "gas", "imp",
+	]
+	var skalar_felder: Array[String] = [
+		"rev", "fuels", "impc", "ppa", "expr", "comp", "lossc", "E", "U", "green",
+	]
+
+	for fall: String in faelle:
+		var s: Dictionary = _lade_json("res://tests/pruefdaten/stand_%s.json" % fall)
+		var r: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_%s.json" % fall)
+
+		# 1. heute
+		var d_ist: Dictionary = Regeln.heute(s)
+		var d_soll: Dictionary = r["heute"]
+		var max_abw: float = 0.0
+		var erst_abw: String = ""
+
+		for fk: String in skalar_felder:
+			var abw: float = absf(float(d_ist[fk]) - float(d_soll[fk]))
+			if abw > max_abw:
+				max_abw = abw
+			if abw > tol and erst_abw.is_empty():
+				erst_abw = "skalar %s: ist=%.6f soll=%.6f" % [fk, float(d_ist[fk]), float(d_soll[fk])]
+
+		for fk: String in stunden_felder:
+			var arr_ist: Array = d_ist[fk]
+			var arr_soll: Array = d_soll[fk]
+			for h: int in range(24):
+				var abw: float = absf(float(arr_ist[h]) - float(arr_soll[h]))
+				if abw > max_abw:
+					max_abw = abw
+				if abw > tol and erst_abw.is_empty():
+					erst_abw = "stunde %s[%d]: ist=%.6f soll=%.6f" % [fk, h, float(arr_ist[h]), float(arr_soll[h])]
+
+		var cust_soll: Dictionary = d_soll["cust"]
+		var cust_ist: Dictionary = d_ist["cust"]
+		for cid: String in cust_soll:
+			if not cust_ist.has(cid):
+				if erst_abw.is_empty():
+					erst_abw = "kunde fehlt: " + cid
+				max_abw = maxf(max_abw, 999.0)
+				continue
+			for sub: String in ["l", "s"]:
+				var a1: Array = cust_ist[cid][sub]
+				var a2: Array = cust_soll[cid][sub]
+				for h: int in range(24):
+					var abw: float = absf(float(a1[h]) - float(a2[h]))
+					if abw > max_abw:
+						max_abw = abw
+					if abw > tol and erst_abw.is_empty():
+						erst_abw = "cust %s.%s[%d]: ist=%.6f soll=%.6f" % [cid, sub, h, float(a1[h]), float(a2[h])]
+
+		_bericht("Netz heute %s" % fall, max_abw <= tol, erst_abw if max_abw > tol else "max=%.6f" % max_abw)
+
+		# 2. ausblick
+		var a_ist: Dictionary = Regeln.ausblick(s)
+		var a_soll: Dictionary = r["ausblick"]
+		var a_abw: float = maxf(
+			absf(float(a_ist["safe"]) - float(a_soll["safe"])),
+			absf(float(a_ist["sure"]) - float(a_soll["sure"]))
+		)
+		var a_erst: String = ""
+		if int(a_ist["peak"]["m"]) != int(a_soll["peak"]["m"]) or int(a_ist["peak"]["h"]) != int(a_soll["peak"]["h"]):
+			a_abw = 999.0
+			a_erst = "peak m/h: ist=%s soll=%s" % [str(a_ist["peak"]), str(a_soll["peak"])]
+		else:
+			a_abw = maxf(a_abw, absf(float(a_ist["peak"]["load"]) - float(a_soll["peak"]["load"])))
+		for mi: int in range(12):
+			var m1: Dictionary = a_ist["mon"][mi]
+			var m2: Dictionary = a_soll["mon"][mi]
+			if int(m1["m"]) != int(m2["m"]) or int(m1["ph"]) != int(m2["ph"]):
+				a_abw = 999.0
+				if a_erst.is_empty():
+					a_erst = "mon[%d] m/ph" % mi
+			for k_m: String in ["pk", "sure", "exp"]:
+				var abw_m: float = absf(float(m1[k_m]) - float(m2[k_m]))
+				if abw_m > a_abw:
+					a_abw = abw_m
+				if abw_m > tol and a_erst.is_empty():
+					a_erst = "mon[%d].%s: ist=%.6f soll=%.6f" % [mi, k_m, float(m1[k_m]), float(m2[k_m])]
+		_bericht("Netz ausblick %s" % fall, a_abw <= tol, a_erst if a_abw > tol else "max=%.6f" % a_abw)
+
+		# 3. kritisch
+		var k_ist: Dictionary = Regeln.kritisch(s)
+		var k_soll: Dictionary = r["kritisch"]
+		var k_ok: bool = k_ist.size() == k_soll.size()
+		var k_erst: String = ""
+		if not k_ok:
+			k_erst = "anzahl ist=%d soll=%d" % [k_ist.size(), k_soll.size()]
+		for lid_str: String in k_soll:
+			var lid: int = int(lid_str)
+			if not k_ist.has(lid):
+				k_ok = false
+				if k_erst.is_empty():
+					k_erst = "leitung %d fehlt" % lid
+				continue
+			var l_ist: Array = (k_ist[lid] as Array).duplicate()
+			var l_soll: Array = (k_soll[lid_str] as Array).duplicate()
+			l_ist.sort()
+			l_soll.sort()
+			if l_ist != l_soll:
+				k_ok = false
+				if k_erst.is_empty():
+					k_erst = "leitung %d: ist=%s soll=%s" % [lid, str(l_ist), str(l_soll)]
+		_bericht("Netz kritisch %s" % fall, k_ok, k_erst if not k_ok else "%d Leitungen" % k_ist.size())
