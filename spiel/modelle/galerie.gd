@@ -45,6 +45,9 @@ var _umgebung := Environment.new()
 var _fenster := ShaderMaterial.new()
 var _lichter: Array[MeshInstance3D] = []
 var _ausstellung := Node3D.new()
+var _grund := MeshInstance3D.new()
+var _wiesennetz: Mesh
+var _meernetz: Mesh
 var _reihe: String = "alle"
 var _nacht: bool = false
 var _strom: bool = true
@@ -113,10 +116,12 @@ func _aufbauen() -> void:
 	add_child(_sonne)
 	add_child(_ausstellung)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
-	_wiese()
+	_grund.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_grund)
+	_wiesennetz = _boden(P.WIESE, P.LIND)
 
 
-func _wiese() -> void:
+func _boden(basis: Color, akzent: Color) -> Mesh:
 	var b := B.new()
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 432
@@ -129,11 +134,8 @@ func _wiese() -> void:
 			var m: Vector3 = a + Vector3(zufall.randf_range(1, 5), 0, zufall.randf_range(1, 5))
 			var ecken := PackedVector3Array([a, v, w, u, a])
 			for i: int in 4:
-				b.dreieck(ecken[i], ecken[i + 1], m, P.WIESE.lerp(P.LIND, zufall.randf_range(0, 0.32)))
-	var wiese := MeshInstance3D.new()
-	wiese.mesh = b.netz()
-	wiese.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(wiese)
+				b.dreieck(ecken[i], ecken[i + 1], m, basis.lerp(akzent, zufall.randf_range(0, 0.32)))
+	return b.netz()
 
 
 func _beleuchten() -> void:
@@ -157,6 +159,12 @@ func _zeigen() -> void:
 	for kind: Node in _ausstellung.get_children():
 		kind.free()
 	_lichter.clear()
+	if _reihe == "off":
+		if _meernetz == null:
+			_meernetz = _boden(P.WASSER, P.BLAU)
+		_grund.mesh = _meernetz
+	else:
+		_grund.mesh = _wiesennetz
 	_kamera.rotation_degrees = Vector3(-NEIGUNG, _winkel, 0)
 	var zeilen: Array = GRUPPEN.get(_reihe, [[_reihe]])
 	var reihen: Array[Array] = []

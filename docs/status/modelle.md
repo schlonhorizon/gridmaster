@@ -19,10 +19,11 @@
 - [Wasserkraft](../bilder/modelle/wasser.png). Maschinenhaus, drei Schütze und eine Bedienbrücke mit Winden. Überlagerte Seitenflächen durch geschlossene Wehrpfeiler ersetzt und Wasserlauf deutlicher gemacht.
 - [Batteriespeicher](../bilder/modelle/speicher.png). Drei einzeln schaltbare Anzeigen an Dach und Front. Blitz und Schutzpfosten nach Sichtprüfung angepasst. Am Tag zwei Segmente und [bei Nacht eines](../bilder/modelle/speicher-nacht.png) gerendert. Galerie schaltet mit 0 bis 3.
 - [Kernkraftwerk](../bilder/modelle/atom.png). Reaktorkuppel, Maschinenhalle, zwei Kühltürme mit Dampfmarkern und Pförtnerhaus. Türme für freie Sicht versetzt und Zufahrt bis zum Rand geführt. 3.582 Dreiecke bei Radius 7,904.
+- [Wind auf See](../bilder/modelle/off.png). Drei größere Rotoren mit Leitern und Wartungsplattformen. Nach Bildvergleich hintere Turbine versetzt und Animationen mit getrennten Startwinkeln vorbereitet. Radius mit voller Drehung 7,793. In der Einzelansicht liefert die Galerie die Wasserfläche.
 
 ## Offen
 
-- Weitere Gruppen ab Wind auf See, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab den übrigen Kunden, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 

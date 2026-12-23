@@ -15,7 +15,7 @@ static func baue(b: B, plan: Bauplan, art: String) -> void:
 		"wind":
 			Windpark.land(b, plan)
 		"off":
-			_wind(b, plan, true)
+			Windpark.meer(b, plan)
 		"solar":
 			_solarpark(b)
 		"wasser":
@@ -36,27 +36,6 @@ static func kamin(b: B, plan: Bauplan, x: float, z: float, h: float, r: float) -
 	b.zylinder(x, 0, z, r, r * 0.75, h, P.BETON, 10)
 	b.zylinder(x, h * 0.82, z, r * 0.82, r * 0.81, h * 0.1, P.ROT, 10)
 	plan.rauch.append(Vector3(x, h, z))
-
-
-static func _wind(b: B, plan: Bauplan, meer: bool) -> void:
-	var s: float = 1.48 if meer else 1.0
-	var rotor := B.new()
-	for i: int in 3:
-		var richtung := Vector3.UP.rotated(Vector3.BACK, i * TAU / 3)
-		rotor.rohr(Vector3.ZERO, richtung * 2.58 * s, 0.17 * s, P.WEISS, 4)
-	rotor.rohr(Vector3.FORWARD * 0.2 * s, Vector3.BACK * 0.34 * s, 0.3 * s, P.BETON)
-	var netz: Mesh = rotor.netz()
-	var plaetze := PackedVector2Array([Vector2(-0.8, 1.21), Vector2(0.8, -2)])
-	if meer:
-		plaetze = PackedVector2Array([Vector2(-3.2, 1.4), Vector2(0, -4.4), Vector2(3.2, 1.4)])
-	for i: int in plaetze.size():
-		var ort: Vector2 = plaetze[i]
-		var h: float = 7.6 * s
-		b.zylinder(ort.x, 0, ort.y, 0.33 * s, 0.16 * s, h, P.WEISS)
-		if meer:
-			b.zylinder(ort.x, 0, ort.y, 0.78, 0.78, 1.24, P.GELB)
-		b.quader(ort.x, h - 0.32 * s, ort.y, 0.64 * s, 0.64 * s, 1.15 * s, P.SILBER)
-		plan.teil("Rotor%d" % (i + 1), netz, Vector3(ort.x, h, ort.y + 0.7 * s), i * 0.84 + 0.25)
 
 
 static func _solarpark(b: B) -> void:
