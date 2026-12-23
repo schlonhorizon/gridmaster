@@ -15,6 +15,8 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"notstrom",
+	"molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad",
 	"netz", "netz_m", "netz_g",
 	"bauplatz",
 	"oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g",
@@ -59,6 +61,8 @@ const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	var punkte: Dictionary[String, PackedVector3Array] = {
+
+
 
 
 
@@ -124,6 +128,14 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 	return aus
 
 static var _plaene: Dictionary[String, Bauplan] = {}
+
+
+## Je ein Material für einzelne Verbraucher und für ganze Häusergruppen teilen.
+static func versorgungsstoff(menge: bool = false) -> ShaderMaterial:
+	var stoff := ShaderMaterial.new()
+	stoff.shader = preload("res://modelle/versorgung.gdshader")
+	stoff.set_shader_parameter("menge", menge)
+	return stoff
 
 
 static func aussenanschluss(schluessel: String) -> Dictionary:
@@ -195,6 +207,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif art in Landesnetz.STUFEN:
 		Landesnetz.baue(b, art)
+	elif art == "notstrom":
+		Markierungen.notstrom(b)
 	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):

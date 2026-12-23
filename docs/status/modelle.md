@@ -7,17 +7,25 @@
 ### Fertig
 
 - `origin/main` und `origin/agent/regeln` übernommen (9572b18, e5a5300).
-- **Netzanschluss in drei Stufen mit eigenem Außenabgang** (dieser Commit) · bereit. `netz`, `netz_m`, `netz_g` mit 2, 4 und 6 regionalen Feldern und je einem Außenabgang. Alle 45 Seilpunkte am Mesh geprüft, alle Felder in der Probe belegt. [netz](../bilder/modelle/r5/netz.png)
+- **Netzanschluss in drei Stufen mit eigenem Außenabgang** (a65d8b2) · bereit. `netz`, `netz_m`, `netz_g` mit 2, 4 und 6 regionalen Feldern und je einem Außenabgang. Alle 45 Seilpunkte am Mesh geprüft, alle Felder in der Probe belegt. [netz](../bilder/modelle/r5/netz.png)
+- **Sechs Industriebauten mit eigenen Silhouetten** (ad9666e) · bereit. `molkerei`, `baeckerei`, `tischlerei` mit Radius 4 und `papier`, `moebel`, `fahrrad` mit Radius 5. Je vier Farbvarianten und sechs Anschlussplätze. Tor der Papierfabrik freigestellt, Dachfirste und Speichen nachgebessert. [betriebe](../bilder/modelle/r5/betriebe.png) · [industrie](../bilder/modelle/r5/industrie.png)
+- **Dieselaggregat im Notstromcontainer** (10b39ed) · bereit. `notstrom` mit Lüftungsgitter, Auspuff, Dachlüfter und Blitz. Freistehend, Radius 1,9. Größenvergleich neben dem Kühlhaus. [notstrom](../bilder/modelle/r5/notstrom.png)
+- **Stromausfall an Fassaden, Dächern und Fenstern zeigen** (474dd6a) · bereit. Kaltes, abgedunkeltes Material bei Ausfall. Tag mit Dorf- und Stadthaus als MultiMesh und Fabrik geprüft, Nacht mit Kirche, Rathaus und Molkerei. In der Kartenprobe `--vergleich` steht rechts im Paar der Ausfall. Die kleine Vorschau nutzt eine eigene Farbkorrektur. [strom](../bilder/modelle/r5/strom.png) · [nacht](../bilder/modelle/r5/nacht.png)
+- **Acht Stromsymbole bis 18 Pixel** (dieser Commit) · bereit. `import`, `export`, `reserve`, `abgeregelt`, `stadt`, `industrie`, `speicher`, `notfall` unter `res://modelle/symbole/`. Exportpfeil umgedreht, damit die beiden Handelsrichtungen bei 18 Pixeln klar bleiben. [symbole](../bilder/modelle/r5/symbole.png)
 
 ### Offen
 
-Punkte 2–7
+Punkte 6–7
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Spielvorschau mit 76 × 64 Pixeln. Für den Netzanschluss fehlen in diesem Regelstand feste Maße. Vorläufige Radien 2,5 / 3,5 / 4,6. Pro Ausbaustufe kommen zwei Felder der nächsthöheren Spannung dazu, beginnend bei 20 kV.
 
 ### Wünsche an andere
+
+- Welt – für Verbraucher `Modelle.versorgungsstoff()` teilen, für Häuser-MultiMeshes `Modelle.versorgungsstoff(true)`. Nutzt wie bisher `strom` bzw. `INSTANCE_CUSTOM.x`. Die Welt bindet das neue Material noch nicht ein.
+
+- Welt – für Modell und Anschlussplätze den Schlüssel aus `modell` der Anfrage nutzen.
 
 - Welt – `Modelle.aussenanschluss(k)` liefert den mittleren Aufhängepunkt `ort`, die Richtung −Z und drei lokale `seile`. Diesen Abgang zum Kartenrand drehen, die regionalen `felder(k)` zeigen nach +Z.
 
