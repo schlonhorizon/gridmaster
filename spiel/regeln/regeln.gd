@@ -64,6 +64,10 @@ static func einrasten(x: float, z: float) -> Array:
 	return RegelnLand.einrasten(x, z)
 
 
+static func vorkommen(x: float, z: float) -> Dictionary:
+	return RegelnLand.vorkommen(x, z)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 

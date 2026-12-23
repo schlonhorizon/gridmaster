@@ -66,6 +66,10 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 		var s_fak: float = 1.12 if (RegelnR2.ist_r2(s) and not bool(t.get("priv", 0)) and RegelnDaten.hat_faehigkeit(s, "solar_g")) else 1.0
 		var mittel_s: float = mw * _gib_solar_jahresmittel() * oq * s_fak
 		return [0.0, mittel_s, mw * s_fak]
+	if src == "geo":
+		var oq_g: float = q_wert if q_wert > 0.0 else 0.75
+		var g_val: float = mw * (0.6 + 0.5 * oq_g)
+		return [g_val, g_val, g_val]
 	var gas_fak: float = 1.12 if (RegelnR2.ist_r2(s) and src == "gas" and k != "alt" and RegelnDaten.hat_faehigkeit(s, "gasturbine1")) else 1.0
 	return [mw * gas_fak, mw * gas_fak, mw * gas_fak]
 
@@ -255,6 +259,8 @@ static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dict
 					q_val = RegelnLand.runde_stellen(RegelnLand.wind(rx, rz), 2)
 				elif src == "solar":
 					q_val = RegelnLand.runde_stellen(RegelnLand.sonne(rx, rz), 2)
+				elif src == "geo":
+					q_val = RegelnLand.runde_stellen(float(RegelnLand.vorkommen(rx, rz).get("waerme", 0.0)), 2)
 			zusatz_erzeuger.append({"k": k, "mw": float(t.get("mw", 0.0)), "q": q_val})
 
 	elif art == "anfrage":

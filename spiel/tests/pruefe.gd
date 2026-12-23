@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_pruefe_r2_verlauf_und_sturm()
 	_pruefe_r2_ideen()
 	_pruefe_r3_fehler_und_anzeige()
+	_pruefe_r3_rohstoffe_und_bauwerke()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -718,7 +719,7 @@ func _pruefe_r2_entwicklung() -> void:
 	Regeln.lade_karte("buchtal")
 	var baum: Array = Regeln.entwicklung()
 	var ids: Dictionary = {}
-	var struktur_ok: bool = baum.size() >= 35 and baum.size() <= 45
+	var struktur_ok: bool = baum.size() >= 45 and baum.size() <= 70
 	var zweige: Dictionary = {}
 	for k: Dictionary in baum:
 		ids[String(k["id"])] = k
@@ -731,7 +732,7 @@ func _pruefe_r2_entwicklung() -> void:
 			if not ids.has(e_id):
 				struktur_ok = false
 	var hat_pfade: bool = zweige.has("Erneuerbar") and zweige.has("Klassisch") and zweige.has("Bau") and zweige.has("Netz") and zweige.has("Handel")
-	_bericht("R2 Entwicklung: Baumstruktur & 35-45 Knoten", struktur_ok and hat_pfade, "%d Faehigkeiten, Zweige=%s" % [baum.size(), str(zweige.keys())])
+	_bericht("R2 Entwicklung: Baumstruktur & 45-70 Knoten", struktur_ok and hat_pfade, "%d Faehigkeiten, Zweige=%s" % [baum.size(), str(zweige.keys())])
 
 	# Sichtbare Bedingung: sturm erst auf Ebene 2 (nach trafo) & nach 2 Stuermen mit Schaeden, kostet 2 Punkte
 	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
@@ -1111,3 +1112,148 @@ func _pruefe_r3_fehler_und_anzeige() -> void:
 		and set_ok and String((rh2["gas"] as Dictionary)["regel"]) == "nichts"
 	)
 	_bericht("R3 Anzeige: lage_jetzt, lage_schlimmste, stromhandel & rohstoffe (<1ms)", felder_ok and ms_je_aufruf < 1.0, "%.3f ms/Aufruf" % ms_je_aufruf)
+
+
+func _pruefe_r3_rohstoffe_und_bauwerke() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Vorkommen-Karte: Braunkohle im Kesselrevier (56,6), Waerme im Hochtal (24,54), Oel in der Bucht (-34,-54)
+	var v_rev: Dictionary = RegelnLand.vorkommen(56.0, 6.0)
+	var v_berg: Dictionary = RegelnLand.vorkommen(24.0, 54.0)
+	var v_bucht: Dictionary = RegelnLand.vorkommen(-34.0, -54.0)
+	var vork_ok: bool = (
+		float(v_rev.get("braunkohle", 0.0)) >= 0.80
+		and float(v_berg.get("waerme", 0.0)) >= 0.80
+		and float(v_bucht.get("oel", 0.0)) >= 0.80
+		and v_rev.has("steinkohle") and v_rev.has("gas")
+	)
+	_bericht("R3 Rohstoffe: Feste Vorkommen auf buchtal", vork_ok, "rev.braun=%.2f berg.waerme=%.2f bucht.oel=%.2f" % [float(v_rev["braunkohle"]), float(v_berg["waerme"]), float(v_bucht["oel"])])
+
+	# 2. Neue Bauwerke: Standortregeln (bio, geo, oel, psw, tagebau, kohlehafen, lager_g)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	s["own"] = RegelnLand.feld_ids()
+	for sk_id: String in ["bio_sk", "geo_sk", "oel_sk", "psw_sk", "tagebau_sk", "bergwerk_sk", "gasfeld_sk", "bohrinsel_sk", "lager_sk", "hafenhandel", "bat_sk", "kohle_sk"]:
+		s["sk"][sk_id] = 1
+	# Geo ohne Waerme verboten, auf Waerme im Hochtal erlaubt
+	var geo_falsch: String = Regeln.darf_bauen(s, "geo", 8.0, 8.0)
+	var geo_ok_g: String = "nicht_gefunden"
+	for gx: int in range(8, 44, 4):
+		for gz: int in range(36, 68, 4):
+			if Regeln.darf_bauen(s, "geo", float(gx), float(gz)).is_empty():
+				geo_ok_g = ""
+				break
+		if geo_ok_g.is_empty():
+			break
+	# Tagebau auf Braunkohle im Kesselrevier erlaubt, sonst verboten
+	var tb_falsch: String = Regeln.darf_bauen(s, "tagebau", 8.0, 8.0)
+	var tb_ok_g: String = "nicht_gefunden"
+	for gx: int in range(40, 72, 4):
+		for gz: int in range(-12, 24, 4):
+			if Regeln.darf_bauen(s, "tagebau", float(gx), float(gz)).is_empty():
+				tb_ok_g = ""
+				break
+		if tb_ok_g.is_empty():
+			break
+	# PSW nur im Hochtal (G)
+	var psw_falsch: String = Regeln.darf_bauen(s, "psw", 8.0, 8.0)
+	var psw_ok_g: String = "nicht_gefunden"
+	for gx: int in range(8, 48, 4):
+		for gz: int in range(32, 68, 4):
+			if Regeln.darf_bauen(s, "psw", float(gx), float(gz)).is_empty():
+				psw_ok_g = ""
+				break
+		if psw_ok_g.is_empty():
+			break
+	# Kohlehafen nur an der Kueste (z < 0 in Hafenkueste)
+	var hafen_falsch: String = Regeln.darf_bauen(s, "kohlehafen", 8.0, 8.0)
+	var hafen_gefunden: bool = false
+	var hx_f: float = 0.0
+	var hz_f: float = 0.0
+	for gx: int in range(0, 60, 4):
+		for gz: int in range(-72, -16, 4):
+			if Regeln.darf_bauen(s, "kohlehafen", float(gx), float(gz)).is_empty():
+				hafen_gefunden = true
+				hx_f = float(gx)
+				hz_f = float(gz)
+				break
+		if hafen_gefunden:
+			break
+	_bericht(
+		"R3 Bauwerke: Standortregeln fuer geo, tagebau, psw & kohlehafen",
+		geo_falsch.begins_with("grund.kein_vorkommen") and geo_ok_g.is_empty()
+		and tb_falsch.begins_with("grund.kein_vorkommen") and tb_ok_g.is_empty()
+		and psw_falsch == "grund.nur_hochtal" and psw_ok_g.is_empty()
+		and hafen_falsch == "grund.nur_kueste" and hafen_gefunden,
+		"geo=%s tb=%s psw=%s hafen=(%.0f,%.0f)" % [geo_ok_g, tb_ok_g, psw_ok_g, hx_f, hz_f]
+	)
+
+	# 3. Anti-Arbitrage: Verkaufspreis liegt IMMER strikt unter Einkaufspreis (mit/ohne Hafen & Vertrag)
+	var arb_ok: bool = true
+	var s_arb: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	for kris_v: int in [0, 5]:
+		s_arb["kris"] = kris_v
+		s_arb["px"] = {"gas": 185 if kris_v > 0 else 80, "kohle": 95 if kris_v > 0 else 55, "oel": 175 if kris_v > 0 else 105}
+		for mit_vt: bool in [false, true]:
+			s_arb["vt"] = {"gas": {"p": 88, "n": 12}, "kohle": {"p": 58, "n": 12}} if mit_vt else {}
+			for roh: String in RegelnRohstoffe.LISTE:
+				var e_ohne: float = RegelnRohstoffe.einkaufspreis(s_arb, roh, false)
+				var e_hafen: float = RegelnRohstoffe.einkaufspreis(s_arb, roh, true)
+				var v_ohne: float = RegelnRohstoffe.verkaufspreis(s_arb, roh, false)
+				var v_hafen: float = RegelnRohstoffe.verkaufspreis(s_arb, roh, true)
+				if v_ohne >= e_ohne or v_ohne >= e_hafen or v_hafen >= e_ohne or v_hafen >= e_hafen:
+					arb_ok = false
+	_bericht("R3 Rohstoffe: Kein Arbitrage-Gewinn moeglich (Verkauf < Einkauf)", arb_ok)
+
+	# 4. Reihenfolge (Foerderung -> Vorrat -> Einkauf), Transportkosten nach Entfernung & Dorfunzufriedenheit
+	var s_r: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_r["cash"] = 50000.0
+	s_r["own"] = RegelnLand.feld_ids()
+	for sk_id: String in ["tagebau_sk", "lager_sk", "hafenhandel", "kohle_sk"]:
+		s_r["sk"][sk_id] = 1
+	var l_k: Dictionary = Regeln.baue_leitung(s_r, "akw", "alt", 0)
+	l_k["st"] = "ok"
+	s_r["sites"]["alt"]["on"] = 1
+	var tb: Dictionary = RegelnBauen.ort_setzen(s_r, "tagebau", 56.0, 6.0)
+	var lg: Dictionary = RegelnBauen.ort_setzen(s_r, "lager_k", 50.0, 6.0)
+	var bk_nah: Dictionary = RegelnBauen.ort_setzen(s_r, "braun", 48.0, 12.0)
+	var akw_x: float = float(s_r["sites"]["akw"]["x"])
+	var akw_z: float = float(s_r["sites"]["akw"]["z"])
+	var uw_n: Dictionary = RegelnBauen.ort_setzen(s_r, "uw", akw_x + 8.0, akw_z)
+	var l_b1: Dictionary = Regeln.baue_leitung(s_r, String(bk_nah["id"]), String(uw_n["id"]), 1)
+	var l_b2: Dictionary = Regeln.baue_leitung(s_r, String(uw_n["id"]), "akw", 0)
+	l_b1["st"] = "ok"
+	l_b2["st"] = "ok"
+	s_r["proj"] = []
+	var d_nah: Dictionary = Regeln.heute(s_r)
+	var transp_nah: float = RegelnRohstoffe.transportkosten(s_r, d_nah)
+	# Verschiebe Tagebau weiter weg -> Transportkosten steigen
+	tb["x"] = -20.0
+	tb["z"] = 60.0
+	var transp_fern: float = RegelnRohstoffe.transportkosten(s_r, d_nah)
+	# Monatswechsel fuellt Lager und/oder verkauft Ueberschuss, historischer Posten vorhanden
+	tb["x"] = 56.0
+	tb["z"] = 6.0
+	Regeln.monat_weiter(s_r)
+	var h_last: Dictionary = (s_r["hist"] as Array)[-1]
+	var roh_erg: Dictionary = Regeln.rohstoffe(s_r)
+	var br_det: Dictionary = roh_erg["braunkohle"]
+	# Dorfunzufriedenheit: Tagebau < 20 km neben einem Dorf drueckt Zufriedenheit auf 0.95
+	var dorf_ref: Dictionary = {}
+	for id: String in s_r["sites"]:
+		if String(s_r["sites"][id]["k"]) == "dorf":
+			dorf_ref = s_r["sites"][id]
+			break
+	var zuf_ohne: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s_r, dorf_ref)
+	tb["x"] = float(dorf_ref["x"]) + 5.0
+	tb["z"] = float(dorf_ref["z"])
+	var zuf_nah: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s_r, dorf_ref)
+	var flow_ok: bool = (
+		float(br_det["foerderung"]) > 0.0
+		and (float(br_det["vorrat"]) > 0.0 or float(br_det["verkauf"]) > 0.0)
+		and transp_fern > transp_nah and transp_nah > 0.0
+		and h_last.has("rohstoffe")
+		and zuf_nah < zuf_ohne
+		and lg["st"] == "ok"
+	)
+	_bericht("R3 Rohstoffe: Foerderung/Lager/Verkauf, Transport & Dorfunzufriedenheit", flow_ok, "foerd=%.0f vorr=%.0f verk=%.0f transp=%.1f->%.1f" % [float(br_det["foerderung"]), float(br_det["vorrat"]), float(br_det["verkauf"]), transp_nah, transp_fern])

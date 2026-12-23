@@ -1,0 +1,41 @@
+[
+	{
+		"id": "nur_erneuerbar",
+		"name": "Nur Erneuerbare",
+		"beschreibung": "Versorge Buchtal bis Jahr 8 ohne neue fossile Kraftwerke.",
+		"karte": "buchtal",
+		"schwierigkeit": "normal",
+		"monate": 96,
+		"verboten": ["gas", "gas_m", "gas_g", "kohle", "kohle_g", "braun", "braun_g", "oel", "oel_g"],
+		"ziele": [
+			{"art": "mw", "wert": 40.0},
+			{"art": "anteil_erneuerbar", "wert": 0.85}
+		]
+	},
+	{
+		"id": "klimaziel_200",
+		"name": "Unter 200 g je kWh",
+		"beschreibung": "Senke die CO₂-Intensität bis Ende Jahr 8 dauerhaft unter 200 g/kWh.",
+		"karte": "buchtal",
+		"schwierigkeit": "normal",
+		"monate": 96,
+		"verboten": [],
+		"ziele": [
+			{"art": "co2_je_mwh", "wert": 0.20},
+			{"art": "mw", "wert": 50.0}
+		]
+	},
+	{
+		"id": "energieautark",
+		"name": "Eigenversorgung",
+		"beschreibung": "Betreibe das Netz ab Jahr 4 ohne Stromimport aus dem Ausland.",
+		"karte": "buchtal",
+		"schwierigkeit": "hart",
+		"monate": 96,
+		"verboten": [],
+		"ziele": [
+			{"art": "import_anteil", "wert": 0.02},
+			{"art": "mw", "wert": 45.0}
+		]
+	}
+]

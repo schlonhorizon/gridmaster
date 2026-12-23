@@ -19,6 +19,7 @@ static var _w3: float = 0.0
 static var _dz: float = 0.0
 static var _c0: int = 0
 static var _r0: int = 0
+static var _vorkommen_quellen: Array = []
 
 
 static func lade_karte(id: String) -> void:
@@ -52,6 +53,57 @@ static func lade_karte(id: String) -> void:
 		feld["x"] = _fx(fc, fr)
 		feld["z"] = _fz(fr)
 		_bei_cr["%d,%d" % [fc, fr]] = fid
+	_lade_vorkommen(id)
+
+
+static func _lade_vorkommen(id: String) -> void:
+	_vorkommen_quellen = []
+	var pfad: String = "res://regeln/vorkommen_%s.json" % id
+	if not FileAccess.file_exists(pfad):
+		return
+	var txt: String = FileAccess.get_file_as_string(pfad)
+	if txt.is_empty():
+		return
+	var json: JSON = JSON.new()
+	if json.parse(txt) == OK and json.data is Dictionary:
+		var q: Variant = (json.data as Dictionary).get("quellen", [])
+		if q is Array:
+			_vorkommen_quellen = q
+
+
+static func vorkommen(x: float, z: float) -> Dictionary:
+	var erg: Dictionary = {
+		"braunkohle": 0.0,
+		"steinkohle": 0.0,
+		"gas": 0.0,
+		"oel": 0.0,
+		"waerme": 0.0,
+	}
+	for q: Dictionary in _vorkommen_quellen:
+		var roh: String = String(q.get("rohstoff", ""))
+		if not erg.has(roh):
+			continue
+		var d: float = hypot(x - float(q["x"]), z - float(q["z"]))
+		var rad: float = float(q.get("r", 16.0))
+		if d < rad and rad > 0.0:
+			var t: float = 1.0 - d / rad
+			var val: float = float(q.get("staerke", 1.0)) * t * t * (3.0 - 2.0 * t)
+			if val > float(erg[roh]):
+				erg[roh] = val
+	for k: String in erg:
+		erg[k] = runde_stellen(clamp64(float(erg[k]), 0.0, 1.0), 2)
+	return erg
+
+
+static func ist_kueste(x: float, z: float) -> bool:
+	var y: float = hoehe(x, z)
+	if y < -1.4:
+		return false
+	for a: int in range(8):
+		var winkel: float = float(a) * 0.785
+		if hoehe(x + cos(winkel) * 10.0, z + sin(winkel) * 10.0) < -1.5:
+			return true
+	return false
 
 
 static func karte() -> Dictionary:

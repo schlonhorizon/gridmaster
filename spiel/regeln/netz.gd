@@ -500,7 +500,8 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var opt_soc: float = float(opt["soc"]) if hat_opt_soc else 0.0
 	for g: Dictionary in gs:
 		var gt: Dictionary = RegelnDaten.ARTEN[g["k"]]
-		if String(gt.get("src", "")) == "bat":
+		var g_src_init: String = String(gt.get("src", ""))
+		if g_src_init == "bat" or g_src_init == "psw":
 			bat.append(g)
 			var bid: String = String(g["id"])
 			var b_mwh: float = float(gt["mwh"])
@@ -579,7 +580,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		gs_src[gi] = String(t["src"])
 		gs_id[gi] = String(g_ort["id"])
 		gs_priv[gi] = 1 if bool(t.get("priv", 0)) else 0
-		if gs_src[gi] == "bat":
+		if gs_src[gi] == "bat" or gs_src[gi] == "psw":
 			gs_mc[gi] = 0.0
 			gs_fuel_mc[gi] = 0.0
 			gs_co2_mc[gi] = 0.0
@@ -619,7 +620,8 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, cid) if r2 else {}
 		var gv_bonus: float = 1.0 + float(gv.get("bonus", 0.0))
 		var gv_strafe: float = float(gv.get("strafe_fak", 1.0))
-		cs_pr[ci] = base_pr * preis_fak * gv_bonus
+		var unzufr_fak: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s, c_ort) if r2 else 1.0
+		cs_pr[ci] = base_pr * preis_fak * gv_bonus * unzufr_fak
 		cs_strafe[ci] = strafe_mwh * gv_strafe
 		cs_cust_l[ci] = d_cust[cid]["l"]
 		cs_cust_s[ci] = d_cust[cid]["s"]
@@ -695,7 +697,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var src: String = gs_src[gi]
 			var c_val: float
 			var w_val: float
-			if src == "bat":
+			if src == "bat" or src == "psw":
 				c_val = minf(gs_bat_mw[gi], float(soc[gs_id[gi]]))
 				w_val = 75.0 if (abend and rule_bat) else 600.0
 			else:
@@ -767,11 +769,11 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var g_src: String = gs_src[gi]
 			var gid: String = gs_id[gi]
 			var v: float = cp_arr[ge[gi] ^ 1]
-			var g_w: float = 75.0 if g_src == "bat" else gen_w_buf[gi]
+			var g_w: float = 75.0 if (g_src == "bat" or g_src == "psw") else gen_w_buf[gi]
 			off_h[gi] = {"id": gid, "src": g_src, "c": gen_c_buf[gi], "w": g_w, "g": v}
 			(d_erg[g_src] as Array[float])[h] += v
 			(d_gen[gid] as Array[float])[h] = v
-			if g_src == "bat":
+			if g_src == "bat" or g_src == "psw":
 				soc[gid] = float(soc[gid]) - v
 			elif gs_priv[gi] != 0:
 				ppa_sum += v * gen_w_buf[gi]
@@ -780,7 +782,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 					d_fuel[g_src] = float(d_fuel.get(g_src, 0.0)) + v * gs_fuel_mc[gi]
 				if gs_co2_mc[gi] != 0.0:
 					co2c_sum += v * gs_co2_mc[gi]
-			if g_src == "solar" or g_src == "wind" or g_src == "wasser":
+			if g_src == "solar" or g_src == "wind" or g_src == "wasser" or g_src == "bio" or g_src == "geo":
 				green_sum += v
 
 		var d_imp_arr: Array[float] = d_erg["imp"]
@@ -1040,7 +1042,8 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 
 	var bat: Array = []
 	for g: Dictionary in gs:
-		if String(RegelnDaten.ARTEN[g["k"]].get("src", "")) == "bat":
+		var gsrc: String = String(RegelnDaten.ARTEN[g["k"]].get("src", ""))
+		if gsrc == "bat" or gsrc == "psw":
 			bat.append(g)
 
 	var gen_orte: Array = []
@@ -1069,8 +1072,9 @@ static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
 		var g_ort: Dictionary = gs[gi]
 		var gt: Dictionary = RegelnDaten.ARTEN[g_ort["k"]]
 		var src: String = String(gt["src"])
-		var c_val: float = minf(float(gt["mw"]), 0.8 * float(gt["mwh"])) if src == "bat" else RegelnDaten.leistung(s, g_ort, h, m, wx)
-		var w_val: float = (75.0 if rule_bat else 600.0) if src == "bat" else RegelnDaten.kosten_je_mwh(s, g_ort)
+		var ist_sp: bool = src == "bat" or src == "psw"
+		var c_val: float = minf(float(gt["mw"]), 0.8 * float(gt["mwh"])) if ist_sp else RegelnDaten.leistung(s, g_ort, h, m, wx)
+		var w_val: float = (75.0 if rule_bat else 600.0) if ist_sp else RegelnDaten.kosten_je_mwh(s, g_ort)
 		var e: int = ge[gi]
 		base_cp[e] = c_val
 		co_arr[e] = w_val
@@ -1195,5 +1199,7 @@ static func ergebnis(s: Dictionary, d: Dictionary) -> float:
 		- RegelnDaten.fixkosten(s)
 	)
 	if RegelnR2.ist_r2(s):
+		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
+		vor_steuer += float(roh_res["netto"])
 		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
 	return vor_steuer

@@ -12,6 +12,7 @@ const BAUM: Array = [
 	{"id": "umbau", "n": "Schnellausbau", "d": "Ausbau und Modernisieren 1 Monat schneller und 15 % günstiger.", "abt": "Bau", "zweig": "Bau", "c": 2, "kosten": 2, "eltern": ["bauplanung"], "bedingung": {"art": "monat", "v": 18}, "symbol": "baustelle", "x": 2.0, "y": 2.0},
 	{"id": "crew4", "n": "Vierter Bautrupp", "d": "Vier Baustellen gleichzeitig.", "abt": "Bau", "zweig": "Bau", "c": 4, "kosten": 4, "eltern": ["crew3"], "bedingung": {"art": "monat", "v": 60}, "symbol": "bautrupp", "x": 0.0, "y": 3.0},
 	{"id": "wartung", "n": "Vorbeugende Wartung", "d": "Alle Kraftwerke altern 30 % langsamer.", "abt": "Bau", "zweig": "Bau", "c": 3, "kosten": 3, "eltern": ["umbau"], "bedingung": {"art": "alter_ort"}, "symbol": "fertig", "x": 2.0, "y": 3.0},
+	{"id": "baufirmen_sk", "n": "Baufirmen", "d": "Verträge mit externen Baufirmen abschließen.", "abt": "Bau", "zweig": "Bau", "c": 2, "kosten": 2, "eltern": ["bauplanung"], "bedingung": {"art": "monat", "v": 18}, "symbol": "baustelle", "x": 3.2, "y": 2.0},
 
 	# --- Netz (8) ---
 	{"id": "trafo", "n": "Starke Trafos", "d": "Umspannwerke schaffen die Hälfte mehr.", "abt": "Netz", "zweig": "Netz", "c": 2, "kosten": 2, "eltern": [], "bedingung": {}, "symbol": "uw", "x": 1.2, "y": 0.0},
@@ -38,6 +39,11 @@ const BAUM: Array = [
 	{"id": "wind_g", "n": "Große Windparks", "d": "36-MW-Windparks für 110 kV.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 3, "kosten": 3, "eltern": ["rotor2"], "bedingung": {"art": "wind_monate", "v": 42}, "symbol": "wind", "x": 0.0, "y": 3.0},
 	{"id": "rotor3", "n": "Rotoren III", "d": "Nochmals +15 % Windleistung durch Hochleistungstürme.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 4, "kosten": 4, "eltern": ["wind_g"], "bedingung": {"art": "wind_monate", "v": 60}, "symbol": "wind", "x": 0.0, "y": 4.0},
 	{"id": "off_g", "n": "Große Seewindparks", "d": "90-MW-Offshore-Cluster für 110 oder 380 kV.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 4, "kosten": 4, "eltern": ["off", "wind_g"], "bedingung": {"art": "wind_monate", "v": 60}, "symbol": "off", "x": 1.0, "y": 4.0},
+	{"id": "bio_sk", "n": "Biogas", "d": "Kleine, grundlastfähige Biogasanlagen (4,5 MW).", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 1, "kosten": 1, "eltern": [], "bedingung": {}, "symbol": "bio", "x": 5.2, "y": 0.0},
+	{"id": "bio_m", "n": "Mittleres Biogas", "d": "11-MW-Biogasanlagen und Ausbau.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 2, "kosten": 2, "eltern": ["bio_sk"], "bedingung": {"art": "monat", "v": 12}, "symbol": "bio", "x": 5.2, "y": 1.0},
+	{"id": "geo_sk", "n": "Geothermie", "d": "18-MW-Erdwärmekraftwerke auf Wärmevorkommen.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 2, "kosten": 2, "eltern": ["bio_m"], "bedingung": {"art": "feld_typ", "v": "G"}, "symbol": "geo", "x": 5.2, "y": 2.0},
+	{"id": "geo_g", "n": "Große Geothermie", "d": "42-MW-Tiefengeothermie für 110 oder 380 kV.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 3, "kosten": 3, "eltern": ["geo_sk"], "bedingung": {"art": "monat", "v": 48}, "symbol": "geo", "x": 5.2, "y": 3.0},
+	{"id": "psw_sk", "n": "Pumpspeicher", "d": "32 MW / 192 MWh Großspeicher im Hochtal.", "abt": "Erzeugung", "zweig": "Erneuerbar", "c": 3, "kosten": 3, "eltern": ["bat_m"], "bedingung": {"art": "feld_typ", "v": "G"}, "symbol": "psw", "x": 4.0, "y": 3.0},
 
 	# --- Erzeugung: Klassisch (8) ---
 	{"id": "gasturbine1", "n": "Gasturbinen I", "d": "Gaskraftwerke liefern 12 % mehr Leistung bei gleichem Brennstoff.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 1, "kosten": 1, "eltern": [], "bedingung": {}, "symbol": "gas", "x": 1.0, "y": 0.0},
@@ -48,6 +54,13 @@ const BAUM: Array = [
 	{"id": "gas_g", "n": "Große Gaskraftwerke", "d": "60-MW-GuD-Anlagen für 110 oder 380 kV.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 3, "kosten": 3, "eltern": ["gasturbine2"], "bedingung": {"art": "gas_monate", "v": 42}, "symbol": "gas", "x": 0.0, "y": 3.0},
 	{"id": "abscheidung", "n": "CO₂-Abscheidung", "d": "Senkt CO₂-Kosten aller fossilen Kraftwerke um 40 %.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 4, "kosten": 4, "eltern": ["gasturbine2", "kohle_g"], "bedingung": {"art": "co2_hoch", "v": 45}, "symbol": "braun", "x": 1.2, "y": 3.0},
 	{"id": "atom_g", "n": "Doppelreaktor", "d": "180-MW-Kernkraftwerke für 380 kV.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 4, "kosten": 4, "eltern": ["atom"], "bedingung": {"art": "monat", "v": 60}, "symbol": "atom", "x": 2.5, "y": 3.0},
+	{"id": "oel_sk", "n": "Ölkraftwerke", "d": "Günstige Spitzenlast-Ölkraftwerke (16 MW) für Notfälle.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 1, "kosten": 1, "eltern": [], "bedingung": {}, "symbol": "oel", "x": 3.6, "y": 0.0},
+	{"id": "oel_g", "n": "Große Ölkraftwerke", "d": "38-MW-Ölkraftwerke für 110 kV.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 2, "kosten": 2, "eltern": ["oel_sk"], "bedingung": {"art": "monat", "v": 18}, "symbol": "oel", "x": 3.6, "y": 1.0},
+	{"id": "lager_sk", "n": "Brennstofflager", "d": "Kohlelager und Gasspeicher für teure Monate.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 2, "kosten": 2, "eltern": ["gasturbine1"], "bedingung": {"art": "monat", "v": 12}, "symbol": "lager_g", "x": 2.4, "y": 1.0},
+	{"id": "gasfeld_sk", "n": "Gasförderung", "d": "Eigenes Erdgas auf Gasvorkommen fördern.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 2, "kosten": 2, "eltern": ["lager_sk"], "bedingung": {"art": "gas_monate", "v": 6}, "symbol": "gasfeld", "x": 3.6, "y": 2.0},
+	{"id": "tagebau_sk", "n": "Tagebau", "d": "Braunkohle im Revier selbst fördern.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 2, "kosten": 2, "eltern": ["lager_sk"], "bedingung": {"art": "feld_typ", "v": "C"}, "symbol": "tagebau", "x": 4.8, "y": 2.0},
+	{"id": "bergwerk_sk", "n": "Bergwerk", "d": "Steinkohle auf Vorkommen unter Tage fördern.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 2, "kosten": 2, "eltern": ["lager_sk"], "bedingung": {"art": "monat", "v": 18}, "symbol": "bergwerk", "x": 6.0, "y": 2.0},
+	{"id": "bohrinsel_sk", "n": "Bohrinsel", "d": "Gas oder Öl auf See fördern.", "abt": "Erzeugung", "zweig": "Klassisch", "c": 3, "kosten": 3, "eltern": ["gasfeld_sk"], "bedingung": {"art": "monat", "v": 36}, "symbol": "bohrinsel", "x": 3.6, "y": 3.0},
 
 	# --- Handel (7) ---
 	{"id": "boerse", "n": "Börsenzugang", "d": "14 €/MWh besserer Preis bei Import und Export.", "abt": "Handel", "zweig": "Handel", "c": 1, "kosten": 1, "eltern": [], "bedingung": {}, "symbol": "geld", "x": 0.5, "y": 0.0},
@@ -57,6 +70,7 @@ const BAUM: Array = [
 	{"id": "anleihe_sk", "n": "Anleihen", "d": "Große, endfällige Unternehmensanleihen ausgeben.", "abt": "Handel", "zweig": "Handel", "c": 3, "kosten": 3, "eltern": ["bank"], "bedingung": {"art": "mw", "v": 25}, "symbol": "geld", "x": 2.0, "y": 1.0},
 	{"id": "foerderung_sk", "n": "Förderprogramme", "d": "15 % Baurabatt auf Erneuerbare und günstige Förderkredite.", "abt": "Handel", "zweig": "Handel", "c": 3, "kosten": 3, "eltern": ["bank"], "bedingung": {"art": "monat", "v": 18}, "symbol": "geld", "x": 3.2, "y": 1.0},
 	{"id": "ruf", "n": "Guter Ruf", "d": "Doppelte Anschlussprämien bei neuen Kunden.", "abt": "Handel", "zweig": "Handel", "c": 3, "kosten": 3, "eltern": ["investoren"], "bedingung": {"art": "monat", "v": 36}, "symbol": "fertig", "x": 1.2, "y": 2.0},
+	{"id": "hafenhandel", "n": "Hafenhandel", "d": "Kohlehafen an der Küste für günstigen Einkauf und Export.", "abt": "Handel", "zweig": "Handel", "c": 2, "kosten": 2, "eltern": ["vertrag"], "bedingung": {"art": "feld_typ", "v": "K"}, "symbol": "kohlehafen", "x": 0.0, "y": 2.0},
 ]
 
 const MEILENSTEINE_R2: Array = [

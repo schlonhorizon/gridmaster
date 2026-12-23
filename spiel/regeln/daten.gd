@@ -16,11 +16,15 @@ const QUELLEN: Dictionary = {
 	"solar": "Sonne",
 	"wind": "Wind",
 	"wasser": "Wasser",
+	"bio": "Biogas",
+	"geo": "Geothermie",
 	"atom": "Kernkraft",
 	"braun": "Braunkohle",
 	"kohle": "Steinkohle",
 	"bat": "Speicher",
+	"psw": "Pumpspeicher",
 	"gas": "Gas",
+	"oel": "Öl",
 	"imp": "Import",
 }
 
@@ -73,7 +77,15 @@ const ARTEN: Dictionary = {
 	"bat": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Batteriespeicher", "modell": "bat", "stufe": 1, "naechste": "bat_m", "rw": 1, "mw": 6.0, "mwh": 24.0, "c": 1100.0, "mon": 1, "up": 6.0, "lv": [0, 1], "r": 3.4, "co2": 0.0, "leben": 60, "skill": "bat", "d": "Lädt mit Überschuss, hilft am Abend."},
 	"bat_m": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Mittlerer Speicher", "modell": "bat", "stufe": 2, "naechste": "bat_g", "rw": 2, "mw": 16.0, "mwh": 64.0, "c": 2600.0, "mon": 2, "up": 14.0, "lv": [1], "r": 4.4, "co2": 0.0, "leben": 60, "skill": "bat_m", "d": "110-kV-Speicher für ganze Regionen."},
 	"bat_g": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Großspeicher", "modell": "bat", "stufe": 3, "rw": 2, "mw": 40.0, "mwh": 160.0, "c": 5900.0, "mon": 3, "up": 32.0, "lv": [1, 2], "r": 5.6, "co2": 0.0, "leben": 60, "skill": "bat_g", "d": "Netzspeicher für 110 oder 380 kV."},
-	# Brennstoff (Stufe 1 + R2-Groessen)
+	# Runde 3: Neue Erneuerbare & Speicher (bio, geo, psw)
+	"bio": {"b": "Erneuerbar", "t": "g", "src": "bio", "art": "Biogasanlage", "modell": "bio", "stufe": 1, "naechste": "bio_m", "rw": 2, "mw": 4.5, "c": 1350.0, "mon": 1, "up": 18.0, "lv": [0], "r": 3.4, "mc": 42.0, "co2": 0.0, "leben": 60, "skill": "bio_sk", "d": "Klein, erneuerbar, liefert immer. Bonus nahe Dörfern."},
+	"bio_m": {"b": "Erneuerbar", "t": "g", "src": "bio", "art": "Mittlere Biogasanlage", "modell": "bio", "stufe": 2, "rw": 2, "mw": 11.0, "c": 2950.0, "mon": 2, "up": 38.0, "lv": [0, 1], "r": 4.4, "mc": 40.0, "co2": 0.0, "leben": 60, "skill": "bio_m", "d": "Grundlastfähige Biogasanlage für 20 oder 110 kV."},
+	"geo": {"b": "Erneuerbar", "t": "g", "src": "geo", "art": "Geothermie", "modell": "geo", "stufe": 1, "naechste": "geo_g", "rw": 2, "mw": 18.0, "c": 6400.0, "mon": 5, "up": 32.0, "lv": [1], "r": 4.8, "mc": 0.0, "co2": 0.0, "leben": 96, "vork": "waerme", "skill": "geo_sk", "d": "Erneuerbare Grundlast rund um die Uhr. Nur auf Erdwärme."},
+	"geo_g": {"b": "Erneuerbar", "t": "g", "src": "geo", "art": "Große Geothermie", "modell": "geo", "stufe": 2, "rw": 2, "mw": 42.0, "c": 13200.0, "mon": 7, "up": 68.0, "lv": [1, 2], "r": 6.2, "mc": 0.0, "co2": 0.0, "leben": 96, "vork": "waerme", "skill": "geo_g", "d": "Tiefengeothermie für 110 oder 380 kV."},
+	"psw": {"b": "Erneuerbar", "t": "g", "src": "psw", "art": "Pumpspeicher", "modell": "psw", "stufe": 1, "rw": 2, "mw": 32.0, "mwh": 192.0, "c": 6200.0, "mon": 5, "up": 24.0, "lv": [1, 2], "r": 5.8, "co2": 0.0, "leben": 120, "feld": "G", "skill": "psw_sk", "d": "Großer Speicher im Hochtal, 6 Stunden Puffer."},
+	# Brennstoff (Stufe 1 + R2-Groessen + R3 oel)
+	"oel": {"b": "Brennstoff", "t": "g", "src": "oel", "art": "Ölkraftwerk", "modell": "oel", "stufe": 1, "naechste": "oel_g", "rw": 2, "mw": 16.0, "c": 1150.0, "mon": 1, "up": 14.0, "lv": [0, 1], "r": 4.0, "co2": 0.72, "leben": 60, "skill": "oel_sk", "d": "Billig und schnell gebaut, teuer im Betrieb. Für Spitzen und Notfälle."},
+	"oel_g": {"b": "Brennstoff", "t": "g", "src": "oel", "art": "Großes Ölkraftwerk", "modell": "oel", "stufe": 2, "rw": 2, "mw": 38.0, "c": 2450.0, "mon": 2, "up": 30.0, "lv": [1], "r": 5.4, "co2": 0.68, "leben": 60, "skill": "oel_g", "d": "Großes Spitzenlast-Ölkraftwerk für 110 kV."},
 	"gas": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Gaskraftwerk", "modell": "gas", "stufe": 1, "naechste": "gas_m", "rw": 1, "mw": 12.0, "c": 1900.0, "mon": 3, "up": 26.0, "lv": [0, 1], "r": 4.4, "co2": 0.40, "leben": 72, "d": "Springt sofort ein. Der Gaspreis schwankt."},
 	"gas_m": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Mittleres Gaskraftwerk", "modell": "gas", "stufe": 2, "naechste": "gas_g", "rw": 2, "mw": 28.0, "c": 3900.0, "mon": 4, "up": 54.0, "lv": [0, 1], "r": 5.4, "co2": 0.40, "leben": 72, "skill": "gas_m", "d": "Schnelle Gasblöcke für 20 oder 110 kV."},
 	"gas_g": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Großes Gaskraftwerk", "modell": "gas", "stufe": 3, "rw": 2, "mw": 60.0, "c": 7600.0, "mon": 5, "up": 105.0, "lv": [1, 2], "r": 6.6, "co2": 0.40, "leben": 72, "skill": "gas_g", "d": "GuD-Großanlage für 110 oder 380 kV."},
@@ -86,6 +98,14 @@ const ARTEN: Dictionary = {
 	# Fremde Parks
 	"pw": {"t": "g", "src": "wind", "art": "fremder Windpark", "modell": "wind", "stufe": 1, "rw": 1, "mw": 8.0, "lv": [0], "r": 4.4, "mc": 58.0, "co2": 0.0, "priv": 1},
 	"ps": {"t": "g", "src": "solar", "art": "fremder Solarpark", "modell": "solar", "stufe": 1, "rw": 1, "mw": 6.0, "lv": [0], "r": 4.4, "mc": 48.0, "co2": 0.0, "priv": 1},
+	# Runde 3: Rohstoffe (Foerderung, Hafen, Lager)
+	"tagebau": {"b": "Rohstoffe", "t": "r", "roh": "braunkohle", "art": "Tagebau", "modell": "tagebau", "stufe": 1, "rw": 2, "foerd": 12000.0, "c": 3200.0, "mon": 3, "up": 95.0, "lv": [], "r": 6.5, "vork": "braunkohle", "umwelt": 18.0, "unzufrieden": 1, "skill": "tagebau_sk", "d": "Fördert Braunkohle. Belastet Luft und Dörfer in der Nähe."},
+	"bergwerk": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "art": "Bergwerk", "modell": "bergwerk", "stufe": 1, "rw": 2, "foerd": 10000.0, "c": 3800.0, "mon": 4, "up": 120.0, "lv": [], "r": 5.5, "vork": "steinkohle", "umwelt": 12.0, "unzufrieden": 1, "skill": "bergwerk_sk", "d": "Fördert Steinkohle unter Tage."},
+	"gasfeld": {"b": "Rohstoffe", "t": "r", "roh": "gas", "art": "Gasförderung", "modell": "gasfeld", "stufe": 1, "rw": 2, "foerd": 9000.0, "c": 3400.0, "mon": 3, "up": 110.0, "lv": [], "r": 4.8, "vork": "gas", "umwelt": 8.0, "unzufrieden": 1, "skill": "gasfeld_sk", "d": "Fördert eigenes Erdgas und schützt vor Preissprüngen."},
+	"bohrinsel": {"b": "Rohstoffe", "t": "r", "roh": "gas_oel", "art": "Bohrinsel", "modell": "bohrinsel", "stufe": 1, "rw": 2, "foerd": 11000.0, "c": 6200.0, "mon": 5, "up": 175.0, "lv": [], "r": 6.5, "meer": 1, "vork": "gas_oel", "umwelt": 14.0, "skill": "bohrinsel_sk", "d": "Fördert Gas oder Öl im Meer."},
+	"kohlehafen": {"b": "Rohstoffe", "t": "r", "roh": "hafen", "art": "Kohlehafen", "modell": "kohlehafen", "stufe": 1, "rw": 2, "kap": 18000.0, "c": 3600.0, "mon": 4, "up": 65.0, "lv": [], "r": 5.8, "kueste": 1, "skill": "hafenhandel", "d": "Steinkohle günstiger einkaufen und besser ins Ausland verkaufen."},
+	"lager_k": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "art": "Kohlelager", "modell": "lager_k", "stufe": 1, "rw": 2, "kap": 25000.0, "c": 1400.0, "mon": 2, "up": 18.0, "lv": [], "r": 4.0, "skill": "lager_sk", "d": "Vorrat für Stein- und Braunkohle."},
+	"lager_g": {"b": "Rohstoffe", "t": "r", "roh": "gas", "art": "Gasspeicher", "modell": "lager_g", "stufe": 1, "rw": 2, "kap": 22000.0, "c": 1800.0, "mon": 2, "up": 24.0, "lv": [], "r": 4.2, "skill": "lager_sk", "d": "Vorrat für Erdgas und Öl, rettet durch die Gaskrise."},
 }
 
 const FIRMA: Dictionary = {
@@ -190,6 +210,8 @@ static func brennstoff_preis(s: Dictionary, src: String) -> float:
 			return float(vt["kohle"]["p"]) if vt.has("kohle") else float(px["kohle"])
 		"braun":
 			return 46.0
+		"oel":
+			return float(px.get("oel", 132))
 		"atom":
 			return 14.0
 		_:
@@ -279,6 +301,12 @@ static func leistung(s: Dictionary, o: Dictionary, h: int, m: int, wx: Dictionar
 	if src == "wasser":
 		var hitze_fak: float = 0.6 if bool(wx.get("hitze", 0)) else 1.0
 		return mw * WASSER_FAKTOR[q] * hitze_fak * z_fak
+	if src == "geo":
+		var oq_g: float = float(o["q"]) if (o.has("q") and float(o["q"]) > 0.0) else 0.75
+		return mw * (0.6 + 0.5 * oq_g) * z_fak
+	if src == "bio":
+		var dorf_fak: float = 1.15 if bool(o.get("dorf_nah", 0)) else 1.0
+		return mw * dorf_fak * z_fak
 	var hitze_ww: float = 0.7 if (bool(wx.get("hitze", 0)) and bool(t.get("ww", 0))) else 1.0
 	var gas_fak: float = 1.12 if (r2 and src == "gas" and String(o["k"]) != "alt" and hat_faehigkeit(s, "gasturbine1")) else 1.0
 	return mw * hitze_ww * gas_fak * z_fak

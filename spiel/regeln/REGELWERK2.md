@@ -130,7 +130,7 @@ Regeln.entwicklung() -> Array
 Regeln.firma(s: Dictionary = {}) -> Dictionary
 Regeln.meilensteine(s: Dictionary = {}) -> Array
 ```
-- `Regeln.entwicklung()` liefert alle **44 Fähigkeiten** als Array von Dictionaries:
+- `Regeln.entwicklung()` liefert alle **58 Fähigkeiten** als Array von Dictionaries:
   ```gdscript
   {
       "id": String,

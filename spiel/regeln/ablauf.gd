@@ -154,6 +154,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var d: Dictionary = RegelnNetz.heute(s)
 	var pf: float = RegelnNetz.ergebnis(s, d)
+	var roh_monat: Dictionary = {}
+	if RegelnR2.ist_r2(s):
+		roh_monat = RegelnRohstoffe.berechne_monat(s, d, true)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -166,11 +169,12 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var gsum: float = 0.0
 	for sk: String in RegelnDaten.QUELLEN:
-		if sk == "bat":
+		if sk == "bat" or sk == "psw":
 			continue
-		var s_arr: Array = d[sk]
-		for h: int in range(24):
-			gsum += float(s_arr[h])
+		if d.has(sk):
+			var s_arr: Array = d[sk]
+			for h: int in range(24):
+				gsum += float(s_arr[h])
 
 	if float(d["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
 		st["ruhe"] = int(st["ruhe"]) + 1
@@ -201,7 +205,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		"pk": RegelnLand.runde_stellen(pk, 1),
 	}
 	if RegelnR2.ist_r2(s):
-		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]))
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat)
 		for rk: String in r2_hist:
 			hist_eintrag[rk] = r2_hist[rk]
 	(s["hist"] as Array).append(hist_eintrag)
@@ -318,6 +322,10 @@ static func monat_weiter(s: Dictionary) -> Array:
 	px["gas"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["gas"]) + (gas_ziel - float(px["gas"])) * 0.45 + (RegelnLand.zufall(s) - 0.5) * 16.0, 65.0, 230.0))
 	var kohle_ziel: float = 84.0 if int(s["kris"]) > 0 else 68.0
 	px["kohle"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["kohle"]) + (kohle_ziel - float(px["kohle"])) * 0.35 + (RegelnLand.zufall(s) - 0.5) * 9.0, 48.0, 120.0))
+	if RegelnR2.ist_r2(s):
+		var oel_akt: float = float(px.get("oel", 132.0))
+		var oel_ziel: float = 175.0 if int(s["kris"]) > 0 else 132.0
+		px["oel"] = RegelnLand.js_round(RegelnLand.clamp64(oel_akt + (oel_ziel - oel_akt) * 0.35 + (RegelnLand.zufall(s) - 0.5) * 14.0, 95.0, 210.0))
 
 	if sm % 12 == 0:
 		var u_tag: float = float(d["U"])
@@ -454,6 +462,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		"tut": 0,
 	}
 	if regelwerk >= 2:
+		s["px"]["oel"] = 132
 		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
 		s["bereitschaft"] = 0
 		s["st"]["stuerme"] = 0
