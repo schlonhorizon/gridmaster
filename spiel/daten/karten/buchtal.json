@@ -1,0 +1,214 @@
+{
+ "id": "buchtal",
+ "name": "Buchtal",
+ "R": 32,
+ "start": "alt",
+ "rand": {
+  "meerNordVorR": 0,
+  "meerWestVorR": 1,
+  "bergNachR": 2
+ },
+ "fluss": [
+  [30,92],
+  [34,68],
+  [24,48],
+  [33,30],
+  [30,12],
+  [24,
+   -4],
+  [30,
+   -24],
+  [18,
+   -42],
+  [4,
+   -56],
+  [
+   -14,
+   -74]],
+ "felder": {
+  "alt": {
+   "n": "Altdorf",
+   "c": 0,
+   "r": 1,
+   "t": "E",
+   "d": "Hier fängt deine Firma an."
+  },
+  "kueste": {
+   "n": "Hafenküste",
+   "c": 1,
+   "r": 0,
+   "t": "K",
+   "preis": 450,
+   "cond": {
+    "k": "orte",
+    "v": 2
+   },
+   "d": "Viel Wind, ein Seebad und ein Hafen."
+  },
+  "berg": {
+   "n": "Hochtal",
+   "c": 1,
+   "r": 2,
+   "t": "G",
+   "preis": 1100,
+   "cond": {
+    "k": "orte",
+    "v": 5
+   },
+   "d": "Am Fluss lohnt sich Wasserkraft."
+  },
+  "revier": {
+   "n": "Kesselrevier",
+   "c": 1,
+   "r": 1,
+   "t": "C",
+   "preis": 1400,
+   "cond": {
+    "k": "mw",
+    "v": 8
+   },
+   "d": "Braunkohle, ein Stahlwerk und eine Stadt."
+  },
+  "bucht": {
+   "n": "Äußere Bucht",
+   "c": 0,
+   "r": 0,
+   "t": "M",
+   "preis": 3000,
+   "cond": {
+    "k": "mw",
+    "v": 22
+   },
+   "d": "Offenes Meer für Windparks."
+  }
+ },
+ "orte": [
+  {
+   "id": "alt",
+   "f": "alt",
+   "k": "dorf",
+   "n": "Altdorf",
+   "x": -4,
+   "z": 6,
+   "mw": 2,
+   "m": 0
+  },
+  {
+   "id": "akw",
+   "f": "alt",
+   "k": "alt",
+   "n": "Altes Dorfkraftwerk",
+   "x": -18,
+   "z": 0
+  },
+  {
+   "id": "muehl",
+   "f": "alt",
+   "k": "dorf",
+   "n": "Mühlbach",
+   "x": 9,
+   "z": -9,
+   "mw": 1.2,
+   "m": 1,
+   "b": 220
+  },
+  {
+   "id": "saege",
+   "f": "alt",
+   "k": "saege",
+   "n": "Sägewerk",
+   "x": -11,
+   "z": 22,
+   "mw": 1.4,
+   "m": 3,
+   "b": 240
+  },
+  {
+   "id": "seebad",
+   "f": "kueste",
+   "k": "kstadt",
+   "n": "Seebad",
+   "x": 42,
+   "z": -40,
+   "mw": 4.4,
+   "b": 600
+  },
+  {
+   "id": "deich",
+   "f": "kueste",
+   "k": "dorf",
+   "n": "Deichdorf",
+   "x": 28,
+   "z": -56,
+   "mw": 1.4,
+   "b": 220
+  },
+  {
+   "id": "haf",
+   "f": "kueste",
+   "k": "hafen",
+   "n": "Hafen",
+   "x": 44,
+   "z": -60,
+   "mw": 6,
+   "b": 900
+  },
+  {
+   "id": "zeche",
+   "f": "revier",
+   "k": "dorf",
+   "n": "Zechendorf",
+   "x": 46,
+   "z": 12,
+   "mw": 2.2,
+   "b": 270
+  },
+  {
+   "id": "stahl",
+   "f": "revier",
+   "k": "stahl",
+   "n": "Stahlwerk",
+   "x": 64,
+   "z": -14,
+   "mw": 16,
+   "b": 2000
+  },
+  {
+   "id": "kessel",
+   "f": "revier",
+   "k": "stadt",
+   "n": "Kesselstadt",
+   "x": 66,
+   "z": 12,
+   "mw": 11,
+   "b": 1500
+  },
+  {
+   "id": "grenz",
+   "f": "revier",
+   "k": "grenz",
+   "n": "Grenzleitung",
+   "x": 46,
+   "z": -10
+  },
+  {
+   "id": "bergd",
+   "f": "berg",
+   "k": "dorf",
+   "n": "Bergdorf",
+   "x": 10,
+   "z": 56,
+   "mw": 1.4,
+   "b": 300
+  },
+  {
+   "id": "alm",
+   "f": "berg",
+   "k": "dorf",
+   "n": "Hochalm",
+   "x": 46,
+   "z": 52,
+   "mw": 2.4,
+   "b": 390
+  }]
+}

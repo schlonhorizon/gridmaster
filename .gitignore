@@ -1,0 +1,12 @@
+.godot/
+.werkzeuge/
+.import/
+*.translation
+export/
+builds/
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/

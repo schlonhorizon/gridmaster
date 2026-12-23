@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gridmaster Nordland</title>
+<meta name="claude:search" content="Spielbarer Test für ein Energie-Aufbauspiel in 3D. Ein erfundenes Land aus Sechseck-Feldern: Felder freischalten, Kraftwerke, Umspannwerke und Leitungen mit 20, 110 und 380 kV frei bauen, Anfragen von Fabriken und Investoren beantworten, Firma mit Skilltree ausbauen. Netzplan beim Herauszoomen, Merit Order, Brennstoffpreise, Herbststurm.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
+<style>
+:root{color-scheme:light;--card:#fffaf1;--ink:#22303c;--soft:#55626d;--line:#22303c26;--sun:#f2a81d;--bad:#c93a26;--ok:#1d7f5f;--r:6px;
+--c-solar:#ffcf3a;--c-wind:#8fcfc6;--c-wasser:#4f9bd0;--c-atom:#e58fb0;--c-braun:#8a5f43;--c-kohle:#5b6068;--c-gas:#d29b6c;--c-bat:#3fc79a;--c-imp:#8f82e8;--c-miss:#e2452f}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0;overflow:hidden}
+body{background:#b9dbe8;color:var(--ink);font:500 15px/1.4 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}h1,h2,h3,p{margin:0}.bad{color:var(--bad)!important}.ok{color:var(--ok)!important}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+.b{background:#22303c14;border-radius:var(--r);min-height:40px;padding:5px 14px;font-weight:600;text-align:left;line-height:1.25}.b:hover:not(:disabled){background:#22303c26}.b:disabled{opacity:.55;cursor:default}
+.b.p{background:var(--ink);color:#fffaf1}.b.p:hover:not(:disabled){background:#35485a}.b small{display:block;font-size:13px;font-weight:500;opacity:.8}
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 2px 0 #22303c33}
+#c,#plan,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}#c{touch-action:none}#plan,#ov{pointer-events:none}#plan{opacity:0;z-index:1}#ov{z-index:3}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="3D-Karte von Nordland"></canvas><canvas id="plan" aria-hidden="true"></canvas><svg id="ov" aria-hidden="true"></svg>
+<style>
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#b9dbe8;z-index:19;transition:opacity .6s}#load h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.02em}#load p{font-size:17px}#load.off{opacity:0;pointer-events:none}
+</style>
+<div id="load"><h1>Gridmaster</h1><p id="loadt">Nordland wird aufgebaut …</p></div>
+<style>
+#top{position:fixed;inset:0 0 auto 0;background:var(--card);display:flex;flex-wrap:wrap;align-items:stretch;z-index:6;border-bottom:2px solid #22303c33}
+#top>div{padding:6px 14px;border-right:1px solid var(--line)}#top b{display:block;font-weight:800;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}#top span{font-size:13px;color:var(--soft);white-space:nowrap}
+#top .btns{margin-left:auto;display:flex;gap:4px;align-items:center;padding:4px 8px;border:0}#top .btns button{min-width:38px;min-height:40px;border-radius:var(--r);font-weight:800;padding:0 9px}
+#top [aria-pressed=true]{background:var(--ink)!important;color:#fffaf1}#top .m{background:#22303c14;font-weight:600!important}#top .m.hot{background:var(--sun)}
+#lab>*{position:fixed;left:0;top:0;white-space:nowrap;opacity:0;z-index:2;will-change:transform}
+#lab .n{pointer-events:none;font-weight:600;font-size:13px;background:#fffaf1ea;border-radius:4px;padding:1px 7px;border-left:4px solid var(--k,#22303c)}#lab .w{background:var(--sun)}#lab .x{background:var(--bad);color:#fff}
+#lab .f{background:#fffaf1f2;border-radius:var(--r);padding:5px 11px;font-size:13px;line-height:1.3;text-align:center;box-shadow:0 2px 0 #22303c33}#lab .f b{display:block;font-size:15px;font-weight:800}#lab .f.s{white-space:normal;width:128px;padding:4px 6px;font-size:12.5px;line-height:1.2}#lab .f.s b{font-size:14px}#lab .f.can{background:var(--ink);color:#fffaf1}
+#lab .p{width:38px;height:38px;border-radius:50% 50% 50% 4px;background:var(--sun);font-weight:800;font-size:17px;box-shadow:0 2px 0 #22303c55}#lab .p.on{background:var(--ink);color:#fff}
+#left{position:fixed;left:10px;top:64px;width:280px;display:grid;gap:6px;z-index:4;pointer-events:none}#left>*{pointer-events:auto}
+#left .card{padding:9px 12px;display:grid;gap:5px;border-left:5px solid var(--sun);cursor:pointer}#left .card.r{border-left-color:var(--bad)}#left .card.t{border-left-color:var(--ok);cursor:default}#left b{font-weight:800}#left span{font-size:14px;color:var(--soft)}#left .act .b{min-height:36px;padding:3px 12px;font-size:14px}
+#side{position:fixed;right:10px;top:64px;width:316px;max-height:calc(100% - 160px);overflow:auto;padding:14px;z-index:5;display:grid;gap:10px;align-content:start}
+#side h2{font-size:20px;font-weight:800;line-height:1.15;padding-right:36px}#side p{font-size:14px;color:var(--soft)}#side .x{position:absolute;right:6px;top:6px;width:40px;height:40px;font-size:20px}#side h3{font-size:15px;font-weight:800}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:14px}dt{color:var(--soft)}dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.g{display:grid;gap:6px}.act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#mini{position:fixed;left:10px;bottom:12px;width:250px;z-index:4;padding:8px 10px;text-align:left;font-weight:500}#mini svg{display:block;width:100%;height:76px}#mini .t{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}#mini .t b{color:var(--ink)}
+#day{position:fixed;left:10px;bottom:134px;width:min(640px,calc(100vw - 20px));z-index:5;padding:12px;display:grid;gap:8px}#day svg{display:block;width:100%;height:230px}
+.keys{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px}.keys i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}svg text{font:600 12.5px Figtree,sans-serif;fill:var(--soft)}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:4;display:grid;justify-items:center;gap:6px;max-width:calc(100vw - 540px)}
+#hint{background:var(--ink);color:#fffaf1;border-radius:var(--r);padding:8px 14px;font-weight:600;text-align:center}
+.seg{display:flex;padding:3px}.seg button{min-height:42px;padding:0 16px;border-radius:4px;font-weight:600}.seg button[aria-pressed=true]{background:var(--ink);color:#fffaf1}
+#tray{padding:6px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}#tray .b{width:176px;padding:8px 11px;display:grid;gap:1px;align-content:start}#tray .b b{font-weight:800}
+#tip{position:fixed;z-index:7;pointer-events:none;padding:8px 12px;font-size:14px;max-width:290px}#tip b{font-weight:800;display:block}#tip span{color:var(--soft);display:block}
+#toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-12px);background:var(--ink);color:#fffaf1;border-radius:var(--r);padding:10px 18px;font-weight:600;opacity:0;transition:.3s;z-index:8;pointer-events:none;text-align:center;max-width:min(440px,calc(100vw - 20px))}#toast.on{opacity:1;transform:translate(-50%,0)}
+#leg{position:fixed;right:10px;bottom:12px;z-index:4;padding:8px 12px;font-size:13px;display:grid;gap:3px}#leg div{display:flex;align-items:center;gap:9px}#leg i{width:30px;flex:none}
+@media(max-width:1150px){#top>div{padding:5px 9px}#top b{font-size:15px}#left{width:230px}#dock{max-width:calc(100vw - 280px);left:auto;right:10px;transform:none;justify-items:end}#mini{width:230px}#leg{display:none}}
+@media(max-width:760px){#top>div.opt{display:none}#left{top:112px;width:215px}#left .card span{font-size:13px}#side{left:10px;right:10px;width:auto;top:auto;bottom:66px;max-height:52%}#mini{bottom:auto;top:106px;left:auto;right:10px;width:148px;padding:5px 7px}#mini svg{height:44px}#mini .t b{display:none}#day{bottom:auto;top:190px}#dock{left:10px;right:10px;max-width:none;justify-items:center}#tray .b{width:calc(50% - 6px)}#top .btns{margin:0;width:100%;border-top:1px solid var(--line);padding:3px 6px}#top .btns button{padding:0 8px;min-width:34px}#toast{top:108px}}
+</style>
+<div id="top">
+ <div><b id="t-date"></b><span id="t-clock"></span></div>
+ <div><b id="t-now"></b><span id="t-nowl">Bedarf jetzt</span></div>
+ <div class="opt"><b id="t-peak"></b><span id="t-peakl"></span></div>
+ <div><b id="t-cash"></b><span id="t-cashd"></span></div>
+ <div class="opt"><b id="t-crew"></b><span id="t-crewl"></span></div>
+ <div class="btns"><button class="m" id="b-plan" title="N">Netzplan</button><button class="m" id="b-firma" title="F">Firma</button><button class="m" id="b-board" title="B">Klemmbrett</button><button data-v="0" aria-label="Pause">II</button><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="3">3×</button></div>
+</div>
+<div id="lab"></div><div id="left"></div><div id="side" class="card" hidden></div>
+<div id="day" class="card" hidden><div class="act" style="justify-content:space-between"><b style="font-weight:800">Strom heute</b><button class="b" id="dayx">Schließen</button></div><svg></svg><div class="keys" id="dk"></div></div>
+<button id="mini" class="card" aria-label="Tageskurve öffnen"><span class="t"><b>Heute</b><span id="mt"></span></span><svg></svg></button>
+<div id="leg" class="card" hidden></div>
+<div id="dock"><div id="hint" hidden></div><div id="tray" class="card" hidden></div><div class="seg card" id="cats"></div></div>
+<div id="tip" class="card" hidden></div><div id="toast" role="status"></div>
+<style>
+#dlg{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:12px;background:#14274a66}
+#dlg>div{background:var(--card);border-radius:8px;padding:clamp(16px,3vw,28px);width:min(560px,100%);max-height:calc(100vh - 24px);overflow:auto;display:grid;gap:12px}#dlg.wide>div{width:min(1000px,100%);align-content:start;min-height:min(640px,calc(100vh - 24px))}
+#dlg h2{font-size:clamp(24px,4vw,32px);line-height:1.1;font-weight:800}#dlg h3{font-size:16px;font-weight:800}#dlg p{max-width:68ch}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--ink)}.tabs button{min-height:42px;padding:0 15px;font-weight:600;border-radius:var(--r) var(--r) 0 0}.tabs button[aria-selected=true]{background:var(--ink);color:#fffaf1}.tabs .cl{margin-left:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left;padding-left:0}th{font-size:13px;color:var(--soft);font-weight:600}tr.sum td{font-weight:800;border-bottom:0}td .b{min-height:34px;padding:2px 12px}
+.scroll{overflow-x:auto}.yr svg{display:block;width:100%;height:200px}.dy svg{display:block;width:100%;height:170px}.mo svg{display:block;width:100%;height:240px}.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.tree{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.tree>div{display:grid;gap:14px;align-content:start}.tree button{display:grid;gap:3px;padding:10px 12px;border-radius:var(--r);text-align:left;border:2px solid #22303c33;position:relative;width:100%}.tree button b{font-weight:800}.tree button span{font-size:13.5px;color:var(--soft)}.tree button:not(:first-of-type)::before{content:'';position:absolute;left:22px;top:-16px;height:14px;border-left:2px solid #22303c55}
+.tree .has{background:var(--ink);border-color:var(--ink);color:#fffaf1}.tree .has span{color:#fffaf1cc}.tree .go{border-color:var(--sun);background:#f2a81d2b}.tree button:disabled{cursor:default}
+.ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px;font-size:14px}.ms div{padding:5px 0;border-bottom:1px solid var(--line);color:var(--soft)}.ms b{display:block;color:var(--ink);font-weight:600}.ms .d b{color:var(--ok)}
+input[type=range]{width:100%;accent-color:var(--ink);height:32px}
+</style>
+<div id="dlg" hidden role="dialog" aria-modal="true"><div id="di"></div></div>
+<script src="karte.js"></script><script src="regeln.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),T=window.THREE,E=window.RG;
+const boot=saved=>{
+if(!T||!E){$('loadt').textContent='Ein Teil des Spiels konnte nicht geladen werden. Bitte neu laden.';return}
+/* ---------- Zustand: S = Ansicht, g = Spiel (Regeln in regeln.js) ---------- */
+const SK='gridmaster-nordland-1',store={get:()=>{try{return JSON.parse(localStorage.getItem(SK))}catch(e){return null}},set:v=>{try{localStorage.setItem(SK,JSON.stringify(v))}catch(e){}}};
+const S=Object.assign({x:-2,z:8,Z:.2,plan:0,speed:0,seen:0,warned:0},saved?.S||{}),SPEED=[0,.8,2,5];
+let g=saved?.g||store.get()?.g||null,fresh=!g;if(!g){if(innerWidth<760)S.Z=.42;g=E.newGame(1+Math.floor(Math.random()*1e6))}S.time=g.h||0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,{clamp,lerp,ss,hash,noise}=E;
+
