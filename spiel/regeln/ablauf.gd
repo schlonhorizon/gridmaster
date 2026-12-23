@@ -211,11 +211,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 		var lines: Array = s["lines"]
 		for hid: Variant in (hit as Dictionary)["ids"]:
 			var hid_int: int = int(hid)
+			var hat_fix: bool = false
+			for px_i: Dictionary in s["proj"]:
+				if String(px_i["t"]) == "fix" and int(px_i["id"]) == hid_int:
+					hat_fix = true
+					break
 			for l: Dictionary in lines:
 				if int(l["id"]) == hid_int:
-					if auto_rep:
+					if auto_rep and not hat_fix:
 						s["cash"] = float(s["cash"]) - RegelnBauen.reparaturkosten(l, s)
-					else:
+					elif not auto_rep:
 						l["st"] = "aus"
 					break
 		s["hit"] = null

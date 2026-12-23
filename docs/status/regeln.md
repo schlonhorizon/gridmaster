@@ -1,8 +1,24 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja (Runde 1 komplett, `5eda9d0`) · **Regelwerk 2 bereit: ja** (B1–B9 & Teil D komplett, 76 OK, 0 Fehler, Balancing 20×96 auf allen 3 Schwierigkeiten im Ziel, `spiel/regeln/REGELWERK2.md` & `TEXTSCHLUESSEL.md` vollständig) · **Menü bereit: ja** (Design-System `Stil` aus `origin/agent/welt` eingebunden, 0 Stilverstöße in `pruefe_stil.gd`, alle Wünsche von `agent/welt` umgesetzt)
+**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1 & 7 bereit: ja** (Sofort-Reparatur in `s.hit`, `l.weg` Umgehung & Trassen-Sperre `grund.auf_leitung`, `grund.leitung_umgestuerzt`, `lage_jetzt`, `lage_schlimmste`, `stromhandel`, `rohstoffe` & `setze_rohstoffhandel` – 79 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
 
-## Fertig
+## Runde 3 – Fertig
+- **Abschnitt 1 (Fehler):**
+  - `darf_reparieren` und `repariere` akzeptieren Leitungen in `s.hit.ids` sofort im Sturmmonat; Reparatur startet direkt und schließt zum nächsten Monatswechsel ab.
+  - Leitungsführung in `spiel/regeln/trasse.gd`: `plane_leitung` / `baue_leitung` umgehen Gebäude mit bis zu 3 Knickpunkten (`l.weg`), Umweg zählt bei Länge/Kosten/Bauzeit mit; alte Leitungen ohne `weg` bleiben gerade. `darf_bauen` sperrt eigene Bauten und neue Anfragen auf/unter bestehenden Trassen (`grund.auf_leitung`).
+  - `Regeln.darf_leitung` / `plane_leitung` liefern `grund.leitung_umgestuerzt` (samt `umgestuerzt_id`) bei doppelter Leitung neben umgestürzter.
+- **Abschnitt 7 (Anzeige-Daten):**
+  - `Regeln.lage_jetzt(s, h)` (`{bedarf, geliefert, fehlt, quellen}`), `Regeln.lage_schlimmste(s)` (`{monat, stunde, gesichert, bedarf, uebrig, quellen}`), `Regeln.stromhandel(s)` (`{angeschlossen, grenze_mw, import_mwh, export_mwh, kosten, erloes}`), `Regeln.rohstoffe(s)` und `Regeln.setze_rohstoffhandel(s, rohstoff, regel)` exakt nach `docs/auftraege/runde3-absprache.md`. Zwischenspeicher in `bilanz.gd`: ~0,06 ms je Aufruf.
+
+## Runde 3 – Offen
+- Abschnitt 2 & 3 (Entwicklungstempo, Geld & menschlicher Testspieler)
+- Abschnitt 4 (Rohstoffe, Vorkommen, neue Bauwerke & Rohstoffhandel)
+- Abschnitt 5 (Umwelt, Grenzwerte & Szenarien)
+- Abschnitt 6 (Baufirmen)
+- Abschnitt 8 (Menü-Überarbeitung)
+- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
+
+## Fertig (Runde 1 & 2)
 - **Runde 1 (Schritte 1–10):** Alle Regeln 1:1 zum Web-Prototyp, 48 Prüfungen (0 Abweichungen), `heute` ~26 ms, `bilanz`/`vorschau` ~0,1 ms.
 - **Runde 2 – Teil A (`21313a4`):** `pruefen.yml` (grün) und `windows.yml` (grün, Artefakt `Gridmaster-Windows`).
 - **Runde 2 – B0–B7 (`84fa7d0` bis `a605220`):** Entwurf (`docs/status/entwurf-regelwerk2.md`), 14 Kraftwerksgrößen & Ausbauen, Inflation & CO₂-Preis, Alterung & Modernisieren, 44-Knoten-Skilltree + 27 R2-Meilensteine, 4 Finanzierungsarten + Bonität A–E + Sondertilgung, Preis-/Ertragsverlauf (`ertrag`), Sturmvorsorge (`sturm_vorlauf`, `gefaehrdet`, Verstärkung, Bereitschaft).

@@ -426,6 +426,8 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 		},
 		"bedarf_max": RegelnLand.runde_stellen(bmax, 2),
 		"reserve": RegelnLand.runde_stellen(reserve, 2),
+		"imp_mwh": RegelnLand.runde_stellen(imp_sum * 30.0, 1),
+		"exp_mwh": RegelnLand.runde_stellen(exp_sum * 30.0, 1),
 	}
 
 
