@@ -194,3 +194,21 @@ func fensterband(a: Vector3, b: Vector3, hoehe: float, anzahl: int, spalt: float
 		var links: Vector3 = a + i * schritt + rand
 		var rechts: Vector3 = a + (i + 1) * schritt - rand
 		flaeche(links, rechts, rechts + oben, links + oben, farbe)
+
+
+func walmdach(x: float, y: float, z: float, breite: float, hoehe: float, tiefe: float, first: float, farbe: Color) -> void:
+	var a := Vector3(x - breite * 0.5, y, z + tiefe * 0.5)
+	var b: Vector3 = a + Vector3.RIGHT * breite
+	var c: Vector3 = b + Vector3.FORWARD * tiefe
+	var d: Vector3 = a + Vector3.FORWARD * tiefe
+	var l := Vector3(x - first * 0.5, y + hoehe, z)
+	var r := Vector3(x + first * 0.5, y + hoehe, z)
+	if first > 0.0:
+		flaeche(a, b, r, l, farbe)
+		flaeche(c, d, l, r, farbe)
+	else:
+		dreieck(a, b, l, farbe)
+		dreieck(c, d, l, farbe)
+	dreieck(b, c, r, farbe)
+	dreieck(d, a, l, farbe)
+	flaeche(d, c, b, a, farbe)

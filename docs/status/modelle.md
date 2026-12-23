@@ -11,10 +11,11 @@
 - [Windpark](../bilder/modelle/wind.png). Zwei separat drehbare Rotoren mit verwundenen Blättern, Fundamenten und Schalthaus. Nach Sichtprüfung Anfangswinkel und Wege korrigiert. Der gesamte Rotorkreis bleibt mit Radius 3,899 innerhalb von 4.
 - [Solarpark](../bilder/modelle/solar.png). Acht geneigte Tische mit insgesamt 64 Modulen, Kabelkanal und Wechselrichter. Im zweiten Render sind durch flachere Tische die drei Reihen getrennt lesbar.
 - [Gaskraftwerke](../bilder/modelle/gas.png). Klinkerhalle mit Oberlichtern und moderner Bau mit Dachlüftern, Gasleitung und Tank. Bei Tag und Nacht kontrolliert, Leitungsdurchführung aus dem Fenster ins Wandfeld verlegt.
+- [Häuser, Kirche und Rathaus](../bilder/modelle/haeuser.png). Sechs Landhäuser, vier Stadthäuser und drei Hochhäuser mit Dachvarianten und Fenstern an allen Seiten. Hauseingänge und Kirchentür nachgeschärft. Alle Wohnhäuser liegen bei 110 bis 150 Dreiecken. [Nachtansicht](../bilder/modelle/haeuser-nacht.png) kontrolliert.
 
 ## Offen
 
-- Weitere Gruppen ab Häusern und Kirche, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
+- Weitere Gruppen ab Bäumen und Felsen, Symbole, dauerhaftes Prüfskript, Zusatzvarianten und Verkehr.
 
 ## Selbst entschieden
 
