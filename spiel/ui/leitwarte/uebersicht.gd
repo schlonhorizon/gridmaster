@@ -74,8 +74,9 @@ func _zahlen() -> void:
 
 static func _gruen() -> float:
 	var alle := 0.0
-	for q: String in ["atom", "braun", "kohle", "wasser", "gas", "wind", "solar"]:
-		alle += summe(Spiel.d[q])
+	for q: String in SeiteStrom.FOLGE:
+		if not q in ["bat", "psw", "imp"] and Spiel.d.has(q):
+			alle += summe(Spiel.d[q])
 	return float(Spiel.d.green) / alle * 100.0 if alle > 0.0 else 0.0
 
 

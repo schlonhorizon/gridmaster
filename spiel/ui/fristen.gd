@@ -58,6 +58,10 @@ func _sammle() -> Array:
 		if due > 0 and Spiel.wartet(w) and not _im_bau(id):
 			var r := due - int(Spiel.s.m)
 			liste.append({art = "ort", id = id, k = w.k, n = w.n, rest = r, text = Texte.monate(r), anteil = r / 10.0, eilig = r <= 3})
+	var wu: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+	if not wu.is_empty():
+		var r := maxi(0, int(wu.bis) - int(Spiel.s.m))
+		liste.append({art = "wunsch", w = wu.duplicate(), rest = r, text = Texte.monate(r), anteil = r / 10.0, eilig = false})
 	liste.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rest < b.rest)
 	var warten := wartende()
 	if not warten.is_empty():
@@ -116,6 +120,9 @@ func _symbol(e: Dictionary) -> Fristsymbol:
 				bed.zeige("ort", e.ids[_kunde]))
 			f.symbol = "stecker"
 			f.zahl = str((e.ids as Array).size())
+		"wunsch":
+			f = Fristsymbol.neu([[Texte.t("wunsch.kopf", [e.w.ort_name]), "Fett"], [wunsch_text(e.w), "Klein"]] + ([[wunsch_stand(e.w), "Klein", Werte.STROM]] if int(e.w.ziel) > 1 else []) + [[Texte.t("wunsch.praemie", [Texte.geld(e.w.belohnung)]), "Klein"], [Texte.t("wunsch.frist", [e.text]), "Klein"]], func() -> void: bed.zeige("ort", e.w.ort))
+			f.symbol = "stern"
 		"anfrage":
 			f = Fristsymbol.neu([[e.n, "Fett"], [Texte.t("frist.anfrage", [e.text]), "Klein"]], func() -> void: anfrage_auf.emit(e.id))
 		_:
@@ -126,6 +133,14 @@ func _symbol(e: Dictionary) -> Fristsymbol:
 	f.anteil = e.anteil
 	f.dringend = e.eilig
 	return f
+
+
+static func wunsch_text(w: Dictionary) -> String:
+	return Texte.t("wunsch." + str(w.art), [int(w.ziel)])
+
+
+static func wunsch_stand(w: Dictionary) -> String:
+	return Texte.t("wunsch.stand_prozent" if w.art == "gruen_anteil" else "wunsch.stand", [int(w.fortschritt), int(w.ziel)])
 
 
 func _tipp_kunden(ids: Array) -> Variant:

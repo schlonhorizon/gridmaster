@@ -42,11 +42,11 @@ func _spalte(v: VBoxContainer, r: String, x: Dictionary) -> void:
 	m.x = x
 	m.ton = Werte.QUELLE.get(ART[r][0], Werte.LEISE)
 	v.add_child(m)
-	zeile(v, "lw.vorrat", Texte.t("lw.vorrat_reicht", [Texte.tausend(x.vorrat), Texte.monate(int(x.reicht_monate))]) if float(x.vorrat) > 0.5 else "–")
+	zeile(v, "lw.vorrat", (Texte.t("lw.vorrat_reicht", [Texte.tausend(x.vorrat), Texte.monate(int(x.reicht_monate))]) if float(x.verbrauch) > 0.5 and float(x.reicht_monate) >= 1.0 else Texte.tausend(x.vorrat)) if float(x.vorrat) > 0.5 else "–")
 	zeile(v, "lw.einkaufspreis", Texte.t("lw.je_mwh", [Texte.zahl(x.preis, 0)]))
 	zeile(v, "lw.verkaufspreis", Texte.t("lw.je_mwh", [Texte.zahl(x.verkaufspreis, 0)]))
 	if Spiel.r2():
-		var l := Stil.text(Texte.t("lw.verkauf"), "Leise")
+		var l := Stil.text(Texte.t("lw.verkaufsregel"), "Leise")
 		v.add_child(l)
 		var w := Wahlschiene.neu(REGELN.map(func(k: String) -> Array: return [Texte.t("lw.verkauf_" + k), "", true, Texte.t("lw.verkauf_%s_tipp" % k)]), func(i: int) -> void: Spiel.setze_rohstoffhandel(r, REGELN[i]))
 		w.wahl = REGELN.find(x.regel)

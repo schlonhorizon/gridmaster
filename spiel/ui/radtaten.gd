@@ -10,7 +10,7 @@ static func ort(bed: Bedienung, id: String) -> Array:
 	if w.is_empty() or not Spiel.meins(w):
 		return l
 	var t := Spiel.art(w)
-	if t.t != "k" or w.st == "ok":
+	if not (t.lv as Array).is_empty() and (t.t != "k" or w.st == "ok"):
 		l.append(["leitungen", Texte.t("tat.leitung"), "", "", func() -> void: bed.bauen.fass_an(id)])
 	var liegen: Array = Spiel.leitungen_von(id).filter(func(x: Dictionary) -> bool: return Spiel.liegt(x) and not Spiel.reparatur(x).laeuft).map(func(x: Dictionary) -> int: return int(x.id))
 	if not liegen.is_empty():

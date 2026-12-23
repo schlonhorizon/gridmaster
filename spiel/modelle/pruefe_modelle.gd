@@ -17,6 +17,14 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"bio": 3.4, "bio_m": 4.4,
+	"mast_liegt_mv": 3.8, "mast_liegt_hv": 8.2, "mast_liegt_ehv": 11.4, "seil_liegt": 3.5,
+	"leitung_20": 4.0, "leitung_110": 7.0, "leitung_380": 10.0,
+	"umbau": 2.2, "umbau_see": 2.2,
+	"atom_g": 10.0,
+	"kohle_g": 7.2, "braun_g": 8.2,
+	"bat_m": 4.4, "bat_g": 5.6,
+	"gas_m": 5.4, "gas_g": 6.6,
 	"wasser_m": 5.2, "wasser_g": 6.6,
 	"solar_m": 5.4, "solar_g": 7.0,
 	"wind_m": 5.2, "wind_g": 6.8, "off_g": 10.0,
@@ -25,8 +33,8 @@ const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
-const FENSTER := ["wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
-const RAUCH := {"alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
+const FENSTER := ["bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+const RAUCH := {"bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
@@ -84,11 +92,29 @@ func _init() -> void:
 	_pruefe(Modelle.netz("baustelle_2") == Modelle.netz("baustelle"), "Baustufe 2 ist der Standard")
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
+	_umbau()
 	for art: String in ORTE.keys() + SYMBOLE:
 		_symbol(art)
 	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [
 		pflicht.size() + NEU.size(), _varianten, SEILE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
 	quit(0 if _fehler == 0 else 1)
+
+
+func _umbau() -> void:
+	for art: String in ORTE.keys() + NEU.keys():
+		if art not in RegelnDaten.ARTEN or RegelnDaten.ARTEN[art].t != "g":
+			continue
+		var kran := Modelle.umbau(art)
+		if kran == null:
+			_pruefe(false, art + " hat keine Umbau-Stufe")
+			continue
+		var bau := kran.get_node("Koerper") as MeshInstance3D
+		var platz: AABB = kran.transform * bau.mesh.get_aabb()
+		var anlage: AABB = Modelle.netz(art).get_aabb()
+		_pruefe(platz.position.z > anlage.end.z and absf(platz.position.y) < EPS,
+				art + " berührt die Umbau-Stufe oder steht zu hoch")
+		kran.free()
+	_pruefe(Modelle.umbau("unbekannt") == null, "Umbau ohne Ausgangsmodell akzeptiert")
 
 
 func _pruefe(ok: bool, meldung: String) -> void:
@@ -165,7 +191,7 @@ func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) 
 	var erwartet: Array[String] = ["Koerper"]
 	var zahlen: Dictionary = {
 		"Rotor": ROTOREN.get(art, 0), "Licht": LICHT.get(art, 0),
-		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art == "bat" else 0,
+		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art in ["bat", "bat_m", "bat_g"] else 0,
 	}
 	for kennung: String in zahlen:
 		for i: int in zahlen[kennung]:

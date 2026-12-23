@@ -1,6 +1,6 @@
 class_name SeiteBau
 extends Seite
-## Alle Auftraege auf einer Zeitachse: was laeuft, was wartet, wann es fertig ist.
+## Oben alle Auftraege auf einer Zeitachse: was laeuft, was wartet, wann es fertig ist. Darunter die Bauvertraege.
 
 const NAME := 380.0
 const HOCH := 60.0
@@ -15,6 +15,8 @@ func baue() -> void:
 		add_child(Stil.text(Texte.t("baustellen.nichts") + ".", "Leise"))
 		add_child(Stil.knopf(Texte.t("lw.etwas_bauen"), func() -> void: lw.leiste.oeffne("bauen")))
 		get_child(-1).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_firmen()
+		add_child(Stil.luft())
 		return
 	var plan := _plan(p, n)
 	var laenge := 6
@@ -45,6 +47,55 @@ func baue() -> void:
 		b.fertig = Texte.monat(int(Spiel.s.m) + int(plan[i][1]))
 		h.add_child(b)
 		v.add_child(h)
+	_firmen()
+
+
+const FIRMA := {eigen = "bautrupp", rundum = "schild", projekt = "uhr", billig = "geld"}
+
+
+## Die vier Vertragsarten nebeneinander, in jeder Zeile dasselbe Merkmal
+func _firmen() -> void:
+	if not Spiel.r2():
+		return
+	add_child(Stil.strich())
+	block(self, Texte.t("lw.bauvertraege"))
+	var h := Stil.reihe(24)
+	add_child(h)
+	var alle: Array = Spiel.R.baufirmen(Spiel.s)
+	for i in alle.size():
+		if i > 0:
+			var l := VSeparator.new()
+			l.add_theme_stylebox_override("separator", Stil.senkrecht())
+			l.add_theme_constant_override("separation", 1)
+			h.add_child(l)
+		var v := Stil.stapel(6)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.custom_minimum_size.x = 240
+		h.add_child(v)
+		_firma(v, alle[i])
+
+
+func _firma(v: VBoxContainer, a: Dictionary) -> void:
+	var h := Stil.reihe(10)
+	h.custom_minimum_size.y = 34
+	h.add_child(Symbolbild.neu(FIRMA.get(a.id, "baustellen"), 26, Werte.STROM if a.aktiv else Werte.TEXT))
+	h.add_child(Stil.text(Texte.t("firma." + str(a.id)), "Zahl"))
+	v.add_child(h)
+	var p := roundi((float(a.preisfaktor) - 1.0) * 100.0)
+	zeile(v, "lw.bau_preis", Texte.t("lw.bau_normal") if p == 0 else ("+" if p > 0 else "−") + Texte.t("brett.prozent", [absi(p)]), Werte.WARN if p > 0 else Werte.GUT if p < 0 else Werte.TEXT)
+	zeile(v, "lw.bau_tempo", Texte.t("lw.bau_kuerzer" if float(a.tempo) > 1.0 else "lw.bau_normal"), Werte.GUT if float(a.tempo) > 1.0 else Werte.TEXT)
+	zeile(v, "lw.bau_trupp", Texte.t("lw.bau_unnoetig" if a.id == "rundum" else "lw.bau_noetig"), Werte.GUT if a.id == "rundum" else Werte.TEXT)
+	zeile(v, "lw.bau_risiko", Texte.t("brett.prozent", [roundi(float(a.risiko) * 100.0)]) if float(a.risiko) > 0.0 else Texte.t("lw.bau_kein"), Werte.WARN if float(a.risiko) > 0.0 else Werte.TEXT, Texte.t("lw.bau_risiko_wert") if float(a.risiko) > 0.0 else "")
+	zeile(v, "lw.bau_dauer", Texte.t("lw.bau_unbegrenzt") if a.id == "eigen" else Texte.t("lw.bau_ein") if a.id == "projekt" else Texte.monate(int(a.laufzeit)))
+	if a.aktiv:
+		var t := Stil.text(Texte.t("lw.bau_naechstes") if a.id == "projekt" else Texte.t("lw.bau_noch", [Texte.monate(int(a.rest_monate))]) if int(a.rest_monate) > 0 else Texte.t("lw.bau_laeuft"), "Fett", Werte.GUT)
+		t.custom_minimum_size.y = 40
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		v.add_child(t)
+	else:
+		knopf(v, Texte.t("lw.bau_eigen_waehlen" if a.id == "eigen" else "lw.bau_waehlen"), "" if a.freigeschaltet else "grund.braucht_faehigkeit|baufirmen_sk", func() -> void: Spiel.bauvertrag(a.id))
+	if not a.freigeschaltet:
+		v.add_child(Stil.text(Texte.t("lw.erst_lernen", [Texte.koennen("baufirmen_sk")]), "Klein", Werte.WARN))
 
 
 ## Wann jeder Auftrag anfaengt und aufhoert, in Monaten ab jetzt. Die ersten n kommen je Monat voran.

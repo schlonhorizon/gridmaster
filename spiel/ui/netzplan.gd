@@ -9,6 +9,8 @@ const KNAPP := 0.8
 const VOLL := 0.97
 const ZELLE := 8.0
 const SEITEN := 8
+## Farbe eines Rohstoffs: die seines Kraftwerks
+const ROHSTOFF := {braunkohle = "braun", steinkohle = "kohle", gas = "gas", oel = "oel", hafen = "kohle", gas_oel = "oel"}
 
 var bed: Bedienung
 var land: Land
@@ -232,6 +234,8 @@ static func radius(w: Dictionary, g: float) -> float:
 			return (8.5 if t.has("tr") else 4.5) * g
 		"n":
 			return 12.0 * g
+		"r":
+			return 9.0 * g
 	return clampf(5.0 + sqrt(float(w.get("mw", t.get("mw", 1.0)))) * 1.1, 7.5, 16.0) * g
 
 
@@ -261,6 +265,10 @@ static func zeichen(c: CanvasItem, p: Vector2, r: float, w: Dictionary, z: Strin
 			c.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), rand)
 			if t.has("tr"):
 				c.draw_rect(Rect2(p - Vector2(2.0 * g, r - 3.5 * g), Vector2(4.0 * g, (r - 3.5 * g) * 2.0)), Werte.PLAN_FELD)
+		"r":
+			var q: Color = Werte.QUELLE.get(ROHSTOFF.get(w.get("roh", t.roh), "kohle"), Werte.QUELLE.kohle)
+			_vieleck(c, p, r + 1.8 * g, 3, -PI * 0.5, rand)
+			_vieleck(c, p, r - 1.4 * g, 3, -PI * 0.5, q.lerp(Werte.PLAN_FELD, 0.6) if bau else q)
 		"n":
 			_vieleck(c, p, r + 1.2 * g, 6, 0.0, rand)
 			_vieleck(c, p, r - 1.2 * g, 6, 0.0, Werte.QUELLE.imp)
@@ -358,7 +366,7 @@ func _verteile(orte: Array, zahlen: Array, g: float) -> void:
 		var t: String = Spiel.art(w).t
 		var h := _hervor("ort", w.id)
 		var z := Schilder.zustand(w)
-		liste.append([(1000.0 if h else 0.0) + (200.0 if z in ["fehlt", "will", "defekt"] else 0.0) + ({c = 20.0, n = 30.0, g = 8.0, k = 4.0 if Spiel.art(w).has("tr") else 0.0}[t] as float) + sqrt(float(w.get("mw", 1.0))), w, h, z])
+		liste.append([(1000.0 if h else 0.0) + (200.0 if z in ["fehlt", "will", "defekt"] else 0.0) + ({c = 20.0, n = 30.0, g = 8.0, r = 6.0, k = 4.0 if Spiel.art(w).has("tr") else 0.0}[t] as float) + sqrt(float(w.get("mw", 1.0))), w, h, z])
 	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for e: Array in liste:
 		var w: Dictionary = e[1]

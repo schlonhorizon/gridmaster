@@ -26,10 +26,13 @@ void lege_raster(inout vec3 farbe, inout vec3 leuchten, inout float rauheit, vec
 	if (wert_an > 0.004) {
 		vec2 uv = (ort.xz - eigen_rahmen.xy) / eigen_rahmen.zw;
 		vec4 w = texture(wert_karte, uv);
-		float a = wert_an * (1.0 - texture(eigen_karte, uv).g);
+		// Wo nichts im Boden liegt, bleibt das Land zu sehen.
+		float a = wert_an * (1.0 - texture(eigen_karte, uv).g) * mix(0.55, 1.0, smoothstep(0.0, 0.2, w.a));
 		// Feine Linien gleicher Staerke, wie auf einer Wetterkarte
 		float s = w.a * 10.0;
 		float linie = 1.0 - smoothstep(0.6, 1.6, abs(fract(s + 0.5) - 0.5) / max(fwidth(s), 0.0001));
+		// Keine Linie um null herum, sonst faerbt sie das ganze leere Land.
+		linie *= smoothstep(0.4, 0.7, s);
 		vec3 c = mix(w.rgb, w.rgb * 0.55, linie * 0.7);
 		float licht = 0.75 + 0.5 * dot(farbe, vec3(0.32, 0.56, 0.12));
 		farbe = mix(farbe, c * licht, a * 0.8);

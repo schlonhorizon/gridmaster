@@ -2,7 +2,7 @@ class_name Meilensteine
 extends VBoxContainer
 ## Abzeichen fuer alles, was geschafft ist, und wie weit es bis zum naechsten ist.
 
-const SYMBOL := {licht = "haus", drei = "kunden", uw = "umspannwerke", ruhe = "uhr", ruhe24 = "uhr", jahr = "uhr", anf = "brief", anf5 = "brief", sturm = "sturm", ausbau1 = "ausbau", mod1 = "werkzeug", bat1 = "speicher", gruen = "blatt", gruen50 = "blatt", off1 = "seewind", hv_leitung = "mast", alle = "stern"}
+const SYMBOL := {licht = "haus", drei = "kunden", uw = "umspannwerke", ruhe = "uhr", jahr12 = "uhr", jahr = "uhr", roh1 = "hacke", anf = "brief", anf5 = "brief", sturm = "sturm", ausbau1 = "ausbau", mod1 = "werkzeug", bat1 = "speicher", gruen = "blatt", gruen50 = "blatt", off1 = "seewind", hv_leitung = "mast", alle = "stern"}
 const SPALTEN := 7
 
 
@@ -22,17 +22,19 @@ static func fortschritt(id: String) -> Array:
 		return [float((Spiel.s.own as Array).size()), float(id.trim_prefix("f")), 0]
 	match id:
 		"drei":
-			return [float(st.orte), 3.0, 0]
+			return [float(st.orte), 4.0 if Spiel.r2() else 3.0, 0]
 		"ruhe":
 			return [float(st.ruhe), 6.0, 0]
-		"jahr":
+		"jahr12":
 			return [float(st.ruhe), 12.0, 0]
-		"ruhe24":
-			return [float(st.ruhe), 24.0, 0]
+		"jahr":
+			return [float(st.ruhe), 24.0 if Spiel.r2() else 12.0, 0]
 		"anf":
 			return [float(st.anf), 2.0, 0]
 		"anf5":
-			return [float(st.anf), 5.0, 0]
+			return [float(st.anf), 6.0, 0]
+		"gruen50", "gruen":
+			return [roundf(float(st.get("gruen", 0.0)) * 100.0), 50.0 if id == "gruen50" else 70.0, 0]
 	return []
 
 
@@ -83,6 +85,7 @@ func frische_auf() -> void:
 	for m: Dictionary in alle:
 		var a := Abzeichen.new()
 		a.id = m.id
+		a.lohn = int(m.get("pt", 0))
 		a.an = bool(Spiel.s.ms.get(m.id, 0))
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		a.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -93,6 +96,8 @@ class Abzeichen:
 	extends Control
 	var id := ""
 	var an := false
+	## Entwicklungspunkte, die es dafuer gibt
+	var lohn := 0
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(120, 150)
@@ -135,8 +140,20 @@ class Abzeichen:
 			y += 17.0
 			Stil.schreibe(self, t, Vector2(m.x, y), Werte.KLEIN, Werte.MITTEL, Color(Werte.LEISE, 0.85), 0.5)
 		var s := Meilensteine.stand(id)
-		if s and not an:
-			Stil.schreibe(self, s, Vector2(m.x, y + 19.0), Werte.KLEIN, Werte.FETT, Werte.STROM, 0.5)
+		if an:
+			return
+		## Stand und Belohnung nebeneinander
+		var l := Texte.t("ew.lohn_1" if lohn == 1 else "ew.lohn_n", [lohn]) if lohn > 0 else ""
+		var f := Stil.schrift(Werte.FETT)
+		var a := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x if s else 0.0
+		var b := f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 18.0 if l else 0.0
+		var x := m.x - (a + b + (14.0 if s and l else 0.0)) * 0.5
+		if s:
+			Stil.schreibe(self, s, Vector2(x, y + 19.0), Werte.KLEIN, Werte.FETT, Werte.TEXT)
+			x += a + 14.0
+		if l:
+			Symbole.zeichne(self, "entwicklung", Vector2(x + 7.0, y + 14.0), 14, Werte.STROM, 3.0)
+			Stil.schreibe(self, l, Vector2(x + 18.0, y + 19.0), Werte.KLEIN, Werte.FETT, Werte.STROM)
 
 	## Fortschritt entlang der Kante, oben links beginnend
 	func _ring(p: PackedVector2Array, anteil: float) -> void:

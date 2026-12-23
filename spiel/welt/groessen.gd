@@ -14,6 +14,9 @@ const PLAN := {
 	kohle = {2: [[0, 0, 1.3, 0]]},
 	braun = {2: [[0, 0, 1.25, 0]]},
 	atom = {2: [[0, -4.4, 0.8, 0], [0, 4.4, 0.8, 0]]},
+	bio = {2: [[0, 0, 1.28, 0]]},
+	geo = {2: [[0, 0, 1.28, 0]]},
+	oel = {2: [[0, 0, 1.33, 0]]},
 }
 
 
@@ -27,10 +30,10 @@ static func erzeuge(k: String, saat: int = 0) -> Node3D:
 	if stufe > 1 and k in Modelle.arten():
 		return Modelle.erzeuge(k, saat)
 	if stufe < 2 or not PLAN.has(form):
-		return Modelle.erzeuge(form, saat)
+		return _einfach(form, saat)
 	var ganz := Node3D.new()
 	for p: Array in PLAN[form].get(stufe, PLAN[form][2]):
-		var m := Modelle.erzeuge(form, saat)
+		var m := _einfach(form, saat)
 		var lage := Transform3D(Basis(Vector3.UP, deg_to_rad(p[3])).scaled(Vector3.ONE * float(p[2])), Vector3(p[0], 0, p[1]))
 		for c: Node3D in m.get_children():
 			m.remove_child(c)
@@ -42,8 +45,12 @@ static func erzeuge(k: String, saat: int = 0) -> Node3D:
 	return ganz
 
 
+static func _einfach(form: String, saat: int) -> Node3D:
+	return Modelle.erzeuge(form, saat) if form in Modelle.arten() else Uebergang.erzeuge(form)
+
+
 static func auf_see(k: String) -> bool:
-	return str(Spiel.arten.get(k, {}).get("modell", k)) == "off"
+	return str(Spiel.arten.get(k, {}).get("modell", k)) in ["off", "bohrinsel"]
 
 
 ## Ein Stueck Leitung zum Zeigen: zwei Masten mit Seilen. Gibt es ein eigenes Modell, gilt das.

@@ -76,3 +76,9 @@ Sie erzeugt keinen Spielstand und trifft keine Bauentscheidungen. Die Platzierun
 optischer Vergleich auf echtem Gelände. Für Seeanlagen eignet sich `--feld=bucht`.
 `--x`, `--z` und `--abstand` steuern die Aufstellung. Kamera, Zeit und Ausgabe sind über
 `--winkel`, `--neigung`, `--weite`, `--zeit`, `--monat` und `--format=1280x660` einstellbar.
+
+Mit `--umbau` kommt vor jedem Werk die zusätzliche Montagefläche aus `Modelle.umbau(art)`
+hinzu. Der Rückgabewert ist ein eigener, bereits in X und Z positionierter Knoten für
+den bestehenden Ort. An Land die lokale Y-Position auf Bodenhöhe am Kran setzen, auf See
+bleibt sie null. Beim Abschluss des Umbaus den Knoten wieder entfernen. Einzelmodelle
+sind unter `umbau` und `umbau_see` abrufbar.

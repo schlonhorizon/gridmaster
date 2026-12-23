@@ -51,7 +51,7 @@ func gleiche_ab() -> void:
 			neu = true
 	var orte: Array = (Spiel.s.sites as Dictionary).keys().filter(func(i: String) -> bool: return not ort.has(i))
 	## Umspannwerke zuerst, sie sollen in der Mitte ihrer Leitungen liegen.
-	var rang := {k = 0, n = 1, c = 2, g = 3}
+	var rang := {k = 0, n = 1, c = 2, g = 3, r = 4}
 	orte.sort_custom(func(a: String, b: String) -> bool:
 		var ra: int = rang[Spiel.art(Spiel.ort(a)).t]
 		var rb: int = rang[Spiel.art(Spiel.ort(b)).t]

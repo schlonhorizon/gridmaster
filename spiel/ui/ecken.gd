@@ -163,6 +163,14 @@ func _tipp_trupps() -> Variant:
 func _tipp_wetter() -> Variant:
 	var z: Array = [[Texte.jahreszeit(int(Spiel.s.m)), "Fett"], [Texte.t("ecke.wind", [roundi(Spiel.wind_jetzt() * 100.0)]), "Klein"]]
 	z.append([Texte.t("ecke.sonne", [roundi(float(Spiel.s.wx.sun) * 100.0)]), "Klein"])
+	var bericht: Array = Spiel.R.wetterbericht(Spiel.s)
+	if not bericht.is_empty():
+		z.append([Texte.t("wetter.vorschau"), "Fett"])
+		for w: Dictionary in bericht:
+			var t := Texte.t("wetter.zeile", [Texte.t("wetter.wind_" + str(w.wind_tendenz)), Texte.t("wetter.sonne_" + str(w.sonne_tendenz))])
+			if w.hinweis:
+				t = Texte.t("wetter." + str(w.hinweis))
+			z.append([Texte.t("wetter.monat", [Texte.monat(int(w.m)), t]), "Klein", Werte.WARN if w.hinweis in ["sturm", "hitze"] else Color.TRANSPARENT])
 	return z
 
 
