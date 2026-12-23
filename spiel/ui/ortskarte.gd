@@ -430,15 +430,15 @@ func _feld(id: String) -> void:
 		_satz(Texte.t("feld." + id))
 	for i: String in Spiel.s.sites:
 		var w := Spiel.ort(i)
-		if w.f == id:
+		if w.f == id and Spiel.art(w).t != "n":
 			inhalt.add_child(Zeile.neu(w.n, Texte.mw_rund(Spiel.R.spitze(w)) if Spiel.art(w).t == "c" else ""))
 	_zeile("tafel.wind", Texte.guete(Spiel.R.wind(f.x, f.z)))
 	var roh := Merkzettel.vorkommen_in(id)
-	if not roh.is_empty():
-		_zeile("feld.vorkommen", ", ".join(roh.map(func(r: String) -> String: return Texte.t("rohstoff." + r))))
+	for r: String in roh:
+		inhalt.add_child(Zeile.neu(Texte.t("feld.vorkommen") if r == roh[0] else "", Texte.t("rohstoff." + r)))
 	if Merkzettel.hat_grenze(id):
 		_zeile("feld.grenze", Texte.t("ort.grenze"))
-		_satz(Texte.t("feld.grenze_110"))
+		_zeile("lw.grenze_braucht", Texte.t("feld.grenze_110"))
 	if Spiel.gehoert(id):
 		return
 	var c: Dictionary = f.cond

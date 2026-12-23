@@ -4,9 +4,10 @@ extends Control
 ## Ziehen verschiebt, das Mausrad zoomt. Beim Ueberfahren steht eine Karte am Punkt.
 ## Die Lage kommt aus den Regeln (x, y je Zweig). Fehlt sie, stehen die Punkte in Spalten.
 
-const SCHRITT := Vector2(100, 165)
+## Groesster Abstand zwischen zwei Spalten und zwei Reihen
+const SCHRITT := Vector2(230, 200)
 const LUECKE := 1.2
-const RADIUS := 32.0
+const NAME_BREIT := 104.0
 const ZWEIGE := ["Bau", "Netz", "Erneuerbar", "Klassisch", "Handel"]
 const SYMBOL := {
 	fertig = "baustellen", bauplanung = "karten", umbau = "ausbau", wartung = "werkzeug", trafo = "umspannwerke", sturm = "sturm", hv = "mast", verlust = "leitungen",
@@ -19,6 +20,9 @@ const NACH_ART := {bautrupp = "bautrupp", wind = "rotor", solar = "sonne", bat =
 var _punkte: Dictionary = {}
 var _aeste: Array = []
 var _rahmen := Rect2()
+## Breite in Spalten und Hoehe in Reihen
+var _raster := Vector2.ONE
+var _halb := 32.0
 var _zoom := 1.0
 var _mitte := Vector2.ZERO
 var _soll_zoom := 1.0
@@ -114,26 +118,66 @@ func _ordne() -> void:
 		for x: Dictionary in teil:
 			breit = maxf(breit, float(x.x))
 			hoch = maxf(hoch, float(x.y))
-			_punkte[x.id] = {id = x.id, x = x, ort = Vector2((links + float(x.x)) * SCHRITT.x, -(float(x.y) + 1.0) * SCHRITT.y), eltern = x.eltern, symbol = SYMBOL.get(x.id, NACH_ART.get(x.get("symbol", ""), "")), ast = _aeste.size()}
+			_punkte[x.id] = {id = x.id, x = x, ort = Vector2.ZERO, gitter = Vector2(links + float(x.x), float(x.y)), eltern = x.eltern, symbol = SYMBOL.get(x.id, NACH_ART.get(x.get("symbol", ""), "")), ast = _aeste.size()}
 			if _punkte[x.id].symbol == "":
 				_punkte[x.id].symbol = NACH_ART.get(x.id, "bautrupp" if str(x.id).begins_with("crew") else "stern")
-		_aeste.append({name = z, ort = Vector2((links + breit * 0.5) * SCHRITT.x, -0.08 * SCHRITT.y)})
+		_aeste.append({name = z, ort = Vector2.ZERO, spalte = links + breit * 0.5})
 		rechts = links + breit
 		links += breit + LUECKE + (0.8 if breit < 0.1 else 0.0)
-	_rahmen = Rect2(-0.7 * SCHRITT.x, -(hoch + 1.0) * SCHRITT.y - 50.0, (rechts + 1.4) * SCHRITT.x, (hoch + 1.0) * SCHRITT.y + 75.0)
+	_raster = Vector2(rechts, hoch)
+	_fuer = Vector2.ZERO
 
 
-## Beim ersten Oeffnen und nach Groessenwechsel: alles im Bild
+## Verteilt den Baum auf die ganze Flaeche. Stehen die Spalten eng, rueckt jede zweite hoch, damit die Namen Platz haben.
 func _passe_ein() -> void:
 	_fuer = size
-	_soll_zoom = _ganz()
+	var versatz := 0.5 if size.x / (_raster.x + 1.0) < 105.0 else 0.0
+	var x := minf((size.x - 110.0) / maxf(_raster.x, 1.0), SCHRITT.x)
+	var y := minf((size.y - 215.0) / (_raster.y + versatz), SCHRITT.y)
+	_halb = clampf(x * 0.42, 24.0, 38.0)
+	var spalten: Array = []
+	for id: String in _punkte:
+		if not (_punkte[id].gitter as Vector2).x in spalten:
+			spalten.append((_punkte[id].gitter as Vector2).x)
+	spalten.sort()
+	var belegt: Array[Rect2] = []
+	for sp: float in spalten:
+		var teil: Array = _punkte.values().filter(func(p: Dictionary) -> bool: return p.gitter.x == sp)
+		var best := INF
+		var wahl: Array[Rect2] = []
+		for v: float in [0.0, versatz * 0.5, versatz]:
+			var neu: Array[Rect2] = []
+			var stoert := v * 0.01
+			for p: Dictionary in teil:
+				var m := Vector2(sp * x, -(p.gitter.y + v) * y - 110.0)
+				neu.append_array(_flaechen(p.id, m))
+			for r1 in neu:
+				for r2 in belegt:
+					stoert += r1.intersection(r2).get_area()
+			if stoert < best:
+				best = stoert
+				wahl = neu
+				for p: Dictionary in teil:
+					p.ort = Vector2(sp * x, -(p.gitter.y + v) * y - 110.0)
+		belegt.append_array(wahl)
+	for a: Dictionary in _aeste:
+		a.ort = Vector2(float(a.spalte) * x, -14.0)
+	_rahmen = Rect2(-55.0, -(_raster.y + versatz) * y - 150.0, _raster.x * x + 110.0, (_raster.y + versatz) * y + 200.0)
+	_soll_zoom = 1.0
 	_soll_mitte = _rahmen.get_center()
-	_zoom = _soll_zoom
+	_zoom = 1.0
 	_mitte = _soll_mitte
 
 
-func _ganz() -> float:
-	return minf((size.x - 30.0) / _rahmen.size.x, (size.y - 60.0) / _rahmen.size.y)
+## Was ein Punkt mit Symbol und Namen verdeckt
+func _flaechen(id: String, m: Vector2) -> Array[Rect2]:
+	var f := Stil.schrift(Werte.FETT)
+	var aus: Array[Rect2] = [Rect2(m - Vector2(_halb, _halb), Vector2(_halb, _halb) * 2.0)]
+	var z := _umbruch(Texte.t("koennen." + id), NAME_BREIT)
+	for i in z.size():
+		var b := f.get_string_size(z[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 6.0
+		aus.append(Rect2(m.x - b * 0.5, m.y + _halb + 4.0 + i * 16.0, b, 17.0))
+	return aus
 
 
 ## Baum -> eigene Flaeche
@@ -142,7 +186,7 @@ func _im_bild(p: Vector2) -> Vector2:
 
 
 func _r() -> float:
-	return clampf(RADIUS * _zoom, 22.0, 44.0)
+	return clampf(_halb * _zoom, 24.0, 52.0)
 
 
 # ---------- Bedienung ----------
@@ -180,7 +224,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _zoome(f: float, um: Vector2) -> void:
-	var neu := clampf(_soll_zoom * f, _ganz(), 1.8)
+	var neu := clampf(_soll_zoom * f, 1.0, 2.4)
 	var p := (um - Vector2(size.x * 0.5, size.y * 0.5 + 24.0))
 	_soll_mitte += p / _soll_zoom - p / neu
 	_soll_zoom = neu
@@ -191,7 +235,7 @@ func _zoome(f: float, um: Vector2) -> void:
 func _begrenze() -> void:
 	var halb := size * 0.5 / _soll_zoom
 	var c := _rahmen.get_center()
-	var frei := (_rahmen.size * 0.5 - halb + Vector2(60, 60)).max(Vector2.ZERO) if _soll_zoom > _ganz() * 1.01 else Vector2.ZERO
+	var frei := (_rahmen.size * 0.5 - halb + Vector2(60, 60)).max(Vector2.ZERO) if _soll_zoom > 1.01 else Vector2.ZERO
 	_soll_mitte = _soll_mitte.clamp(c - frei, c + frei)
 
 
@@ -431,7 +475,7 @@ func _male_punkt(id: String) -> void:
 
 
 func _namen(id: String) -> PackedStringArray:
-	return _umbruch(Texte.t("koennen." + id), 92.0 * maxf(1.0, _zoom))
+	return _umbruch(Texte.t("koennen." + id), NAME_BREIT)
 
 
 static func _umbruch(t: String, breit: float) -> PackedStringArray:

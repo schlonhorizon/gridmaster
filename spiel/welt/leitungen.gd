@@ -3,6 +3,8 @@ extends Node3D
 ## Leitungen: Masten, durchhaengende Seile und wandernde Lichtpunkte in Flussrichtung.
 
 const EBENE := ["20", "110", "380"]
+## So heissen die umgefallenen Masten bei den Modellen
+const LIEGT := ["mv", "hv", "ehv"]
 const ABSTAND := [6.5, 11.0, 16.0]
 const HANG := [0.5, 1.2, 1.9]
 const DICKE := [0.055, 0.075, 0.1]
@@ -185,11 +187,12 @@ func _stelle_masten(e: Dictionary, l: Dictionary, bau: bool, liegt: bool) -> voi
 	if liegt == e.liegt:
 		return
 	e.liegt = liegt
+	m.mesh = Modelle.netz("mast_liegt_" + LIEGT[e.v] if liegt else "mast_" + EBENE[e.v])
 	for i in m.instance_count:
 		var t: Transform3D = e.orte[i]
 		if liegt:
-			var kipp := (1.0 if i % 2 else -1.0) * (1.2 + Orte.zufall(float(i), float(l.id)) * 0.25)
-			t.basis = t.basis * Basis(Vector3.RIGHT, kipp)
+			## Mal nach links, mal nach rechts der Trasse umgefallen
+			t.basis = t.basis * Basis(Vector3.UP, (1.0 if i % 2 else -1.0) * (1.1 + Orte.zufall(float(i), float(l.id)) * 0.7))
 		m.set_instance_transform(i, t)
 
 
@@ -232,8 +235,7 @@ func _wirf_um(e: Dictionary, id: int) -> Node3D:
 	var m := _auf(strecke, lang * 0.5)
 	## Kurze Leitungen haben keinen Mast, der umfallen koennte. Damit man den Schaden sieht, liegt trotzdem einer da.
 	if (e.masten as MultiMesh).instance_count == 0:
-		var r0 := Basis(Vector3.UP, atan2(-m[1].x, -m[1].y) + 0.5) * Basis(Vector3.RIGHT, 1.38)
-		_menge("mast_" + EBENE[v], [Transform3D(r0, Vector3(m[0].x, land.boden(m[0].x, m[0].y) + 0.25, m[0].y) - r0.y * 1.2)], k)
+		_menge("mast_liegt_" + LIEGT[v], [Transform3D(Basis(Vector3.UP, atan2(-m[1].x, -m[1].y) + 0.9), Vector3(m[0].x, land.boden(m[0].x, m[0].y), m[0].y))], k)
 	var q := Vector3(m[0].x, land.boden(m[0].x, m[0].y) + 0.3, m[0].y)
 	var r := _qualm()
 	r.position = q
