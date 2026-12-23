@@ -9,11 +9,15 @@
 - Beide freigegebenen Merges in der vorgegebenen Reihenfolge übernommen. `origin/main` auf `7de3ae2` und der Spielstand aus `origin/agent/regeln` auf `2ca4058` sind enthalten. Godot 4.8 importiert und startet das Spiel mit fünf Frames ohne Fehler. 60 Modelle, 135 Varianten, sechs Seilsätze und 38 Symbole bestanden die bisherige Prüfung.
 - **1a · Wind an Land und auf See** (`b666bea`) · bereit `wind_m`, `wind_g`, `off_g`. Drei und fünf Rotoren mit Schalthof sowie fünf Seewindräder mit Umspannplattform. Abstände und Anfangswinkel in Buchtal und bei 76 Pixeln überprüft. Die hintere Turbine des mittleren Parks wurde für die Vorschau versetzt. [wind](../bilder/modelle/r3/wind.png) · [off](../bilder/modelle/r3/off.png)
 - **1b · Solar** (`b7c809e`) · bereit `solar_m`, `solar_g`. Zwei getrennte Felder mit Wechselrichtern, dann ein gestaffelter Park mit eigenem Trafo. Die Modulreihen bleiben auch von schräg oben einzeln lesbar. [solar](../bilder/modelle/r3/solar.png)
-- **1c · Wasser** (dieser Commit) · bereit `wasser_m`, `wasser_g`. Vier Wehrfelder unter dem Rechenkran und eine Bogenstaumauer mit Schieberhäusern und Druckrohren. Alle drei Ausläufe zeigen nach +Z. [wasser](../bilder/modelle/r3/wasser.png)
+- **1c · Wasser** (`c489c9c`) · bereit `wasser_m`, `wasser_g`. Vier Wehrfelder unter dem Rechenkran und eine Bogenstaumauer mit Schieberhäusern und Druckrohren. Alle drei Ausläufe zeigen nach +Z. [wasser](../bilder/modelle/r3/wasser.png)
+- **1d · Gas** (`8308a1f`) · bereit `gas_m`, `gas_g`. Zwei Turbinen mit gelber Regelstrecke, drei Kessel mit Doppeltank. Jede Esse hat einen eigenen Rauchpunkt. Die Verbindungen zu den Kaminen sind nach der Bildprüfung mit Manschetten gefasst. [gas](../bilder/modelle/r3/gas.png)
+- **1e · Batterien** (`24108ad`) · bereit `bat_m`, `bat_g`. Zwei Containerreihen auf der Trasse und eine Speicherhalle mit Umrichtern. Die drei getrennt steuerbaren Ladeanzeigen sind auch von oben zu erkennen. [batterie](../bilder/modelle/r3/batterie.png)
+- **1f · Stein- und Braunkohle** (`7ac9adf`) · bereit `kohle_g`, `braun_g`. Versetzte Kessel mit zwei Schornsteinen, Filterhaus und breitem Kühlturm bei Steinkohle, drei verbundene Kühltürme bei Braunkohle. Beide Förderbänder führen nach vorn. [kohle](../bilder/modelle/r3/kohle.png) · [braun](../bilder/modelle/r3/braun.png)
+- **1g · Kernkraft** (dieser Commit) · bereit `atom_g`. Zwei Kuppeln mit eigener Zufahrt, eine gemeinsame Turbinenhalle und vier Kühltürme. Die Kuppeln sind im kleinen Bild getrennt. Damit sind alle 14 Größen in `Modelle.ORTE` verfügbar. [atom](../bilder/modelle/r3/atom.png)
 
 ### Offen
 
-- Kraftwerksgrößen und Umbau, Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
+- Umbau-Stufe, Leitungen und Schäden, neue Bauwerke, Bauplatz, Anschlusspunkte, Hauptmenü und Leben auf der Karte.
 
 ### Selbst entschieden
 

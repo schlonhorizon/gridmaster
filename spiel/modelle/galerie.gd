@@ -9,6 +9,10 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"kerngroessen": [["atom", "atom_g"]],
+	"kohlegroessen": [["kohle", "kohle_g"], ["braun", "braun_g"]],
+	"batteriegroessen": [["bat", "bat_m", "bat_g"]],
+	"gasgroessen": [["gas", "gas_m", "gas_g"]],
 	"wassergroessen": [["wasser", "wasser_m", "wasser_g"]],
 	"solargroessen": [["solar", "solar_m", "solar_g"]],
 	"windgroessen": [["wind", "wind_m", "wind_g"]],
