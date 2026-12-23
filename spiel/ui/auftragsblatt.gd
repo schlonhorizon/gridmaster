@@ -57,7 +57,14 @@ static func unter(a: Dictionary) -> String:
 			if not p.is_empty():
 				rest = maxi(rest, ceili(float(p.get("left", 0.0))))
 		return Texte.t("auftrag.im_bau", [Texte.monate(rest)]) if rest > 0 else Texte.t("auftrag.im_bau_kurz")
-	return Texte.t("auftrag.leitung_da" if not Spiel.leitungen_von(a.ort).is_empty() else "auftrag.leitung_fehlt")
+	return leitungstext(a.ort)
+
+
+## Eine Leitung allein reicht nicht, am anderen Ende muss irgendwo ein Kraftwerk oder der Netzanschluss haengen.
+static func leitungstext(id: String) -> String:
+	if Spiel.leitungen_von(id).is_empty():
+		return Texte.t("auftrag.leitung_fehlt")
+	return Texte.t("auftrag.leitung_da" if Spiel.am_kraftwerk(id) else "auftrag.leitung_insel")
 
 
 static func symbol(a: Dictionary) -> String:

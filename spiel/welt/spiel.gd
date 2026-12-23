@@ -642,6 +642,16 @@ func wartet(w: Dictionary) -> bool:
 	return bool(w.get("due", 0))
 
 
+var _erreicht := {nr = -1, orte = {}}
+
+
+## Fuehrt von hier ein Weg zu einem Kraftwerk oder zum Netzanschluss?
+func am_kraftwerk(id: String) -> bool:
+	if _erreicht.nr != _nr:
+		_erreicht = {nr = _nr, orte = RegelnNetz.erreichbar(s)}
+	return (art(ort(id)).lv as Array).any(func(v: int) -> bool: return _erreicht.orte.has("%s%d" % [id, v]))
+
+
 func kapazitaet(l: Dictionary) -> float:
 	return float(spannungen[int(l.v)].cap)
 

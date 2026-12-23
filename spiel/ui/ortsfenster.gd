@@ -359,7 +359,7 @@ func _neuer_kunde(w: Dictionary, t: Dictionary) -> void:
 	_kopf(w.n, _groesse(w))
 	var im_bau := Auftragsblatt.im_bau(id)
 	var steht := not Spiel.leitungen_von(id).is_empty()
-	if not Spiel.wartet(w) and not steht:
+	if w.get("gekuendigt", 0) or not Spiel.wartet(w) and not steht:
 		_satz(Texte.t("ort.gekuendigt" if w.get("gekuendigt", 0) else "ort.spaeter"))
 		_zeile("ort.braucht", Texte.mw_rund(Spiel.R.spitze(w)))
 		return

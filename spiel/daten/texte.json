@@ -372,6 +372,7 @@
 	"auftrag.im_bau": "Leitung im Bau, noch {0}",
 	"auftrag.im_bau_kurz": "Leitung im Bau",
 	"auftrag.leitung_da": "Leitung steht",
+	"auftrag.leitung_insel": "Keine Verbindung zu einem Kraftwerk",
 	"auftrag.leitung_fehlt": "Leitung fehlt",
 	"auftrag.jahre": "{0} Jahre",
 	"auftrag.mon": "{0} Mon.",
