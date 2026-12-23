@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1, 2, 3 & 7 bereit: ja** (79 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 3 – Abschnitt 1–7 bereit: ja** (87 OK, 0 Fehler) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**
@@ -12,13 +12,21 @@
   - Spätere Fähigkeiten teurer (2–4 Punkte) und mit echten Erfahrungsbedingungen (`wind_monate`, `solar_monate`, `gas_monate`, `bat_monate`, `monat`, `sturm_schaden >= 2` für `sturm` auf Ebene 2 mit 2 Punkten). Kein Zweig vor Jahr 6 fertig.
   - Ausbau am Standort deutlich attraktiver (`(c_neu - c_alt) * 1.04`, 1–2 Monate schneller als Neubau).
   - Zweiter Testspieler `--stil=mensch` in `spiel/tests/spieler.gd` (frühe Windparks mit Kredit, schnelle Feldkäufe, Pt- und Gewinn/KW-Auswertung).
+- **Abschnitt 4 (Rohstoffe, Vorkommen, neue Bauwerke & Rohstoffhandel):**
+  - Feste Vorkommen je Karte in `spiel/regeln/vorkommen_buchtal.json` (`braunkohle` im Kesselrevier, `steinkohle` in Kesselrevier/Hochtal, `gas` in Altdorf/Kesselrevier/Bucht, `oel` an Küste/Bucht, `waerme` im Hochtal), abfragbar über `RegelnLand.vorkommen(x, z)` / `Regeln.vorkommen(x, z)`.
+  - Alle 11 neuen Bauwerke samt Größen in `RegelnDaten.ARTEN`: `bio`, `bio_m`, `geo`, `geo_g`, `oel`, `oel_g`, `psw`, `tagebau`, `bergwerk`, `gasfeld`, `bohrinsel`, `kohlehafen`, `lager_k`, `lager_g`, freigeschaltet über den erweiterten Skilltree (58 Knoten).
+  - Rohstoff-Logik in `spiel/regeln/rohstoffe.gd`: Priorität eigene Förderung → Vorrat → Einkauf, automatische Lager-Bevorratung in günstigen Monaten als Schutz für Gaskrise/teure Monate, Transportkosten nach Entfernung zwischen Förderung/Hafen und Kraftwerk, Kohlehafen (-15 % Einkauf, 0,78× Export bis 18.000 MWh/Monat), Dorfunzufriedenheit (-5 % im 20-km-Umkreis um Förderung), Anti-Arbitrage-Garantie (`verkaufspreis < einkaufspreis` immer, geprüft).
+- **Abschnitt 5 (Umwelt, Grenzwerte & Szenarien):**
+  - `spiel/regeln/umwelt.gd` (`Regeln.umwelt(s)`): `{co2_monat, co2_je_mwh, anteil_erneuerbar, luft, grenzwert, ziel, strafe, ansehen}` samt Verlauf in `s.hist[].umwelt` und `ausgaben.umwelt`.
+  - Grenzwerte nach Schwierigkeit: Entspannt `0.0` (kein Grenzwert), Normal `0.68 -> 0.36 t/MWh` über 8 Jahre, Hart `0.48 -> 0.22 t/MWh`. Überschreitung kostet monatliche Abgabe und senkt `st.ansehen` (wirkt auf Bonität & Anschlussprämien); Förderung & Ölkraftwerke drücken Luftqualität.
+  - Szenario-Daten in `spiel/regeln/szenarien.json` (`nur_erneuerbar`, `klimaziel_200`, `energieautark`), abfragbar über `Regeln.szenarien()`.
+- **Abschnitt 6 (Baufirmen):**
+  - `spiel/regeln/baufirmen.gd`: `Regeln.baufirmen(s)`, `Regeln.schliesse_bauvertrag(s, id)`, `Regeln.kuendige_bauvertrag(s)` mit exakt den Feldern `id, name, preisfaktor, tempo, risiko, laufzeit, text` (+ `aktiv`, `rest_monate`, `freigeschaltet`).
+  - 4 Vertragsarten (`eigen`, `rundum` 12 Mon. Festpreis ohne eigenen Trupp, `projekt` je Bauwerk schneller, `billig` günstiger mit 30 % Risiko auf Verzug oder Nachforderung), freigeschaltet über `baufirmen_sk` im Zweig Bau. Durchgängig „Baufirma“, nirgends „EPC“.
 - **Abschnitt 7 (Anzeige-Daten):**
   - `Regeln.lage_jetzt(s, h)` (`{bedarf, geliefert, fehlt, quellen}`), `Regeln.lage_schlimmste(s)` (`{monat, stunde, gesichert, bedarf, uebrig, quellen}`), `Regeln.stromhandel(s)` (`{angeschlossen, grenze_mw, import_mwh, export_mwh, kosten, erloes}`), `Regeln.rohstoffe(s)` und `Regeln.setze_rohstoffhandel(s, rohstoff, regel)` exakt nach `docs/auftraege/runde3-absprache.md`. Zwischenspeicher in `bilanz.gd`: ~0,06 ms je Aufruf.
 
 ## Runde 3 – Offen
-- Abschnitt 4 (Rohstoffe, Vorkommen, neue Bauwerke & Rohstoffhandel)
-- Abschnitt 5 (Umwelt, Grenzwerte & Szenarien)
-- Abschnitt 6 (Baufirmen)
 - Abschnitt 8 (Menü-Überarbeitung)
 - Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
 

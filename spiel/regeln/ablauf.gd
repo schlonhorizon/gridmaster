@@ -105,6 +105,10 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 				o["on"] = 1
 				o["since"] = sm
 				var b: float = float(o.get("b", 0.0)) * ruf_fak
+				if RegelnR2.ist_r2(s):
+					var ans_f: float = float(st.get("ansehen", 100.0))
+					if ans_f < 100.0:
+						b *= 0.70 + 0.30 * RegelnLand.clamp64(ans_f / 100.0, 0.0, 1.0)
 				s["cash"] = float(s["cash"]) + b
 				if o.has("due") and int(o["due"]) != 0:
 					o.erase("due")
@@ -154,6 +158,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var d: Dictionary = RegelnNetz.heute(s)
 	var pf: float = RegelnNetz.ergebnis(s, d)
+	var roh_monat: Dictionary = {}
+	var umw_monat: Dictionary = {}
+	if RegelnR2.ist_r2(s):
+		roh_monat = RegelnRohstoffe.berechne_monat(s, d, true)
+		umw_monat = RegelnUmwelt.buche_monat(s, d, ev)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -166,11 +175,12 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var gsum: float = 0.0
 	for sk: String in RegelnDaten.QUELLEN:
-		if sk == "bat":
+		if sk == "bat" or sk == "psw":
 			continue
-		var s_arr: Array = d[sk]
-		for h: int in range(24):
-			gsum += float(s_arr[h])
+		if d.has(sk):
+			var s_arr: Array = d[sk]
+			for h: int in range(24):
+				gsum += float(s_arr[h])
 
 	if float(d["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
 		st["ruhe"] = int(st["ruhe"]) + 1
@@ -201,7 +211,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		"pk": RegelnLand.runde_stellen(pk, 1),
 	}
 	if RegelnR2.ist_r2(s):
-		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]))
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
 		for rk: String in r2_hist:
 			hist_eintrag[rk] = r2_hist[rk]
 	(s["hist"] as Array).append(hist_eintrag)
@@ -246,9 +256,19 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var sm: int = int(s["m"])
 
 	var proj: Array = s["proj"]
-	var aktive_trupps: int = mini(RegelnDaten.bautrupps(s), proj.size())
-	for pi: int in range(aktive_trupps):
-		proj[pi]["left"] = int(proj[pi]["left"]) - 1
+	if RegelnR2.ist_r2(s):
+		RegelnBaufirmen.pruefe_monat(s, ev)
+		var freie_trupps: int = RegelnDaten.bautrupps(s)
+		for p_akt: Dictionary in proj:
+			if int(p_akt.get("truppfrei", 0)) != 0:
+				p_akt["left"] = int(p_akt["left"]) - 1
+			elif freie_trupps > 0:
+				p_akt["left"] = int(p_akt["left"]) - 1
+				freie_trupps -= 1
+	else:
+		var aktive_trupps: int = mini(RegelnDaten.bautrupps(s), proj.size())
+		for pi: int in range(aktive_trupps):
+			proj[pi]["left"] = int(proj[pi]["left"]) - 1
 	var proj_neu: Array = []
 	var sites: Dictionary = s["sites"]
 	var lines_arr: Array = s["lines"]
@@ -318,6 +338,10 @@ static func monat_weiter(s: Dictionary) -> Array:
 	px["gas"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["gas"]) + (gas_ziel - float(px["gas"])) * 0.45 + (RegelnLand.zufall(s) - 0.5) * 16.0, 65.0, 230.0))
 	var kohle_ziel: float = 84.0 if int(s["kris"]) > 0 else 68.0
 	px["kohle"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["kohle"]) + (kohle_ziel - float(px["kohle"])) * 0.35 + (RegelnLand.zufall(s) - 0.5) * 9.0, 48.0, 120.0))
+	if RegelnR2.ist_r2(s):
+		var oel_akt: float = float(px.get("oel", 132.0))
+		var oel_ziel: float = 175.0 if int(s["kris"]) > 0 else 132.0
+		px["oel"] = RegelnLand.js_round(RegelnLand.clamp64(oel_akt + (oel_ziel - oel_akt) * 0.35 + (RegelnLand.zufall(s) - 0.5) * 14.0, 95.0, 210.0))
 
 	if sm % 12 == 0:
 		var u_tag: float = float(d["U"])
@@ -454,6 +478,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		"tut": 0,
 	}
 	if regelwerk >= 2:
+		s["px"]["oel"] = 132
 		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
 		s["bereitschaft"] = 0
 		s["st"]["stuerme"] = 0

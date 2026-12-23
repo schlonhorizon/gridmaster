@@ -89,6 +89,10 @@ static func bonitaet(s: Dictionary) -> Dictionary:
 	if RegelnDaten.hat_faehigkeit(s, "bank"):
 		punkte += 10.0
 
+	var ansehen: float = float((s.get("st", {}) as Dictionary).get("ansehen", 100.0))
+	if ansehen < 70.0:
+		punkte -= (70.0 - ansehen) * 0.20
+
 	punkte = RegelnLand.clamp64(punkte, 0.0, 100.0)
 	var note: String
 	var aufschlag: float

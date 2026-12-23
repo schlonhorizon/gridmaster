@@ -16,9 +16,10 @@ const KURZNAME: Dictionary = {
 
 
 static func bauzeit(s: Dictionary, monate: int) -> int:
-	if RegelnDaten.hat_faehigkeit(s, "fertig") and monate > 1:
-		return monate - 1
-	return monate
+	var m: int = monate
+	if RegelnDaten.hat_faehigkeit(s, "fertig") and m > 1:
+		m -= 1
+	return RegelnBaufirmen.bauzeit_anpassen(s, m)
 
 
 static func darf_zahlen(s: Dictionary, kosten: float) -> String:
@@ -43,7 +44,7 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var feld_typ: String = String(felder[f_id]["t"])
 	var y: float = RegelnLand.hoehe(x, z)
 	var meer: bool = y < -1.4
-	if k == "off" or String(t.get("modell", "")) == "off":
+	if k == "off" or String(t.get("modell", "")) == "off" or bool(t.get("meer", 0)):
 		if not meer:
 			return "grund.nur_meer"
 	elif k == "wasser" or String(t.get("modell", "")) == "wasser":
@@ -55,10 +56,20 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	else:
 		if meer:
 			return "grund.nicht_wasser"
-		if RegelnLand.fluss_abstand(x, z) < 4.2 + float(t["r"]) * 0.5:
+		if not bool(t.get("kueste", 0)) and RegelnLand.fluss_abstand(x, z) < 4.2 + float(t["r"]) * 0.5:
 			return "grund.zu_nah_fluss"
+	if bool(t.get("kueste", 0)) and not RegelnLand.ist_kueste(x, z):
+		return "grund.nur_kueste"
 	if t.has("feld") and feld_typ != String(t["feld"]):
-		return "grund.nur_kohle"
+		return "grund.nur_hochtal" if String(t["feld"]) == "G" else "grund.nur_kohle"
+	if t.has("vork"):
+		var vk_name: String = String(t["vork"])
+		var vk: Dictionary = RegelnLand.vorkommen(x, z)
+		if vk_name == "gas_oel":
+			if maxf(float(vk["gas"]), float(vk["oel"])) < 0.30:
+				return "grund.kein_vorkommen|%s" % vk_name
+		elif float(vk.get(vk_name, 0.0)) < 0.30:
+			return "grund.kein_vorkommen|%s" % vk_name
 	if bool(t.get("ww", 0)) and not RegelnLand.hat_wasser(x, z):
 		return "grund.braucht_wasser"
 	var r_neu: float = float(t["r"])
@@ -119,6 +130,28 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.wind(x, z), 2)
 	elif src == "solar":
 		o["q"] = RegelnLand.runde_stellen(RegelnLand.sonne(x, z), 2)
+	elif src == "geo":
+		o["q"] = float(RegelnLand.vorkommen(x, z)["waerme"])
+	elif src == "bio":
+		for sid_d: String in s["sites"]:
+			var od: Dictionary = s["sites"][sid_d]
+			var odk: String = String(od["k"])
+			if (odk == "dorf" or odk == "kstadt") and RegelnLand.hypot(float(od["x"]) - x, float(od["z"]) - z) <= 18.0:
+				o["dorf_nah"] = 1
+				break
+	if String(t["t"]) == "r" and t.has("vork"):
+		var vk_o: Dictionary = RegelnLand.vorkommen(x, z)
+		var vkn: String = String(t["vork"])
+		if vkn == "gas_oel":
+			if float(vk_o["oel"]) > float(vk_o["gas"]):
+				o["roh"] = "oel"
+				o["q"] = float(vk_o["oel"])
+			else:
+				o["roh"] = "gas"
+				o["q"] = float(vk_o["gas"])
+		else:
+			o["roh"] = String(t.get("roh", vkn))
+			o["q"] = float(vk_o.get(vkn, 0.5))
 	if RegelnR2.ist_r2(s):
 		o["stufe"] = int(t.get("stufe", 1))
 		if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
@@ -143,14 +176,16 @@ static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
 	var o: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
 	var n: int = bauzeit(s, int(t["mon"]))
 	s["cash"] = float(s["cash"]) - kosten
-	(s["proj"] as Array).append({
+	var p_site: Dictionary = {
 		"t": "site",
 		"id": o["id"],
 		"left": n,
 		"of": n,
 		"c": kosten,
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_site)
+	(s["proj"] as Array).append(p_site)
 	return o
 
 
@@ -168,7 +203,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		roh *= RegelnR2.baukosten_faktor(s)
+		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 
@@ -280,14 +315,16 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 		l["weg"] = (p["weg"] as Array).duplicate(true)
 	s["cash"] = float(s["cash"]) - float(p["c"])
 	(s["lines"] as Array).append(l)
-	(s["proj"] as Array).append({
+	var p_line: Dictionary = {
 		"t": "line",
 		"id": nl,
 		"left": int(p["mon"]),
 		"of": int(p["mon"]),
 		"c": float(p["c"]),
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_line)
+	(s["proj"] as Array).append(p_line)
 	return l
 
 

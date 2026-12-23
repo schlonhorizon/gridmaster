@@ -1,0 +1,16 @@
+{
+	"karte": "buchtal",
+	"quellen": [
+		{"rohstoff": "braunkohle", "x": 56.0, "z": 6.0, "r": 22.0, "staerke": 1.0},
+		{"rohstoff": "braunkohle", "x": 46.0, "z": 16.0, "r": 16.0, "staerke": 0.78},
+		{"rohstoff": "steinkohle", "x": 42.0, "z": -16.0, "r": 18.0, "staerke": 0.92},
+		{"rohstoff": "steinkohle", "x": 38.0, "z": 34.0, "r": 16.0, "staerke": 0.80},
+		{"rohstoff": "gas", "x": -14.0, "z": 14.0, "r": 16.0, "staerke": 0.75},
+		{"rohstoff": "gas", "x": 60.0, "z": -8.0, "r": 17.0, "staerke": 0.90},
+		{"rohstoff": "gas", "x": -22.0, "z": -42.0, "r": 22.0, "staerke": 1.0},
+		{"rohstoff": "oel", "x": 22.0, "z": -40.0, "r": 15.0, "staerke": 0.72},
+		{"rohstoff": "oel", "x": -34.0, "z": -54.0, "r": 22.0, "staerke": 0.95},
+		{"rohstoff": "waerme", "x": 24.0, "z": 54.0, "r": 22.0, "staerke": 1.0},
+		{"rohstoff": "waerme", "x": 12.0, "z": 38.0, "r": 16.0, "staerke": 0.78}
+	]
+}

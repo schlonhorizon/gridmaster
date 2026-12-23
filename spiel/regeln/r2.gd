@@ -106,6 +106,7 @@ static func baukosten_fuer(s: Dictionary, k: String) -> float:
 	var fak: float = baukosten_faktor(s)
 	if String(t.get("b", "")) == "Erneuerbar" and RegelnDaten.hat_faehigkeit(s, "foerderung_sk"):
 		fak *= 0.85
+	fak *= RegelnBaufirmen.preisfaktor(s)
 	return float(RegelnLand.js_round(basis * fak / 10.0) * 10)
 
 
@@ -336,7 +337,7 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 	var dauer: int = ausbauzeit(s, o)
 	s["cash"] = float(s["cash"]) - kosten
 	o["st"] = "umbau"
-	(s["proj"] as Array).append({
+	var p_aus: Dictionary = {
 		"t": "ausbau",
 		"id": String(o["id"]),
 		"ziel": ziel_k,
@@ -344,13 +345,15 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 		"of": dauer,
 		"c": kosten,
 		"m": int(s["m"]),
-	})
+	}
+	RegelnBaufirmen.markiere_projekt(s, p_aus)
+	(s["proj"] as Array).append(p_aus)
 	return true
 
 
 # --- Preise, Verlauf und Ertrag je Ort/Kraftwerk (B6) ---
 
-static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, tilgung: float) -> Dictionary:
+static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, tilgung: float, roh_monat: Dictionary = {}, umw_monat: Dictionary = {}) -> Dictionary:
 	var srv_arr: Array = d["srv"]
 	var imp_arr: Array = d["imp"]
 	var exp_arr: Array = d["exp"]
@@ -363,10 +366,11 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 		exp_sum += float(exp_arr[h])
 
 	var eigen_mwh: float = 0.0
-	for src_k: String in ["solar", "wind", "wasser", "atom", "braun", "kohle", "gas"]:
-		var arr: Array = d[src_k]
-		for h: int in range(24):
-			eigen_mwh += float(arr[h])
+	for src_k: String in ["solar", "wind", "wasser", "bio", "geo", "atom", "braun", "kohle", "gas", "oel"]:
+		if d.has(src_k):
+			var arr: Array = d[src_k]
+			for h: int in range(24):
+				eigen_mwh += float(arr[h])
 
 	var rev: float = float(d["rev"])
 	var expr: float = float(d["expr"])
@@ -378,7 +382,11 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var lossc: float = float(d["lossc"])
 	var fix_ges: float = RegelnDaten.fixkosten(s)
 	var unterhalt: float = maxf(0.0, fix_ges - zinsen - tilgung)
-	var pf_vor: float = rev + expr - fuels - co2c - impc - ppa - comp - lossc - fix_ges
+	var roh_verk: float = float(roh_monat.get("verkauf_erloes", 0.0))
+	var roh_ersp: float = float(roh_monat.get("ersparnis", 0.0))
+	var roh_transp: float = float(roh_monat.get("transport", 0.0))
+	var umw_strafe: float = float(umw_monat.get("strafe", 0.0))
+	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - fix_ges
 	var steuer: float = gewinnsteuer(s, pf_vor)
 
 	var kw_up: float = 0.0
@@ -403,18 +411,29 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 		"einnahmen": {
 			"strom": RegelnLand.runde_stellen(rev, 2),
 			"export": RegelnLand.runde_stellen(expr, 2),
+			"rohstoffe": RegelnLand.runde_stellen(roh_verk, 2),
 		},
 		"ausgaben": {
-			"brennstoff": RegelnLand.runde_stellen(fuels, 2),
+			"brennstoff": RegelnLand.runde_stellen(maxf(0.0, fuels - roh_ersp), 2),
 			"co2": RegelnLand.runde_stellen(co2c, 2),
 			"import": RegelnLand.runde_stellen(impc, 2),
 			"ppa": RegelnLand.runde_stellen(ppa, 2),
 			"ausfall": RegelnLand.runde_stellen(comp, 2),
 			"verlust": RegelnLand.runde_stellen(lossc, 2),
+			"transport": RegelnLand.runde_stellen(roh_transp, 2),
+			"umwelt": RegelnLand.runde_stellen(umw_strafe, 2),
 			"unterhalt": RegelnLand.runde_stellen(unterhalt, 2),
 			"zinsen": RegelnLand.runde_stellen(zinsen, 2),
 			"tilgung": RegelnLand.runde_stellen(tilgung, 2),
 			"steuer": RegelnLand.runde_stellen(steuer, 2),
+		},
+		"rohstoffe": roh_monat.get("details", {}),
+		"umwelt": {
+			"co2_monat": float(umw_monat.get("co2_monat", 0.0)),
+			"co2_je_mwh": float(umw_monat.get("co2_je_mwh", 0.0)),
+			"anteil_erneuerbar": float(umw_monat.get("anteil_erneuerbar", 0.0)),
+			"luft": float(umw_monat.get("luft", 100.0)),
+			"grenzwert": float(umw_monat.get("grenzwert", 0.0)),
 		},
 		"preise": {
 			"kunde_avg": RegelnLand.runde_stellen(kunde_avg, 1),
