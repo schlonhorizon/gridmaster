@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Gridmaster Strom-Prototyp</title>
+<meta name="claude:search" content="Klickbarer Entwurf für das Energiespiel Gridmaster: Leiste mit Erzeugung und Verbrauch, Tageskurven für Kunden und Kraftwerke und ein Fenster, das zeigt, ob ein neuer Kunde angeschlossen werden kann. Dunkle Spieloberfläche über einer 3D-Karte.">
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-Medium.ttf);font-weight:500}@font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-SemiBold.ttf);font-weight:600}
+:root{color-scheme:dark;--f:#393e43;--i:#4a5056;--k:#7b838b;--l:#dde1e5;--gas:#f2954b;--wind:#7fe0d0;--sonne:#ffd257;--bat:#8fd48a;--zu:#b9a2ff;--rot:#ff7f73;--gelb:#ffc933}
+*{box-sizing:border-box;margin:0}body{background:#20262a;color:#fff;font:500 16px/1.3 B,sans-serif;overflow:hidden;height:100vh}
+#s{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:url(bg.jpg) center/cover;overflow:hidden;font-variant-numeric:tabular-nums}
+b{font-weight:600}.f{position:absolute;background:var(--f);border:1.5px solid var(--k);box-shadow:0 4px 14px #0006}.l{color:var(--l)}.s{font-size:14px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}button:focus-visible{outline:2px solid var(--gelb);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#top{left:0;top:0;width:1600px;height:86px;border-width:0 0 1.5px;display:grid;grid-template-columns:176px 660px 212px 212px 156px 184px;align-items:center;cursor:pointer}
+#top>div{padding:0 18px;height:56px;border-right:1px solid #7b838b77;display:flex;flex-direction:column;justify-content:center;overflow:hidden;white-space:nowrap}#top>div:last-child{border:0}
+#top b{font-size:18px}.z{display:grid;grid-template-columns:74px 1fr 62px;gap:10px;align-items:center;font-size:15px;height:28px}.z b{font-size:15px!important;text-align:right}
+.bk{position:relative;height:20px;background:var(--i);border-radius:3px;overflow:hidden}.bk i{position:absolute;top:0;bottom:0;font:600 13px/20px B;color:#23282c;text-align:center;overflow:hidden}
+.w{background-image:repeating-linear-gradient(115deg,#0000 0 6px,#0002 6px 9px)}.zei{display:flex;justify-content:space-between;gap:8px}.zei b{font-size:14px!important}
+.ort{position:absolute;transform:translate(-50%,0);background:#393e43e6;border-radius:6px;padding:4px 9px;font-weight:600;font-size:14px;white-space:nowrap}.ort:hover{background:#565d64}
+.ort.neu{border:2px solid var(--gelb)}
+#fe{right:28px;top:104px;width:560px;border-radius:14px;padding:18px 22px 20px}#fe h2{font-size:23px;font-weight:600;line-height:1.15}
+.x{position:absolute;right:14px;top:12px;width:32px;height:32px;font-size:20px;border-radius:8px}.x:hover{background:var(--i)}
+.tage{display:grid;grid-template-columns:70px repeat(3,1fr);gap:6px;margin:14px 0 10px;align-items:center;font-size:14px}.tage button{background:var(--i);border-radius:8px;height:34px;border:2px solid transparent;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600}.tage button[aria-pressed=true]{border-color:#fff}.tage svg{width:16px;height:16px;flex:none}.tage .l{text-align:center}.tage .j{text-align:left}
+.wert{display:grid;grid-template-columns:1fr auto;gap:5px 16px;margin-top:10px}.wert>*:nth-child(even){text-align:right;font-weight:600}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--l);margin-top:4px}.leg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px}
+.ja{display:block;width:100%;margin-top:16px;background:var(--gelb);color:#2a2f33;font-weight:600;border-radius:9px;padding:11px}.ja:hover{background:#ffd75f}
+.q{border-bottom:1.5px dotted #dde1e5aa;cursor:help}
+.tip{position:absolute;z-index:9;width:300px;border-radius:10px;padding:12px 14px;font-size:15px;pointer-events:none}.tip.fest{pointer-events:auto;border-color:#fff}
+.tip svg{position:absolute;right:8px;top:8px;width:18px;height:18px}.tip circle{fill:none;stroke:var(--gelb);stroke-width:3;stroke-dasharray:44;stroke-dashoffset:44;transform:rotate(-90deg);transform-origin:center}.tip.an circle{transition:stroke-dashoffset 1s linear;stroke-dashoffset:0}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}.mini div{background:#33383c;border-radius:8px;padding:7px 9px;font-size:13px}.mini svg{display:block;width:100%;height:34px;margin-top:3px}
+#bed{left:50%;bottom:0;transform:translateX(-50%);width:1090px;border-radius:14px 14px 0 0;border-bottom:0;padding:12px 22px 14px;display:flex;gap:26px;justify-content:space-between}
+#bed .g{display:flex;gap:6px;margin-top:6px}#bed .g button{background:var(--i);border-radius:8px;padding:7px 11px;font-size:15px;white-space:nowrap}#bed .g button:hover{background:#5b6269}#bed .g button[aria-pressed=true]{background:var(--gelb);color:#2a2f33;font-weight:600}
+#info{z-index:8;border-radius:10px;padding:9px 13px;font-size:14px;pointer-events:none;width:210px}#info div{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:4px}#info i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:7px}
+.tip .t{display:grid;grid-template-columns:1fr auto;gap:3px 14px;margin-top:6px}.tip .t>:nth-child(even){text-align:right;font-weight:600}
+svg text{font:500 13px B;fill:#dde1e5}
+</style></head><body><div id="s">
+<div class="f" id="top" role="button" tabindex="0" aria-label="Tagesverlauf öffnen">
+<div><b>3,66 Mio. €</b><span class="s l"><span id="gewinn" style="color:#a6e8b8"></span> im Monat</span></div>
+<div><div class="z"><span class="l">Quellen</span><div class="bk q2" data-q="qu" id="be"></div><b id="ze"></b></div><div class="z"><span class="l">Abnehmer</span><div class="bk q2" data-q="abn" id="bv"></div><b id="zv"></b></div></div>
+<div class="q2" data-q="ie"><b id="netz"></b><span class="s l" id="netzp"></span></div>
+<div class="q2" data-q="res"><b id="res"></b><span class="s l" id="resk"></span></div>
+<div><span class="s l zei">Speicher <b id="sp"></b></span><div class="bk" id="bs" style="height:10px;margin-top:6px"></div></div>
+<div><b id="uhr"></b><span class="s l" id="wet"></span></div></div>
+<div id="orte"></div><div class="f" id="fe" hidden></div>
+<div class="f" id="bed"><div><span class="s l">Heute ist</span><div class="g" id="tw"></div></div><div><span class="s l">Zum Ausprobieren dazubauen</span><div class="g" id="bw"></div></div></div>
+</div>
+<script>{
+const $=i=>document.getElementById(i),n1=v=>v.toFixed(1).replace('.',','),n0=v=>Math.round(v).toLocaleString('de-DE'),vz=v=>(v<0?'−':'+')+n0(Math.abs(v))+' Tsd. €';
+const P={hh:[.34,.3,.28,.28,.3,.4,.64,.76,.6,.48,.46,.5,.58,.5,.45,.47,.6,.82,.98,1,.92,.77,.58,.43],tag:[.25,.25,.25,.25,.3,.5,.85,1,1,1,1,1,.95,1,1,1,.95,.8,.6,.45,.35,.3,.25,.25],band:[.9,.9,.9,.9,.9,.92,.95,1,1,1,1,1,1,1,1,1,1,.97,.95,.95,.93,.92,.9,.9]};
+const J={so:'Sommer',wi:'Winter'},WE={a:'Kein Wind, keine Sonne',b:'Normales Wetter',c:'Viel Wind und Sonne'},T={soa:{hh:.9,w:0,s:0},sob:{hh:.9,w:.3,s:.6},soc:{hh:.9,w:.65,s:.9},wia:{hh:1.35,w:0,s:0},wib:{hh:1.35,w:.45,s:.2},wic:{hh:1.35,w:.85,s:.4}};for(const d in T)T[d].n=J[d.slice(0,2)];
+let ZU=4,AUS=5;const PZ=240,PV=70,GAS=130;
+const K={alt:{n:'Altdorf',x:631,y:556,p:'hh',mw:4,pr:218,an:1,t:'1.480 Einwohner'},mue:{n:'Mühlbach',x:846,y:340,p:'hh',mw:2.5,pr:218,an:1,t:'920 Einwohner'},bae:{n:'Großbäckerei Korn',x:812,y:478,p:'band',mw:2,pr:166,an:1,t:'64 Beschäftigte, arbeitet rund um die Uhr'},
+zec:{n:'Zechendorf',x:1500,y:608,p:'hh',mw:1.8,pr:218,an:0,t:'660 Einwohner',c:140},sae:{n:'Sägewerk Brandt',x:1070,y:612,p:'tag',mw:1.2,pr:188,an:0,t:'38 Beschäftigte, arbeitet tagsüber',c:60},kue:{n:'Kühlhaus Frost',x:312,y:690,p:'band',mw:1.6,pr:166,an:0,t:'22 Beschäftigte, kühlt Tag und Nacht',c:80}};
+const W={gas:{n:'Gaskraftwerk',x:531,y:392,mw:8,q:'gas'},wind:{n:'Windpark',x:400,y:268,mw:6,q:'wind'},sonne:{n:'Solarpark',mw:0,q:'sonne'},bat:{n:'Batterie',mw:0,q:'bat'}};
+const F={gas:'var(--gas)',wind:'var(--wind)',sonne:'var(--sonne)',bat:'var(--bat)',zu:'var(--zu)',fehlt:'var(--rot)'},N={gas:'Gas',wind:'Wind',sonne:'Sonne',bat:'Batterie',zu:'Import',fehlt:'Ohne Strom'};
+let tag='wib',t=17,auf=null,sicht='wib',jk=1240,jv=310;
+const last=(k,d)=>P[k.p].map(v=>v*k.mw*(k.p=='hh'?T[d].hh:1));
+function rechne(d,mit){
+ const L=Array(24).fill(0);for(const i in K)if(K[i].an||i==mit)last(K[i],d).forEach((v,h)=>L[h]+=v);
+ const r={L,gas:[],wind:[],sonne:[],bat:Array(24).fill(0),zu:[],fehlt:[],aus:[],ab:Array(24).fill(0),lad:Array(24).fill(0)};
+ for(let h=0;h<24;h++){const w=W.wind.mw*T[d].w*(1+.18*Math.sin((h+4)/24*6.283)),s=W.sonne.mw*T[d].s*Math.max(0,Math.sin((h-5.5)/14*3.1416)),n=L[h]-w-s;
+  r.wind[h]=w;r.sonne[h]=s;r.gas[h]=Math.min(W.gas.mw,Math.max(0,n));const o=Math.max(0,n-r.gas[h]);r.zu[h]=Math.min(ZU,o);r.fehlt[h]=o-r.zu[h];r.aus[h]=Math.max(0,-n)}
+ let e=0,cap=W.bat.mw*3.5;if(cap){ // erst Überschuss, dann freie Leistung für Lücken speichern
+  const lad=(h,m)=>{const x=Math.min(m,W.bat.mw-r.lad[h],cap-e);if(x>0){r.lad[h]+=x;e+=x;return x}return 0};
+  for(let h=0;h<24;h++)r.aus[h]-=lad(h,r.aus[h]);const need=r.fehlt.reduce((a,b)=>a+b,0);
+  for(let h=0;h<24&&e<need;h++)if(!r.fehlt[h]){const x=lad(h,Math.min(need-e,W.gas.mw-r.gas[h]));r.gas[h]+=x}
+  for(const q of['fehlt','zu'])for(let h=0;h<24;h++){const x=Math.min(e,r[q][h],W.bat.mw-r.bat[h]);if(x>0){r[q][h]-=x;r.bat[h]+=x;e-=x}}}
+ for(let h=0;h<24;h++){const x=Math.max(0,r.aus[h]-AUS),g=r.wind[h]+r.sonne[h];if(x>0){r.ab[h]=x;r.aus[h]=AUS;r.wind[h]*=1-x/g;r.sonne[h]*=1-x/g}}const sum=a=>a.reduce((x,y)=>x+y,0);r.kauf=sum(r.zu);r.ohne=sum(r.fehlt);r.verk=sum(r.aus);
+ let ein=0;for(const i in K)if(K[i].an||i==mit)ein+=sum(last(K[i],d))*K[i].pr;
+ r.g=(ein-sum(r.gas)*GAS-r.kauf*PZ+r.verk*PV-r.ohne*1500)*.03-230-W.wind.mw*7-W.sonne.mw*4-W.bat.mw*3-W.gas.mw*5;return r}
+const monat=m=>['so','wi'].reduce((a,j)=>a+rechne(j+'a',m).g*.05+rechne(j+'b',m).g*.4+rechne(j+'c',m).g*.05,0),art=r=>r.ohne>.05?'fehlt':r.kauf>.05?'zu':'ok';
+const reserve=m=>{const f=x=>{P.x=Array(24).fill(1);K.x={p:'x',mw:x,pr:0,an:1,n:''};const r=rechne('wia',m);delete K.x;return Math.max(...r.fehlt)};const w=Math.max(...rechne('wia',m).fehlt);if(w>.02)return -w;let a=0,b=60;for(let i=0;i<16;i++){const c=(a+b)/2;f(c)>.02?b=c:a=c}return a};
+const Z={ok:['#a6e8b8','M3 8.5l3.5 3.5L13 4.5','Genug'],zu:['#cfc0ff','M8 2v9M4 8l4 4 4-4M3 14h10','Mit Import'],fehlt:['#ff9d92','M8 2v7M8 13v.2','Zu wenig']};
+const z=(a,g)=>`<svg viewBox="0 0 16 16" fill="none" stroke="${Z[a][0]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${Z[a][1]}"/></svg>`;
+const q=(k,s)=>`<span class="q" data-q="${k}">${s}</span>`;
+let akt;
+function kurve(r,o={}){const B=516,H=o.h||230,l=40,u=26,rr=8,ob=20,w=B-l-rr,hh=H-u-ob,qs=o.qs||['gas','wind','sonne','bat','zu','fehlt'];
+ let mx=Math.max(...(o.L||r.L),...(o.L?[]:r.L.map((v,h)=>v+r.aus[h]+r.lad[h])),o.max||0,o.fest?o.fest*1.08:0,1);const st=mx>12?4:mx>6?2:mx>3?1:.5;mx=Math.ceil(mx/st)*st;
+ const X=h=>l+(h+.5)/24*w,Y=v=>ob+hh-v/mx*hh,ln=a=>a.map((v,h)=>(h?'L':'M')+X(h).toFixed(1)+' '+Y(v).toFixed(1)).join('');let s='',b=Array(24).fill(0);
+ for(let v=0;v<=mx+.001;v+=st)s+=`<path d="M${l} ${Y(v)}H${B-rr}" stroke="#7b838b55"/><text x="${l-7}" y="${Y(v)+4}" text-anchor="end">${String(+v.toFixed(1)).replace('.',',')}</text>`;
+ if(!o.L)for(const k of qs){if(!r[k].some(v=>v>.02))continue;const a=b.map((v,h)=>v+r[k][h]);s+=`<path d="${ln(a)}${b.map((v,h)=>[X(h),Y(v)]).reverse().map(p=>'L'+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')}Z" fill="${F[k]}"/>${k=='wind'||k=='sonne'?`<path d="${ln(a)}${b.map((v,h)=>[X(h),Y(v)]).reverse().map(p=>'L'+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')}Z" fill="url(#st)"/>`:''}`;b=a}
+ else s+=`<path d="${ln(o.L)}L${X(23)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="${o.c}" opacity=".85"/>`;
+ if(o.alt)s+=`<path d="${ln(o.alt)}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+ if(!o.L)s+=`<path d="${ln(r.L)}" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>`;
+ if(o.fest)for(const[y,f,n]of[[o.fest-ZU,'var(--gelb)','Eigener Strom, bei jedem Wetter'],[o.fest,'#cfc0ff','Mit Import']])s+=`<path d="M${l} ${Y(y)}H${B-rr}" stroke="${f}" stroke-width="2"/><text x="${l+4}" y="${Y(y)-6}" style="fill:${f};font-weight:600;paint-order:stroke;stroke:#2b3034;stroke-width:4px">${n}: ${n1(y)} MW</text>`;
+ if(o.cap)s+=`<path d="M${l} ${Y(o.cap)}H${B-rr}" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 5"/><text x="${l+4}" y="${Y(o.cap)-5}">höchstens ${n1(o.cap)} MW</text>`;
+ for(const h of[0,6,12,18,24])s+=`<text x="${l+h/24*w}" y="${H-6}" text-anchor="${h==24?'end':h?'middle':'start'}">${h} Uhr</text>`;
+ if(o.jetzt)s+=`<path id="jz" d="M0 ${ob}V${ob+hh}" stroke="var(--gelb)" stroke-width="2.5" transform="translate(${l+t/24*w} 0)"/>`;
+ akt={r,o,l,w,ob,hh,H};
+ return `<svg class="kv" viewBox="0 0 ${B} ${H}" width="${B}" height="${H}"><defs><pattern id="st" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><rect width="3" height="9" fill="#0003"/></pattern></defs><path id="ma" d="M0 ${ob}V${ob+hh}" stroke="#fff" stroke-width="1.5" opacity="0"/><text x="${l-7}" y="11" text-anchor="end">MW</text>${s}</svg>`}
+const legende=(r,neu)=>`<div class="leg">${['gas','wind','sonne','bat','zu','fehlt'].filter(k=>r[k].some(v=>v>.02)).map(k=>`<span><i class="${k=='wind'||k=='sonne'?'w':''}" style="background-color:${F[k]}"></i>${k=='zu'?q('zu',N[k]):N[k]}</span>`).join('')}<span><i style="background:#fff;height:4px;vertical-align:3px"></i>${neu?'Verbrauch danach</span><span><i style="height:0;border-top:3px dashed #fff;vertical-align:4px"></i>Verbrauch bisher':'Verbrauch'}</span>${r.aus.some((v,h)=>v+r.lad[h]>.05)?'<span>Über der weißen Linie: Export und Batterie</span>':''}</div>`;
+const tage=m=>`<div class="tage"><span></span>${Object.values(WE).map(w=>`<span class="l">${w}</span>`).join('')}${Object.keys(J).map(j=>`<span class="j"><b>${J[j]}</b></span>`+Object.keys(WE).map(w=>{const a=art(rechne(j+w,m));return`<button data-d="${j+w}" aria-pressed="${sicht==j+w}" style="color:${Z[a][0]}">${z(a)}${Z[a][2]}</button>`}).join('')).join('')}</div>`;
+const fest=()=>Math.max(...rechne('wia').L)+reserve();
+const pm=v=>(v<-.04?'−':'')+n1(Math.abs(v))+' MW',fa=v=>v<-.04?'#ff9d92':v<1?'#ffc933':'#a6e8b8';
+const uhrz=a=>{const h=a.map((v,i)=>v>.05?i:-1).filter(i=>i>=0);return h.length?`${h[0]} bis ${h.at(-1)+1} Uhr`:'nie'};
+function zeig(){const fe=$('fe');fe.hidden=!auf;if(!auf){fe.innerHTML='';return}let h='';const k=K[auf],w=W[auf];
+ if(auf=='tag'){const r=rechne(sicht);h=`<h2>Tagesverlauf</h2>${tage()}${kurve(r,{h:270,jetzt:sicht==tag,fest:fest()})}${legende(r)}<div class="mini">${Object.keys(K).filter(i=>K[i].an).map(i=>mini(K[i].n,last(K[i],sicht),'#fff')).join('')}${Object.keys(W).filter(i=>W[i].mw).map(i=>mini(W[i].n,r[W[i].q],F[W[i].q])).join('')}</div>`}
+ else if(k&&!k.an){const r=rechne(sicht,auf),v=rechne(sicht);h=`<h2>${k.n}</h2><span class="l">${k.t}</span>${tage(auf)}${kurve(r,{alt:v.L,fest:fest()})}${legende(r,1)}<div class="wert"><span class="l">Verbrauch von ${k.n}</span><span>${n1(Math.min(...last(k,sicht)))} bis ${n1(Math.max(...last(k,sicht)))} MW</span><span class="l">${q('res','Reserve')}</span><span>${pm(reserve())} → <span style="color:${fa(reserve(auf))}">${pm(reserve(auf))}</span></span><span class="l">${q('zu','Import')} am Tag</span><span>${n0(v.kauf)} → ${n0(r.kauf)} MWh</span><span class="l">Ohne Strom</span><span style="color:${r.ohne>.05?'#ff9d92':'#fff'}">${uhrz(r.fehlt)}</span><span class="l">Ergebnis im Monat</span><span>${vz(monat())} → <span style="color:${monat(auf)>monat()?'#a6e8b8':'#ff9d92'}">${vz(monat(auf))}</span></span></div><button class="ja" id="bau">Leitung bauen, ${k.c} Tsd. €</button>`}
+ else if(k){const L=last(k,tag),s=L.reduce((a,b)=>a+b,0);h=`<h2>${k.n}</h2><span class="l">${k.t}</span><div style="height:12px"></div>${kurve({},{L,c:'#e9ecef',jetzt:1,h:210})}<div class="wert"><span class="l">Verbrauch gerade</span><span id="gv"></span><span class="l">Meiste Last</span><span>${n1(Math.max(...L))} MW um ${L.indexOf(Math.max(...L))} Uhr</span><span class="l">Verbrauch im Monat</span><span>${n0(s*30)} MWh</span><span class="l">Strompreis</span><span>${k.pr} € je MWh</span><span class="l">Zahlt im Monat</span><span>${n0(s*k.pr*.03)} Tsd. €</span></div>`}
+ else if(w){const r=rechne(tag),L=r[w.q],s=L.reduce((a,b)=>a+b,0),fix=auf=='gas'?w.mw*5:w.mw*7,ko=s?fix*1000/(s*30)+(auf=='gas'?GAS:0):0;h=`<h2>${w.n}</h2><span class="l">${auf=='gas'?'Springt ein, wenn Wind und Sonne nicht reichen':'Liefert nur, wenn Wind weht'}</span><div style="height:12px"></div>${kurve({},{L,c:F[w.q],jetzt:1,h:210,cap:w.mw,max:w.mw*1.12})}<div class="wert"><span class="l">Erzeugt gerade</span><span id="gv"></span><span class="l">Erzeugt im Monat</span><span>${n0(s*30)} MWh</span>${auf=='gas'?`<span class="l">Brennstoff und CO₂</span><span>${GAS} € je MWh</span>`:''}<span class="l">Personal und Wartung</span><span>${s?n0(fix*1000/(s*30)):'–'} € je MWh</span><span class="l">Kosten je MWh</span><span>${n0(ko)} €</span><span class="l">${q('zu','Import')} kostet</span><span>${PZ} €</span></div>`}
+ const li=auf=='tag'||(k||w).x>900;fe.style.left=li?'28px':'auto';fe.style.right=li?'auto':'28px';fe.innerHTML=h+'<button class="x" aria-label="Schließen">✕</button>'}
+const mini=(n,a,c)=>{const m=Math.max(...a,.1);return`<div>${n}<svg viewBox="0 0 230 34" preserveAspectRatio="none"><path d="M0 34${a.map((v,h)=>`L${h*10} ${34-v/m*31}`).join('')}L230 34Z" fill="${c}" opacity=".85"/></svg></div>`};
+function orte(){$('orte').innerHTML=[...Object.entries(K),...Object.entries(W).filter(e=>e[1].x)].map(([i,o])=>`<button class="ort ${o.an===0?'neu':''}" data-o="${i}" style="left:${o.x}px;top:${o.y}px">${o.n}${o.an===0?' anschließen':''}</button>`).join('');
+ $('tw').innerHTML=Object.keys(J).map(j=>`<button data-t="${j+tag[2]}" aria-pressed="${tag.startsWith(j)}">${J[j]}</button>`).join('')+'<span style="width:10px"></span>'+[['a','Flaute'],['b','Normal'],['c','Windig']].map(w=>`<button data-t="${tag.slice(0,2)+w[0]}" aria-pressed="${tag[2]==w[0]}">${w[1]}</button>`).join('');$('bw').innerHTML=[['wind',6,'Windpark'],['sonne',5,'Solarpark'],['bat',3,'Batterie'],['gas',4,'Gaskraftwerk'],['netz',4,'Netzanschluss']].map(b=>`<button data-b="${b[0]}" data-m="${b[1]}">${b[2]}</button>`).join('')+'<button data-neu="1">Zurücksetzen</button>';$('gewinn').textContent=vz(monat());const re=reserve();$('res').textContent='Reserve '+pm(re);$('resk').textContent=`${n1(fest()-ZU)} MW eigen + ${ZU} MW Import`;$('res').style.color=fa(re)}
+const im=(a,x)=>{const y=x-.5,i=Math.floor((y+24)%24),f=y-Math.floor(y);return a[i]*(1-f)+a[(i+1)%24]*f};
+let R=rechne(tag),vor=0;function neu(){R=rechne(tag);orte();zeig()}
+function lauf(ms){const dt=Math.min(.1,(ms-vor)/1000);vor=ms;t=(t+dt*.6)%24;
+ const v=k=>im(R[k],t),eig=v('gas')+v('wind')+v('sonne')+v('bat'),L=im(R.L,t),zu=v('zu'),fe=v('fehlt'),au=v('aus'),S=Math.ceil(Math.max(...R.L.map((x,h)=>x+R.aus[h]+R.lad[h]))/5+.1)*5;
+ const gr=g=>Object.values(K).filter(k=>k.an&&(k.p=='hh')==g).reduce((a,k)=>a+im(last(k,tag),t),0),st=gr(true),la=v('lad'),ab=v('ab'),ba=(id,l,ges)=>{let p=0;$(id).innerHTML=l.map(([n,x,f,c])=>{const b=x/S*100,s=`<i class="${c||''}" style="left:${p}%;width:${b}%;background-color:${f}">${b>17?n+' '+n1(x):b>8?n1(x):''}</i>`;p+=b;return s}).join('')};
+ ba('be',[['Gas',v('gas'),F.gas],['Wind',v('wind'),F.wind,'w'],['Sonne',v('sonne'),F.sonne,'w'],['Batterie',v('bat'),F.bat],['Import',zu,F.zu]]);ba('bv',[['Städte',st*(1-fe/L),'#e9ecef'],['Industrie',L*(1-fe/L)-st*(1-fe/L),'#b9c1c9'],['Batterie',la,F.bat],['Export',au,'#9cc7a4'],['Fehlt',fe,F.fehlt]]);
+ $('ze').textContent=n1(eig+zu)+' MW';$('zv').textContent=n1(L+la+au)+' MW';
+ $('netz').textContent=zu>.05?'Import '+n1(zu)+' MW':au>.05?'Export '+n1(au)+' MW':'Ausgeglichen';$('netz').style.color=zu>.05?'#cfc0ff':au>.05?'#a6e8b8':'#fff';
+ $('netzp').textContent=fe>.05?`${n1(fe)} MW ohne Strom`:ab>.05?`${n1(ab)} MW abgeregelt`:zu>.05?`kostet ${PZ} € je MWh`:au>.05?`bringt ${PV} € je MWh`:'kein Import, kein Export';$('netzp').style.color=fe>.05?'#ff9d92':ab>.05?'#ffc933':'';jk+=zu*dt*6;jv+=au*dt*6;
+ let e=0,m=0;if(W.bat.mw){let x=0,lo=0;for(let h=0;h<48;h++){x+=R.lad[h%24]-R.bat[h%24];lo=Math.min(lo,x)}for(let h=0;h<t;h++)m+=(R.lad[h]-R.bat[h])*Math.min(1,t-h);e=Math.max(0,Math.min(1,(m-lo)/(W.bat.mw*3.5)))}
+ $('sp').textContent=W.bat.mw?Math.round(e*100)+' %':'keiner';$('bs').innerHTML=`<i style="left:0;width:${e*100}%;background:var(--bat)"></i>`;
+ const hh=Math.floor(t),mi=Math.floor((t%1)*6)*10;$('wet').textContent=WE[tag[2]];$('uhr').textContent=`${T[tag].n}, ${String(hh).padStart(2,'0')}:${String(mi).padStart(2,'0')}`;
+ const j=$('jz');if(j)j.setAttribute('transform',`translate(${40+t/24*468} 0)`);const g=$('gv');if(g&&(K[auf]||W[auf]))g.textContent=n1(K[auf]?im(last(K[auf],tag),t):v(W[auf].q))+(W[auf]?` von ${W[auf].mw}`:'')+' MW';requestAnimationFrame(lauf)}
+const start=JSON.stringify([Object.keys(K).map(i=>K[i].an),Object.keys(W).map(i=>W[i].mw)]);
+document.addEventListener('click',e=>{const c=s=>e.target.closest(s);let b;if(c('.tip'))return;weg(0);
+ if(b=c('[data-o]')){auf=b.dataset.o;sicht=K[auf]&&!K[auf].an&&art(rechne('wia',auf))=='fehlt'?'wia':tag;zeig()}else if(c('#top')){auf=auf=='tag'?null:'tag';sicht=tag;zeig()}else if(b=c('[data-d]')){sicht=b.dataset.d;zeig()}else if(c('.x')){auf=null;zeig()}
+ else if(c('#bau')){K[auf].an=1;neu()}else if(b=c('[data-t]')){tag=sicht=b.dataset.t;neu()}else if(b=c('[data-b]')){b.dataset.b=='netz'?(ZU+=4,AUS+=5):W[b.dataset.b].mw+=+b.dataset.m;neu()}
+ else if(c('[data-neu]')){const[a,m]=JSON.parse(start);Object.keys(K).forEach((i,j)=>K[i].an=a[j]);Object.keys(W).forEach((i,j)=>W[i].mw=m[j]);ZU=4;AUS=5;auf=null;neu()}});
+$('top').addEventListener('keydown',e=>{if(e.key=='Enter')$('top').click()});
+// Erklärungen: kurz warten, Ring läuft voll, dann bleibt das Fenster stehen
+const tab=l=>`<div class="t">${l.map(z=>`<span class="l">${z[0]}</span><span>${z[1]}</span>`).join('')}</div>`,nun=k=>im(R[k],t);
+const E={get zu(){return`<b>Import</b><br>Reicht dein Strom nicht, kommt der Rest aus dem ${q('ln','Landesnetz')}. Durch deinen ${q('na','Netzanschluss')} passen höchstens ${ZU} MW.`},
+ln:'<b>Landesnetz</b><br>Das Netz außerhalb deiner Region. Fehlt dir Strom, importierst du. Hast du zu viel, exportierst du.',
+get na(){return`<b>Netzanschluss</b><br>Deine Leitung ins Landesnetz: ${ZU} MW Import, ${AUS} MW Export. Mehr geht mit einem Ausbau oder einer weiteren Leitung.`},
+get res(){return`<b>Reserve</b><br>So viel Verbrauch kann noch dazukommen, bis an einem Winterabend ohne Wind und Sonne jemand ohne Strom ist.${tab([['Eigener Strom, bei jedem Wetter',n1(fest()-ZU)+' MW'],[q('zu','Import'),ZU+' MW'],['Höchster Verbrauch',n1(Math.max(...rechne('wia').L))+' MW']])}`},
+get ie(){return`<b>Import und Export</b>${tab([['Import dieses Jahr',n0(jk)+' MWh'],['Kosten',n0(jk*PZ/1000)+' Tsd. €'],['Export dieses Jahr',n0(jv)+' MWh'],['Erlös',n0(jv*PV/1000)+' Tsd. €'],['Preis Import',PZ+' € je MWh'],['Preis Export',PV+' € je MWh'],[q('na','Netzanschluss'),`${ZU} / ${AUS} MW`]])}`},
+get qu(){return`<b>Quellen</b>${tab([...Object.keys(W).filter(i=>W[i].mw).map(i=>[W[i].n,`${n1(nun(W[i].q))} von ${W[i].mw} MW`]),[q('zu','Import'),`${n1(nun('zu'))} von ${ZU} MW`],...(nun('ab')>.05?[['Abgeregelt',n1(nun('ab'))+' MW']]:[])])}`},
+get abn(){return`<b>Abnehmer</b>${tab([...Object.values(K).filter(k=>k.an).map(k=>[k.n,n1(im(last(k,tag),t))+' MW']),['Batterie lädt',n1(nun('lad'))+' MW'],['Export',`${n1(nun('aus'))} von ${AUS} MW`]])}`}};
+document.addEventListener('mousemove',e=>{const k=e.target.closest('.kv');let b=$('info');if(!k||!akt){b?.remove();const m=$('ma');if(m)m.setAttribute('opacity',0);return}
+ const g=k.getBoundingClientRect(),x=(e.clientX-g.left)/g.width*516,h=Math.max(0,Math.min(23,Math.floor((x-akt.l)/akt.w*24))),R=akt.r,o=akt.o,S=$('s').getBoundingClientRect(),m=S.width/1600;
+ $('ma').setAttribute('opacity',.8);$('ma').setAttribute('transform',`translate(${akt.l+(h+.5)/24*akt.w} 0)`);
+ if(!b){b=document.createElement('div');b.id='info';b.className='f';$('s').append(b)}
+ const ze=(f,n,v,c='')=>v>.04?`<span><i class="${c}" style="background-color:${f}"></i>${n}</span><span>${n1(v)} MW</span>`:'';
+ b.innerHTML=`<b>${h} bis ${h+1} Uhr</b><div>${o.L?ze(o.c,K[auf]?'Verbrauch':'Erzeugung',o.L[h])||'<span>steht still</span><span></span>':ze('#fff','Verbrauch',R.L[h])+(o.alt?ze('#9aa3ab',K[auf].n,R.L[h]-o.alt[h]):'')+['gas','wind','sonne','bat','zu','fehlt'].map(q=>ze(F[q],N[q],R[q][h],q=='wind'||q=='sonne'?'w':'')).join('')+ze('#9cc7a4','Export',R.aus[h])+ze(F.bat,'Batterie lädt',R.lad[h])+ze('#ffc933','Abgeregelt',R.ab[h])}</div>`;
+ b.style.left=Math.min(1380,(e.clientX-S.left)/m+18)+'px';b.style.top=Math.max(92,(e.clientY-S.top)/m-b.offsetHeight-12)+'px'});
+const tips=[];let warte;function weg(i){while(tips.length>i)tips.pop().e.remove()}
+document.addEventListener('mouseover',e=>{const a=e.target.closest('.q')||e.target.closest('.q2'),i=e.target.closest('.tip');clearTimeout(warte);const tief=i?tips.findIndex(x=>x.e==i)+1:0;
+ if(a){if(tips[tief]?.a==a)return;warte=setTimeout(()=>{weg(tief);const g=$('s').getBoundingClientRect(),m=g.width/1600,r=a.getBoundingClientRect(),d=document.createElement('div');d.className='f tip';d.innerHTML=`${E[a.dataset.q]}<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/></svg>`;$('s').append(d);d.style.left=Math.max(8,Math.min(1290,(r.left-g.left)/m-40))+'px';const o=(r.top-g.top)/m-d.offsetHeight-6;d.style.top=(o<96?(r.bottom-g.top)/m+6:o)+'px';d.offsetWidth;d.classList.add('an');const x={e:d,a};tips.push(x);setTimeout(()=>d.classList.add('fest'),1000)},300)}
+ else warte=setTimeout(()=>{while(tips.length>tief)tips.pop().e.remove()},i?250:180)});
+const gr=()=>{const m=Math.min(innerWidth/1600,innerHeight/900);$('s').style.transform=`translate(${(innerWidth-1600*m)/2}px,${(innerHeight-900*m)/2}px) scale(${m})`};addEventListener('resize',gr);gr();neu();requestAnimationFrame(lauf);
+}</script></body></html>
