@@ -36,12 +36,14 @@ var schlimmste: Dictionary = {}
 var stromhandel: Dictionary = {}
 ## Strommix, CO2 und Grenzwert, siehe Regeln.umwelt
 var umwelt: Dictionary = {}
-## Erzeugung und Verbrauch mit Schwankungsbereich, siehe Spannweite
+## Erzeugung und Verbrauch mit Schwankungsbereich, siehe Regeln.spannweite
 var spanne: Dictionary = {}
 ## Aussichten der naechsten drei Monate mit dem, was dann fehlt
 var wetter: Array = []
 ## Normaler Monat, letzter Monat und warum er anders war, siehe Regeln.geld_lage
 var geld: Dictionary = {}
+## Oekostrom: was da ist und wer ihn bekommt, siehe Regeln.gruenstrom
+var oeko: Dictionary = {}
 var arten: Dictionary = {}
 var spannungen: Array = []
 var zeit := 7.0
@@ -140,7 +142,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	var ids: Array[int] = []
 	for l: Dictionary in kopie.lines:
 		ids.append(int(l.id))
-	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = Spannweite.berechne(kopie, R.lage_schlimmste(kopie)), wetter = Spannweite.wetter(kopie), geld = R.geld_lage(kopie)}
+	return {d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -209,6 +211,7 @@ func _uebernimm(e: Dictionary) -> void:
 	spanne = e.spanne
 	wetter = e.wetter
 	geld = e.geld
+	oeko = e.oeko
 	netz_bilanz = e.netz
 	stromhandel = e.handel
 	umwelt = e.umwelt
@@ -333,8 +336,9 @@ func _geaendert() -> void:
 	rechne_neu()
 
 
-func baue(k: String, x: float, z: float) -> String:
-	var n: Dictionary = R.baue(s, k, x, z)
+## bezahlen: "kasse" oder "projekt"
+func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
+	var n: Dictionary = R.baue(s, k, x, z, {bezahlen = bezahlen})
 	if n.is_empty():
 		return ""
 	_geaendert()
@@ -664,6 +668,14 @@ func lage_jetzt() -> Dictionary:
 func bauvertrag(id: String) -> void:
 	if R.kuendige_bauvertrag(s) if id == "eigen" else R.schliesse_bauvertrag(s, id):
 		_geaendert()
+
+
+## Laufender Projektkredit eines Kraftwerks, leer ohne
+func projektkredit(ort_id: String) -> Dictionary:
+	for x: Dictionary in s.loans:
+		if x.get("art", "") == "projekt" and str(x.get("ziel", "")) == ort_id:
+			return x
+	return {}
 
 
 ## Die Firma unter Vertrag, leer bei eigenen Trupps

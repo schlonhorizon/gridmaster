@@ -142,6 +142,9 @@ func _bau(b: Bauen) -> Array:
 	if b.grund:
 		return [[Texte.grund(b.grund), Werte.ROT]]
 	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + b.werkzeug), Texte.geld(c)])]]
+	if not b.angebot.is_empty():
+		c = float(b.angebot.eigenanteil)
+		z = [[Texte.t("projekt.anteil", [Texte.t("art." + b.werkzeug), Texte.geld(c)])], [Texte.t("projekt.rate", [Texte.geld(b.angebot.rate), Texte.geld(b.angebot.ertrag)]), Werte.GUT]]
 	if t.has("vork"):
 		z.append([Texte.t("leitung.vorkommen", [roundi(b.guete * 100.0)]), Werte.GUT if b.guete > 0.7 else Werte.LEISE])
 	elif b.guete > 0.0:

@@ -77,7 +77,7 @@ func _orte() -> void:
 		var w: Dictionary = s[art]
 		var tief := float(w.sicher if art == "erzeugung" else w.mindest)
 		block(v, Texte.t("ecke." + art), Texte.t("lw.spanne_" + art, [Texte.mw_rund(roundf(tief)), Texte.mw_rund(roundf(w.hoechst))]))
-		var liste_: Array = (s.orte as Array).filter(func(e: Dictionary) -> bool: return e.art == art and not Spiel.ort(e.id).is_empty())
+		var liste_: Array = (s.orte as Array).filter(func(e: Dictionary) -> bool: return (e.art == "erzeuger") == (art == "erzeugung") and not Spiel.ort(e.id).is_empty())
 		liste_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.hoechst > b.hoechst)
 		if liste_.is_empty():
 			leer(v, "lw.keine_werke" if art == "erzeugung" else "ecke.kein_kunde")
@@ -135,7 +135,7 @@ class Ortsbalken:
 		o.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		o.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		o.pressed.connect(tat)
-		Tipp.an(o, [[Spiel.ort(e.id).n, "Fett"], [Texte.t("ecke.spanne_da" if e.art == "erzeugung" else "ecke.spanne_weg", [Texte.mw(e.mindest), Texte.mw(e.schnitt), Texte.mw(e.hoechst)]), "Klein"]])
+		Tipp.an(o, [[Spiel.ort(e.id).n, "Fett"], [Texte.t("ecke.spanne_da" if e.art == "erzeuger" else "ecke.spanne_weg", [Texte.mw(e.mindest), Texte.mw(e.schnitt), Texte.mw(e.hoechst)]), "Klein"]])
 		return o
 
 	func _process(dt: float) -> void:
@@ -159,7 +159,7 @@ class Ortsbalken:
 			draw_texture_rect(_bild, Rect2(Vector2(32, m) - g * f * 0.5, g * f), false)
 		Stil.schreibe(self, Stil.kuerze(Spiel.ort(_e.id).get("n", ""), NAME - 76.0, Werte.NORMAL, Werte.FETT), Vector2(68, m + 6.0), Werte.NORMAL, Werte.FETT)
 		var t: Dictionary = Spiel.art(Spiel.ort(_e.id))
-		var ton: Color = Werte.QUELLE.get(t.get("src", "imp"), Werte.QUELLE.wind) if _e.art == "erzeugung" else Werte.LEISE
+		var ton: Color = Werte.QUELLE.get(t.get("src", "imp"), Werte.QUELLE.wind) if _e.art == "erzeuger" else Werte.LEISE
 		Spannbalken.zeichne(self, Rect2(NAME, m - 7.0, size.x - NAME - ZAHL, 14), _ganz, _e.mindest, _e.hoechst, ton, -1.0, INF, Color(Werte.INNEN, 0.6))
 		var tief := Texte.zahl(_e.mindest, 0 if float(_e.mindest) >= 10.0 or float(_e.mindest) <= 0.0 else 1)
 		var hoch := Texte.zahl(_e.hoechst, 0 if float(_e.hoechst) >= 10.0 else 1)

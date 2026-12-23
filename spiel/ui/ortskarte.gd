@@ -256,7 +256,34 @@ func _kunde(w: Dictionary, _t: Dictionary) -> void:
 		_satz(Texte.t("ort.knapp", [int(float(e.auslastung) * 100.0)]), "Fett", Werte.ROT)
 	elif Spiel.leitungen_von(id).size() == 1:
 		_satz(Texte.t("ort.eine_leitung"), "Fett", Werte.WARN)
+	_oekostrom(id)
 	_vertrag(id)
+
+
+## Tarif des Orts und wie viel Oekostrom er bekommt
+func _oekostrom(id: String) -> void:
+	var o: Dictionary = (Spiel.oeko.get("orte", {}) as Dictionary).get(id, {})
+	if not Spiel.r2() or o.is_empty() or float(Spiel.oeko.erzeugt) <= 0.0 and o.tarif != "gruen":
+		return
+	var gruen: bool = o.tarif == "gruen"
+	var reicht := float(o.anteil) >= 0.95
+	_zeile("oeko.titel", Texte.t("brett.prozent", [roundi(float(o.anteil) * 100.0)]), Werte.WARN if gruen and not reicht else Werte.GUT if float(o.anteil) >= 0.5 else Werte.TEXT)
+	var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(i: int) -> void: Spiel.setze_tarif(id, "gruen" if i == 1 else "normal"), true, 32.0)
+	w.wahl = 1 if gruen else 0
+	w._wo = w.wahl
+	inhalt.add_child(w)
+	if gruen:
+		_satz(Texte.t("oeko.reicht" if reicht else "oeko.reicht_nicht"), "Klein", Werte.GUT if reicht else Werte.WARN)
+
+
+## Laeuft ein Projektkredit auf dieses Kraftwerk, stehen Rate und Rest dabei.
+func _kredit(id: String) -> void:
+	var x := Spiel.projektkredit(id)
+	if x.is_empty():
+		return
+	_zeile("kredit.projekt", Texte.t("projekt.noch", [Texte.geld(x.c), Texte.monate(int(x.n))]))
+	if int(x.get("rueckstand", 0)) > 0:
+		_satz(Texte.t("projekt.rueckstand", [int(x.rueckstand)]), "Fett", Werte.WARN)
 
 
 ## Liefervertrag mit einem Grosskunden: laeuft er, wie lange noch, sonst abschliessen
@@ -309,6 +336,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		var s := Spiel.kosten_schnitt()
 		if float(e.mwh_monat) > 0.5:
 			_zeile("ort.kosten", Texte.t("ort.euro", [roundi(k)]), Werte.TEXT if k <= s * 1.15 else Werte.WARN, Texte.t("ort.schnitt", [roundi(s)]))
+	_kredit(id)
 	if int(Spiel.s.get("regelwerk", 1)) >= 2 and not t.get("priv", 0):
 		var z: Dictionary = Spiel.R.zustand(Spiel.s, w)
 		_zeile("ort.zustand", Texte.t("ort.zustand_%d" % zustand_stufe(z.wert)), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][zustand_stufe(z.wert)], Texte.t("ort.alter", [int(float(z.alter) / 12.0), int(float(z.leben) / 12.0)]))

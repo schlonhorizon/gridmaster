@@ -178,8 +178,16 @@ func _stelle_von(schritt: String) -> Rect2:
 			return ecken.tempo_stelle()
 		"punkt":
 			return leiste.symbolstelle("entwicklung")
-		"strom":
+		"wind", "projekt":
 			return leiste.symbolstelle("bauen")
+		"rohstoffe":
+			return leiste.symbolstelle("karten")
+		"winter":
+			return ecken.reserve_stelle()
+		"auftrag":
+			return aufgaben.stelle("auftrag")
+		"sturm":
+			return aufgaben.stelle("problem")
 		"plan":
 			return leiste.symbolstelle("netzplan")
 	return Rect2()
@@ -254,7 +262,7 @@ func _process(dt: float) -> void:
 		belegt.append(karte.get_global_rect())
 	## Hinweise auf die Leiste selbst duerfen dicht an ihr stehen.
 	var fuer_lehre := belegt.duplicate()
-	if lehre.schritt in ["punkt", "strom", "plan"]:
+	if lehre.schritt in ["punkt", "wind", "projekt", "rohstoffe", "plan"]:
 		var l := leiste.flaeche()
 		fuer_lehre.assign([Rect2(l.position.x, l.end.y - 62.0, l.size.x, 62.0), Rect2(l.get_center().x - 92.0, l.end.y - 154.0, 184.0, 154.0)])
 	lehre.folge(dt, fuer_lehre, Spiel.halt > 0 or not bed.bauen.zug.is_empty() or karte.visible or not leiste.bereich.is_empty() or fristen.sturm_offen() or rad.visible or bed.bauen.werkzeug != "" or k.plan > 0.3)
@@ -336,7 +344,9 @@ func _ereignisse(liste: Array) -> void:
 			"bau_nachforderung":
 				meldungen.melde(Texte.t("meldung.nachforderung", [Texte.geld(e.c)]), Werte.WARN, func() -> void: leitwarte("bau"), _bauname(str(e.id)), "baustellen")
 			"bauvertrag_ende":
-				meldungen.melde(Texte.t("meldung.bauvertrag_ende"), Werte.WARN, func() -> void: leitwarte("bau"), Texte.t("firma." + str(e.id)), "brief")
+				meldungen.melde(Texte.t("meldung.bauvertrag_ende"), Werte.WARN, func() -> void: leitwarte("bau"), _firmenname(str(e.id)), "brief")
+			"projekt_verwertet":
+				meldungen.melde(Texte.t("meldung.verwertet", [e.n]), Werte.ROT, func() -> void: leitwarte("finanzen"), Texte.t("meldung.verwertet_text"), "geld")
 			"wunsch_neu":
 				var w: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
 				if not w.is_empty():
@@ -359,6 +369,13 @@ func _ereignisse(liste: Array) -> void:
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
+
+
+static func _firmenname(id: String) -> String:
+	for f: Dictionary in Spiel.R.baufirmen(Spiel.s):
+		if f.id == id:
+			return f.firma
+	return ""
 
 
 ## Name dessen, was gerade gebaut wird: Ort oder Leitung

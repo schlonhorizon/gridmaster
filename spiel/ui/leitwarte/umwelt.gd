@@ -1,6 +1,6 @@
 class_name SeiteUmwelt
 extends Seite
-## Strommix und CO2, dazu der Grenzwert und wie weit man davon weg ist.
+## Der Oekostrom-Topf mit allen Orten und ihrem Tarif, dazu Strommix, CO2 und der Grenzwert.
 
 
 func baue() -> void:
@@ -25,12 +25,113 @@ func baue() -> void:
 		k.setze(e[3], e[4])
 		h.add_child(k)
 	var sp := spalten()
+	if Spiel.r2():
+		_topf(sp[0])
+		sp[0].add_child(Stil.strich())
 	_verlauf(sp[0], grenze)
 	_mix(sp[1])
 	sp[1].add_child(Stil.strich())
 	_kraftwerke(sp[1])
 
 
+# ---------- Oekostrom ----------
+func _topf(v: VBoxContainer) -> void:
+	var o: Dictionary = Spiel.oeko
+	block(v, Texte.t("oeko.titel"), Texte.t("oeko.im_monat", [Texte.tausend(o.erzeugt)]))
+	if (o.orte as Dictionary).is_empty():
+		leer(v, "ecke.kein_kunde")
+		return
+	var normal := 0.0
+	for id: String in o.orte:
+		if o.orte[id].tarif != "gruen":
+			normal += float(o.orte[id].bekommt)
+	var t := Topf.new()
+	t.teile = [[Texte.t("oeko.fuer_gruen"), float(o.vergeben), Werte.GUT], [Texte.t("oeko.fuer_normal"), normal, Werte.QUELLE.wind], [Texte.t("oeko.uebrig"), maxf(0.0, float(o.uebrig) - normal), Werte.KONTUR]]
+	v.add_child(t)
+	var r := ScrollContainer.new()
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.size_flags_stretch_ratio = 1.5
+	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(r)
+	var i := Stil.stapel(0)
+	i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(i)
+	var ids: Array = (o.orte as Dictionary).keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return (0 if o.orte[a].tarif == "gruen" else 1) * 1e9 - float(o.orte[a].braucht) < (0 if o.orte[b].tarif == "gruen" else 1) * 1e9 - float(o.orte[b].braucht))
+	for id: String in ids:
+		var h := Stil.reihe(20)
+		h.custom_minimum_size.y = 42
+		h.add_child(Oekozeile.neu(id, o.orte[id]))
+		var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(n: int) -> void: Spiel.setze_tarif(id, "gruen" if n == 1 else "normal"), false, 32.0)
+		w.wahl = 1 if o.orte[id].tarif == "gruen" else 0
+		w._wo = w.wahl
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(w)
+		var rand := Control.new()
+		h.add_child(rand)
+		i.add_child(h)
+
+
+## Ein Balken fuer den ganzen Oekostrom, darunter wer ihn bekommt
+class Topf:
+	extends Control
+	var teile: Array = []
+
+	func _init() -> void:
+		custom_minimum_size.y = 54
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var ganz := 0.0
+		for t: Array in teile:
+			ganz += float(t[1])
+		draw_style_box(Stil.flaeche(Werte.INNEN, 3.0), Rect2(0, 2, size.x, 18))
+		var x := 0.0
+		var tx := 0.0
+		for t: Array in teile:
+			var b := size.x * float(t[1]) / maxf(ganz, 0.01)
+			if b > 1.0:
+				draw_style_box(Stil.flaeche(t[2], 3.0), Rect2(x, 2, maxf(2.0, b - 2.0), 18))
+			x += b
+			draw_style_box(Stil.flaeche(t[2], 2.0), Rect2(tx, 34, 10, 10))
+			tx += 17.0 + Stil.schreibe(self, t[0], Vector2(tx + 17.0, 44), Werte.KLEIN, Werte.MITTEL, Werte.LEISE) + 7.0
+			tx += Stil.schreibe(self, Texte.tausend(t[1]), Vector2(tx, 44), Werte.KLEIN, Werte.FETT) + 28.0
+
+
+## Bild, Name und wie viel vom Bedarf mit Oekostrom gedeckt ist
+class Oekozeile:
+	extends Control
+	var _id := ""
+	var _o: Dictionary
+
+	static func neu(id: String, o: Dictionary) -> Oekozeile:
+		var z := Oekozeile.new()
+		z._id = id
+		z._o = o
+		z.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		z.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		return z
+
+	func _draw() -> void:
+		var m := size.y * 0.5
+		var w := Spiel.ort(_id)
+		var bild := Modellbilder.bild(Spiel.art(w).get("modell", ""))
+		if bild:
+			var g := bild.get_size()
+			var f := minf(50.0 / g.x, 38.0 / g.y)
+			draw_texture_rect(bild, Rect2(Vector2(26, m) - g * f * 0.5, g * f), false)
+		Stil.schreibe(self, Stil.kuerze(w.get("n", ""), 200.0, Werte.NORMAL, Werte.FETT), Vector2(60, m + 6.0), Werte.NORMAL, Werte.FETT)
+		var gruen: bool = _o.tarif == "gruen"
+		var knapp := gruen and float(_o.anteil) < 0.95
+		var r := Rect2(270, m - 7.0, maxf(20.0, size.x - 270.0 - 250.0), 14)
+		draw_style_box(Stil.flaeche(Color(Werte.INNEN, 0.7), 3.0), r)
+		draw_style_box(Stil.flaeche(Werte.GUT if gruen else Werte.QUELLE.wind, 3.0), Rect2(r.position, Vector2(maxf(2.0, r.size.x * float(_o.anteil)), 14)))
+		Stil.schreibe(self, Texte.t("brett.prozent", [roundi(float(_o.anteil) * 100.0)]), Vector2(size.x - 186.0, m + 6.0), Werte.NORMAL, Werte.FETT, Werte.WARN if knapp else Werte.TEXT, 1.0)
+		Stil.schreibe(self, Texte.t("oeko.von", [Texte.punkte(_o.bekommt), Texte.tausend(_o.braucht)]), Vector2(size.x, m + 6.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE, 1.0)
+
+
+# ---------- CO2 ----------
 func _verlauf(v: VBoxContainer, grenze: float) -> void:
 	var h: Array = (Spiel.s.hist as Array).filter(func(e: Dictionary) -> bool: return e.has("umwelt")).slice(-36)
 	block(v, Texte.t("lw.co2_verlauf"))
@@ -43,6 +144,8 @@ func _verlauf(v: VBoxContainer, grenze: float) -> void:
 	var g := graph(v, reihen)
 	SeiteGeld.monate(g, h)
 	g.y_text = func(x: float) -> String: return Texte.t("lw.tonnen", [Texte.zahl(x, 2)])
+	if Spiel.r2():
+		return
 	block(v, Texte.t("lw.gruen_verlauf"))
 	var q := graph(v, [{name = Texte.t("lw.erneuerbar"), werte = h.map(func(e: Dictionary) -> float: return float(e.umwelt.anteil_erneuerbar) * 100.0), ton = Werte.GUT, art = "flaeche"}])
 	SeiteGeld.monate(q, h)

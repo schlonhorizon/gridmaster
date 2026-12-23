@@ -36,6 +36,8 @@ var _name := ""
 var _preis := ""
 var _preis_ton := Werte.TEXT
 var _hin := Button.new()
+var _zahlung: Wahlschiene
+var _angebot := ""
 
 
 func _ready() -> void:
@@ -51,7 +53,7 @@ func _ready() -> void:
 		add_child(k)
 		_kacheln.append(k)
 	_fluegel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fluegel.size = Vector2(BREIT, 190)
+	_fluegel.size = Vector2(BREIT, 300)
 	_fluegel.draw.connect(_male_fluegel)
 	add_child(_fluegel)
 	_schiene.position = Vector2(12, 40)
@@ -60,6 +62,12 @@ func _ready() -> void:
 		_groesse[_letzt] = i
 		_nimm())
 	_fluegel.add_child(_schiene)
+	_zahlung = Wahlschiene.neu([[Texte.t("projekt.kasse"), "", true], [Texte.t("projekt.projekt"), "", true]], func(i: int) -> void:
+		bed.bauen.zahlen = "projekt" if i == 1 else "kasse"
+		bed.bauen.platz = Vector2.INF
+		_beschreibe(), true, 34.0)
+	_fluegel.add_child(_zahlung)
+	_zahlung.size = Vector2(BREIT - 20.0, 34)
 	_hin.theme_type_variation = "KnopfFlach"
 	_hin.focus_mode = Control.FOCUS_NONE
 	_hin.text = Texte.t("leiste.freischalten")
@@ -191,6 +199,10 @@ func fluegel() -> int:
 
 
 func fluegel_hoch() -> float:
+	return _grund_hoch() + (0.0 if not _zahlung.visible else 96.0 if _zahlung.wahl == 1 else 48.0)
+
+
+func _grund_hoch() -> float:
 	return 206.0 if _schiene.visible else 80.0
 
 
@@ -235,6 +247,8 @@ func _beschreibe() -> void:
 	if fehlt:
 		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
 	_hin.visible = not fehlt.is_empty()
+	_zahlung.visible = e is String and fehlt.is_empty() and Bauen.projektfaehig(bauart(e))
+	_zahlung.wahl = 1 if bed.bauen.zahlen == "projekt" else 0
 	_schiene.visible = g.size() > 1
 	if g.size() > 1:
 		_preis = ""
@@ -284,6 +298,22 @@ func _male_fluegel() -> void:
 	Stil.schreibe(_fluegel, _name, Vector2(14, 28), Werte.GROSS, Werte.FETT)
 	Stil.schreibe(_fluegel, _preis, Vector2(b, 28), Werte.GROSS, Werte.FETT, _preis_ton, 1.0)
 	Stil.schreibe(_fluegel, _zeile, Vector2(14, 183.0 if _schiene.visible else 55.0), Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE)
+	if not _zahlung.visible or _zahlung.wahl == 0:
+		return
+	var y := _grund_hoch() + 52.0
+	var a := bed.bauen.angebot
+	if a.is_empty():
+		Stil.schreibe(_fluegel, Texte.t("projekt.vorab"), Vector2(14, y), Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE)
+	elif not a.moeglich:
+		Stil.schreibe(_fluegel, Stil.kuerze(Texte.grund(a.grund), b - 14.0, Werte.FLUEGEL), Vector2(14, y), Werte.FLUEGEL, Werte.MITTEL, Werte.ROT)
+	else:
+		var x := 14.0
+		for i in 3:
+			var k: String = ["eigen", "monatsrate", "ertrag"][i]
+			var w := float(a[["eigenanteil", "rate", "ertrag"][i]])
+			Stil.schreibe(_fluegel, Texte.geld(w), Vector2(x, y), Werte.FLUEGEL, Werte.FETT, Werte.GUT if i == 2 else Werte.TEXT)
+			Stil.schreibe(_fluegel, Texte.t("projekt." + k), Vector2(x, y + 20.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
+			x += 122.0
 
 
 func stelle(da: Dictionary) -> void:
@@ -296,10 +326,14 @@ func stelle(da: Dictionary) -> void:
 	_fluegel.modulate.a = clampf(l * 1.6 - 0.6, 0.0, 1.0)
 	_fluegel.visible = l > 0.35
 	_fluegel.position = Vector2(-494.0 if _seite < 0 else 116.0, -146.0 - fluegel_hoch())
+	_zahlung.position = Vector2(12, _grund_hoch() - 6.0)
 	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 164.0 if _schiene.visible else 36.0)
 
 
 func _process(_dt: float) -> void:
+	if _zahlung.visible and str(bed.bauen.angebot) != _angebot:
+		_angebot = str(bed.bauen.angebot)
+		_fluegel.queue_redraw()
 	## Aus der Hand gelegt, zum Beispiel weil gebaut wurde.
 	if wahl is String and not gesperrt(bauart(wahl)) and bed.bauen.werkzeug.is_empty():
 		wahl = null

@@ -18,6 +18,10 @@ var werkzeug := ""
 var platz := Vector2.INF
 var grund := ""
 var guete := 0.0
+## "kasse" oder "projekt"
+var zahlen := "kasse"
+## Angebot der Bank fuer die Stelle unter der Maus, leer ohne Projektkredit
+var angebot: Dictionary = {}
 var anschluss: Dictionary = {}
 
 ## In der Leiste gewaehlte Spannung, -1 = was passt
@@ -121,6 +125,7 @@ func probe(k: String, p: Vector2) -> void:
 
 
 func lege_weg() -> void:
+	angebot = {}
 	werkzeug = ""
 	_lade_karte(ansicht)
 	wunsch = -1
@@ -273,6 +278,15 @@ static func guete_bei(art: String, p: Vector2) -> float:
 	return vorkommen(art, p) if VORKOMMEN.has(art) else Spiel.R.wind(p.x, p.y) if art == "wind" else Spiel.R.sonne(p.x, p.y)
 
 
+## Ob die Bank diese Bauart ueberhaupt bezahlt
+static func projektfaehig(k: String) -> bool:
+	return Spiel.r2() and not str(Spiel.R.projektangebot(Spiel.s, k, 0.0, 0.0).grund).get_slice("|", 0) in ["grund.kein_kredit_ziel", "grund.braucht_faehigkeit"]
+
+
+func als_projekt(k: String) -> bool:
+	return zahlen == "projekt" and projektfaehig(k)
+
+
 ## Zeigt die Vorschau an der Stelle unter der Maus.
 func ziele(boden: Vector2) -> void:
 	if werkzeug.is_empty() or _geist == null:
@@ -284,8 +298,12 @@ func ziele(boden: Vector2) -> void:
 		return
 	platz = p
 	grund = Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y)
+	angebot = Spiel.R.projektangebot(Spiel.s, werkzeug, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
-		grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
+		if angebot.is_empty():
+			grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
+		else:
+			grund = Spiel.zahlbar(angebot.eigenanteil) if angebot.moeglich else angebot.grund
 	guete = _guete(p)
 	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true

@@ -67,6 +67,11 @@ func flaechen() -> Array[Rect2]:
 	return [_links.get_global_rect(), _rechts.get_global_rect()]
 
 
+## Die knappste Stunde, fuer die Einfuehrung.
+func reserve_stelle() -> Rect2:
+	return _hart.get_global_rect() if _hart.visible else Rect2()
+
+
 ## Mitte der Pausetaste, fuer die Einfuehrung.
 func tempo_stelle() -> Rect2:
 	return _tempo[1].get_global_rect()
@@ -99,7 +104,9 @@ func _zeig_grund() -> void:
 	var g := Spiel.geld
 	var e := float(g.get("erwartet", 0.0))
 	var weit := absf(float(g.get("letzter", e)) - e)
-	_grund.visible = not (g.get("gruende", []) as Array).is_empty() and weit > maxf(20.0, absf(e) * 0.15)
+	var gruende: Array = g.get("gruende", [])
+	## Wer selbst gebaut hat, weiss, warum es jetzt anders ist.
+	_grund.visible = not gruende.is_empty() and gruende[0].schluessel != "geld.grund.ausbau" and weit > maxf(20.0, absf(e) * 0.15)
 	_striche[0].visible = _grund.visible
 	_strom.balken = 300.0 if _grund.visible else 420.0
 	if _grund.visible:

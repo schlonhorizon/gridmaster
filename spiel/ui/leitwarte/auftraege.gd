@@ -11,7 +11,20 @@ static func _marke(a: Dictionary) -> String:
 
 func baue() -> void:
 	var alle := Auftragsblatt.alle()
-	kopf(Texte.t("lw.auftraege"))
+	var o := kopf(Texte.t("lw.auftraege"))
+	var kap := Einfuehrung.kapitel()
+	var fertig := kap.filter(func(k: Array) -> bool: return k[1]).size()
+	if fertig < kap.size():
+		var aus := Einfuehrung.aus()
+		var t := Stil.text(Texte.t("lehre.stand", [fertig, kap.size()]), "Leise")
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		o.add_child(t)
+		o.add_child(Stil.knopf(Texte.t("lehre.an" if aus else "lehre.aus"), func() -> void:
+			Einfuehrung.schalte(aus)
+			if aus:
+				lw.leiste.oeffne("")
+			else:
+				lw.zeige_ruhig()))
 	if alle.is_empty():
 		leer(self, "auftrag.keine")
 		return

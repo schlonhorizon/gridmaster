@@ -228,6 +228,14 @@ func _stelle(k: float) -> void:
 		(_zeilen[s] as Punkt).gewaehlt = s == _wahl
 
 
+## Rechteck der ersten Zeile dieser Art, fuer die Einfuehrung.
+func stelle(art: String) -> Rect2:
+	for s: String in _zeilen:
+		if s.begins_with(art + ":"):
+			return (_zeilen[s] as Punkt).get_global_rect().intersection(_panel.get_global_rect())
+	return Rect2()
+
+
 func flaechen() -> Array[Rect2]:
 	var l: Array[Rect2] = [_panel.get_global_rect()]
 	if _karte.visible:

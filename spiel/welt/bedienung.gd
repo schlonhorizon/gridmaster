@@ -438,8 +438,9 @@ func _klick(p: Vector2) -> void:
 			return
 		var k := bauen.werkzeug
 		var w := bauen.platz
+		var wie := "projekt" if bauen.als_projekt(k) else "kasse"
 		bauen.lege_weg()
-		var id := Spiel.baue(k, w.x, w.y)
+		var id := Spiel.baue(k, w.x, w.y, wie)
 		if id:
 			waehle("ort", id)
 		return
