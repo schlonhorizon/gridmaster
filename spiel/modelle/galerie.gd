@@ -5,6 +5,7 @@ extends Node3D
 const B := preload("res://modelle/baukasten.gd")
 const P := preload("res://modelle/palette.gd")
 const FENSTERSHADER := preload("res://modelle/galerie.gdshader")
+const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
@@ -32,6 +33,7 @@ const GRUPPEN := {
 	"off": [["off"]],
 	"kunden": [["saege", "kuehl", "fabrik", "rz"], ["chemie", "flug"]],
 	"gewerbe": [["saege", "kuehl"], ["fabrik", "rz"]],
+	"symbole": [],
 	"markierungen": [["baustelle", "fahne"]],
 }
 
@@ -49,6 +51,7 @@ var _ausstellung := Node3D.new()
 var _grund := MeshInstance3D.new()
 var _wiesennetz: Mesh
 var _meernetz: Mesh
+var _tafel: Symboltafel
 var _reihe: String = "alle"
 var _nacht: bool = false
 var _strom: bool = true
@@ -140,6 +143,9 @@ func _boden(basis: Color, akzent: Color) -> Mesh:
 
 
 func _beleuchten() -> void:
+	if _tafel != null:
+		_tafel.nacht = _nacht
+		_tafel.queue_redraw()
 	_sonne.light_color = Color("99b6ff") if _nacht else Color("fff1d9")
 	_sonne.light_energy = 0.36 if _nacht else 1.01
 	_umgebung.ambient_light_color = Color("7083c1") if _nacht else Color("e2efff")
@@ -161,6 +167,13 @@ func _zeigen() -> void:
 	for kind: Node in _ausstellung.get_children():
 		kind.free()
 	_lichter.clear()
+	_tafel = null
+	_grund.visible = _reihe != "symbole"
+	if _reihe == "symbole":
+		_tafel = Symboltafel.new()
+		_ausstellung.add_child(_tafel)
+		_beleuchten()
+		return
 	if _reihe == "off":
 		if _meernetz == null:
 			_meernetz = _boden(P.WASSER, P.BLAU)

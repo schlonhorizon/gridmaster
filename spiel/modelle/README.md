@@ -31,3 +31,10 @@ Dateipfade können absolut sein oder mit `res://` oder `user://` beginnen.
 Die Galerie ist eine eigene Testszene ohne Spielregeln. Sie überschreibt das Material pro Knoten,
 sodass die Modelle weiterhin ihr gemeinsames Material behalten. Der Testshader wertet für Fenster
 die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schlüssel.
+
+## Symbole
+
+Die 38 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
+48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
+Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
+Mit N wechselt der Hintergrund zwischen hell und dunkel.
