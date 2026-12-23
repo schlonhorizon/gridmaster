@@ -64,6 +64,20 @@ static func _skaliere_probe(d_probe: Dictionary) -> Dictionary:
 		srv_sum += float(d_probe["srv"][h])
 		imp_sum += float(d_probe["imp"][h])
 		exp_sum += float(d_probe["exp"][h])
+	var cust_s: Dictionary = {}
+	for cid: String in d_probe.get("cust", {}):
+		var c_d: Dictionary = d_probe["cust"][cid]
+		var cl: float = 0.0
+		var cs_v: float = 0.0
+		var cu: float = 0.0
+		for h: int in PROBE_STUNDEN:
+			var lv: float = float((c_d["l"] as Array)[h])
+			var sv: float = float((c_d["s"] as Array)[h])
+			cl += lv
+			cs_v += sv
+			if lv - sv > 0.01:
+				cu += lv - sv
+		cust_s[cid] = {"l": cl * fak, "s": cs_v * fak, "u": cu * fak}
 	return {
 		"rev": float(d_probe["rev"]) * fak,
 		"expr": float(d_probe["expr"]) * fak,
@@ -79,6 +93,7 @@ static func _skaliere_probe(d_probe: Dictionary) -> Dictionary:
 		"fuel": fuel_s,
 		"gen_sum": gen_s,
 		"quellen_sum": quellen_s,
+		"cust_sum": cust_s,
 		"srv_sum": srv_sum * fak,
 		"imp_sum": imp_sum * fak,
 		"exp_sum": exp_sum * fak,
@@ -106,6 +121,20 @@ static func _volltag_zu_kompakt(d: Dictionary) -> Dictionary:
 		srv_sum += float(d["srv"][h])
 		imp_sum += float(d["imp"][h])
 		exp_sum += float(d["exp"][h])
+	var cust_s: Dictionary = {}
+	for cid: String in d.get("cust", {}):
+		var c_d: Dictionary = d["cust"][cid]
+		var cl: float = 0.0
+		var cs_v: float = 0.0
+		var cu: float = 0.0
+		for h: int in range(24):
+			var lv: float = float((c_d["l"] as Array)[h])
+			var sv: float = float((c_d["s"] as Array)[h])
+			cl += lv
+			cs_v += sv
+			if lv - sv > 0.01:
+				cu += lv - sv
+		cust_s[cid] = {"l": cl, "s": cs_v, "u": cu}
 	return {
 		"rev": float(d["rev"]),
 		"expr": float(d["expr"]),
@@ -121,6 +150,7 @@ static func _volltag_zu_kompakt(d: Dictionary) -> Dictionary:
 		"fuel": (d.get("fuel", {}) as Dictionary).duplicate(),
 		"gen_sum": gen_s,
 		"quellen_sum": quellen_s,
+		"cust_sum": cust_s,
 		"srv_sum": srv_sum,
 		"imp_sum": imp_sum,
 		"exp_sum": exp_sum,
@@ -142,6 +172,7 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 	var fuel_mix: Dictionary = {}
 	var gen_sum_mix: Dictionary = {}
 	var q_sum_mix: Dictionary = {}
+	var cust_sum_mix: Dictionary = {}
 	var srv_sum: float = 0.0
 	var imp_sum: float = 0.0
 	var exp_sum: float = 0.0
@@ -169,6 +200,13 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 			gen_sum_mix[gid] = float(gen_sum_mix.get(gid, 0.0)) + float(t["gen_sum"][gid]) * g
 		for qk: String in t["quellen_sum"]:
 			q_sum_mix[qk] = float(q_sum_mix.get(qk, 0.0)) + float(t["quellen_sum"][qk]) * g
+		for cid: String in t.get("cust_sum", {}):
+			var cs_e: Dictionary = t["cust_sum"][cid]
+			if not cust_sum_mix.has(cid):
+				cust_sum_mix[cid] = {"l": 0.0, "s": 0.0, "u": 0.0}
+			cust_sum_mix[cid]["l"] = float(cust_sum_mix[cid]["l"]) + float(cs_e["l"]) * g
+			cust_sum_mix[cid]["s"] = float(cust_sum_mix[cid]["s"]) + float(cs_e["s"]) * g
+			cust_sum_mix[cid]["u"] = float(cust_sum_mix[cid]["u"]) + float(cs_e["u"]) * g
 
 	# Kompatibles Tages-Dictionary bauen, damit Rohstoffe, Umwelt & monatsverlauf_details direkt damit rechnen
 	var erg: Dictionary = {
@@ -189,6 +227,7 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 		"imp": _gleichverteilt_24(imp_sum),
 		"exp": _gleichverteilt_24(exp_sum),
 		"gen": {},
+		"cust_mix": cust_sum_mix,
 		"srv_sum_mix": srv_sum,
 		"imp_sum_mix": imp_sum,
 		"exp_sum_mix": exp_sum,
