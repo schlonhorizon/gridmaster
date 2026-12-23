@@ -64,7 +64,7 @@ func _draw() -> void:
 	if _bild:
 		var g := _bild.get_size()
 		var x := minf(34.0 / g.x, 28.0 / g.y)
-		draw_texture_rect(_bild, Rect2(m - g * x * 0.5, g * x), false, Color(1, 1, 1, 1.0 if dran else 0.6))
+		draw_texture_rect(_bild, Rect2(m - g * x * 0.5, g * x), false, Color(Werte.TEXT, 1.0 if dran else 0.6))
 	else:
 		Symbole.zeichne(self, _symbol, m, 22, Werte.TEXT if dran else Color(Werte.TEXT, 0.6))
 	var breit := size.x - 66.0 - (40.0 if _i > 0 else 8.0)

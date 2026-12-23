@@ -112,12 +112,10 @@ func _zeichen(p: Vector2, w: Dictionary, z: String, deckt: float) -> void:
 ## Bedrohte Leitungen nachziehen und das Risiko daran schreiben.
 func _gefahr() -> void:
 	for g: Dictionary in gefahr:
-		var v := bed.leitungen.verlauf(int(g.id))
-		if v.size() < 2:
+		var l := Spiel.leitung(int(g.id))
+		var p := bed.linie_im_bild(l) if not l.is_empty() else PackedVector2Array()
+		if p.size() < 2:
 			continue
-		var p := PackedVector2Array()
-		for q in v:
-			p.append(bed.im_bild(q.x, q.z, q.y))
 		var ton := Werte.ROT if float(g.risiko) > 0.3 else Werte.WARN
 		draw_polyline(p, Color(Werte.FLAECHE, 0.75), 9.0, true)
 		draw_polyline(p, ton, 5.0, true)

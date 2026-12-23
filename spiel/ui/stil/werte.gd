@@ -44,6 +44,10 @@ const PLAN_KNAPP := Color("#e88a12")
 const PLAN_VOLL := Color("#d63a26")
 const PLAN_KUNDE := Color("#ffffff")
 
+## Licht fuer die Bilder der Bauwerke
+const LICHT_HIMMEL := Color("#dfe8f2")
+const LICHT_SONNE := Color("#fff1d8")
+
 # ---------- Schrift ----------
 const GROSS := 18
 const NORMAL := 16

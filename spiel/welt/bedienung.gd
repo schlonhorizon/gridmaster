@@ -21,6 +21,8 @@ var bauen: Bauen
 var fahnen: Fahnen
 
 ## {art = "ort" | "linie" | "feld", id}
+## Anordnung im Netzplan
+var lage := Planlage.new()
 var auswahl: Dictionary = {}
 var unter: Dictionary = {}
 var maus := Vector2.INF
@@ -47,7 +49,10 @@ func zeige(art: String, id: Variant) -> void:
 	match art:
 		"ort":
 			var w := Spiel.ort(id)
-			kamera.fliege_zu(Vector3(w.x, orte.hoehe_von(id), w.z), clampf(kamera.ziel_weite, 40.0, 95.0))
+			if kamera.plan_an and lage.ort.has(id):
+				kamera.fliege(lage.welt(id))
+			else:
+				kamera.fliege_zu(Vector3(w.x, orte.hoehe_von(id), w.z), clampf(kamera.ziel_weite, 40.0, 95.0))
 		"linie":
 			var l := Spiel.leitung(id)
 			var a := Spiel.ort(l.a)
@@ -63,8 +68,51 @@ func im_bild(x: float, z: float, y: float = 0.0) -> Vector2:
 
 
 func ort_im_bild(w: Dictionary) -> Vector2:
-	return im_bild(w.x, w.z, orte.hoehe_von(w.id))
+	var p := im_bild(w.x, w.z, orte.hoehe_von(w.id))
+	var k := _plan_anteil()
+	if k > 0.0 and lage.ort.has(w.id):
+		var q := lage.welt(w.id)
+		p = p.lerp(im_bild(q.x, q.y), k)
+	return p
 
+
+## 0: alles am echten Ort, 1: alles auf dem Raster des Plans
+func _plan_anteil() -> float:
+	return smoothstep(0.35, 1.0, kamera.plan)
+
+
+var _zuege: Dictionary = {}
+var _zuege_fuer: Array = []
+
+
+## Verlauf einer Leitung im Bild, in der Welt wie im Netzplan.
+func linie_im_bild(l: Dictionary) -> PackedVector2Array:
+	var fuer := [kamera.ort, kamera.weite, kamera.plan, lage.stand, get_viewport().get_visible_rect().size]
+	if fuer != _zuege_fuer:
+		_zuege_fuer = fuer
+		_zuege.clear()
+	var id := int(l.id)
+	if not _zuege.has(id):
+		_zuege[id] = _zug(l)
+	return _zuege[id]
+
+
+func _zug(l: Dictionary) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	var k := _plan_anteil()
+	if k <= 0.0 or not lage.wege.has(int(l.id)):
+		for v in leitungen.verlauf(int(l.id)):
+			p.append(im_bild(v.x, v.z, v.y))
+		return p
+	var w: Dictionary = lage.wege[int(l.id)]
+	var a := Vector2(Spiel.ort(l.a).x, Spiel.ort(l.a).z)
+	var b := Vector2(Spiel.ort(l.b).x, Spiel.ort(l.b).z)
+	var n: int = w.ecken.size()
+	for i in n:
+		var q := a.lerp(b, i / (n - 1.0)).lerp(Vector2(w.ecken[i]) * Planlage.FEIN, k)
+		p.append(im_bild(q.x, q.y))
+	var g := clampf(sqrt(kamera.massstab() / 8.0), 0.75, 1.9)
+	return Planlage.zug(p, float(w.platz) * 8.0 * g * k, 9.0 * g)
 
 func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 	var best := ""
@@ -74,6 +122,10 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 		if nur_eigene and not Spiel.meins(w):
 			continue
 		var r := maxf(float(Spiel.art(w).r) * kamera.massstab() * 0.95, 17.0)
+		if kamera.plan > 0.5:
+			r = 24.0
+			if not Spiel.meins(w):
+				continue
 		var d := p - ort_im_bild(w)
 		if kamera.plan < 0.5:
 			d.y *= 1.25 if d.y > 0.0 else 0.85
@@ -87,12 +139,10 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 func triff_leitung(p: Vector2) -> int:
 	var best := -1
 	## Auch zwischen den drei Seilen gilt als getroffen.
-	var nah := maxf(9.0, kamera.massstab() * 0.9)
+	var nah := maxf(9.0, kamera.massstab() * 0.9) if kamera.plan < 0.5 else 11.0
 	for l: Dictionary in Spiel.s.lines:
-		var v := leitungen.verlauf(int(l.id))
 		var alt := Vector2.INF
-		for i in v.size():
-			var q := im_bild(v[i].x, v[i].z, v[i].y)
+		for q in linie_im_bild(l):
 			if alt != Vector2.INF:
 				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, alt, q))
 				if d < nah:

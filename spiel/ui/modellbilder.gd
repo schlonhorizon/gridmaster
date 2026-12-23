@@ -32,14 +32,14 @@ func male(arten: Array[String]) -> void:
 	var u := Environment.new()
 	u.background_mode = Environment.BG_CLEAR_COLOR
 	u.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	u.ambient_light_color = Color("#dfe8f2")
+	u.ambient_light_color = Werte.LICHT_HIMMEL
 	u.ambient_light_energy = 0.75
 	var w := WorldEnvironment.new()
 	w.environment = u
 	v.add_child(w)
 	var l := DirectionalLight3D.new()
 	l.rotation_degrees = Vector3(-48, -38, 0)
-	l.light_color = Color("#fff1d8")
+	l.light_color = Werte.LICHT_SONNE
 	l.light_energy = 1.15
 	l.shadow_enabled = true
 	v.add_child(l)

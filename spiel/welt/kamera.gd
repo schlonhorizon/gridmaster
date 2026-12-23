@@ -12,7 +12,14 @@ var ort := Vector2(-2, 6)
 var weite := 66.0
 ## 0 = Welt, 1 = Netzplan
 var plan := 0.0
-var plan_an := false
+var plan_an := false:
+	set(v):
+		if v != plan_an:
+			plan_an = v
+			_wechsle()
+## Liefert den Umriss des Netzes im Plan
+var plan_umriss: Callable
+var _davor: Array = []
 var gesperrt := false
 
 var _fern := 260.0
@@ -40,6 +47,24 @@ func richte_ein() -> void:
 	_grenze = r.grow(26.0)
 	_fern = maxf(r.size.y + 75.0, (r.size.x + 80.0) * 0.6) / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5))
 	_setze()
+
+
+## Der Plan hat seine eigene Sicht: Er zeigt zuerst das ganze Netz. Zurueck geht es dorthin, wo man war.
+func _wechsle() -> void:
+	if plan_an:
+		_davor = [ziel, ziel_weite]
+		if plan_umriss.is_valid():
+			var r: Rect2 = plan_umriss.call()
+			var b := get_viewport().get_visible_rect().size
+			var px := minf((b.x - 200.0) / r.size.x, (b.y - 330.0) / r.size.y)
+			ziel_weite = clampf(b.y / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5) * px), NAH, _fern * 1.1)
+			ziel = _klemme(r.get_center() + Vector2(0, 24.0 / px))
+			_davor.append(ziel)
+	elif _davor.size() > 2:
+		## Wer im Plan gewandert ist, landet dort.
+		if ziel.distance_to(_davor[2]) < 6.0:
+			ziel = _davor[0]
+		ziel_weite = _davor[1]
 
 
 func springe() -> void:

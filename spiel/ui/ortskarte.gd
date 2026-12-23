@@ -50,13 +50,10 @@ func _stelle_im_bild() -> Array:
 	match str(a.art):
 		"ort":
 			var w := Spiel.ort(a.id)
-			return [bed.ort_im_bild(w) - Vector2(0, 14.0 * (1.0 - bed.kamera.plan)), clampf(float(Spiel.art(w).r) * bed.kamera.massstab() * 0.9, 22.0, 190.0)]
+			return [bed.ort_im_bild(w) - Vector2(0, 14.0 * (1.0 - bed.kamera.plan)), clampf(float(Spiel.art(w).r) * bed.kamera.massstab() * 0.9, 22.0, 190.0) if bed.kamera.plan < 0.5 else 26.0]
 		"linie":
-			var v := bed.leitungen.verlauf(int(a.id))
-			if v.is_empty():
-				return [size * 0.5, 0.0]
-			var m := v[v.size() >> 1]
-			return [bed.im_bild(m.x, m.z, m.y), 14.0]
+			var v := bed.linie_im_bild(Spiel.leitung(a.id))
+			return [size * 0.5, 0.0] if v.is_empty() else [v[v.size() >> 1], 14.0]
 	var f: Dictionary = Spiel.felder()[a.id]
 	return [bed.im_bild(f.x, f.z), 90.0]
 

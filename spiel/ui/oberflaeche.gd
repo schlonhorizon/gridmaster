@@ -76,9 +76,14 @@ func _ready() -> void:
 		alle.append(k)
 	bilder.male(alle)
 
+	bed.kamera.plan_umriss = bed.lage.umriss
+	bed.lage.gleiche_ab()
+	Spiel.stand_neu.connect(bed.lage.gleiche_ab)
 	Spiel.stand_neu.connect(frische_auf)
 	Spiel.spiel_neu.connect(func() -> void:
 		_warten.clear()
+		bed.lage.vergiss()
+		bed.lage.gleiche_ab()
 		bed.waehle("", ""))
 	Spiel.ereignisse.connect(_ereignisse)
 	Spiel.sturm_los.connect(_sturm)
