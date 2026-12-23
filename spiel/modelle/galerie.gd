@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"wassergroessen": [["wasser", "wasser_m", "wasser_g"]],
 	"solargroessen": [["solar", "solar_m", "solar_g"]],
 	"windgroessen": [["wind", "wind_m", "wind_g"]],
 	"seewind": [["off", "off_g"]],
