@@ -1,0 +1,332 @@
+# Stammdaten und Hilfsfunktionen fuer die Spielregeln.
+# Reine Daten ohne Nodes und ohne Grafik.
+class_name RegelnDaten
+extends RefCounted
+
+const MONATE: Array[String] = [
+	"März", "April", "Mai", "Juni", "Juli", "August",
+	"September", "Oktober", "November", "Dezember", "Januar", "Februar"
+]
+
+const JAHRESZEITEN: Array[String] = ["Frühling", "Sommer", "Herbst", "Winter"]
+
+const WIND_MITTEL: Array[float] = [0.42, 0.31, 0.46, 0.52]
+
+const QUELLEN: Dictionary = {
+	"solar": "Sonne",
+	"wind": "Wind",
+	"wasser": "Wasser",
+	"atom": "Kernkraft",
+	"braun": "Braunkohle",
+	"kohle": "Steinkohle",
+	"bat": "Speicher",
+	"gas": "Gas",
+	"imp": "Import",
+}
+
+const PROFILE: Dictionary = {
+	"hh": [0.34, 0.3, 0.28, 0.28, 0.3, 0.4, 0.64, 0.76, 0.6, 0.48, 0.46, 0.5, 0.58, 0.5, 0.45, 0.47, 0.6, 0.82, 0.98, 1.0, 0.92, 0.77, 0.58, 0.43],
+	"stadt": [0.45, 0.41, 0.39, 0.38, 0.41, 0.5, 0.68, 0.82, 0.86, 0.86, 0.86, 0.88, 0.9, 0.86, 0.84, 0.84, 0.88, 0.96, 1.0, 0.98, 0.9, 0.78, 0.64, 0.52],
+	"band": [0.9, 0.9, 0.9, 0.9, 0.9, 0.92, 0.95, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.97, 0.95, 0.95, 0.93, 0.92, 0.9, 0.9],
+	"tag": [0.25, 0.25, 0.25, 0.25, 0.3, 0.5, 0.85, 1.0, 1.0, 1.0, 1.0, 1.0, 0.95, 1.0, 1.0, 1.0, 0.95, 0.8, 0.6, 0.45, 0.35, 0.3, 0.25, 0.25],
+	"flug": [0.35, 0.3, 0.3, 0.35, 0.6, 0.85, 1.0, 1.0, 0.95, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.95, 1.0, 1.0, 1.0, 0.95, 0.85, 0.7, 0.5, 0.4],
+}
+
+const SPANNUNGEN: Array = [
+	{"n": "20 kV", "a": "Holzmasten", "cap": 8.0, "max": 20.5, "c": 6.0, "mon": 40.0, "loss": 0.0035},
+	{"n": "110 kV", "a": "Stahlmasten", "cap": 40.0, "max": 64.0, "c": 12.0, "mon": 42.0, "loss": 0.0009},
+	{"n": "380 kV", "a": "Höchstspannung", "cap": 160.0, "max": 150.0, "c": 36.0, "mon": 50.0, "loss": 0.00025, "skill": "hv"},
+]
+
+const ARTEN: Dictionary = {
+	"dorf": {"g": "Wohnen", "t": "c", "art": "Dorf", "p": "hh", "w": 1.35, "pr": 218.0, "lv": [0], "r": 5.0},
+	"kstadt": {"g": "Wohnen", "t": "c", "art": "Kleinstadt", "p": "hh", "w": 1.3, "pr": 202.0, "lv": [0, 1], "r": 7.5},
+	"stadt": {"g": "Wohnen", "t": "c", "art": "Stadt", "p": "stadt", "w": 1.2, "pr": 158.0, "lv": [1], "r": 11.0},
+	"gstadt": {"g": "Wohnen", "t": "c", "art": "Großstadt", "p": "stadt", "w": 1.15, "pr": 142.0, "lv": [1, 2], "r": 15.0},
+	"saege": {"g": "Gewerbe", "t": "c", "art": "Sägewerk", "p": "tag", "w": 1.0, "pr": 188.0, "lv": [0], "r": 4.0},
+	"fabrik": {"g": "Gewerbe", "t": "c", "art": "Fabrik", "p": "tag", "w": 1.0, "pr": 158.0, "lv": [0, 1], "r": 5.0},
+	"kuehl": {"g": "Gewerbe", "t": "c", "art": "Kühlhaus", "p": "band", "w": 0.9, "pr": 166.0, "lv": [0], "r": 4.0},
+	"hafen": {"g": "Gewerbe", "t": "c", "art": "Hafen", "p": "band", "w": 1.0, "pr": 138.0, "lv": [1], "r": 8.0},
+	"flug": {"g": "Gewerbe", "t": "c", "art": "Flughafen", "p": "flug", "w": 1.05, "pr": 175.0, "lv": [1], "r": 10.0},
+	"rz": {"g": "Industrie", "t": "c", "art": "Rechenzentrum", "p": "band", "w": 0.95, "pr": 128.0, "lv": [1], "r": 6.0},
+	"stahl": {"g": "Industrie", "t": "c", "art": "Stahlwerk", "p": "band", "w": 1.0, "pr": 114.0, "lv": [1], "r": 9.0},
+	"chemie": {"g": "Industrie", "t": "c", "art": "Chemiepark", "p": "band", "w": 1.0, "pr": 116.0, "lv": [1, 2], "r": 10.0},
+	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0},
+	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "mw": 25.0, "lv": [1], "r": 5.0},
+	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
+	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
+	"uw3": {"b": "Netz", "t": "k", "art": "Großumspannwerk", "c": 2300.0, "mon": 3, "up": 22.0, "lv": [1, 2], "tr": 130.0, "r": 5.5, "skill": "hv", "d": "Verbindet 110 kV mit 380 kV. Schafft 130 MW."},
+	"wind": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark", "mw": 6.0, "c": 1800.0, "mon": 2, "up": 32.0, "lv": [0], "r": 4.0, "mc": 0.0, "d": "Kostenloser Strom, wenn Wind weht."},
+	"solar": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Solarpark", "mw": 5.0, "c": 950.0, "mon": 1, "up": 14.0, "lv": [0], "r": 4.0, "mc": 0.0, "d": "Günstig, liefert aber nur am Tag."},
+	"wasser": {"b": "Erneuerbar", "t": "g", "src": "wasser", "art": "Wasserkraftwerk", "mw": 10.0, "c": 3200.0, "mon": 4, "up": 12.0, "lv": [0, 1], "r": 4.0, "mc": 0.0, "d": "Läuft fast immer. Nur am Fluss in den Bergen."},
+	"off": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark auf See", "mw": 40.0, "c": 11500.0, "mon": 6, "up": 60.0, "lv": [1], "r": 8.0, "mc": 0.0, "skill": "off", "d": "Viel Wind, weit weg von allen."},
+	"bat": {"b": "Erneuerbar", "t": "g", "src": "bat", "art": "Batteriespeicher", "mw": 6.0, "mwh": 24.0, "c": 1100.0, "mon": 1, "up": 6.0, "lv": [0, 1], "r": 3.4, "skill": "bat", "d": "Lädt mit Überschuss, hilft am Abend."},
+	"gas": {"b": "Brennstoff", "t": "g", "src": "gas", "art": "Gaskraftwerk", "mw": 12.0, "c": 1900.0, "mon": 3, "up": 26.0, "lv": [0, 1], "r": 4.4, "d": "Springt sofort ein. Der Gaspreis schwankt."},
+	"kohle": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Steinkohlekraftwerk", "mw": 30.0, "c": 4700.0, "mon": 5, "up": 78.0, "lv": [1], "r": 5.5, "ww": 1, "d": "Viel Leistung. Braucht Kühlwasser."},
+	"braun": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Braunkohlekraftwerk", "mw": 36.0, "c": 5200.0, "mon": 5, "up": 95.0, "lv": [1], "r": 6.5, "feld": "C", "d": "Sehr billiger Brennstoff, nur im Kohlerevier."},
+	"atom": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Kernkraftwerk", "mw": 90.0, "c": 21000.0, "mon": 12, "up": 260.0, "lv": [1, 2], "r": 8.0, "ww": 1, "skill": "atom", "d": "Riesige Leistung, teuer, lange Bauzeit."},
+	"pw": {"t": "g", "src": "wind", "art": "fremder Windpark", "mw": 8.0, "lv": [0], "r": 4.4, "mc": 58.0, "priv": 1},
+	"ps": {"t": "g", "src": "solar", "art": "fremder Solarpark", "mw": 6.0, "lv": [0], "r": 4.4, "mc": 48.0, "priv": 1},
+}
+
+const FIRMA: Dictionary = {
+	"Bau": [
+		{"id": "crew2", "n": "Zweiter Bautrupp", "c": 1, "d": "Zwei Baustellen gleichzeitig."},
+		{"id": "fertig", "n": "Fertigteile", "c": 1, "d": "Lange Bauten sind einen Monat schneller."},
+		{"id": "crew3", "n": "Dritter Bautrupp", "c": 2, "d": "Drei Baustellen gleichzeitig."},
+		{"id": "crew4", "n": "Vierter Bautrupp", "c": 3, "d": "Vier Baustellen gleichzeitig."},
+	],
+	"Netz": [
+		{"id": "sturm", "n": "Sturmfeste Masten", "c": 1, "d": "Stürme reißen nur noch halb so viele Leitungen um."},
+		{"id": "hv", "n": "380 kV", "c": 2, "d": "Höchstspannung und Großumspannwerke."},
+		{"id": "trafo", "n": "Starke Trafos", "c": 2, "d": "Umspannwerke schaffen die Hälfte mehr."},
+		{"id": "auto", "n": "Störungsdienst", "c": 2, "d": "Umgestürzte Leitungen werden sofort und ohne Bautrupp repariert."},
+	],
+	"Erzeugung": [
+		{"id": "bat", "n": "Batteriespeicher", "c": 1, "d": "Überschuss für den Abend aufheben."},
+		{"id": "rotor", "n": "Größere Rotoren", "c": 2, "d": "Deine Windparks liefern ein Fünftel mehr."},
+		{"id": "off", "n": "Wind auf See", "c": 2, "d": "Windparks im Meer bauen."},
+		{"id": "atom", "n": "Kernkraft", "c": 3, "d": "Kernkraftwerke bauen."},
+	],
+	"Handel": [
+		{"id": "boerse", "n": "Börsenzugang", "c": 1, "d": "Besserer Preis beim Kauf und Verkauf ins Ausland."},
+		{"id": "vertrag", "n": "Brennstoffverträge", "c": 1, "d": "Preis für Gas oder Kohle ein Jahr lang festschreiben."},
+		{"id": "bank", "n": "Gute Bonität", "c": 1, "d": "Doppelt so hoher Kredit, bis zu vier gleichzeitig."},
+		{"id": "ruf", "n": "Guter Ruf", "c": 2, "d": "Doppelte Prämien bei Anschlüssen."},
+	],
+}
+
+const MEILENSTEINE: Array = [
+	{"id": "licht", "n": "Licht an", "d": "Altdorf versorgen"},
+	{"id": "drei", "n": "Drei Kunden", "d": "3 Kunden am Netz"},
+	{"id": "uw", "n": "Hochspannung", "d": "2 Umspannwerke mit 110 kV verbinden"},
+	{"id": "f3", "n": "Expansion", "d": "3 Felder besitzen"},
+	{"id": "mw10", "n": "10 Megawatt", "d": "10 MW Spitze versorgen"},
+	{"id": "ruhe", "n": "Verlässlich", "d": "6 Monate ohne Ausfall"},
+	{"id": "anf", "n": "Gute Nachbarn", "d": "2 Anfragen erfüllen"},
+	{"id": "sturm", "n": "Sturmerprobt", "d": "Einen Sturm ohne Ausfall überstehen"},
+	{"id": "mw25", "n": "25 Megawatt", "d": "25 MW Spitze versorgen"},
+	{"id": "gruen", "n": "Grüner Monat", "d": "Einen Monat mit 70 % Erneuerbaren, ab 10 MW"},
+	{"id": "f7", "n": "Regionalversorger", "d": "7 Felder besitzen"},
+	{"id": "mw60", "n": "60 Megawatt", "d": "60 MW Spitze versorgen"},
+	{"id": "jahr", "n": "Ein Jahr Licht", "d": "12 Monate ohne Ausfall"},
+	{"id": "f12", "n": "Landesnetz", "d": "12 Felder besitzen"},
+	{"id": "mw120", "n": "120 Megawatt", "d": "120 MW Spitze versorgen"},
+	{"id": "alle", "n": "Ganz Nordland", "d": "Alle Felder besitzen"},
+]
+
+const ANFRAGEN_VORLAGEN: Array = [
+	{"k": "saege", "n": ["Sägewerk Holzer", "Tischlerei Brandt"], "mw": [1.0, 2.0], "ab": 4.0},
+	{"k": "kuehl", "n": ["Kühlhaus Frost", "Molkerei Alpina", "Großbäckerei Korn"], "mw": [1.5, 3.0], "ab": 4.0},
+	{"k": "fabrik", "n": ["Fahrradwerk", "Papierfabrik", "Möbelfabrik", "Batteriefabrik"], "mw": [2.5, 6.0], "ab": 9.0},
+	{"k": "rz", "n": ["Serverfarm", "Rechenzentrum Nordlicht"], "mw": [8.0, 14.0], "ab": 24.0},
+	{"k": "pw", "n": ["Bürgerwindpark", "Windpark Investor AG"], "ab": 6.0},
+	{"k": "ps", "n": ["Solarpark Genossenschaft", "Solarpark Investor AG"], "ab": 6.0},
+]
+
+const WASSER_FAKTOR: Array[float] = [1.0, 0.72, 0.8, 0.9]
+const LEITUNG_UNTERHALT: Array[float] = [0.05, 0.09, 0.16]
+const STURM_GEWICHT: Array[float] = [1.0, 0.45, 0.12]
+
+
+static func jahreszeit(m: int) -> int:
+	return int((m % 12) / 3)
+
+
+static func hat_faehigkeit(s: Dictionary, k: String) -> bool:
+	var sk: Dictionary = s.get("sk", {})
+	return bool(sk.get(k, 0))
+
+
+static func faehigkeit(k: String) -> Dictionary:
+	for abt: String in FIRMA:
+		var liste: Array = FIRMA[abt]
+		for i: int in range(liste.size()):
+			var eintrag: Dictionary = liste[i]
+			if eintrag["id"] == k:
+				var erg: Dictionary = eintrag.duplicate()
+				erg["a"] = abt
+				erg["i"] = i
+				erg["prev"] = liste[i - 1]["id"] if i > 0 else ""
+				return erg
+	return {}
+
+
+static func bautrupps(s: Dictionary) -> int:
+	return 1 + (1 if hat_faehigkeit(s, "crew2") else 0) + (1 if hat_faehigkeit(s, "crew3") else 0) + (1 if hat_faehigkeit(s, "crew4") else 0)
+
+
+static func spitze(o: Dictionary) -> float:
+	var t: Dictionary = ARTEN[o["k"]]
+	return float(o["mw"]) * maxf(1.0, float(t["w"]))
+
+
+static func brennstoff_preis(s: Dictionary, src: String) -> float:
+	var vt: Dictionary = s.get("vt", {})
+	var px: Dictionary = s.get("px", {})
+	match src:
+		"gas":
+			return float(vt["gas"]["p"]) if vt.has("gas") else float(px["gas"])
+		"kohle":
+			return float(vt["kohle"]["p"]) if vt.has("kohle") else float(px["kohle"])
+		"braun":
+			return 46.0
+		"atom":
+			return 14.0
+		_:
+			return 0.0
+
+
+static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+	var t: Dictionary = ARTEN[o["k"]]
+	if t.has("mc"):
+		return float(t["mc"])
+	return brennstoff_preis(s, String(t["src"]))
+
+
+static func sonne_um(h: float, q: int) -> float:
+	const DATEN: Array = [
+		[6.0, 19.5, 0.74],
+		[5.0, 21.0, 0.9],
+		[7.0, 18.0, 0.54],
+		[8.3, 16.4, 0.26],
+	]
+	var d: Array = DATEN[q]
+	var a: float = float(d[0])
+	var b: float = float(d[1])
+	var k: float = float(d[2])
+	if h > a and h < b:
+		return pow(sin((h - a) / (b - a) * PI), 1.2) * k
+	return 0.0
+
+
+static func wind_faktor(w: float, q: float) -> float:
+	var v: float = w * q
+	if v < 0.05:
+		return 0.0
+	return minf(1.0, 1.1 * pow(v, 1.25))
+
+
+static func bedarf(s: Dictionary, o: Dictionary, m: int, h: int, kaelte: float = 1.0) -> float:
+	var _s_unused: Dictionary = s
+	var c: Dictionary = ARTEN[o["k"]]
+	var q: int = jahreszeit(m)
+	var w: float = float(c["w"])
+	var k: float
+	if q == 3:
+		k = w * kaelte
+	elif q == 1:
+		k = 1.0 - (w - 1.0) * 0.35
+	else:
+		k = 1.0 + (w - 1.0) * 0.35
+	var prof: Array = PROFILE[c["p"]]
+	return float(o["mw"]) * float(prof[h]) * k
+
+
+static func leistung(s: Dictionary, o: Dictionary, h: int, m: int, wx: Dictionary) -> float:
+	var t: Dictionary = ARTEN[o["k"]]
+	var mw: float = float(o["mw"]) if o.has("mw") and float(o["mw"]) != 0.0 else float(t["mw"])
+	var q: int = jahreszeit(m)
+	var src: String = String(t.get("src", ""))
+	if src == "wind":
+		var w_arr: Array = wx["wind"]
+		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
+		var rotor_fak: float = 1.2 if (hat_faehigkeit(s, "rotor") and not t.has("priv")) else 1.0
+		return mw * wind_faktor(float(w_arr[h]), oq) * rotor_fak
+	if src == "solar":
+		var oq: float = float(o["q"]) if o.has("q") and float(o["q"]) != 0.0 else 1.0
+		return mw * sonne_um(float(h) + 0.5, q) * float(wx["sun"]) * oq
+	if src == "wasser":
+		var hitze_fak: float = 0.6 if bool(wx.get("hitze", 0)) else 1.0
+		return mw * WASSER_FAKTOR[q] * hitze_fak
+	var hitze_ww: float = 0.7 if (bool(wx.get("hitze", 0)) and bool(t.get("ww", 0))) else 1.0
+	return mw * hitze_ww
+
+
+static func alle_orte(s: Dictionary, typ_zeichen: String) -> Array:
+	var erg: Array = []
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(ARTEN[o["k"]]["t"]) == typ_zeichen and String(o["st"]) == "ok":
+			erg.append(o)
+	return erg
+
+
+static func kunden(s: Dictionary) -> Array:
+	var erg: Array = []
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(ARTEN[o["k"]]["t"]) == "c" and String(o["st"]) == "ok" and bool(o.get("on", 0)):
+			erg.append(o)
+	return erg
+
+
+static func leitungen_von(s: Dictionary, id: String) -> Array:
+	var erg: Array = []
+	for l: Dictionary in s["lines"]:
+		if String(l["a"]) == id or String(l["b"]) == id:
+			erg.append(l)
+	return erg
+
+
+static func ziel_erfuellt(s: Dictionary, id: String, feld_anzahl: int) -> bool:
+	var st: Dictionary = s["st"]
+	match id:
+		"licht":
+			return int(st["orte"]) >= 1
+		"drei":
+			return int(st["orte"]) >= 3
+		"uw":
+			var sites: Dictionary = s["sites"]
+			for l: Dictionary in s["lines"]:
+				if int(l["v"]) == 1 and String(l["st"]) == "ok":
+					if String(sites[l["a"]]["k"]) == "uw" and String(sites[l["b"]]["k"]) == "uw":
+						return true
+			return false
+		"f3":
+			return (s["own"] as Array).size() >= 3
+		"mw10":
+			return float(st["mw"]) >= 10.0
+		"ruhe":
+			return int(st["ruhe"]) >= 6
+		"anf":
+			return int(st["anf"]) >= 2
+		"sturm":
+			return int(st["sturm"]) > 0
+		"mw25":
+			return float(st["mw"]) >= 25.0
+		"gruen":
+			return float(st["gruen"]) >= 0.7 and float(st["mw"]) >= 10.0
+		"f7":
+			return (s["own"] as Array).size() >= 7
+		"mw60":
+			return float(st["mw"]) >= 60.0
+		"jahr":
+			return int(st["ruhe"]) >= 12
+		"f12":
+			return (s["own"] as Array).size() >= 12
+		"mw120":
+			return float(st["mw"]) >= 120.0
+		"alle":
+			return (s["own"] as Array).size() >= feld_anzahl
+		_:
+			return false
+
+
+static func fixkosten(s: Dictionary) -> float:
+	var f: float = 34.0 + float((s["own"] as Array).size()) * 8.0
+	for o: Dictionary in kunden(s):
+		f += float(o["mw"]) * 4.0
+	for x: Dictionary in s["loans"]:
+		f += float(x["c"])
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) == "ok":
+			f += float(ARTEN[o["k"]].get("up", 0.0))
+	for l: Dictionary in s["lines"]:
+		if String(l["st"]) == "ok":
+			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])]
+	return f

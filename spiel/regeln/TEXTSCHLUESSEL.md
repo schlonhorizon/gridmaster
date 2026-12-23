@@ -1,0 +1,53 @@
+# Textschlüssel aus `Regeln`
+
+Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht der Schlüssel für `spiel/daten/texte.json`, danach die Werte zum Einsetzen).
+
+## Bauen (`darf_bauen`)
+
+| Schlüssel | Parameter | Referenztext (Web-Prototyp) |
+|---|---|---|
+| `grund.feld_fremd` | – | Das Feld gehört dir noch nicht |
+| `grund.nur_meer` | – | Nur im Meer |
+| `grund.nur_fluss` | – | Nur direkt am Fluss |
+| `grund.nur_fluss_berg` | – | Nur am Fluss in den Bergen oder im Kessel |
+| `grund.nicht_wasser` | – | Nicht im Wasser |
+| `grund.zu_nah_fluss` | – | Zu nah am Fluss |
+| `grund.nur_kohle` | – | Nur im Kohlerevier |
+| `grund.braucht_wasser` | – | Braucht Fluss oder Küste in der Nähe |
+| `grund.zu_nah` | `name` | Zu nah an {0} |
+| `grund.reserviert` | `name` | Reserviert für {0} |
+
+## Leitungen (`plane_leitung`)
+
+| Schlüssel | Parameter | Referenztext (Web-Prototyp) |
+|---|---|---|
+| `grund.anderer_ort` | – | Zieh auf einen anderen Ort |
+| `grund.feld_fremd` | – | Das Feld gehört dir noch nicht |
+| `grund.spannung_ungleich` | – | Unterschiedliche Spannung: Dazwischen gehört ein Umspannwerk |
+| `grund.braucht_hv` | – | Dafür brauchst du „380 kV“ aus dem Firmenplan |
+| `grund.zu_weit` | `spannung`, `max_km`, `dist_km` | Zu weit: {0} reicht {1} km, das sind {2} |
+| `grund.max_leitungen` | – | Mehr als zwei Leitungen passen hier nicht |
+
+## Zahlung & Reparatur (`darf_zahlen`, `darf_reparieren`)
+
+| Schlüssel | Parameter | Referenztext (Web-Prototyp) |
+|---|---|---|
+| `grund.spiel_beendet` | – | Spiel beendet |
+| `grund.kein_geld` | `betrag` | Dir fehlen {0} Tsd. € |
+| `grund.reparatur_laeuft` | – | Reparatur läuft |
+
+## Felder (`darf_feld`)
+
+| Schlüssel | Parameter | Referenztext (Web-Prototyp) |
+|---|---|---|
+| `grund.feld_eigen` | – | Gehört dir |
+| `grund.kein_nachbar` | – | Grenzt noch nicht an dein Gebiet |
+| `grund.bedingung_offen` | – | Bedingung noch nicht erfüllt |
+
+## Firma (`darf_lernen`)
+
+| Schlüssel | Parameter | Referenztext (Web-Prototyp) |
+|---|---|---|
+| `grund.schon_gelernt` | – | Schon da |
+| `grund.erst_faehigkeit` | `name` | Erst „{0}“ |
+| `grund.punkte_noetig` | `anzahl` | {0} Punkt(e) nötig |

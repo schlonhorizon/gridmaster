@@ -1,0 +1,160 @@
+# Oeffentliche Schnittstelle der Spielregeln gemaess docs/SCHNITTSTELLEN.md.
+# Nur statische Funktionen, keine Nodes, keine Grafik.
+class_name Regeln
+extends RefCounted
+
+
+static func lade_karte(id: String) -> void:
+	RegelnLand.lade_karte(id)
+
+
+static func karte() -> Dictionary:
+	return RegelnLand.karte()
+
+
+static func neues_spiel(seed_wert: int = 1) -> Dictionary:
+	return RegelnAblauf.neues_spiel(seed_wert)
+
+
+static func monat_weiter(s: Dictionary) -> Array:
+	return RegelnAblauf.monat_weiter(s)
+
+
+static func heute(s: Dictionary) -> Dictionary:
+	return RegelnNetz.heute(s)
+
+
+static func ausblick(s: Dictionary) -> Dictionary:
+	return RegelnNetz.ausblick(s)
+
+
+static func kritisch(s: Dictionary, nur: Array = []) -> Dictionary:
+	return RegelnNetz.kritisch(s, nur)
+
+
+static func ergebnis(s: Dictionary, d: Dictionary) -> float:
+	return RegelnNetz.ergebnis(s, d)
+
+
+static func hoehe(x: float, z: float) -> float:
+	return RegelnLand.hoehe(x, z)
+
+
+static func feld_bei(x: float, z: float) -> Variant:
+	return RegelnLand.feld_bei(x, z)
+
+
+static func fluss_abstand(x: float, z: float) -> float:
+	return RegelnLand.fluss_abstand(x, z)
+
+
+static func gelaende(x: float, z: float) -> Dictionary:
+	return RegelnLand.gelaende(x, z)
+
+
+static func wind(x: float, z: float) -> float:
+	return RegelnLand.wind(x, z)
+
+
+static func sonne(x: float, z: float) -> float:
+	return RegelnLand.sonne(x, z)
+
+
+static func einrasten(x: float, z: float) -> Array:
+	return RegelnLand.einrasten(x, z)
+
+
+static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
+	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
+
+
+static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	return RegelnBauen.baue(s, k, x, z)
+
+
+static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:
+	return RegelnBauen.plane_leitung(s, a, b, wunsch)
+
+
+static func baue_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:
+	return RegelnBauen.baue_leitung(s, a, b, wunsch)
+
+
+static func repariere(s: Dictionary, l: Dictionary) -> bool:
+	return RegelnBauen.repariere(s, l)
+
+
+static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
+	return RegelnBauen.nimm_zurueck(s, p)
+
+
+static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
+	RegelnBauen.reisse_ab(s, o)
+
+
+static func darf_feld(s: Dictionary, f: String) -> String:
+	return RegelnBauen.darf_feld(s, f)
+
+
+static func kaufe_feld(s: Dictionary, f: String) -> bool:
+	return RegelnBauen.kaufe_feld(s, f)
+
+
+static func antworte(s: Dictionary, id: String, platz: int) -> Dictionary:
+	return RegelnBauen.antworte(s, id, platz)
+
+
+static func darf_lernen(s: Dictionary, k: String) -> String:
+	return RegelnBauen.darf_lernen(s, k)
+
+
+static func lerne(s: Dictionary, k: String) -> bool:
+	return RegelnBauen.lerne(s, k)
+
+
+static func kredit(s: Dictionary) -> bool:
+	return RegelnBauen.kredit(s)
+
+
+static func vertrag(s: Dictionary, k: String) -> bool:
+	return RegelnBauen.vertrag(s, k)
+
+
+static func sturm(s: Dictionary, h: float) -> Array:
+	return RegelnAblauf.sturm(s, h)
+
+
+static func arten() -> Dictionary:
+	return RegelnDaten.ARTEN
+
+
+static func spannungen() -> Array:
+	return RegelnDaten.SPANNUNGEN
+
+
+static func firma() -> Dictionary:
+	return RegelnDaten.FIRMA
+
+
+static func meilensteine() -> Array:
+	return RegelnDaten.MEILENSTEINE
+
+
+static func bautrupps(s: Dictionary) -> int:
+	return RegelnDaten.bautrupps(s)
+
+
+static func spitze(o: Dictionary) -> float:
+	return RegelnDaten.spitze(o)
+
+
+static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
+	return RegelnDaten.kosten_je_mwh(s, o)
+
+
+static func bilanz(s: Dictionary, h: float = 12.0, mit_netz: bool = true) -> Dictionary:
+	return RegelnBilanz.bilanz(s, h, mit_netz)
+
+
+static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dictionary:
+	return RegelnBilanz.vorschau(s, aktion, h)
