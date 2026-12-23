@@ -1,13 +1,43 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** nein
+**Bereit zum Einbauen:** ja (Runde 1 komplett, `5eda9d0`) · **Regelwerk 2 bereit: ja** (B1–B9 & Teil D komplett, 76 OK, 0 Fehler, Balancing 20×96 auf allen 3 Schwierigkeiten im Ziel, `spiel/regeln/REGELWERK2.md` & `TEXTSCHLUESSEL.md` vollständig) · **Menü bereit: ja** (Design-System `Stil` aus `origin/agent/welt` eingebunden, 0 Stilverstöße in `pruefe_stil.gd`, alle Wünsche von `agent/welt` umgesetzt)
 
 ## Fertig
+- **Runde 1 (Schritte 1–10):** Alle Regeln 1:1 zum Web-Prototyp, 48 Prüfungen (0 Abweichungen), `heute` ~26 ms, `bilanz`/`vorschau` ~0,1 ms.
+- **Runde 2 – Teil A (`21313a4`):** `pruefen.yml` (grün) und `windows.yml` (grün, Artefakt `Gridmaster-Windows`).
+- **Runde 2 – B0–B7 (`84fa7d0` bis `a605220`):** Entwurf (`docs/status/entwurf-regelwerk2.md`), 14 Kraftwerksgrößen & Ausbauen, Inflation & CO₂-Preis, Alterung & Modernisieren, 44-Knoten-Skilltree + 27 R2-Meilensteine, 4 Finanzierungsarten + Bonität A–E + Sondertilgung, Preis-/Ertragsverlauf (`ertrag`), Sturmvorsorge (`sturm_vorlauf`, `gefaehrdet`, Verstärkung, Bereitschaft).
+- **Runde 2 – Teil C (`a93b900`, Stil-Integration `9d0922c`):**
+  - Komplettes `spiel/menue/` (`hauptmenue.tscn/gd`, `neues_spiel_panel.gd`, `spielstaende.gd/panel`, `optionen.gd/panel`, `pausemenue.tscn/gd`, `uebergabe.gd`, `MENUE.md`, `menue_texte.gd` + `menue_texte_standard.json`).
+  - `origin/agent/welt` gemergt, `Stil` (`Stil.thema()`, `Stil.groesse`, `Stil.passe_an()`, `Stil.bewegt`), `MenueWelt`, breite Spielständeliste (860 px + `expand_mode` + formatiertes Geld/Kartenname), Standard-Modus `"randlos"` und eindeutige Kundennamen/jahreszeitliches Wasser in R2 eingebaut.
+  - `pruefe_stil.gd`: **0 Verstöße** across `res://ui` und `res://menue`.
+- **Runde 2 – B8 & B9 (`030b2b8`):**
+  - 3 Schwierigkeiten kalibriert und je **20 Spiele × 96 Monate** auf `buchtal` geprüft (`docs/status/balancing.md`):
+    - **Entspannt:** `0 / 20` Pleiten (Ziel ≤ 1/20), `20/20` Meerfeld, 19 Ausbauten, 92 Modernisierungen.
+    - **Normal:** `1 / 20` Pleiten (Ziel ≤ 4/20), **Max. Median-Kasse 10.131 Tsd. €** (Ziel ≤ 15.000 Tsd. € in jedem Jahr; Jahr 8: 8.677 Tsd. €), `15/20` Meerfeld, 5 Ausbauten, 115 Modernisierungen, knapp bis Median Monat 59.
+    - **Hart:** `8 / 20` Pleiten (Ziel 8–14/20), Max. Median-Kasse 4.217 Tsd. €, `10/20` Meerfeld, 12 Ausbauten, 111 Modernisierungen, knapp bis Median Monat 84.
+  - Strategieprüfung (Gas, Kohle, Erneuerbare) ehrlich in `docs/status/balancing.md` dokumentiert.
+  - Vollständige Dokumentation in `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md`.
+- **Runde 2 – Teil D (Eigene Ideen):** 3 einzeln abschaltbare Mechaniken in `spiel/regeln/ideen.gd` + `spiel/daten/ideen.json`, alle in `pruefe.gd` sowohl aktiviert als auch deaktiviert geprüft (76 OK, 0 Fehler).
+
+## 💡 Eigene Ideen
+Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schaltet sie komplett aus, getestet) und greift nur in Regelwerk 2 ohne Veränderung des Zufallsstroms (`s["rs"]`). Leon entscheidet, was bleibt:
+- **3-Monats-Wetterbericht** (`wetterbericht`, `Regeln.wetterbericht(s)`): Liefert eine 3-Monats-Vorschau (Wind-/Sonnentendenz, Hinweis auf Sturm/Flaute/Hitze, abnehmende Treffsicherheit 90 % / 72 % / 55 %), berechnet auf einer Kopie von `s["rs"]`. **Grund:** Spieler können Brennstoffverträge, Batteriespeicher und Sturmvorsorge vorausschauend planen, statt blind überrascht zu werden.
+- **Großkunden-Lieferverträge** (`grosskunden_vertraege`, `Regeln.grosskunden_angebote(s)` / `schliesse_grosskunden_vertrag(s, id)`): Angeschlossene Großkunden ab 4 MW können optional einen 12-Monats-Vertrag abschließen (**+12 % Kundenpreis**, dafür **doppelte Ausfallstrafe** bei Unterversorgung). **Grund:** Belohnt echte Netz-Redundanz (Ringleitungen, verstärkte Masten, Reservekraftwerke) mit einer klaren Risiko-Ertrags-Abwägung.
+- **Bürgermeister mit Wünschen** (`buergermeister_wuensche`, `Regeln.buergermeister_wunsch(s)`): Einmal im Jahr meldet eine angeschlossene Gemeinde einen konkreten Wunsch (6 Monate ohne Ausfall, 55 % Erneuerbare oder verstärkte Zuleitung) mit 450–600 Tsd. € Prämie bei Erfüllung und ohne Strafe bei Ignorieren. **Grund:** Bringt greifbare Nahziele zwischen den großen Meilensteinen ins Spiel und macht die Orte lebendiger.
 
 ## Offen
+- Nichts (alle Punkte A, B 1–9, C und D von Runde 2 sind abgeschlossen und geprüft).
 
 ## Selbst entschieden
+- Kraftwerks-Nennlebensdauer (`leben`) für Regelwerk 2 auf 60 Monate (Wind/Solar/Speicher/See), 72 Monate (Gas/Kohle/Braunkohle) und 96 Monate (Wasser/Kernkraft) gesetzt, damit Alterung innerhalb einer 8-Jahres-Partie echte Entscheidungen erzeugt.
+- Einheitliche progressive Unternehmenssteuer in Regelwerk 2 (identisch auf allen Schwierigkeiten, ab 120 Tsd. €/Monat Gewinn: 30 % bis 600 Tsd. €, 65 % darüber), damit `Normal` in keinem Jahr über 15 Mio. € Median-Kasse wächst, ohne das frühe Wachstum abzuwürgen.
+- Alle sichtbaren Menü-Texte liegen in `spiel/menue/menue_texte_standard.json` und werden vorrangig aus `spiel/daten/texte.json` überschrieben.
+- `MenueUebergabe` arbeitet statisch ohne Pflicht-Autoload in `project.godot`.
 
 ## Wünsche an andere
+- Bereich Welt (`spiel/daten/texte.json`): Die neuen Textschlüssel aus `spiel/regeln/TEXTSCHLUESSEL.md` (inkl. `grund.idee_aus`, `grund.kein_grosskunde`, `grund.vertrag_laeuft`) und `spiel/menue/menue_texte_standard.json` übernehmen; bei Interesse die drei Ideen-Funktionen (`wetterbericht`, `grosskunden_angebote`, `buergermeister_wunsch`) in Leitwarte/Ortskarte anzeigen.
+- Bereich Welt (`spiel/welt/spiel.gd`): Nach Merge von `agent/regeln` können die vorübergehenden Workarounds in `_neuer_knoten` (`MenueHintergrundWelt`-Tausch und `ScrollContainer`-Breite 860) entfernt werden, da `spiel/menue/` jetzt direkt `MenueWelt` und 860 px nutzt.
 
 ## Nicht getestet
+- Grafische Darstellung von `spiel/menue/` auf einem echten Bildschirm (nur Headless-Start, Szenen-Load, `pruefe_stil.gd` und Funktionstests geprüft).
+- Monostrategien „rein fossil“ und „rein erneuerbar“ von Hand durch einen menschlichen Spieler (automatische Prüfung mit `spieler.gd` siehe `docs/status/balancing.md`).

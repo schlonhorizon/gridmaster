@@ -1,0 +1,440 @@
+# Spielstart, Wetter, Sturm und Monatswechsel.
+class_name RegelnAblauf
+extends RefCounted
+
+
+static func wetter(s: Dictionary, m: int) -> Dictionary:
+	var q: int = RegelnDaten.jahreszeit(m)
+	var w: float = RegelnLand.clamp64(RegelnDaten.WIND_MITTEL[q] + (RegelnLand.zufall(s) - 0.5) * 0.4, 0.1, 0.9)
+	var ph: float = RegelnLand.zufall(s) * 24.0
+	var a: float = 0.1 + RegelnLand.zufall(s) * 0.16
+	var wind_arr: Array[float] = []
+	wind_arr.resize(24)
+	for i: int in range(24):
+		var fi: float = float(i)
+		var val: float = w + a * sin((fi + ph) / 24.0 * 6.283) + a * 0.5 * sin((fi + ph) / 9.0 * 6.283)
+		wind_arr[i] = RegelnLand.runde_stellen(RegelnLand.clamp64(val, 0.02, 1.0), 3)
+	var sonne_val: float = RegelnLand.runde_stellen(0.6 + RegelnLand.zufall(s) * 0.4, 2)
+	var o: Dictionary = {
+		"wind": wind_arr,
+		"sun": sonne_val,
+		"cold": 1.0,
+	}
+	if m % 12 == 7:
+		o["storm"] = 16
+		for i: int in range(24):
+			var v: float = wind_arr[i]
+			wind_arr[i] = RegelnLand.runde_stellen(minf(1.0, v + maxf(0.0, 0.6 - absf(float(i) - 17.0) * 0.07)), 3)
+	if m % 12 == 10:
+		var r_flaute: float = RegelnLand.zufall(s)
+		if r_flaute < 0.6 and m > 12:
+			o["calm"] = 1
+			o["cold"] = 1.1
+			for i: int in range(24):
+				wind_arr[i] = RegelnLand.runde_stellen(0.05 + 0.04 * sin(float(i) / 4.0), 3)
+	if m % 12 == 5 and RegelnLand.zufall(s) < 0.45:
+		o["hitze"] = 1
+		o["sun"] = 1.0
+	return o
+
+
+static func sturm(s: Dictionary, h: float) -> Array:
+	var c: Array = []
+	for l: Dictionary in s["lines"]:
+		if String(l["st"]) == "ok":
+			c.append(l)
+	var fak: float = 0.5 if RegelnDaten.hat_faehigkeit(s, "sturm") else 1.0
+	var n: int = maxi(1, RegelnLand.js_round((1.0 + float(c.size()) / 14.0) * fak))
+	if c.size() < 2:
+		return []
+	var hit: Array = []
+	var hit_ids: Array[int] = []
+	for _k: int in range(n):
+		var p: Array = []
+		for l: Dictionary in c:
+			if not hit_ids.has(int(l["id"])):
+				p.append(l)
+		if p.is_empty():
+			break
+		var w: Array[float] = []
+		var w_sum: float = 0.0
+		for l: Dictionary in p:
+			var gew: float = RegelnR2.sturm_gewicht_leitung(s, l)
+			w.append(gew)
+			w_sum += gew
+		var r: float = RegelnLand.zufall(s) * w_sum
+		var gewaehlt: Dictionary = p[0]
+		for pi: int in range(w.size()):
+			r -= w[pi]
+			if r <= 0.0:
+				gewaehlt = p[pi]
+				break
+		hit.append(gewaehlt)
+		hit_ids.append(int(gewaehlt["id"]))
+	var sofort_ids: Array[int] = []
+	var ausfall_ids: Array[int] = hit_ids
+	if RegelnR2.ist_r2(s):
+		var ber: int = clampi(int(s.get("bereitschaft", 0)), 0, RegelnDaten.bautrupps(s))
+		if ber > 0:
+			s["cash"] = float(s["cash"]) - float(ber) * 40.0
+			var abgefangen: int = mini(ber, hit_ids.size())
+			sofort_ids = hit_ids.slice(0, abgefangen)
+			ausfall_ids = hit_ids.slice(abgefangen)
+			s["bereitschaft"] = 0
+	s["hit"] = {"ids": ausfall_ids, "sofort": sofort_ids, "h": int(ceil(h))}
+	return hit
+
+
+static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
+	var c: Dictionary = RegelnNetz.erreichbar(s)
+	var sites: Dictionary = s["sites"]
+	var own: Array = s["own"]
+	var sm: int = int(s["m"])
+	var ruf_fak: float = 2.0 if RegelnDaten.hat_faehigkeit(s, "ruf") else 1.0
+	var st: Dictionary = s["st"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t["t"]) == "c" and not bool(o.get("on", 0)) and own.has(o["f"]) and int(o.get("m", 0)) <= sm:
+			var erreichbar_flag: bool = false
+			for v: int in t["lv"]:
+				if c.has("%s%d" % [id, v]):
+					erreichbar_flag = true
+					break
+			if erreichbar_flag:
+				o["on"] = 1
+				o["since"] = sm
+				var b: float = float(o.get("b", 0.0)) * ruf_fak
+				s["cash"] = float(s["cash"]) + b
+				if o.has("due") and int(o["due"]) != 0:
+					o.erase("due")
+					st["anf"] = int(st["anf"]) + 1
+				ev.append({"t": "join", "id": id, "b": b})
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if o.has("due") and int(o["due"]) != 0 and bool(t.get("priv", 0)):
+			var hat_ok: bool = false
+			for l: Dictionary in RegelnDaten.leitungen_von(s, id):
+				if String(l["st"]) == "ok":
+					hat_ok = true
+					break
+			if hat_ok:
+				o.erase("due")
+				st["anf"] = int(st["anf"]) + 1
+				ev.append({"t": "feed", "id": id})
+
+
+static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
+	var ms: Dictionary = s["ms"]
+	var feld_anzahl: int = RegelnLand.feld_ids().size()
+	var r2: bool = RegelnR2.ist_r2(s)
+	var liste: Array = RegelnEntwicklung.MEILENSTEINE_R2 if r2 else RegelnDaten.MEILENSTEINE
+	for g: Dictionary in liste:
+		var gid: String = String(g["id"])
+		if not bool(ms.get(gid, 0)):
+			var ok: bool = RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl) if r2 else RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl)
+			if ok:
+				ms[gid] = 1
+				s["pt"] = int(s["pt"]) + 1
+				ev.append({"t": "ziel", "id": gid})
+
+
+static func monat_weiter(s: Dictionary) -> Array:
+	if bool(s.get("over", 0)):
+		return []
+	var ev: Array = []
+	var st: Dictionary = s["st"]
+	var wx: Dictionary = s["wx"]
+	if bool(wx.get("storm", 0)) and s.get("hit", null) == null:
+		sturm(s, float(wx["storm"]))
+
+	var d: Dictionary = RegelnNetz.heute(s)
+	var pf: float = RegelnNetz.ergebnis(s, d)
+	s["cash"] = float(s["cash"]) + pf
+	s["soc"] = d["end"]
+
+	var srv_arr: Array = d["srv"]
+	var pk: float = float(srv_arr[0])
+	for h: int in range(1, 24):
+		var v: float = float(srv_arr[h])
+		if v > pk:
+			pk = v
+
+	var gsum: float = 0.0
+	for sk: String in RegelnDaten.QUELLEN:
+		if sk == "bat":
+			continue
+		var s_arr: Array = d[sk]
+		for h: int in range(24):
+			gsum += float(s_arr[h])
+
+	if float(d["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
+		st["ruhe"] = int(st["ruhe"]) + 1
+	else:
+		st["ruhe"] = 0
+	st["best"] = maxi(int(st["best"]), int(st["ruhe"]))
+	st["mw"] = maxf(float(st["mw"]), pk)
+	st["gruen"] = float(d["green"]) / gsum if gsum != 0.0 else 0.0
+	if s.get("hit", null) != null and float(d["U"]) < 0.05:
+		st["sturm"] = int(st["sturm"]) + 1
+
+	var fin_monat: Dictionary = {"zinsen": 0.0, "tilgung": 0.0}
+	if RegelnR2.ist_r2(s):
+		var det_z: float = 0.0
+		var det_t: float = 0.0
+		for lx: Dictionary in s["loans"]:
+			var ld: Dictionary = RegelnFinanz.monatsrate_details(lx)
+			det_z += float(ld["zins"])
+			det_t += float(ld["tilgung"])
+		fin_monat = {"zinsen": det_z, "tilgung": det_t}
+
+	var hist_eintrag: Dictionary = {
+		"m": int(s["m"]),
+		"pf": RegelnLand.js_round(pf),
+		"E": RegelnLand.runde_stellen(float(d["E"]), 1),
+		"U": RegelnLand.runde_stellen(float(d["U"]), 2),
+		"cash": RegelnLand.js_round(float(s["cash"])),
+		"pk": RegelnLand.runde_stellen(pk, 1),
+	}
+	if RegelnR2.ist_r2(s):
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]))
+		for rk: String in r2_hist:
+			hist_eintrag[rk] = r2_hist[rk]
+	(s["hist"] as Array).append(hist_eintrag)
+
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		if RegelnR2.ist_r2(s):
+			st["stuerme"] = int(st.get("stuerme", 0)) + 1
+		var auto_rep: bool = RegelnDaten.hat_faehigkeit(s, "auto")
+		var lines: Array = s["lines"]
+		for hid: Variant in (hit as Dictionary)["ids"]:
+			var hid_int: int = int(hid)
+			for l: Dictionary in lines:
+				if int(l["id"]) == hid_int:
+					if auto_rep:
+						s["cash"] = float(s["cash"]) - RegelnBauen.reparaturkosten(l, s)
+					else:
+						l["st"] = "aus"
+					break
+		s["hit"] = null
+
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.buche_monat(s)
+	else:
+		var loans_neu: Array = []
+		for x: Dictionary in s["loans"]:
+			var n_rest: int = int(x["n"]) - 1
+			x["n"] = n_rest
+			if n_rest > 0:
+				loans_neu.append(x)
+		s["loans"] = loans_neu
+
+	s["m"] = int(s["m"]) + 1
+	s["h"] = 0
+	var sm: int = int(s["m"])
+
+	var proj: Array = s["proj"]
+	var aktive_trupps: int = mini(RegelnDaten.bautrupps(s), proj.size())
+	for pi: int in range(aktive_trupps):
+		proj[pi]["left"] = int(proj[pi]["left"]) - 1
+	var proj_neu: Array = []
+	var sites: Dictionary = s["sites"]
+	var lines_arr: Array = s["lines"]
+	for p: Dictionary in proj:
+		if int(p["left"]) <= 0:
+			var pt: String = String(p["t"])
+			if pt == "site":
+				var pid_s: String = String(p["id"])
+				if sites.has(pid_s):
+					sites[pid_s]["st"] = "ok"
+			elif pt == "ausbau":
+				var pid_s: String = String(p["id"])
+				if sites.has(pid_s):
+					var ziel_k: String = String(p["ziel"])
+					var o_u: Dictionary = sites[pid_s]
+					o_u["k"] = ziel_k
+					o_u["st"] = "ok"
+					o_u["stufe"] = int(RegelnDaten.ARTEN[ziel_k].get("stufe", 1))
+					o_u["alter"] = 0.0
+					o_u["mod"] = 0
+					st["ausgebaut"] = int(st.get("ausgebaut", 0)) + 1
+			elif pt == "mod":
+				var pid_s: String = String(p["id"])
+				if sites.has(pid_s):
+					var o_m: Dictionary = sites[pid_s]
+					o_m["st"] = "ok"
+					o_m["alter"] = 0.0
+					o_m["mod"] = int(o_m.get("mod", 0)) + 1
+					st["modernisiert"] = int(st.get("modernisiert", 0)) + 1
+			else:
+				var pid_i: int = int(p["id"])
+				for l: Dictionary in lines_arr:
+					if int(l["id"]) == pid_i:
+						l["st"] = "ok"
+						break
+			ev.append({"t": "done", "p": p})
+		else:
+			proj_neu.append(p)
+	s["proj"] = proj_neu
+
+	var vt: Dictionary = s["vt"]
+	var vt_keys: Array = vt.keys()
+	for vk: String in vt_keys:
+		var vn: int = int(vt[vk]["n"]) - 1
+		vt[vk]["n"] = vn
+		if vn <= 0:
+			vt.erase(vk)
+			ev.append({"t": "vertrag", "k": vk})
+
+	if int(s["kris"]) > 0:
+		var kn: int = int(s["kris"]) - 1
+		s["kris"] = kn
+		if kn <= 0:
+			s["kris"] = 0
+			ev.append({"t": "krisend"})
+	elif sm > 16:
+		var r_kris: float = RegelnLand.zufall(s)
+		if r_kris < 0.05 and sm - int(s.get("lk", 0)) > 18:
+			s["kris"] = 5
+			s["lk"] = sm
+			if RegelnR2.ist_r2(s):
+				st["krisen"] = int(st.get("krisen", 0)) + 1
+			ev.append({"t": "krise"})
+
+	var px: Dictionary = s["px"]
+	var gas_ziel: float = 185.0 if int(s["kris"]) > 0 else 98.0
+	px["gas"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["gas"]) + (gas_ziel - float(px["gas"])) * 0.45 + (RegelnLand.zufall(s) - 0.5) * 16.0, 65.0, 230.0))
+	var kohle_ziel: float = 84.0 if int(s["kris"]) > 0 else 68.0
+	px["kohle"] = RegelnLand.js_round(RegelnLand.clamp64(float(px["kohle"]) + (kohle_ziel - float(px["kohle"])) * 0.35 + (RegelnLand.zufall(s) - 0.5) * 9.0, 48.0, 120.0))
+
+	if sm % 12 == 0:
+		var u_tag: float = float(d["U"])
+		for o: Dictionary in RegelnDaten.kunden(s):
+			var gruppe: String = String(RegelnDaten.ARTEN[o["k"]].get("g", ""))
+			var fak: float = (1.08 if u_tag < 0.5 else 1.03) if gruppe == "Wohnen" else 1.05
+			o["mw"] = RegelnLand.runde_stellen(float(o["mw"]) * fak, 2)
+		ev.append({"t": "wachs"})
+
+	var ort_liste: Array = sites.values()
+	var own: Array = s["own"]
+	for o: Dictionary in ort_liste:
+		if o.has("due") and int(o["due"]) != 0 and sm >= int(o["due"]):
+			s["cash"] = float(s["cash"]) - 150.0
+			RegelnBauen.reisse_ab(s, o)
+			ev.append({"t": "weg", "n": o["n"]})
+		if String(RegelnDaten.ARTEN[o["k"]]["t"]) == "c" and not bool(o.get("on", 0)) and o.has("m") and int(o["m"]) == sm and own.has(o["f"]):
+			ev.append({"t": "ask", "id": o["id"]})
+
+	var ask_neu: Array = []
+	for q: Dictionary in s["ask"]:
+		if int(q["until"]) > sm:
+			ask_neu.append(q)
+	s["ask"] = ask_neu
+	if sm >= int(s["nq"]) and ask_neu.size() < 2:
+		var q_neu: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+		if not q_neu.is_empty():
+			s["nq"] = sm + 3 + int(floor(RegelnLand.zufall(s) * 3.0))
+			ev.append({"t": "anfrage", "id": q_neu["id"]})
+		else:
+			s["nq"] = sm + 1
+
+	# Alterung und altersbedingte Ausfaelle (nur Regelwerk 2)
+	if RegelnR2.ist_r2(s):
+		var alter_schritt: float = 0.7 if RegelnDaten.hat_faehigkeit(s, "wartung") else 1.0
+		var up_fak: float = RegelnR2.unterhalt_faktor(s)
+		for id_s: String in sites:
+			var o_a: Dictionary = sites[id_s]
+			var t_a: Dictionary = RegelnDaten.ARTEN[o_a["k"]]
+			if String(t_a["t"]) != "g" or bool(t_a.get("priv", 0)):
+				continue
+			if String(o_a["st"]) == "defekt":
+				o_a["st"] = "ok"
+			elif String(o_a["st"]) == "ok":
+				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
+				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
+				var ris: float = float(z_a["ausfall_risiko"])
+				if ris > 0.0 and RegelnLand.zufall(s) < ris:
+					o_a["st"] = "defekt"
+					var not_kosten: float = float(t_a.get("up", 10.0)) * 3.0 * up_fak
+					s["cash"] = float(s["cash"]) - not_kosten
+					st["ausfaelle"] = int(st.get("ausfaelle", 0)) + 1
+					ev.append({"t": "defekt", "id": id_s, "c": not_kosten})
+
+	verbinde_kunden(s, ev)
+	st["orte"] = RegelnDaten.kunden(s).size()
+	ziele_pruefen(s, ev)
+	if RegelnR2.ist_r2(s):
+		RegelnIdeen.bereinige_vertraege(s)
+		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
+
+	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
+		ev.append({"t": "warn"})
+	elif RegelnR2.ist_r2(s) and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
+		ev.append({"t": "warn_nah"})
+	if float(s["cash"]) < -1500.0:
+		s["over"] = 1
+		ev.append({"t": "over"})
+	s["wx"] = wetter(s, sm)
+	if bool((s["wx"] as Dictionary).get("hitze", 0)):
+		ev.append({"t": "hitze"})
+	return ev
+
+
+static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: String = "normal") -> Dictionary:
+	var k: Dictionary = RegelnLand.karte()
+	var start_geld: float = 3600.0
+	if regelwerk >= 2:
+		var sd: Dictionary = RegelnR2.SCHWIERIGKEITEN.get(schwierigkeit, RegelnR2.SCHWIERIGKEITEN["normal"])
+		start_geld = float(sd["start_cash"])
+	var s: Dictionary = {
+		"v": 1,
+		"regelwerk": regelwerk,
+		"rs": RegelnLand.to_i32(seed_wert),
+		"m": 0,
+		"h": 7,
+		"cash": start_geld,
+		"sites": {},
+		"lines": [],
+		"proj": [],
+		"loans": [],
+		"soc": {},
+		"rule": {"imp": 1, "bat": 1},
+		"nl": 1,
+		"own": [String(k["start"])],
+		"hist": [],
+		"over": 0,
+		"hit": null,
+		"ask": [],
+		"nq": 7,
+		"sk": {},
+		"pt": 0,
+		"ms": {},
+		"px": {"gas": 98, "kohle": 68},
+		"vt": {},
+		"kris": 0,
+		"st": {"orte": 0, "mw": 0.0, "ruhe": 0, "best": 0, "gruen": 0.0, "sturm": 0, "anf": 0},
+		"tut": 0,
+	}
+	if regelwerk >= 2:
+		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
+		s["bereitschaft"] = 0
+		s["st"]["stuerme"] = 0
+		s["st"]["modernisiert"] = 0
+		s["st"]["ausgebaut"] = 0
+		s["st"]["krisen"] = 0
+		s["st"]["ausfaelle"] = 0
+	var sites: Dictionary = s["sites"]
+	for o: Dictionary in k["orte"]:
+		var kopie: Dictionary = o.duplicate(true)
+		kopie["st"] = "ok"
+		if regelwerk >= 2:
+			var t: Dictionary = RegelnDaten.ARTEN[kopie["k"]]
+			kopie["stufe"] = int(t.get("stufe", 1))
+			if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
+				kopie["alter"] = 58.0 if String(kopie["k"]) == "alt" else 0.0
+				kopie["mod"] = 0
+		sites[String(kopie["id"])] = kopie
+	s["wx"] = wetter(s, 0)
+	return s

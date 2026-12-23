@@ -1,0 +1,349 @@
+# Regelwerk 2: Finanzierung (4 Arten), Bonitaet (A-E) und Sondertilgung.
+class_name RegelnFinanz
+extends RefCounted
+
+const ARTEN: Array = [
+	{"id": "bank", "n": "Bankkredit", "d": "Sofort verfügbar, flexibel, höherer Zins. 24 Monate.", "laufzeit": 24, "basis_zins": 0.10, "endfaellig": false, "braucht_ziel": false},
+	{"id": "projekt", "n": "Projektkredit", "d": "Bis 75 % eines Kraftwerks, günstiger Zins. Das Kraftwerk haftet. 48 Monate.", "laufzeit": 48, "basis_zins": 0.05, "endfaellig": false, "braucht_ziel": true},
+	{"id": "anleihe", "n": "Anleihe", "d": "6.000 Tsd. € für 60 Monate. Laufend nur Zinsen, volle Rückzahlung am Ende.", "laufzeit": 60, "basis_zins": 0.06, "endfaellig": true, "braucht_ziel": false},
+	{"id": "foerderung", "n": "Förderkredit", "d": "Für Erneuerbare & Speicher: 2 % Basiszins und 10 % Tilgungszuschuss. 48 Monate.", "laufzeit": 48, "basis_zins": 0.02, "endfaellig": false, "braucht_ziel": true},
+]
+
+
+static func _annuitaet(rest: float, zins_pa: float, monate: int) -> float:
+	if monate <= 0 or rest <= 0.0:
+		return 0.0
+	var r: float = zins_pa / 12.0
+	if r <= 1e-9:
+		return rest / float(monate)
+	var f: float = pow(1.0 + r, float(monate))
+	return rest * r * f / (f - 1.0)
+
+
+static func anlagenwert(s: Dictionary) -> float:
+	var summe: float = 0.0
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		var c_val: float = float(t.get("c", 0.0))
+		if c_val > 0.0:
+			var z: float = float(RegelnR2.zustand(s, o)["wert"]) if RegelnR2.ist_r2(s) else 1.0
+			summe += c_val * maxf(0.25, z)
+	return summe
+
+
+static func restschuld(s: Dictionary) -> float:
+	var summe: float = 0.0
+	for x: Dictionary in s["loans"]:
+		if x.has("rest"):
+			summe += float(x["rest"])
+		else:
+			summe += float(x["c"]) * float(x["n"])
+	return summe
+
+
+static func bonitaet(s: Dictionary) -> Dictionary:
+	var schulden: float = restschuld(s)
+	var eigen_basis: float = maxf(2500.0, maxf(0.0, float(s["cash"])) + anlagenwert(s))
+	var quote: float = schulden / eigen_basis
+	var punkte: float = 70.0
+
+	if quote < 0.25:
+		punkte += 15.0
+	elif quote < 0.50:
+		punkte += 5.0
+	elif quote > 1.20:
+		punkte -= 35.0
+	elif quote > 0.80:
+		punkte -= 20.0
+
+	var hist: Array = s.get("hist", [])
+	if not hist.is_empty():
+		var cnt: int = mini(3, hist.size())
+		var pf_sum: float = 0.0
+		for i: int in range(hist.size() - cnt, hist.size()):
+			pf_sum += float(hist[i]["pf"])
+		var pf_avg: float = pf_sum / float(cnt)
+		if pf_avg > 500.0:
+			punkte += 15.0
+		elif pf_avg > 0.0:
+			punkte += 6.0
+		elif pf_avg < -400.0:
+			punkte -= 28.0
+		else:
+			punkte -= 15.0
+
+		var letzter_u: float = float(hist[hist.size() - 1]["U"])
+		if letzter_u > 0.5:
+			punkte -= 15.0
+		elif letzter_u > 0.05:
+			punkte -= 8.0
+
+	var ruhe: int = int((s.get("st", {}) as Dictionary).get("ruhe", 0))
+	if ruhe >= 6:
+		punkte += 10.0
+	elif ruhe >= 2:
+		punkte += 5.0
+
+	if RegelnDaten.hat_faehigkeit(s, "bank"):
+		punkte += 10.0
+
+	punkte = RegelnLand.clamp64(punkte, 0.0, 100.0)
+	var note: String
+	var aufschlag: float
+	if punkte >= 82.0:
+		note = "A"
+		aufschlag = -0.015
+	elif punkte >= 66.0:
+		note = "B"
+		aufschlag = 0.0
+	elif punkte >= 48.0:
+		note = "C"
+		aufschlag = 0.020
+	elif punkte >= 30.0:
+		note = "D"
+		aufschlag = 0.045
+	else:
+		note = "E"
+		aufschlag = 0.080
+
+	return {
+		"note": note,
+		"punkte": int(RegelnLand.js_round(punkte)),
+		"zins_aufschlag": aufschlag,
+		"schulden": schulden,
+		"quote": quote,
+	}
+
+
+static func _ist_verpfaendet(s: Dictionary, ziel_id: String) -> bool:
+	for x: Dictionary in s["loans"]:
+		if String(x.get("ziel", "")) == ziel_id:
+			return true
+	return false
+
+
+static func _zaehle_art(s: Dictionary, art: String) -> int:
+	var n: int = 0
+	for x: Dictionary in s["loans"]:
+		if String(x.get("art", "bank")) == art:
+			n += 1
+	return n
+
+
+static func angebot(s: Dictionary, art: String, ziel_id: String = "") -> Dictionary:
+	var bon: Dictionary = bonitaet(s)
+	var sd: Dictionary = RegelnR2.schwierigkeit_daten(s)
+	var zins_fak: float = float(sd["zins_fak"])
+	var aufschlag: float = float(bon["zins_aufschlag"])
+	match art:
+		"bank":
+			var betrag: float = 3000.0 if RegelnDaten.hat_faehigkeit(s, "bank") else 1500.0
+			var zins: float = maxf(0.025, 0.10 * zins_fak + aufschlag)
+			var rate: float = _annuitaet(betrag, zins, 24)
+			return {"art": "bank", "betrag": betrag, "rest": betrag, "zuschuss": 0.0, "zins": zins, "laufzeit": 24, "rate": rate, "endfaellig": false, "ziel": ""}
+		"projekt":
+			var sites: Dictionary = s["sites"]
+			if not sites.has(ziel_id):
+				return {}
+			var o: Dictionary = sites[ziel_id]
+			var betrag: float = maxf(500.0, float(RegelnLand.js_round(RegelnR2.baukosten_fuer(s, String(o["k"])) * 0.75 / 10.0) * 10))
+			var zins: float = maxf(0.015, 0.05 * zins_fak + aufschlag)
+			var rate: float = _annuitaet(betrag, zins, 48)
+			return {"art": "projekt", "betrag": betrag, "rest": betrag, "zuschuss": 0.0, "zins": zins, "laufzeit": 48, "rate": rate, "endfaellig": false, "ziel": ziel_id}
+		"anleihe":
+			var betrag: float = 6000.0
+			var zins: float = maxf(0.020, 0.06 * zins_fak + aufschlag)
+			var rate: float = betrag * zins / 12.0
+			return {"art": "anleihe", "betrag": betrag, "rest": betrag, "zuschuss": 0.0, "zins": zins, "laufzeit": 60, "rate": rate, "endfaellig": true, "ziel": ""}
+		"foerderung":
+			var sites: Dictionary = s["sites"]
+			if not sites.has(ziel_id):
+				return {}
+			var o: Dictionary = sites[ziel_id]
+			var betrag: float = maxf(400.0, float(RegelnLand.js_round(RegelnR2.baukosten_fuer(s, String(o["k"])) * 0.70 / 10.0) * 10))
+			var zuschuss: float = float(RegelnLand.js_round(betrag * 0.10 / 10.0) * 10)
+			var rest: float = betrag - zuschuss
+			var zins: float = maxf(0.010, 0.02 * zins_fak + maxf(0.0, aufschlag * 0.5))
+			var rate: float = _annuitaet(rest, zins, 48)
+			return {"art": "foerderung", "betrag": betrag, "rest": rest, "zuschuss": zuschuss, "zins": zins, "laufzeit": 48, "rate": rate, "endfaellig": false, "ziel": ziel_id}
+		_:
+			return {}
+
+
+static func darf_kredit(s: Dictionary, art: String, ziel_id: String = "") -> String:
+	if bool(s.get("over", 0)):
+		return "grund.spiel_beendet"
+	if not RegelnR2.ist_r2(s):
+		if art != "bank":
+			return "grund.nur_regelwerk2"
+		var max_r1: int = 4 if RegelnDaten.hat_faehigkeit(s, "bank") else 2
+		return "grund.kredit_limit" if (s["loans"] as Array).size() >= max_r1 else ""
+	var bon: Dictionary = bonitaet(s)
+	match art:
+		"bank":
+			var max_b: int = 4 if RegelnDaten.hat_faehigkeit(s, "bank") else 2
+			if _zaehle_art(s, "bank") >= max_b:
+				return "grund.kredit_limit"
+			return ""
+		"projekt":
+			var sites: Dictionary = s["sites"]
+			if not sites.has(ziel_id):
+				return "grund.ziel_fehlt"
+			var o: Dictionary = sites[ziel_id]
+			var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			if String(t["t"]) != "g" or bool(t.get("priv", 0)) or float(t.get("c", 0.0)) <= 0.0:
+				return "grund.kein_kredit_ziel"
+			if _ist_verpfaendet(s, ziel_id):
+				return "grund.bereits_verpfaendet"
+			if _zaehle_art(s, "projekt") >= 4:
+				return "grund.kredit_limit"
+			return ""
+		"anleihe":
+			if not RegelnDaten.hat_faehigkeit(s, "anleihe_sk"):
+				return "grund.braucht_faehigkeit|anleihe_sk"
+			if float(s["st"]["mw"]) < 20.0:
+				return "grund.anleihe_zu_klein"
+			var note: String = String(bon["note"])
+			if note == "D" or note == "E":
+				return "grund.bonitaet_zu_schlecht"
+			if _zaehle_art(s, "anleihe") >= 2:
+				return "grund.kredit_limit"
+			return ""
+		"foerderung":
+			if not RegelnDaten.hat_faehigkeit(s, "foerderung_sk"):
+				return "grund.braucht_faehigkeit|foerderung_sk"
+			var sites: Dictionary = s["sites"]
+			if not sites.has(ziel_id):
+				return "grund.ziel_fehlt"
+			var o: Dictionary = sites[ziel_id]
+			var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			if String(t.get("b", "")) != "Erneuerbar":
+				return "grund.nur_erneuerbar"
+			if _ist_verpfaendet(s, ziel_id):
+				return "grund.bereits_verpfaendet"
+			if _zaehle_art(s, "foerderung") >= 2:
+				return "grund.kredit_limit"
+			return ""
+		_:
+			return "grund.unbekannte_finanzierung"
+
+
+static func kredit_aufnehmen(s: Dictionary, art: String, ziel_id: String = "") -> bool:
+	if not darf_kredit(s, art, ziel_id).is_empty():
+		return false
+	if not RegelnR2.ist_r2(s):
+		return RegelnBauen.kredit(s)
+	var ang: Dictionary = angebot(s, art, ziel_id)
+	if ang.is_empty():
+		return false
+	var nl: int = int(s["nl"])
+	s["nl"] = nl + 1
+	var eintrag: Dictionary = {
+		"id": nl,
+		"art": art,
+		"c": float(ang["rate"]),
+		"n": int(ang["laufzeit"]),
+		"rest": float(ang["rest"]),
+		"zins": float(ang["zins"]),
+		"endfaellig": bool(ang["endfaellig"]),
+		"ziel": ziel_id,
+		"start": float(ang["betrag"]),
+		"zuschuss": float(ang["zuschuss"]),
+	}
+	(s["loans"] as Array).append(eintrag)
+	s["cash"] = float(s["cash"]) + float(ang["betrag"])
+	return true
+
+
+static func monatsrate_details(x: Dictionary) -> Dictionary:
+	if not x.has("rest"):
+		var r1_c: float = float(x["c"])
+		return {"zins": 0.0, "tilgung": r1_c, "gesamt": r1_c}
+	var rest: float = float(x["rest"])
+	var zins_pa: float = float(x.get("zins", 0.08))
+	var n_rest: int = int(x["n"])
+	var zins_m: float = rest * zins_pa / 12.0
+	var tilg_m: float
+	if bool(x.get("endfaellig", false)):
+		tilg_m = rest if n_rest <= 1 else 0.0
+	else:
+		if n_rest <= 1:
+			tilg_m = rest
+		else:
+			tilg_m = minf(rest, maxf(0.0, float(x["c"]) - zins_m))
+	return {"zins": zins_m, "tilgung": tilg_m, "gesamt": zins_m + tilg_m}
+
+
+static func monatsrate_summe(s: Dictionary) -> float:
+	var summe: float = 0.0
+	for x: Dictionary in s["loans"]:
+		summe += float(monatsrate_details(x)["gesamt"])
+	return summe
+
+
+static func buche_monat(s: Dictionary) -> Dictionary:
+	var z_sum: float = 0.0
+	var t_sum: float = 0.0
+	var neu: Array = []
+	for x: Dictionary in s["loans"]:
+		var det: Dictionary = monatsrate_details(x)
+		z_sum += float(det["zins"])
+		t_sum += float(det["tilgung"])
+		if x.has("rest"):
+			x["rest"] = maxf(0.0, float(x["rest"]) - float(det["tilgung"]))
+		var n_rest: int = int(x["n"]) - 1
+		x["n"] = n_rest
+		if n_rest > 0 and (not x.has("rest") or float(x["rest"]) > 0.01):
+			neu.append(x)
+	s["loans"] = neu
+	return {"zinsen": z_sum, "tilgung": t_sum}
+
+
+static func haftung_bei_abriss(s: Dictionary, ort_id: String) -> float:
+	var abgezogen: float = 0.0
+	var neu: Array = []
+	for x: Dictionary in s["loans"]:
+		if String(x.get("ziel", "")) == ort_id:
+			var rest: float = float(x.get("rest", 0.0))
+			s["cash"] = float(s["cash"]) - rest
+			abgezogen += rest
+		else:
+			neu.append(x)
+	s["loans"] = neu
+	return abgezogen
+
+
+static func darf_sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	var loans: Array = s["loans"]
+	if idx < 0 or idx >= loans.size():
+		return "grund.kredit_ungueltig"
+	var x: Dictionary = loans[idx]
+	var rest: float = float(x.get("rest", float(x["c"]) * float(x["n"])))
+	var tilg: float = rest if betrag <= 0.0 else minf(betrag, rest)
+	var gebuehr: float = tilg * 0.02 if String(x.get("art", "")) == "anleihe" else 0.0
+	return RegelnBauen.darf_zahlen(s, tilg + gebuehr)
+
+
+static func sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> bool:
+	if not darf_sondertilgung(s, idx, betrag).is_empty():
+		return false
+	var loans: Array = s["loans"]
+	var x: Dictionary = loans[idx]
+	var rest: float = float(x.get("rest", float(x["c"]) * float(x["n"])))
+	var tilg: float = rest if betrag <= 0.0 else minf(betrag, rest)
+	var gebuehr: float = tilg * 0.02 if String(x.get("art", "")) == "anleihe" else 0.0
+	s["cash"] = float(s["cash"]) - (tilg + gebuehr)
+	var neu_rest: float = maxf(0.0, rest - tilg)
+	if neu_rest <= 0.01:
+		loans.remove_at(idx)
+	else:
+		x["rest"] = neu_rest
+		if bool(x.get("endfaellig", false)):
+			x["c"] = neu_rest * float(x["zins"]) / 12.0
+		else:
+			x["c"] = _annuitaet(neu_rest, float(x["zins"]), int(x["n"]))
+	return true

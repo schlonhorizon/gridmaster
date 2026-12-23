@@ -1,0 +1,430 @@
+class_name Orte
+extends Node3D
+## Bauwerke, Staedte und Doerfer. Haeuser stehen in MultiMeshes, alles andere sind einzelne Modelle.
+
+const STADT := {dorf = [5.4, 2.5], kstadt = [7.6, 2.5], stadt = [10.8, 2.5], gstadt = [14.6, 2.55]}
+const HOCH := {dorf = 0.0, kstadt = 1.6, stadt = 6.4, gstadt = 13.0}
+const ROST := Color("#7d6a4f")
+const RUSS := Color("#2b2a2b")
+const HAEUSER := ["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]
+
+var land: Land
+var _da: Dictionary = {}
+var _stoff := ShaderMaterial.new()
+var _stoff_menge := ShaderMaterial.new()
+var _sockel := ShaderMaterial.new()
+var _haeuser: Array[Dictionary] = []
+var _mengen: Dictionary = {}
+var _strom: Dictionary = {}
+var _haus_neu := true
+## Orte, in denen gerade das Licht angeht: {id: {t, von}}
+var _welle: Dictionary = {}
+const WELLE_DAUER := 3.2
+
+
+func _ready() -> void:
+	_stoff.shader = preload("res://welt/shader/bau.gdshader")
+	_stoff_menge.shader = preload("res://welt/shader/bau_menge.gdshader")
+	for art: String in HAEUSER:
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.use_custom_data = true
+		m.mesh = Modelle.netz(art)
+		var k := MultiMeshInstance3D.new()
+		k.multimesh = m
+		k.material_override = _stoff_menge
+		add_child(k)
+		_mengen[art] = m
+
+
+static func zufall(a: float, b: float) -> float:
+	var v := sin(a * 127.1 + b * 311.7) * 43758.5453
+	return v - floorf(v)
+
+
+## Hoehe, auf der ein Bauwerk mit Radius r steht, ohne im Hang zu versinken.
+func standhoehe(x: float, z: float, r: float, art: String = "") -> float:
+	if Groessen.auf_see(art):
+		return Land.SPIEGEL
+	var y := land.boden(x, z)
+	for k in 6:
+		y = maxf(y, land.boden(x + cos(k * PI / 3.0) * r * 0.62, z + sin(k * PI / 3.0) * r * 0.62))
+	return y
+
+
+func stoff() -> ShaderMaterial:
+	return _stoff
+
+
+func hoehe_von(id: String) -> float:
+	return _da[id].k.position.y if _da.has(id) else 0.0
+
+
+# ---------- Abgleich mit dem Spielstand ----------
+func gleiche_ab(sofort: bool = false) -> void:
+	for id: String in _da.keys():
+		if not Spiel.s.sites.has(id) or Spiel.s.sites[id].k != _da[id].art or _da[id].x != float(Spiel.s.sites[id].x):
+			_da[id].k.queue_free()
+			_da.erase(id)
+			_haeuser = _haeuser.filter(func(h: Dictionary) -> bool: return h.ort != id)
+			_haus_neu = true
+	for id: String in Spiel.s.sites:
+		var o: Dictionary = Spiel.s.sites[id]
+		if not _da.has(id):
+			_da[id] = _setze(o)
+			if sofort:
+				_da[id].da = 0.0 if o.st == "bau" else 1.0
+		_altere(_da[id], o)
+	_plane_haeuser(sofort)
+
+
+func _setze(o: Dictionary) -> Dictionary:
+	var t: Dictionary = Spiel.arten[o.k]
+	var k := Node3D.new()
+	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k), o.z)
+	add_child(k)
+	var e := {k = k, art = o.k, x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
+	var form: String = o.k
+	if STADT.has(o.k):
+		form = "kirche" if o.k == "dorf" else "rathaus"
+		_lege_haeuser(o)
+	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100)
+	if m == null:
+		var q := MeshInstance3D.new()
+		q.mesh = BoxMesh.new()
+		(q.mesh as BoxMesh).size = Vector3(t.r, 2, t.r)
+		m = Node3D.new()
+		m.add_child(q)
+	k.add_child(m)
+	e.modell = m
+	_richte_ein(m, e)
+	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
+		for c in m.get_children():
+			if c is MeshInstance3D and c.name.begins_with("Koerper"):
+				_baue_sockel(k, m, c)
+	return e
+
+
+func _richte_ein(m: Node3D, e: Dictionary) -> void:
+	for c in m.get_children():
+		if c is MeshInstance3D:
+			var g := c as MeshInstance3D
+			g.material_override = _stoff
+			e.teile.append(g)
+			if g.name.begins_with("Rotor"):
+				e.rotoren.append(g)
+			elif g.name.begins_with("Licht"):
+				e.lichter.append(g)
+			elif g.name.begins_with("Ladung"):
+				e.ladung.append(g)
+		elif c is Marker3D and c.name.begins_with("Rauch"):
+			var r := _baue_rauch(1.5 if str(Spiel.arten[e.art].get("modell", "")) in ["kohle", "braun", "atom"] else 0.8)
+			c.add_child(r)
+			e.rauch.append(r)
+
+
+## Steinsockel bis in den Hang, damit nichts in der Luft haengt.
+func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
+	var a := g.transform * g.mesh.get_aabb()
+	var tief := 0.0
+	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
+		tief = maxf(tief, k.position.y - land.hoehe(k.position.x + p.x, k.position.z + p.y))
+	if tief < 0.12:
+		return
+	var b := SurfaceTool.new()
+	b.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var q := BoxMesh.new()
+	q.size = Vector3(a.size.x * 0.98, tief + 0.3, a.size.z * 0.98)
+	var felder := q.get_mesh_arrays()
+	var farben := PackedColorArray()
+	farben.resize((felder[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	farben.fill(Color("#a9a396"))
+	felder[Mesh.ARRAY_COLOR] = farben
+	var netz := ArrayMesh.new()
+	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
+	var s := MeshInstance3D.new()
+	s.mesh = netz
+	s.material_override = _stoff
+	s.position = Vector3(a.get_center().x, -(tief + 0.3) * 0.5 + 0.02, a.get_center().z)
+	m.add_child(s)
+
+
+static var _rauch_netz: SphereMesh
+static var _rauch_stoff: StandardMaterial3D
+
+
+func _baue_rauch(gross: float) -> GPUParticles3D:
+	if _rauch_netz == null:
+		_rauch_netz = SphereMesh.new()
+		_rauch_netz.radius = 0.5
+		_rauch_netz.height = 0.9
+		_rauch_netz.radial_segments = 7
+		_rauch_netz.rings = 3
+		_rauch_stoff = StandardMaterial3D.new()
+		_rauch_stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_rauch_stoff.vertex_color_use_as_albedo = true
+		_rauch_stoff.roughness = 1.0
+		_rauch_netz.material = _rauch_stoff
+	var p := GPUParticles3D.new()
+	var s := ParticleProcessMaterial.new()
+	s.direction = Vector3.UP
+	s.spread = 8.0
+	s.initial_velocity_min = 0.9 * gross
+	s.initial_velocity_max = 1.3 * gross
+	s.gravity = Vector3(0.4, 0.05, 0.0)
+	s.scale_min = 1.1 * gross
+	s.scale_max = 1.7 * gross
+	var kurve := Curve.new()
+	kurve.add_point(Vector2(0, 0.35))
+	kurve.add_point(Vector2(1, 1.0))
+	kurve.max_value = 1.0
+	var kt := CurveTexture.new()
+	kt.curve = kurve
+	s.scale_curve = kt
+	var v := Gradient.new()
+	v.set_color(0, Color(0.97, 0.97, 0.97, 0.0))
+	v.set_color(1, Color(0.95, 0.96, 0.97, 0.0))
+	v.add_point(0.12, Color(0.96, 0.96, 0.96, 0.62))
+	var vt := GradientTexture1D.new()
+	vt.gradient = v
+	s.color_ramp = vt
+	p.process_material = s
+	p.draw_pass_1 = _rauch_netz
+	p.amount = 12
+	p.lifetime = 5.0
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-6, -1, -6), Vector3(16, 14, 12))
+	return p
+
+
+# ---------- Haeuser ----------
+func _lege_haeuser(o: Dictionary) -> void:
+	var weit: float = STADT[o.k][0]
+	var enge: float = STADT[o.k][1]
+	var n := ceili(weit / enge)
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			var x: float = o.x + (i + (j & 1) * 0.4) * enge + (zufall(i + n, j + o.x) - 0.5) * 0.7
+			var z: float = o.z + j * enge + (zufall(j + 3, i + o.z) - 0.5) * 0.7
+			var w := Vector2(x - o.x, z - o.z).length()
+			if w < 2.1 or w > weit or land.fluss(x, z) < 4.4 or land.hoehe(x, z) < -0.76:
+				continue
+			var y := INF
+			for q: Vector2 in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
+				y = minf(y, land.boden(x + q.x, z + q.y))
+			_haeuser.append({ort = o.id, art = o.k, pos = Vector3(x, y - 0.05, z), w = w / weit, r = zufall(i * 3 + o.x, j * 7 + o.z), mw0 = float(o.mw), form = "", da = 0.0, soll = ""})
+	_haus_neu = true
+
+
+func _wunschform(h: Dictionary) -> String:
+	if not Spiel.s.sites.has(h.ort):
+		return ""
+	var o: Dictionary = Spiel.s.sites[h.ort]
+	var start: float = {dorf = 1.4, kstadt = 4.4, stadt = 11.0, gstadt = 22.0}[h.art]
+	var wuchs := clampf(float(o.mw) / start, 0.7, 2.2)
+	if h.w > 0.74 + 0.4 * (wuchs - 1.0) + (0.2 if h.art == "dorf" else 0.1) or h.r > 0.94:
+		return ""
+	var hoch: float = 1.15 + h.r * 0.5 + float(HOCH[h.art]) * (0.8 + (wuchs - 1.0)) * pow(maxf(0.0, 1.0 - h.w), 1.5) * (0.3 + h.r)
+	var q := int(h.r * 97.0)
+	if hoch < 2.5:
+		return "haus_%d" % (1 + q % 6)
+	if hoch < 5.4:
+		return "stadthaus_%d" % (1 + q % 4)
+	return "hochhaus_%d" % (1 + q % 3)
+
+
+func _plane_haeuser(sofort: bool) -> void:
+	for h in _haeuser:
+		var f := _wunschform(h)
+		if f != h.soll:
+			h.soll = f
+			_haus_neu = true
+			if sofort:
+				h.form = f
+				h.da = 1.0 if f else 0.0
+
+
+func _zeichne_haeuser(dt: float) -> void:
+	var bewegt := false
+	for h in _haeuser:
+		if h.form != h.soll:
+			h.da = move_toward(h.da, 0.0, dt * 3.0) if h.form else 0.0
+			if h.da <= 0.0:
+				h.form = h.soll
+			bewegt = true
+		elif h.form and h.da < 1.0:
+			h.da = move_toward(h.da, 1.0, dt * (1.0 + h.r))
+			bewegt = true
+	if not bewegt and not _haus_neu:
+		return
+	_haus_neu = false
+	var listen := {}
+	for h in _haeuser:
+		if h.form:
+			if not listen.has(h.form):
+				listen[h.form] = []
+			listen[h.form].append(h)
+	for art: String in _mengen:
+		var m: MultiMesh = _mengen[art]
+		var l: Array = listen.get(art, [])
+		if m.instance_count < l.size():
+			m.instance_count = l.size() + 24
+		m.visible_instance_count = l.size()
+		for i in l.size():
+			var h: Dictionary = l[i]
+			var s := maxf(0.01, _feder(h.da))
+			if _welle.has(h.ort):
+				s *= 1.0 + 0.24 * sin(maxf(0.0, _huepf(h)) * PI)
+			var b := Basis(Vector3.UP, roundf(h.r * 3.0) * PI * 0.5 + (h.r - 0.5) * 0.3).scaled(Vector3(1.12, 1.05 * s, 1.12))
+			m.set_instance_transform(i, Transform3D(b, h.pos))
+			m.set_instance_custom_data(i, Color(1.0 if _hell(h) else 0.0, zufall(h.pos.x, h.pos.z), 0, 0))
+
+
+## Eigene Idee: Beim ersten Strom geht das Licht Haus fuer Haus an, von der Leitung aus durch den Ort.
+func licht_an(id: String) -> void:
+	var o := Spiel.ort(id)
+	if o.is_empty() or not STADT.has(o.k):
+		return
+	var von := Vector2(o.x, o.z)
+	for l: Dictionary in Spiel.s.lines:
+		if l.a == id or l.b == id:
+			var q := Spiel.ort(l.b if l.a == id else l.a)
+			von += (Vector2(q.x, q.z) - von).normalized() * float(STADT[o.k][0])
+			break
+	_welle[id] = {t = 0.0, von = von}
+
+
+## 0 bis 1 kurz nachdem die Welle bei diesem Haus war, sonst -1 davor und 1 danach
+func _huepf(h: Dictionary) -> float:
+	var w: Dictionary = _welle[h.ort]
+	var weg: float = Vector2(h.pos.x, h.pos.z).distance_to(w.von) / (2.0 * float(STADT[h.art][0])) + (h.r - 0.5) * 0.12
+	var t: float = (float(w.t) - weg * (WELLE_DAUER - 0.7)) / 0.45
+	return -1.0 if t < 0.0 else minf(t, 1.0)
+
+
+func _hell(h: Dictionary) -> bool:
+	if _welle.has(h.ort) and _huepf(h) < 0.0:
+		return false
+	var p: float = _strom.get(h.ort, 0.0)
+	return p > 0.98 or p > h.r * 0.95 + 0.02
+
+
+static func _feder(t: float) -> float:
+	return t * (1.0 + 0.22 * sin(t * PI)) if t < 1.0 else 1.0
+
+
+# ---------- Bild fuer Bild ----------
+func _process(dt: float) -> void:
+	if Spiel.s.is_empty():
+		return
+	var wind := Spiel.wind_jetzt()
+	var lauf := 1.0 if Spiel.tempo > 0 else 0.45
+	for id: String in _da:
+		if not Spiel.s.sites.has(id):
+			continue
+		var o: Dictionary = Spiel.s.sites[id]
+		var e: Dictionary = _da[id]
+		var t: Dictionary = Spiel.arten[o.k]
+		_wachse(e, o, dt)
+		var p := 0.0
+		if t.t == "c":
+			var r := Spiel.versorgung(id)
+			p = 1.0 if r > 0.97 else 0.55 if r > 0.5 else 0.25 if r > 0.1 else 0.0
+		elif o.st == "ok" and Spiel.d.gen.has(id):
+			p = 1.0
+		var alt: float = _strom.get(id, 0.0)
+		if alt != p:
+			var neu := move_toward(alt, p, dt * 2.5)
+			_strom[id] = neu
+			for g: MeshInstance3D in e.teile:
+				g.set_instance_shader_parameter("strom", neu)
+			for g: MeshInstance3D in e.lichter:
+				g.set_instance_shader_parameter("glut", neu * 1.2)
+			if STADT.has(o.k):
+				_haus_neu = true
+		var v := wind * float(o.get("q", 1.0))
+		for g: MeshInstance3D in e.rotoren:
+			g.rotation.z -= dt * lauf * (0.04 if v < 0.06 or not Spiel.d.gen.has(id) else 0.35 + v * 3.2)
+		if not e.rauch.is_empty():
+			var u := 0.0
+			if t.t == "g":
+				u = Spiel.leistung(id) / float(o.get("mw", t.get("mw", 1.0)))
+			elif o.get("on", 0):
+				u = 0.6
+			for r: GPUParticles3D in e.rauch:
+				r.emitting = u > 0.02 and o.st == "ok"
+				r.amount_ratio = clampf(0.35 + u * 0.65, 0.0, 1.0)
+				(r.process_material as ParticleProcessMaterial).gravity.x = 0.15 + wind * 1.5
+		if not e.ladung.is_empty():
+			var voll: float = Spiel.d.soc[mini(23, int(Spiel.zeit))]
+			for i in e.ladung.size():
+				var an: bool = voll * 3.0 > i % 3 + 0.12 and o.st == "ok"
+				e.ladung[i].set_instance_shader_parameter("faerbung", Color("#49d3a5") if an else Color("#40505a"))
+				e.ladung[i].set_instance_shader_parameter("glut", 0.8 if an else 0.0)
+	for id: String in _welle.keys():
+		_welle[id].t += dt
+		_haus_neu = true
+		if _welle[id].t > WELLE_DAUER:
+			_welle.erase(id)
+	_zeichne_haeuser(dt)
+
+
+func _wachse(e: Dictionary, o: Dictionary, dt: float) -> void:
+	## Umbau und Schaden aendern nichts daran, dass das Kraftwerk dasteht.
+	var steht: bool = o.st != "bau"
+	if steht and e.da < 1.0:
+		e.da = move_toward(e.da, 1.0, dt * 1.1)
+	elif not steht:
+		e.da = 0.0
+	var m: Node3D = e.modell
+	m.visible = e.da > 0.01
+	m.scale.y = maxf(0.01, _feder(e.da))
+	var stufe := 0
+	if o.st in ["bau", "umbau"]:
+		stufe = clampi(1 + int(Spiel.baufortschritt(o.id) * 3.0), 1, 3)
+	if stufe != e.stufe:
+		e.stufe = stufe
+		if e.bau != null:
+			e.bau.queue_free()
+			e.bau = null
+		if stufe > 0:
+			e.bau = _baue_baustelle(stufe, o)
+			e.k.add_child(e.bau)
+
+
+## Erst Aushub, dann Rohbau, dann Ausbau. Beim Umbau steht sie klein daneben.
+func _baue_baustelle(stufe: int, o: Dictionary) -> Node3D:
+	## Auf See gibt es nichts auszuheben, dort steht gleich der Kran.
+	if Groessen.auf_see(o.k):
+		stufe = maxi(stufe, 2)
+	var b := Modelle.erzeuge("baustelle_%d" % stufe)
+	var r := float(Spiel.arten[o.k].r)
+	if o.st == "umbau":
+		var p := Vector2(r * 0.62, r * 0.78)
+		b.position = Vector3(p.x, land.boden(o.x + p.x, o.z + p.y) - standhoehe(o.x, o.z, r, o.k), p.y)
+		b.scale = Vector3.ONE * 0.8
+	else:
+		b.scale = Vector3.ONE * maxf(1.0, r / 4.0)
+	for c in b.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).material_override = _stoff
+	return b
+
+
+## Alte Kraftwerke werden matt und braeunlich, kaputte dunkel.
+func _altere(e: Dictionary, o: Dictionary) -> void:
+	if Spiel.arten[o.k].t != "g" or not Spiel.r2():
+		return
+	var w := 0.0
+	if o.st == "defekt":
+		w = -2.0
+	elif o.st == "ok" and Spiel.meins(o):
+		w = clampf(remap(float(Spiel.R.zustand(Spiel.s, o).wert), 0.6, 0.1, 0.0, 0.34), 0.0, 0.34)
+	if is_equal_approx(w, e.alt):
+		return
+	e.alt = w
+	var f := Color(ROST, w) if w >= 0.0 else Color(RUSS, 0.6)
+	for g: MeshInstance3D in e.teile:
+		if not g in e.ladung:
+			g.set_instance_shader_parameter("faerbung", f)

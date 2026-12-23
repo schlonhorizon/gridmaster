@@ -1,0 +1,37 @@
+name: Pruefen
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@v4
+
+      - name: Godot-Cache
+        uses: actions/cache@v4
+        with:
+          path: .werkzeuge/godot
+          key: godot-4.8-stable-linux
+
+      - name: Godot 4.8 laden
+        id: godot
+        run: |
+          GODOT_BIN=$(bash tools/godot-holen.sh)
+          echo "bin=$GODOT_BIN" >> "$GITHUB_OUTPUT"
+          "$GODOT_BIN" --version
+
+      - name: Projekt importieren
+        run: |
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --import
+
+      - name: Projektstart pruefen
+        run: |
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --quit-after 5
+
+      - name: Regel-Prueflauf ausfuehren
+        run: |
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel -s res://tests/pruefe.gd

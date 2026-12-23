@@ -1,0 +1,593 @@
+# Bauen, Leitungsplanung, Felder, Firma, Kredite, Vertraege und Anfragen.
+class_name RegelnBauen
+extends RefCounted
+
+const KURZNAME: Dictionary = {
+	"uw": "Umspannwerk",
+	"uw3": "Großumspannwerk",
+	"sp": "Schaltpunkt",
+	"wind": "Windpark",
+	"solar": "Solarpark",
+	"pw": "Windpark (fremd)",
+	"ps": "Solarpark (fremd)",
+	"off": "Seewind",
+	"bat": "Speicher",
+}
+
+
+static func bauzeit(s: Dictionary, monate: int) -> int:
+	if RegelnDaten.hat_faehigkeit(s, "fertig") and monate > 1:
+		return monate - 1
+	return monate
+
+
+static func darf_zahlen(s: Dictionary, kosten: float) -> String:
+	if bool(s.get("over", 0)):
+		return "grund.spiel_beendet"
+	var geld: float = float(s["cash"])
+	if geld < kosten:
+		return "grund.kein_geld|%d" % int(ceil(kosten - geld))
+	return ""
+
+
+static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "", ignorier_ort: String = "") -> String:
+	var t: Dictionary = RegelnDaten.ARTEN[k]
+	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
+		return "grund.nur_regelwerk2"
+	var f: Variant = RegelnLand.feld_bei(x, z)
+	var own: Array = s["own"]
+	if not (f is String) or not own.has(f):
+		return "grund.feld_fremd"
+	var f_id: String = f
+	var felder: Dictionary = RegelnLand.karte()["felder"]
+	var feld_typ: String = String(felder[f_id]["t"])
+	var y: float = RegelnLand.hoehe(x, z)
+	var meer: bool = y < -1.4
+	if k == "off" or String(t.get("modell", "")) == "off":
+		if not meer:
+			return "grund.nur_meer"
+	elif k == "wasser" or String(t.get("modell", "")) == "wasser":
+		var fd_val: float = RegelnLand.fluss_abstand(x, z)
+		if fd_val > 8.0 or fd_val < 3.4:
+			return "grund.nur_fluss"
+		if feld_typ != "G" and feld_typ != "S":
+			return "grund.nur_fluss_berg"
+	else:
+		if meer:
+			return "grund.nicht_wasser"
+		if RegelnLand.fluss_abstand(x, z) < 4.2 + float(t["r"]) * 0.5:
+			return "grund.zu_nah_fluss"
+	if t.has("feld") and feld_typ != String(t["feld"]):
+		return "grund.nur_kohle"
+	if bool(t.get("ww", 0)) and not RegelnLand.hat_wasser(x, z):
+		return "grund.braucht_wasser"
+	var r_neu: float = float(t["r"])
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		if id == ignorier_ort:
+			continue
+		var o: Dictionary = sites[id]
+		var r_ort: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
+		if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_neu + r_ort) * 0.94:
+			return "grund.zu_nah|%s" % String(o["n"])
+	for q: Dictionary in s["ask"]:
+		if String(q["id"]) == fuer:
+			continue
+		var r_anf: float = float(RegelnDaten.ARTEN[q["k"]]["r"])
+		for p: Dictionary in q["spots"]:
+			if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < (r_neu + r_anf) * 0.94:
+				return "grund.reserviert|%s" % String(q["n"])
+	return ""
+
+
+static func name_fuer(s: Dictionary, k: String, f: String) -> String:
+	var felder: Dictionary = RegelnLand.karte()["felder"]
+	var art_name: String = String(KURZNAME[k]) if KURZNAME.has(k) else String(RegelnDaten.ARTEN[k]["art"])
+	var basis: String = "%s %s" % [String(felder[f]["n"]), art_name]
+	var n: int = 0
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["k"]) == k and String(o["f"]) == f:
+			n += 1
+	return "%s %d" % [basis, n + 1] if n > 0 else basis
+
+
+static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dictionary = {}) -> Dictionary:
+	var f: String = String(RegelnLand.feld_bei(x, z))
+	var nl: int = int(s["nl"])
+	s["nl"] = nl + 1
+	var id: String = "b%d" % nl
+	var t: Dictionary = RegelnDaten.ARTEN[k]
+	var o: Dictionary = {
+		"id": id,
+		"k": k,
+		"f": f,
+		"n": String(extra["n"]) if extra.has("n") else name_fuer(s, k, f),
+		"x": x,
+		"z": z,
+		"st": "ok",
+		"m": int(s["m"]),
+	}
+	for schluessel: String in extra:
+		o[schluessel] = extra[schluessel]
+	var src: String = String(t.get("src", ""))
+	if src == "wind":
+		o["q"] = RegelnLand.runde_stellen(RegelnLand.wind(x, z), 2)
+	elif src == "solar":
+		o["q"] = RegelnLand.runde_stellen(RegelnLand.sonne(x, z), 2)
+	if RegelnR2.ist_r2(s):
+		o["stufe"] = int(t.get("stufe", 1))
+		if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
+			o["alter"] = 0.0
+			o["mod"] = 0
+	s["sites"][id] = o
+	return o
+
+
+static func baue(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	var pos: Array = RegelnLand.einrasten(x, z)
+	var rx: float = float(pos[0])
+	var rz: float = float(pos[1])
+	var t: Dictionary = RegelnDaten.ARTEN[k]
+	if t.has("skill") and not RegelnDaten.hat_faehigkeit(s, String(t["skill"])):
+		return {}
+	if not darf_bauen(s, k, rx, rz).is_empty():
+		return {}
+	var kosten: float = RegelnR2.baukosten_fuer(s, k)
+	if not darf_zahlen(s, kosten).is_empty():
+		return {}
+	var o: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
+	var n: int = bauzeit(s, int(t["mon"]))
+	s["cash"] = float(s["cash"]) - kosten
+	(s["proj"] as Array).append({
+		"t": "site",
+		"id": o["id"],
+		"left": n,
+		"of": n,
+		"c": kosten,
+		"m": int(s["m"]),
+	})
+	return o
+
+
+static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
+	var lva: Array = RegelnDaten.ARTEN[a["k"]]["lv"]
+	var lvb: Array = RegelnDaten.ARTEN[b["k"]]["lv"]
+	var erg: Array[int] = []
+	for v: int in lva:
+		if lvb.has(v):
+			erg.append(v)
+	return erg
+
+
+static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
+	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
+	var roh: float = d * float(lv["c"]) + 15.0
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		roh *= RegelnR2.baukosten_faktor(s)
+	return float(RegelnLand.js_round(roh / 5.0) * 5)
+
+
+static func leitungsmonate(s: Dictionary, d: float, v: int) -> int:
+	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
+	return bauzeit(s, maxi(1, int(ceil(d / float(lv["mon"])))))
+
+
+static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
+	var sites: Dictionary = s["sites"]
+	if not sites.has(a_id) or not sites.has(b_id) or a_id == b_id:
+		return {"e": "grund.anderer_ort"}
+	var a: Dictionary = sites[a_id]
+	var b: Dictionary = sites[b_id]
+	var own: Array = s["own"]
+	if not own.has(a["f"]) or not own.has(b["f"]):
+		return {"e": "grund.feld_fremd"}
+	var v: Array[int] = gleiche_spannungen(a, b)
+	var d: float = RegelnLand.abstand(a, b)
+	if v.is_empty():
+		return {"e": "grund.spannung_ungleich"}
+	var ok: Array[int] = []
+	for k: int in v:
+		var lv: Dictionary = RegelnDaten.SPANNUNGEN[k]
+		if not lv.has("skill") or RegelnDaten.hat_faehigkeit(s, String(lv["skill"])):
+			ok.append(k)
+	if ok.is_empty():
+		return {"e": "grund.braucht_hv"}
+	var reach: Array[int] = []
+	for k: int in ok:
+		if d <= float(RegelnDaten.SPANNUNGEN[k]["max"]):
+			reach.append(k)
+	if reach.is_empty():
+		var k_max: int = ok[ok.size() - 1]
+		var lv_max: Dictionary = RegelnDaten.SPANNUNGEN[k_max]
+		return {
+			"e": "grund.zu_weit|%s|%d|%d" % [
+				String(lv_max["n"]),
+				int(floor(float(lv_max["max"]))),
+				RegelnLand.js_round(d),
+			]
+		}
+	var k: int = wunsch if reach.has(wunsch) else reach[reach.size() - 1]
+	var n: int = 0
+	for l: Dictionary in s["lines"]:
+		if int(l["v"]) == k:
+			var la: String = String(l["a"])
+			var lb: String = String(l["b"])
+			if (la == a_id and lb == b_id) or (la == b_id and lb == a_id):
+				n += 1
+	var c: float = leitungskosten(d, k, s)
+	var erg: Dictionary = {
+		"v": k,
+		"d": d,
+		"c": c,
+		"mon": leitungsmonate(s, d, k),
+		"opts": reach,
+		"n": n,
+	}
+	erg["e"] = "grund.max_leitungen" if n > 1 else darf_zahlen(s, c)
+	return erg
+
+
+static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
+	var p: Dictionary = plane_leitung(s, a_id, b_id, wunsch)
+	if not String(p.get("e", "")).is_empty():
+		return {}
+	var nl: int = int(s["nl"])
+	s["nl"] = nl + 1
+	var l: Dictionary = {
+		"id": nl,
+		"a": a_id,
+		"b": b_id,
+		"v": int(p["v"]),
+		"d": RegelnLand.runde_stellen(float(p["d"]), 1),
+		"st": "bau",
+		"n": int(p["n"]),
+	}
+	s["cash"] = float(s["cash"]) - float(p["c"])
+	(s["lines"] as Array).append(l)
+	(s["proj"] as Array).append({
+		"t": "line",
+		"id": nl,
+		"left": int(p["mon"]),
+		"of": int(p["mon"]),
+		"c": float(p["c"]),
+		"m": int(s["m"]),
+	})
+	return l
+
+
+static func reparaturkosten(l: Dictionary, s: Dictionary = {}) -> float:
+	var basis: float = leitungskosten(float(l["d"]), int(l["v"])) * 0.2
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		basis *= RegelnR2.unterhalt_faktor(s)
+	return float(RegelnLand.js_round(basis / 5.0) * 5)
+
+
+static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
+	var lid: int = int(l["id"])
+	for p: Dictionary in s["proj"]:
+		if String(p["t"]) == "fix" and int(p["id"]) == lid:
+			return "grund.reparatur_laeuft"
+	return darf_zahlen(s, reparaturkosten(l, s))
+
+
+static func repariere(s: Dictionary, l: Dictionary) -> bool:
+	if not darf_reparieren(s, l).is_empty():
+		return false
+	var kosten: float = reparaturkosten(l, s)
+	s["cash"] = float(s["cash"]) - kosten
+	(s["proj"] as Array).push_front({
+		"t": "fix",
+		"id": int(l["id"]),
+		"left": 1,
+		"of": 1,
+		"c": kosten,
+		"m": int(s["m"]),
+	})
+	return true
+
+
+static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
+	if int(p["m"]) != int(s["m"]):
+		return false
+	var pt: String = String(p["t"])
+	if pt == "site" and not RegelnDaten.leitungen_von(s, String(p["id"])).is_empty():
+		return false
+	s["cash"] = float(s["cash"]) + float(p["c"])
+	var proj_neu: Array = []
+	var entfernt: bool = false
+	for x: Dictionary in s["proj"]:
+		if not entfernt and (is_same(x, p) or (String(x["t"]) == pt and str(x["id"]) == str(p["id"]))):
+			entfernt = true
+			continue
+		proj_neu.append(x)
+	s["proj"] = proj_neu
+	if pt == "line":
+		var lid: int = int(p["id"])
+		var lines_neu: Array = []
+		for l: Dictionary in s["lines"]:
+			if int(l["id"]) != lid:
+				lines_neu.append(l)
+		s["lines"] = lines_neu
+	elif pt == "site":
+		(s["sites"] as Dictionary).erase(String(p["id"]))
+	return true
+
+
+static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
+	if o.has("a"):
+		var lid: int = int(o["id"])
+		var lines_neu: Array = []
+		for x: Dictionary in s["lines"]:
+			if int(x["id"]) != lid:
+				lines_neu.append(x)
+		s["lines"] = lines_neu
+		var proj_neu: Array = []
+		for p: Dictionary in s["proj"]:
+			if String(p["t"]) == "site" or int(p["id"]) != lid:
+				proj_neu.append(p)
+		s["proj"] = proj_neu
+		return
+	var oid: String = String(o["id"])
+	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
+		reisse_ab(s, l)
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.haftung_bei_abriss(s, oid)
+	(s["sites"] as Dictionary).erase(oid)
+	var proj_neu2: Array = []
+	for p: Dictionary in s["proj"]:
+		if String(p["t"]) != "site" or String(p["id"]) != oid:
+			proj_neu2.append(p)
+	s["proj"] = proj_neu2
+
+
+static func kreditsumme(s: Dictionary) -> float:
+	return 3000.0 if RegelnDaten.hat_faehigkeit(s, "bank") else 1500.0
+
+
+static func kredit(s: Dictionary) -> bool:
+	if RegelnR2.ist_r2(s):
+		return RegelnFinanz.kredit_aufnehmen(s, "bank")
+	var max_kredite: int = 4 if RegelnDaten.hat_faehigkeit(s, "bank") else 2
+	var loans: Array = s["loans"]
+	if loans.size() >= max_kredite:
+		return false
+	var summe: float = kreditsumme(s)
+	loans.append({"c": summe / 20.0, "n": 24})
+	s["cash"] = float(s["cash"]) + summe
+	return true
+
+
+static func vertrag(s: Dictionary, k: String) -> bool:
+	if not RegelnDaten.hat_faehigkeit(s, "vertrag"):
+		return false
+	var vt: Dictionary = s["vt"]
+	if vt.has(k):
+		return false
+	vt[k] = {"p": RegelnLand.js_round(float(s["px"][k]) * 1.06), "n": 12}
+	return true
+
+
+static func bedingung_wert(s: Dictionary, cond: Dictionary) -> float:
+	var st: Dictionary = s["st"]
+	match String(cond["k"]):
+		"orte":
+			return float(st["orte"])
+		"mw":
+			return float(st["mw"])
+		"uw":
+			var n: int = 0
+			for o: Dictionary in RegelnDaten.alle_orte(s, "k"):
+				if String(o["k"]) == "uw":
+					n += 1
+			return float(n)
+		"ruhe":
+			return float(st["best"])
+		"felder":
+			return float((s["own"] as Array).size())
+		_:
+			return 0.0
+
+
+static func darf_feld(s: Dictionary, f: String) -> String:
+	var own: Array = s["own"]
+	if own.has(f):
+		return "grund.feld_eigen"
+	var grenzt: bool = false
+	for o_f: String in own:
+		if RegelnLand.nachbar(o_f, f):
+			grenzt = true
+			break
+	if not grenzt:
+		return "grund.kein_nachbar"
+	var feld: Dictionary = RegelnLand.karte()["felder"][f]
+	var cond: Dictionary = feld["cond"]
+	if bedingung_wert(s, cond) < float(cond["v"]):
+		return "grund.bedingung_offen"
+	return darf_zahlen(s, float(feld["preis"]))
+
+
+static func kaufe_feld(s: Dictionary, f: String) -> bool:
+	if not darf_feld(s, f).is_empty():
+		return false
+	var feld: Dictionary = RegelnLand.karte()["felder"][f]
+	s["cash"] = float(s["cash"]) - float(feld["preis"])
+	(s["own"] as Array).append(f)
+	return true
+
+
+static func darf_lernen(s: Dictionary, k: String) -> String:
+	if RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.darf_lernen_r2(s, k)
+	var x: Dictionary = RegelnDaten.faehigkeit(k)
+	if RegelnDaten.hat_faehigkeit(s, k):
+		return "grund.schon_gelernt"
+	var prev: String = String(x.get("prev", ""))
+	if not prev.is_empty() and not RegelnDaten.hat_faehigkeit(s, prev):
+		var vorg: Dictionary = RegelnDaten.faehigkeit(prev)
+		return "grund.erst_faehigkeit|%s" % String(vorg["n"])
+	var kosten: int = int(x["c"])
+	if int(s["pt"]) < kosten:
+		return "grund.punkte_noetig|%d" % kosten
+	return ""
+
+
+static func lerne(s: Dictionary, k: String) -> bool:
+	if RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.lerne_r2(s, k)
+	if not darf_lernen(s, k).is_empty():
+		return false
+	var x: Dictionary = RegelnDaten.faehigkeit(k)
+	s["pt"] = int(s["pt"]) - int(x["c"])
+	(s["sk"] as Dictionary)[k] = 1
+	return true
+
+
+static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
+	var mw_aktuell: float = float(s["st"]["mw"])
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_inv: bool = RegelnDaten.hat_faehigkeit(s, "investoren")
+	var passend: Array = []
+	for eintrag: Dictionary in RegelnDaten.ANFRAGEN_VORLAGEN:
+		var ek: String = String(eintrag["k"])
+		if r2 and not hat_inv and (ek == "pw" or ek == "ps"):
+			continue
+		if mw_aktuell >= float(eintrag["ab"]):
+			passend.append(eintrag)
+	if passend.is_empty():
+		return {}
+	var q: Dictionary = passend[int(floor(RegelnLand.zufall(s) * float(passend.size())))]
+	var qk: String = String(q["k"])
+	var t: Dictionary = RegelnDaten.ARTEN[qk]
+	var t_lv: Array = t["lv"]
+	var felder: Dictionary = RegelnLand.karte()["felder"]
+	var own: Array = s["own"]
+	var sites: Dictionary = s["sites"]
+	var free: Array = []
+	for _i: int in range(140):
+		if free.size() >= 3:
+			break
+		var f: String = String(own[int(floor(RegelnLand.zufall(s) * float(own.size())))])
+		if String(felder[f]["t"]) == "M":
+			RegelnLand.zufall(s)
+			RegelnLand.zufall(s)
+			continue
+		var feld: Dictionary = felder[f]
+		var rx: float = float(feld["x"]) + (RegelnLand.zufall(s) - 0.5) * 46.0
+		var rz: float = float(feld["z"]) + (RegelnLand.zufall(s) - 0.5) * 50.0
+		var pos: Array = RegelnLand.einrasten(rx, rz)
+		var x: float = float(pos[0])
+		var z: float = float(pos[1])
+		var fb: Variant = RegelnLand.feld_bei(x, z)
+		if not (fb is String) or fb != f:
+			continue
+		if not darf_bauen(s, qk, x, z).is_empty() or RegelnLand.hoehe(x, z) > 9.0:
+			continue
+		var zu_nah_platz: bool = false
+		for o_p: Dictionary in free:
+			if RegelnLand.hypot(float(o_p["x"]) - x, float(o_p["z"]) - z) < 16.0:
+				zu_nah_platz = true
+				break
+		if zu_nah_platz:
+			continue
+		if not free.is_empty() and RegelnLand.hypot(float(free[0]["x"]) - x, float(free[0]["z"]) - z) > 75.0:
+			continue
+		var d: float = 1e9
+		for id: String in sites:
+			var o: Dictionary = sites[id]
+			var ot: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			if String(o["st"]) == "ok" and String(ot["t"]) == "k":
+				var passt_lv: bool = false
+				for lv_val: int in ot["lv"]:
+					if t_lv.has(lv_val):
+						passt_lv = true
+						break
+				if passt_lv:
+					var dist_o: float = RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z)
+					if dist_o < d:
+						d = dist_o
+		var src: String = String(t.get("src", ""))
+		var q_wert: float = 0.0
+		if src == "wind":
+			q_wert = RegelnLand.runde_stellen(RegelnLand.wind(x, z), 2)
+		elif src == "solar":
+			q_wert = RegelnLand.runde_stellen(RegelnLand.sonne(x, z), 2)
+		free.append({"x": x, "z": z, "f": f, "d": RegelnLand.js_round(d), "q": q_wert})
+	if free.is_empty():
+		return {}
+	var r_one: float = RegelnLand.zufall(s)
+	var one: bool = r_one < 0.3 and String(t["t"]) == "c"
+	var sp: Array = free.slice(0, 1) if one else free
+	var nl: int = int(s["nl"])
+	s["nl"] = nl + 1
+	var namen: Array = q["n"]
+	var gew_name: String = String(namen[int(floor(RegelnLand.zufall(s) * float(namen.size())))])
+	if r2:
+		var vorhanden: Dictionary = {}
+		for sid: String in sites:
+			vorhanden[String(sites[sid].get("n", ""))] = true
+		for qx: Dictionary in s["ask"]:
+			vorhanden[String(qx.get("n", ""))] = true
+		if vorhanden.has(gew_name):
+			var nr: int = 2
+			while vorhanden.has("%s %d" % [gew_name, nr]):
+				nr += 1
+			gew_name = "%s %d" % [gew_name, nr]
+	var mw_wert: float
+	if t.has("mw") and float(t["mw"]) != 0.0:
+		mw_wert = float(t["mw"])
+	else:
+		var qmw: Array = q["mw"]
+		mw_wert = RegelnLand.runde_stellen(float(qmw[0]) + RegelnLand.zufall(s) * (float(qmw[1]) - float(qmw[0])), 1)
+	var anfrage: Dictionary = {
+		"id": "q%d" % nl,
+		"k": qk,
+		"n": gew_name,
+		"mw": mw_wert,
+		"until": int(s["m"]) + 3,
+		"spots": sp,
+	}
+	if String(t["t"]) == "c":
+		for p: Dictionary in sp:
+			var pd: float = float(p["d"])
+			var far: float = RegelnLand.clamp64((60.0 if pd == 1e9 else pd) / 40.0, 0.0, 1.0)
+			p["pr"] = RegelnLand.js_round(float(t["pr"]) * (0.94 + 0.2 * far + RegelnLand.zufall(s) * 0.06))
+			p["b"] = RegelnLand.js_round(mw_wert * (90.0 + 140.0 * far + RegelnLand.zufall(s) * 40.0) / 10.0) * 10
+	(s["ask"] as Array).append(anfrage)
+	return anfrage
+
+
+static func antworte(s: Dictionary, id: String, platz: int) -> Dictionary:
+	var ask: Array = s["ask"]
+	var q: Dictionary = {}
+	var idx: int = -1
+	for i: int in range(ask.size()):
+		if String(ask[i]["id"]) == id:
+			q = ask[i]
+			idx = i
+			break
+	if idx < 0:
+		return {}
+	if platz < 0:
+		ask.remove_at(idx)
+		return {}
+	var spots: Array = q["spots"]
+	if platz >= spots.size():
+		return {}
+	var p: Dictionary = spots[platz]
+	var qk: String = String(q["k"])
+	if not darf_bauen(s, qk, float(p["x"]), float(p["z"]), id).is_empty():
+		return {}
+	ask.remove_at(idx)
+	var frist: int = int(RegelnR2.schwierigkeit_daten(s)["frist"]) if RegelnR2.ist_r2(s) else 10
+	var extra: Dictionary = {
+		"n": String(q["n"]),
+		"mw": float(q["mw"]),
+		"due": int(s["m"]) + frist,
+		"req": 1,
+	}
+	if p.has("pr") and float(p["pr"]) != 0.0:
+		extra["pr"] = float(p["pr"])
+		extra["b"] = float(p["b"])
+	return ort_setzen(s, qk, float(p["x"]), float(p["z"]), extra)

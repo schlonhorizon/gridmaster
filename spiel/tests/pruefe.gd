@@ -1,0 +1,1029 @@
+# Prueflauf fuer die Spielregeln.
+# Aufruf: godot --headless --path spiel -s res://tests/pruefe.gd
+extends SceneTree
+
+var _fehler: int = 0
+var _ok: int = 0
+
+
+func _initialize() -> void:
+	Regeln.lade_karte("buchtal")
+	_pruefe_geruest()
+	_pruefe_land()
+	_pruefe_bauen()
+	_pruefe_netz_und_tag()
+	_pruefe_verlauf()
+	_pruefe_bilanz_und_vorschau()
+	_pruefe_tempo()
+	_pruefe_r2_groessen()
+	_pruefe_r2_zeit_und_alterung()
+	_pruefe_r2_entwicklung()
+	_pruefe_r2_finanzierung()
+	_pruefe_r2_verlauf_und_sturm()
+	_pruefe_r2_ideen()
+	_pruefe_menue_technik()
+	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
+	quit(1 if _fehler > 0 else 0)
+
+
+func _bericht(name: String, erfolg: bool, detail: String = "") -> void:
+	if erfolg:
+		_ok += 1
+		print("OK      %s%s" % [name, (" (" + detail + ")") if not detail.is_empty() else ""])
+	else:
+		_fehler += 1
+		print("FEHLER  %s%s" % [name, (": " + detail) if not detail.is_empty() else ""])
+
+
+func _lade_json(pfad: String) -> Variant:
+	var text: String = FileAccess.get_file_as_string(pfad)
+	assert(not text.is_empty(), "Datei nicht lesbar: " + pfad)
+	return JSON.parse_string(text)
+
+
+func _pruefe_geruest() -> void:
+	var k: Dictionary = Regeln.karte()
+	var hat_felder: bool = k.has("felder") and (k["felder"] as Dictionary).size() == 5
+	_bericht("Geruest: Karte buchtal geladen", hat_felder, "%d Felder" % (k.get("felder", {}) as Dictionary).size())
+
+	var arten: Dictionary = Regeln.arten()
+	var alle_haben_t: bool = arten.size() >= 28
+	var r1_anz: int = 0
+	for schluessel: String in arten:
+		var a: Dictionary = arten[schluessel]
+		if not a.has("t"):
+			alle_haben_t = false
+		if int(a.get("rw", 1)) == 1:
+			r1_anz += 1
+	_bericht("Geruest: Stammdaten arten", alle_haben_t and r1_anz == 28, "%d Arten (%d R1)" % [arten.size(), r1_anz])
+
+	var sp: Array = Regeln.spannungen()
+	_bericht("Geruest: Stammdaten spannungen", sp.size() == 3, "%d Ebenen" % sp.size())
+
+	var fi: Dictionary = Regeln.firma()
+	var sk_anz: int = 0
+	for abt: String in fi:
+		sk_anz += (fi[abt] as Array).size()
+	_bericht("Geruest: Stammdaten firma", fi.size() == 4 and sk_anz == 16, "%d Abteilungen, %d Faehigkeiten" % [fi.size(), sk_anz])
+
+	var ms: Array = Regeln.meilensteine()
+	_bericht("Geruest: Stammdaten meilensteine", ms.size() == 16, "%d Meilensteine" % ms.size())
+
+	var funktionen: Array[String] = [
+		"lade_karte", "karte", "neues_spiel", "monat_weiter", "heute", "ausblick",
+		"kritisch", "ergebnis", "hoehe", "feld_bei", "fluss_abstand", "gelaende",
+		"wind", "sonne", "einrasten", "darf_bauen", "baue", "plane_leitung",
+		"baue_leitung", "repariere", "nimm_zurueck", "reisse_ab", "darf_feld",
+		"kaufe_feld", "antworte", "darf_lernen", "lerne", "kredit", "vertrag",
+		"sturm", "arten", "spannungen", "firma", "meilensteine", "bautrupps",
+		"spitze", "kosten_je_mwh", "bilanz", "vorschau"
+	]
+	var vorhanden: Dictionary = {}
+	var skript: Script = load("res://regeln/regeln.gd")
+	for m: Dictionary in skript.get_script_method_list():
+		vorhanden[String(m["name"])] = true
+	var fehlend: Array[String] = []
+	for fn: String in funktionen:
+		if not vorhanden.has(fn):
+			fehlend.append(fn)
+	_bericht("Geruest: Alle Vertragsfunktionen vorhanden", fehlend.is_empty(), ", ".join(fehlend))
+
+
+func _pruefe_land() -> void:
+	# Zufallsgenerator pruefen (32-Bit mit Vorzeichen, gegen Verlauf 77 Monat 0 -> 10 Aufrufe, Monat 1 -> 16 Aufrufe)
+	var z_stand: Dictionary = {"rs": 77}
+	var z_werte: Array[float] = []
+	for i: int in range(10):
+		z_werte.append(RegelnLand.zufall(z_stand))
+	var rs_10: int = int(z_stand["rs"])
+	for i: int in range(6):
+		z_werte.append(RegelnLand.zufall(z_stand))
+	var rs_16: int = int(z_stand["rs"])
+	var werte_ok: bool = (
+		absf(z_werte[0] - 0.425601355731) < 1e-9
+		and absf(z_werte[1] - 0.042219757801) < 1e-9
+		and absf(z_werte[4] - 0.115762632340) < 1e-9
+		and absf(z_werte[9] - 0.180746881524) < 1e-9
+	)
+	var z_ok: bool = rs_10 == 1135789023 and rs_16 == -759717987 and werte_ok
+	for v: float in z_werte:
+		if v < 0.0 or v >= 1.0:
+			z_ok = false
+	_bericht("Land: 32-Bit-Zufall rs und Werte exakt", z_ok, "rs10=%d, rs16=%d, r0=%.9f" % [rs_10, rs_16, z_werte[0]])
+
+	var proben: Array = _lade_json("res://tests/pruefdaten/land.json")
+	var tol: float = 0.0001
+	var max_hoehe: float = 0.0
+	var max_fluss: float = 0.0
+	var max_wind: float = 0.0
+	var max_sonne: float = 0.0
+	var max_raster: float = 0.0
+	var feld_fehler: int = 0
+	var erster_fehler: String = ""
+
+	for p: Dictionary in proben:
+		var x: float = float(p["x"])
+		var z: float = float(p["z"])
+
+		var f_ist: Variant = Regeln.feld_bei(x, z)
+		var f_soll: Variant = p["feld"]
+		if f_ist != f_soll:
+			feld_fehler += 1
+			if erster_fehler.is_empty():
+				erster_fehler = "feld(%.2f,%.2f): ist=%s soll=%s" % [x, z, str(f_ist), str(f_soll)]
+
+		var dh: float = absf(Regeln.hoehe(x, z) - float(p["hoehe"]))
+		if dh > max_hoehe:
+			max_hoehe = dh
+		var df: float = absf(Regeln.fluss_abstand(x, z) - float(p["fluss"]))
+		if df > max_fluss:
+			max_fluss = df
+		var dw: float = absf(Regeln.wind(x, z) - float(p["wind"]))
+		if dw > max_wind:
+			max_wind = dw
+		var ds: float = absf(Regeln.sonne(x, z) - float(p["sonne"]))
+		if ds > max_sonne:
+			max_sonne = ds
+		var r_ist: Array = Regeln.einrasten(x, z)
+		var r_soll: Array = p["raster"]
+		var dr: float = maxf(absf(float(r_ist[0]) - float(r_soll[0])), absf(float(r_ist[1]) - float(r_soll[1])))
+		if dr > max_raster:
+			max_raster = dr
+
+	_bericht("Land: feld_bei (%d Proben)" % proben.size(), feld_fehler == 0, erster_fehler if feld_fehler > 0 else "0 Abweichungen")
+	_bericht("Land: hoehe", max_hoehe <= tol, "max=%.7f" % max_hoehe)
+	_bericht("Land: fluss_abstand", max_fluss <= tol, "max=%.7f" % max_fluss)
+	_bericht("Land: wind", max_wind <= tol, "max=%.7f" % max_wind)
+	_bericht("Land: sonne", max_sonne <= tol, "max=%.7f" % max_sonne)
+	_bericht("Land: einrasten", max_raster <= tol, "max=%.7f" % max_raster)
+
+
+func _satz_zu_schluessel(satz: String) -> String:
+	if satz.is_empty():
+		return ""
+	match satz:
+		"Das Feld gehört dir noch nicht":
+			return "grund.feld_fremd"
+		"Nur im Meer":
+			return "grund.nur_meer"
+		"Nur direkt am Fluss":
+			return "grund.nur_fluss"
+		"Nur am Fluss in den Bergen oder im Kessel":
+			return "grund.nur_fluss_berg"
+		"Nicht im Wasser":
+			return "grund.nicht_wasser"
+		"Zu nah am Fluss":
+			return "grund.zu_nah_fluss"
+		"Nur im Kohlerevier":
+			return "grund.nur_kohle"
+		"Braucht Fluss oder Küste in der Nähe":
+			return "grund.braucht_wasser"
+		"Zieh auf einen anderen Ort":
+			return "grund.anderer_ort"
+		"Unterschiedliche Spannung: Dazwischen gehört ein Umspannwerk":
+			return "grund.spannung_ungleich"
+		"Dafür brauchst du „380 kV“ aus dem Firmenplan":
+			return "grund.braucht_hv"
+		"Mehr als zwei Leitungen passen hier nicht":
+			return "grund.max_leitungen"
+		"Spiel beendet":
+			return "grund.spiel_beendet"
+		"Reparatur läuft":
+			return "grund.reparatur_laeuft"
+		"Gehört dir":
+			return "grund.feld_eigen"
+		"Grenzt noch nicht an dein Gebiet":
+			return "grund.kein_nachbar"
+		"Bedingung noch nicht erfüllt":
+			return "grund.bedingung_offen"
+		"Schon da":
+			return "grund.schon_gelernt"
+	if satz.begins_with("Zu nah an "):
+		return "grund.zu_nah|" + satz.substr(10)
+	if satz.begins_with("Reserviert für "):
+		return "grund.reserviert|" + satz.substr(15)
+	if satz.begins_with("Dir fehlen ") and satz.ends_with(" Tsd. €"):
+		return "grund.kein_geld|" + satz.substr(11, satz.length() - 18)
+	if satz.begins_with("Zu weit: "):
+		var rest: String = satz.substr(9)
+		var teile1: PackedStringArray = rest.split(" reicht ")
+		var teile2: PackedStringArray = teile1[1].split(" km, das sind ")
+		return "grund.zu_weit|%s|%s|%s" % [teile1[0], teile2[0], teile2[1]]
+	return "UNBEKANNT:" + satz
+
+
+func _pruefe_bauen() -> void:
+	var faelle: Array[String] = [
+		"77_m3", "77_m14", "77_m30", "77_m50",
+		"231_m3", "231_m14", "231_m30", "231_m50",
+	]
+	var bau_gesamt: int = 0
+	var bau_fehler: int = 0
+	var bau_erst: String = ""
+	var leit_gesamt: int = 0
+	var leit_fehler: int = 0
+	var leit_erst: String = ""
+
+	for fall: String in faelle:
+		var s: Dictionary = _lade_json("res://tests/pruefdaten/stand_%s.json" % fall)
+		var r: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_%s.json" % fall)
+
+		for bp: Dictionary in r["bauplaetze"]:
+			bau_gesamt += 1
+			var ist: String = Regeln.darf_bauen(s, String(bp["k"]), float(bp["x"]), float(bp["z"]))
+			var soll: String = _satz_zu_schluessel(String(bp["grund"]))
+			if ist != soll:
+				bau_fehler += 1
+				if bau_erst.is_empty():
+					bau_erst = "%s (%s %.2f,%.2f): ist='%s' soll='%s' (orig='%s')" % [fall, bp["k"], float(bp["x"]), float(bp["z"]), ist, soll, bp["grund"]]
+
+		for lp: Dictionary in r["leitungsplaene"]:
+			leit_gesamt += 1
+			var p_ist: Dictionary = Regeln.plane_leitung(s, String(lp["a"]), String(lp["b"]))
+			var p_soll: Dictionary = lp["plan"]
+			var e_ist: String = String(p_ist.get("e", ""))
+			var e_soll: String = _satz_zu_schluessel(String(p_soll.get("e", "")))
+			var stimmt: bool = e_ist == e_soll
+			if stimmt and p_soll.has("v"):
+				if int(p_ist.get("v", -1)) != int(p_soll["v"]):
+					stimmt = false
+				elif absf(float(p_ist.get("d", -1.0)) - float(p_soll["d"])) > 0.001:
+					stimmt = false
+				elif absf(float(p_ist.get("c", -1.0)) - float(p_soll["c"])) > 0.001:
+					stimmt = false
+				elif int(p_ist.get("mon", -1)) != int(p_soll["mon"]):
+					stimmt = false
+				elif int(p_ist.get("n", -1)) != int(p_soll["n"]):
+					stimmt = false
+			if not stimmt:
+				leit_fehler += 1
+				if leit_erst.is_empty():
+					leit_erst = "%s (%s->%s): ist=%s soll=%s (e_soll='%s')" % [fall, lp["a"], lp["b"], str(p_ist), str(p_soll), e_soll]
+
+	_bericht("Bauen: darf_bauen (%d Proben)" % bau_gesamt, bau_fehler == 0, bau_erst if bau_fehler > 0 else "0 Abweichungen")
+	_bericht("Bauen: plane_leitung (%d Proben)" % leit_gesamt, leit_fehler == 0, leit_erst if leit_fehler > 0 else "0 Abweichungen")
+
+
+func _pruefe_netz_und_tag() -> void:
+	var faelle: Array[String] = [
+		"77_m3", "77_m14", "77_m30", "77_m50",
+		"231_m3", "231_m14", "231_m30", "231_m50",
+	]
+	var tol: float = 0.001
+	var stunden_felder: Array[String] = [
+		"load", "srv", "exp", "chg", "lost", "loss", "soc",
+		"solar", "wind", "wasser", "atom", "braun", "kohle", "bat", "gas", "imp",
+	]
+	var skalar_felder: Array[String] = [
+		"rev", "fuels", "impc", "ppa", "expr", "comp", "lossc", "E", "U", "green",
+	]
+
+	for fall: String in faelle:
+		var s: Dictionary = _lade_json("res://tests/pruefdaten/stand_%s.json" % fall)
+		var r: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_%s.json" % fall)
+
+		# 1. heute
+		var d_ist: Dictionary = Regeln.heute(s)
+		var d_soll: Dictionary = r["heute"]
+		var max_abw: float = 0.0
+		var erst_abw: String = ""
+
+		for fk: String in skalar_felder:
+			var abw: float = absf(float(d_ist[fk]) - float(d_soll[fk]))
+			if abw > max_abw:
+				max_abw = abw
+			if abw > tol and erst_abw.is_empty():
+				erst_abw = "skalar %s: ist=%.6f soll=%.6f" % [fk, float(d_ist[fk]), float(d_soll[fk])]
+
+		for fk: String in stunden_felder:
+			var arr_ist: Array = d_ist[fk]
+			var arr_soll: Array = d_soll[fk]
+			for h: int in range(24):
+				var abw: float = absf(float(arr_ist[h]) - float(arr_soll[h]))
+				if abw > max_abw:
+					max_abw = abw
+				if abw > tol and erst_abw.is_empty():
+					erst_abw = "stunde %s[%d]: ist=%.6f soll=%.6f" % [fk, h, float(arr_ist[h]), float(arr_soll[h])]
+
+		var cust_soll: Dictionary = d_soll["cust"]
+		var cust_ist: Dictionary = d_ist["cust"]
+		for cid: String in cust_soll:
+			if not cust_ist.has(cid):
+				if erst_abw.is_empty():
+					erst_abw = "kunde fehlt: " + cid
+				max_abw = maxf(max_abw, 999.0)
+				continue
+			for sub: String in ["l", "s"]:
+				var a1: Array = cust_ist[cid][sub]
+				var a2: Array = cust_soll[cid][sub]
+				for h: int in range(24):
+					var abw: float = absf(float(a1[h]) - float(a2[h]))
+					if abw > max_abw:
+						max_abw = abw
+					if abw > tol and erst_abw.is_empty():
+						erst_abw = "cust %s.%s[%d]: ist=%.6f soll=%.6f" % [cid, sub, h, float(a1[h]), float(a2[h])]
+
+		_bericht("Netz heute %s" % fall, max_abw <= tol, erst_abw if max_abw > tol else "max=%.6f" % max_abw)
+
+		# 2. ausblick
+		var a_ist: Dictionary = Regeln.ausblick(s)
+		var a_soll: Dictionary = r["ausblick"]
+		var a_abw: float = maxf(
+			absf(float(a_ist["safe"]) - float(a_soll["safe"])),
+			absf(float(a_ist["sure"]) - float(a_soll["sure"]))
+		)
+		var a_erst: String = ""
+		if int(a_ist["peak"]["m"]) != int(a_soll["peak"]["m"]) or int(a_ist["peak"]["h"]) != int(a_soll["peak"]["h"]):
+			a_abw = 999.0
+			a_erst = "peak m/h: ist=%s soll=%s" % [str(a_ist["peak"]), str(a_soll["peak"])]
+		else:
+			a_abw = maxf(a_abw, absf(float(a_ist["peak"]["load"]) - float(a_soll["peak"]["load"])))
+		for mi: int in range(12):
+			var m1: Dictionary = a_ist["mon"][mi]
+			var m2: Dictionary = a_soll["mon"][mi]
+			if int(m1["m"]) != int(m2["m"]) or int(m1["ph"]) != int(m2["ph"]):
+				a_abw = 999.0
+				if a_erst.is_empty():
+					a_erst = "mon[%d] m/ph" % mi
+			for k_m: String in ["pk", "sure", "exp"]:
+				var abw_m: float = absf(float(m1[k_m]) - float(m2[k_m]))
+				if abw_m > a_abw:
+					a_abw = abw_m
+				if abw_m > tol and a_erst.is_empty():
+					a_erst = "mon[%d].%s: ist=%.6f soll=%.6f" % [mi, k_m, float(m1[k_m]), float(m2[k_m])]
+		_bericht("Netz ausblick %s" % fall, a_abw <= tol, a_erst if a_abw > tol else "max=%.6f" % a_abw)
+
+		# 3. kritisch
+		var k_ist: Dictionary = Regeln.kritisch(s)
+		var k_soll: Dictionary = r["kritisch"]
+		var k_ok: bool = k_ist.size() == k_soll.size()
+		var k_erst: String = ""
+		if not k_ok:
+			k_erst = "anzahl ist=%d soll=%d" % [k_ist.size(), k_soll.size()]
+		for lid_str: String in k_soll:
+			var lid: int = int(lid_str)
+			if not k_ist.has(lid):
+				k_ok = false
+				if k_erst.is_empty():
+					k_erst = "leitung %d fehlt" % lid
+				continue
+			var l_ist: Array = (k_ist[lid] as Array).duplicate()
+			var l_soll: Array = (k_soll[lid_str] as Array).duplicate()
+			l_ist.sort()
+			l_soll.sort()
+			if l_ist != l_soll:
+				k_ok = false
+				if k_erst.is_empty():
+					k_erst = "leitung %d: ist=%s soll=%s" % [lid, str(l_ist), str(l_soll)]
+		_bericht("Netz kritisch %s" % fall, k_ok, k_erst if not k_ok else "%d Leitungen" % k_ist.size())
+
+
+func _finde_leitung(s: Dictionary, lid: int) -> Dictionary:
+	for l: Dictionary in s["lines"]:
+		if int(l["id"]) == lid:
+			return l
+	return {}
+
+
+func _fuehre_aktion_aus(s: Dictionary, akt: Dictionary) -> void:
+	var fn: String = String(akt["f"])
+	var a: Array = akt["a"]
+	match fn:
+		"place":
+			Regeln.baue(s, String(a[0]), float(a[1]), float(a[2]))
+		"buildLine":
+			var wunsch: int = int(a[2]) if (a.size() >= 3 and a[2] != null) else -1
+			Regeln.baue_leitung(s, String(a[0]), String(a[1]), wunsch)
+		"fix":
+			var arg0: Dictionary = a[0]
+			var l: Dictionary = _finde_leitung(s, int(arg0["leitung"]))
+			Regeln.repariere(s, l)
+		"cancel":
+			Regeln.nimm_zurueck(s, a[0])
+		"scrap":
+			var arg0: Dictionary = a[0]
+			if arg0.has("leitung"):
+				Regeln.reisse_ab(s, _finde_leitung(s, int(arg0["leitung"])))
+			else:
+				Regeln.reisse_ab(s, arg0)
+		"loan":
+			Regeln.kredit(s)
+		"deal":
+			Regeln.vertrag(s, String(a[0]))
+		"buyField":
+			Regeln.kaufe_feld(s, String(a[0]))
+		"answer":
+			var platz: int = int(a[1]) if (a.size() >= 2 and a[1] != null) else -1
+			Regeln.antworte(s, String(a[0]), platz)
+		"learn":
+			Regeln.lerne(s, String(a[0]))
+		_:
+			assert(false, "Unbekannte Aktion im Verlauf: " + fn)
+
+
+func _pruefe_verlauf() -> void:
+	var tol: float = 0.001
+	for seed_nr: int in [77, 231]:
+		var daten: Dictionary = _lade_json("res://tests/pruefdaten/verlauf_%d.json" % seed_nr)
+		Regeln.lade_karte(String(daten["karte"]))
+		var s: Dictionary = Regeln.neues_spiel(int(daten["seed"]))
+		var monate: Array = daten["monate"]
+		var fehler_detail: String = ""
+		var max_cash_abw: float = 0.0
+		var max_tag_abw: float = 0.0
+
+		for mi: int in range(monate.size()):
+			var schritt: Dictionary = monate[mi]
+			for akt: Dictionary in schritt["akt"]:
+				_fuehre_aktion_aus(s, akt)
+			var d_tag: Dictionary = Regeln.heute(s)
+			var ev: Array = Regeln.monat_weiter(s)
+			var danach: Dictionary = schritt["danach"]
+			var tag_soll: Dictionary = schritt["tag"]
+
+			# Tageswerte vergleichen
+			for tk: String in ["E", "U", "rev", "fuels", "impc", "expr", "comp", "lossc"]:
+				var abw: float = absf(float(d_tag[tk]) - float(tag_soll[tk]))
+				if abw > max_tag_abw:
+					max_tag_abw = abw
+				if abw > tol and fehler_detail.is_empty():
+					fehler_detail = "Monat %d tag.%s: ist=%.6f soll=%.6f" % [mi, tk, float(d_tag[tk]), float(tag_soll[tk])]
+
+			# Zustand nach Monatswechsel vergleichen
+			var cash_abw: float = absf(float(s["cash"]) - float(danach["cash"]))
+			if cash_abw > max_cash_abw:
+				max_cash_abw = cash_abw
+			if int(s["m"]) != int(danach["m"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d m: ist=%d soll=%d" % [mi, int(s["m"]), int(danach["m"])]
+			elif int(s["rs"]) != int(danach["rs"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d rs: ist=%d soll=%d" % [mi, int(s["rs"]), int(danach["rs"])]
+			elif cash_abw > tol and fehler_detail.is_empty():
+				fehler_detail = "Monat %d cash: ist=%.6f soll=%.6f" % [mi, float(s["cash"]), float(danach["cash"])]
+			elif int(s["st"]["orte"]) != int(danach["orte"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d orte: ist=%d soll=%d" % [mi, int(s["st"]["orte"]), int(danach["orte"])]
+			elif absf(float(s["st"]["mw"]) - float(danach["mw"])) > tol and fehler_detail.is_empty():
+				fehler_detail = "Monat %d mw: ist=%.6f soll=%.6f" % [mi, float(s["st"]["mw"]), float(danach["mw"])]
+			elif int(s["st"]["ruhe"]) != int(danach["ruhe"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ruhe: ist=%d soll=%d" % [mi, int(s["st"]["ruhe"]), int(danach["ruhe"])]
+			elif int(s["pt"]) != int(danach["pt"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d pt: ist=%d soll=%d" % [mi, int(s["pt"]), int(danach["pt"])]
+			elif (s["lines"] as Array).size() != int(danach["leitungen"]) and fehler_detail.is_empty():
+				fehler_detail = "Monat %d leitungen: ist=%d soll=%d" % [mi, (s["lines"] as Array).size(), int(danach["leitungen"])]
+
+			var anf_ist: Array = []
+			for q: Dictionary in s["ask"]:
+				anf_ist.append(String(q["id"]))
+			if anf_ist != danach["anfragen"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d anfragen: ist=%s soll=%s" % [mi, str(anf_ist), str(danach["anfragen"])]
+
+			var ziele_ist: Array = s["ms"].keys()
+			if ziele_ist != danach["ziele"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ziele: ist=%s soll=%s" % [mi, str(ziele_ist), str(danach["ziele"])]
+
+			var ev_ist: Array = []
+			for e: Dictionary in ev:
+				ev_ist.append(String(e["t"]))
+			if ev_ist != danach["ereignisse"] and fehler_detail.is_empty():
+				fehler_detail = "Monat %d ereignisse: ist=%s soll=%s" % [mi, str(ev_ist), str(danach["ereignisse"])]
+
+			# Hinweis: pruefdaten.js speicherte px als Referenz (Endwert in Monat 59)
+			if mi == monate.size() - 1 and fehler_detail.is_empty():
+				var px_soll: Dictionary = danach["px"]
+				if int(s["px"]["gas"]) != int(px_soll["gas"]) or int(s["px"]["kohle"]) != int(px_soll["kohle"]):
+					fehler_detail = "Monat %d px: ist=%s soll=%s" % [mi, str(s["px"]), str(px_soll)]
+
+			if not fehler_detail.is_empty():
+				break
+
+		_bericht(
+			"Verlauf %d (%d Monate)" % [seed_nr, monate.size()],
+			fehler_detail.is_empty(),
+			fehler_detail if not fehler_detail.is_empty() else "max_cash=%.6f, max_tag=%.6f" % [max_cash_abw, max_tag_abw]
+		)
+
+
+func _pruefe_bilanz_und_vorschau() -> void:
+	Regeln.lade_karte("buchtal")
+	var s50: Dictionary = _lade_json("res://tests/pruefdaten/stand_77_m50.json")
+	var r50: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_77_m50.json")
+	var b: Dictionary = Regeln.bilanz(s50, 12.0)
+
+	# 1. Konsistenz mit ausblick und Grundbeziehungen
+	var a_soll: Dictionary = r50["ausblick"]
+	var ok_konsistenz: bool = (
+		absf(float(b["kommt_an"]) - float(a_soll["safe"])) < 0.001
+		and absf(float(b["bedarf_max"]) - float(a_soll["peak"]["load"])) < 0.001
+		and int(b["monat"]) == int(a_soll["peak"]["m"])
+		and int(b["stunde"]) == int(a_soll["peak"]["h"])
+		and float(b["sicher"]) <= float(b["mittel"]) + 1e-9
+		and float(b["mittel"]) <= float(b["hoechstens"]) + 1e-9
+		and float(b["bedarf_mittel"]) <= float(b["bedarf_max"]) + 1e-9
+		and float(b["bedarf_jetzt"]) > 0.0
+	)
+	_bericht(
+		"Bilanz: Konsistenz mit ausblick (stand_77_m50)",
+		ok_konsistenz,
+		"sicher=%.1f mittel=%.1f max=%.1f bedarf_max=%.1f kommt_an=%.1f bremst=%s" % [
+			float(b["sicher"]), float(b["mittel"]), float(b["hoechstens"]),
+			float(b["bedarf_max"]), float(b["kommt_an"]), str(b["netz_bremst"]),
+		]
+	)
+
+	# 2. netz_bremst pruefen: wenn sicher >= bedarf_max aber Leitung ausfaellt
+	var s_eng: Dictionary = s50.duplicate(true)
+	s_eng["sites"]["test_gas"] = {"id": "test_gas", "k": "gas", "f": "alt", "n": "Testgas", "x": 0.0, "z": 0.0, "st": "ok", "m": 0, "mw": 20.0}
+	s_eng["lines"].append({"id": 9999, "a": "test_gas", "b": "akw", "v": 0, "d": 5.0, "st": "ok", "n": 0})
+	for l: Dictionary in s_eng["lines"]:
+		if String(l["a"]) == "kessel" or String(l["b"]) == "kessel":
+			l["st"] = "aus"
+	var b_eng: Dictionary = Regeln.bilanz(s_eng, 19.0)
+	var eng_ok: bool = (
+		float(b_eng["sicher"]) >= float(b_eng["bedarf_max"])
+		and float(b_eng["kommt_an"]) < float(b_eng["bedarf_max"]) - 1.0
+		and bool(b_eng["netz_bremst"]) == true
+	)
+	_bericht("Bilanz: netz_bremst bei Leitungsausfall", eng_ok, "sicher=%.1f bedarf_max=%.1f kommt_an=%.1f bremst=%s" % [float(b_eng["sicher"]), float(b_eng["bedarf_max"]), float(b_eng["kommt_an"]), str(b_eng["netz_bremst"])])
+
+	# 3. vorschau: bauen (Gas +12 sicher, Wind +mittel/+hoechstens), s unveraendert
+	var vorher_json: String = JSON.stringify(s50)
+	var v_gas: Dictionary = Regeln.vorschau(s50, {"art": "bauen", "k": "gas", "x": 0.0, "z": 0.0}, 12.0)
+	var v_wind: Dictionary = Regeln.vorschau(s50, {"art": "bauen", "k": "wind", "x": 30.0, "z": -50.0}, 12.0)
+	var v_bauen_ok: bool = (
+		not v_gas.has("kommt_an")
+		and absf((float(v_gas["sicher"]) - float(b["sicher"])) - 12.0) < 0.001
+		and absf((float(v_gas["mittel"]) - float(b["mittel"])) - 12.0) < 0.001
+		and absf((float(v_gas["hoechstens"]) - float(b["hoechstens"])) - 12.0) < 0.001
+		and absf(float(v_wind["sicher"]) - float(b["sicher"])) < 0.001
+		and float(v_wind["mittel"]) > float(b["mittel"])
+		and float(v_wind["hoechstens"]) > float(v_wind["mittel"])
+		and JSON.stringify(s50) == vorher_json
+	)
+	_bericht("Vorschau: bauen (gas & wind, unveraendert)", v_bauen_ok)
+
+	# 4. vorschau: wartender Kunde (ort) und Anfrage (anfrage)
+	var s_neu: Dictionary = Regeln.neues_spiel(77)
+	var b0: Dictionary = Regeln.bilanz(s_neu, 19.0, false)
+	var v_ort: Dictionary = Regeln.vorschau(s_neu, {"art": "ort", "id": "alt"}, 19.0)
+	var erwart_alt_max: float = 2.0 * 1.35
+	var v_ort_ok: bool = (
+		absf(float(b0["bedarf_max"])) < 1e-6
+		and absf(float(v_ort["bedarf_max"]) - erwart_alt_max) < 0.001
+		and float(v_ort["bedarf_jetzt"]) > 0.0
+		and not v_ort.has("kommt_an")
+	)
+	_bericht("Vorschau: wartender Kunde (ort)", v_ort_ok, "bedarf_max=%.2f" % float(v_ort["bedarf_max"]))
+
+	s_neu["ask"].append({
+		"id": "q99",
+		"k": "fabrik",
+		"n": "Testfabrik",
+		"mw": 4.0,
+		"until": 10,
+		"spots": [{"x": 0.0, "z": 0.0, "f": "alt", "d": 10, "q": 0.0}],
+	})
+	var v_anf: Dictionary = Regeln.vorschau(s_neu, {"art": "anfrage", "id": "q99", "platz": 0}, 12.0)
+	var v_anf_ok: bool = absf(float(v_anf["bedarf_max"]) - 4.0) < 0.001 and not v_anf.has("kommt_an")
+	_bericht("Vorschau: Anfrage (anfrage)", v_anf_ok, "bedarf_max=%.2f" % float(v_anf["bedarf_max"]))
+
+	# 5. Rechenzeit: bilanz (ohne kommt_an) und vorschau muessen unter 2 ms liegen
+	var t0: int = Time.get_ticks_usec()
+	for _i: int in range(50):
+		Regeln.bilanz(s50, 12.0, false)
+	var ms_bilanz: float = float(Time.get_ticks_usec() - t0) / 50000.0
+	var t1: int = Time.get_ticks_usec()
+	for _i: int in range(50):
+		Regeln.vorschau(s50, {"art": "bauen", "k": "wind", "x": 30.0, "z": -50.0}, 12.0)
+	var ms_vorschau: float = float(Time.get_ticks_usec() - t1) / 50000.0
+	_bericht(
+		"Bilanz & Vorschau Tempo (< 2 ms)",
+		ms_bilanz < 2.0 and ms_vorschau < 2.0,
+		"bilanz=%.3f ms, vorschau=%.3f ms" % [ms_bilanz, ms_vorschau]
+	)
+
+
+func _pruefe_tempo() -> void:
+	Regeln.lade_karte("buchtal")
+	var s50: Dictionary = _lade_json("res://tests/pruefdaten/stand_77_m50.json")
+	# Aufwaermen
+	Regeln.heute(s50)
+	var zeiten: Array[float] = []
+	for _i: int in range(5):
+		var t0: int = Time.get_ticks_usec()
+		Regeln.heute(s50)
+		zeiten.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	zeiten.sort()
+	var ms_heute: float = zeiten[2]
+	var t1: int = Time.get_ticks_usec()
+	Regeln.ausblick(s50)
+	var ms_ausblick: float = float(Time.get_ticks_usec() - t1) / 1000.0
+	var t2: int = Time.get_ticks_usec()
+	Regeln.kritisch(s50)
+	var ms_kritisch: float = float(Time.get_ticks_usec() - t2) / 1000.0
+	_bericht(
+		"Tempo: heute stand_77_m50 (< 60 ms)",
+		ms_heute < 60.0,
+		"heute=%.2f ms (Median), ausblick=%.2f ms, kritisch=%.2f ms" % [ms_heute, ms_ausblick, ms_kritisch]
+	)
+
+
+func _pruefe_r2_groessen() -> void:
+	Regeln.lade_karte("buchtal")
+	var s1: Dictionary = Regeln.neues_spiel(77, 1)
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	_bericht("R2 Groessen: regelwerk-Flag gesetzt", int(s1["regelwerk"]) == 1 and int(s2["regelwerk"]) == 2 and String(s2["schwierigkeit"]) == "normal")
+
+	# R1 blockt R2-Groessen
+	var grund_r1: String = Regeln.darf_bauen(s1, "wind_m", -17.6, -15.24)
+	_bericht("R2 Groessen: R1 blockt wind_m", grund_r1 == "grund.nur_regelwerk2", grund_r1)
+
+	# Groessen-Ketten vorhanden
+	var gw: Array[String] = Regeln.groessen_fuer("wind")
+	var gg: Array[String] = Regeln.groessen_fuer("gas")
+	var gb: Array[String] = Regeln.groessen_fuer("bat")
+	_bericht("R2 Groessen: Reihen vollstaendig", gw == ["wind", "wind_m", "wind_g"] and gg == ["gas", "gas_m", "gas_g"] and gb == ["bat", "bat_m", "bat_g"])
+
+	# Bauen + Ausbauen am selben Platz (inkl. fehlender Leistung waehrend Umbau)
+	s2["cash"] = 30000.0
+	var o: Dictionary = Regeln.baue(s2, "wind", -17.6, -15.24)
+	var gebaut: bool = not o.is_empty() and String(o["k"]) == "wind" and int(o["stufe"]) == 1
+	# Bau fertigstellen (2 Monate)
+	Regeln.monat_weiter(s2)
+	Regeln.monat_weiter(s2)
+	var ohne_skill: String = Regeln.darf_ausbauen(s2, o)
+	s2["sk"]["wind_m"] = 1
+	var kosten_ausbau: float = Regeln.ausbaukosten(s2, o)
+	var erlaubt_m: String = Regeln.darf_ausbauen(s2, o)
+	var ok_ausbau: bool = Regeln.baue_aus(s2, o)
+	var waehrend_umbau: bool = String(o["st"]) == "umbau"
+	# Waehrend Umbau keine Erzeugung (ausgeschlossen aus alle_orte)
+	var hat_erzeuger_aktiv: bool = false
+	for g_o: Dictionary in RegelnDaten.alle_orte(s2, "g"):
+		if String(g_o["id"]) == String(o["id"]):
+			hat_erzeuger_aktiv = true
+	for _i: int in range(3):
+		Regeln.monat_weiter(s2)
+	var nach_umbau: bool = String(o["k"]) == "wind_m" and String(o["st"]) == "ok" and int(o["stufe"]) == 2
+	_bericht(
+		"R2 Groessen: Ausbau wind -> wind_m",
+		gebaut and ohne_skill == "grund.braucht_faehigkeit|wind_m" and erlaubt_m.is_empty() and ok_ausbau and waehrend_umbau and not hat_erzeuger_aktiv and nach_umbau and kosten_ausbau > 0.0,
+		"kosten=%.0f, stufe=%d" % [kosten_ausbau, int(o.get("stufe", 0))]
+	)
+
+	# Spannungspruefung beim Ausbau auf wind_g (braucht 110 kV, hat aber 20 kV-Leitung)
+	s2["sk"]["wind_g"] = 1
+	Regeln.baue_leitung(s2, String(o["id"]), "akw", 0)
+	var g_spannung: String = Regeln.darf_ausbauen(s2, o)
+	_bericht("R2 Groessen: Spannungskonflikt bei Ausbau erkannt", g_spannung == "grund.spannung_passt_nicht", g_spannung)
+
+
+func _pruefe_r2_zeit_und_alterung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var c0: float = Regeln.baukosten_fuer(s2, "gas")
+	var co2_0: float = Regeln.co2_preis(s2)
+	var mc_gas_0: float = Regeln.kosten_je_mwh(s2, {"k": "gas"})
+	s2["m"] = 60 # Jahr 5
+	var c5: float = Regeln.baukosten_fuer(s2, "gas")
+	var co2_5: float = Regeln.co2_preis(s2)
+	var mc_gas_5: float = Regeln.kosten_je_mwh(s2, {"k": "gas"})
+	var p_fak_0: float = RegelnR2.kundenpreis_faktor(Regeln.neues_spiel(77, 2, "normal"))
+	var p_fak_5: float = RegelnR2.kundenpreis_faktor(s2)
+	var bau_fak_5: float = RegelnR2.baukosten_faktor(s2)
+	_bericht(
+		"R2 Zeit: Baukosten und CO2 steigen schneller als Preise",
+		c5 > c0 * 1.15 and co2_5 > co2_0 + 40.0 and mc_gas_5 > mc_gas_0 + 15.0 and bau_fak_5 > (p_fak_5 / p_fak_0),
+		"gas_c=%.0f->%.0f co2=%.0f->%.0f" % [c0, c5, co2_0, co2_5]
+	)
+
+	# Alterung: akw startet alt (96 Mon.) -> Leistung sinkt, Unterhalt steigt, Modernisieren moeglich
+	var akw: Dictionary = s2["sites"]["akw"]
+	var z_alt: Dictionary = Regeln.zustand(s2, akw)
+	var ok_alt: bool = float(z_alt["wert"]) < 0.65 and float(z_alt["leistung_fak"]) < 1.0 and float(z_alt["unterhalt_fak"]) > 1.0
+	_bericht("R2 Alterung: Altes Kraftwerk verliert Leistung & kostet mehr", ok_alt, "wert=%.2f leist=%.2f up=%.2f" % [float(z_alt["wert"]), float(z_alt["leistung_fak"]), float(z_alt["unterhalt_fak"])])
+
+	# Modernisieren: guenstiger als Neubau, aber max_wert dauerhaft auf 0.92 gedeckelt
+	s2["cash"] = 10000.0
+	var darf_m: String = Regeln.darf_modernisieren(s2, akw)
+	var mod_ok: bool = Regeln.modernisiere(s2, akw)
+	var im_umbau: bool = String(akw["st"]) == "umbau"
+	Regeln.monat_weiter(s2)
+	var z_neu: Dictionary = Regeln.zustand(s2, akw)
+	var mod_fertig: bool = String(akw["st"]) == "ok" and int(z_neu["mod"]) == 1 and absf(float(z_neu["max_wert"]) - 0.92) < 0.001 and float(z_neu["wert"]) > 0.90
+	var zu_frueh: String = Regeln.darf_modernisieren(s2, akw)
+	_bericht("R2 Alterung: Modernisieren stellt Zustand her (Deckel 0.92)", darf_m.is_empty() and mod_ok and im_umbau and mod_fertig and zu_frueh == "grund.noch_neu", "max=%.2f" % float(z_neu["max_wert"]))
+
+
+func _pruefe_r2_entwicklung() -> void:
+	Regeln.lade_karte("buchtal")
+	var baum: Array = Regeln.entwicklung()
+	var ids: Dictionary = {}
+	var struktur_ok: bool = baum.size() >= 35 and baum.size() <= 45
+	var zweige: Dictionary = {}
+	for k: Dictionary in baum:
+		ids[String(k["id"])] = k
+		zweige[String(k["zweig"])] = true
+		for pflicht: String in ["id", "n", "d", "abt", "zweig", "kosten", "eltern", "bedingung", "symbol", "x", "y"]:
+			if not k.has(pflicht):
+				struktur_ok = false
+	for k: Dictionary in baum:
+		for e_id: String in k["eltern"]:
+			if not ids.has(e_id):
+				struktur_ok = false
+	var hat_pfade: bool = zweige.has("Erneuerbar") and zweige.has("Klassisch") and zweige.has("Bau") and zweige.has("Netz") and zweige.has("Handel")
+	_bericht("R2 Entwicklung: Baumstruktur & 35-45 Knoten", struktur_ok and hat_pfade, "%d Faehigkeiten, Zweige=%s" % [baum.size(), str(zweige.keys())])
+
+	# Sichtbare Bedingung: sturm erst nach erstem Sturm
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2["pt"] = 10
+	var vor_sturm: String = Regeln.darf_lernen(s2, "sturm")
+	s2["st"]["stuerme"] = 1
+	var nach_sturm: String = Regeln.darf_lernen(s2, "sturm")
+	var gelernt: bool = Regeln.lerne(s2, "sturm")
+	_bericht("R2 Entwicklung: Bedingung sturm_erlebt wirkt", vor_sturm == "grund.bedingung_skill|sturm_erlebt" and nach_sturm.is_empty() and gelernt, vor_sturm)
+
+	# Verzweigung: Elternpflicht + mehrere Eltern (off_g braucht off UND wind_g)
+	var braucht_eltern: String = Regeln.darf_lernen(s2, "off_g")
+	s2["sk"]["off"] = 1
+	var braucht_zweiten: String = Regeln.darf_lernen(s2, "off_g")
+	s2["sk"]["wind_g"] = 1
+	var frei_off_g: String = Regeln.darf_lernen(s2, "off_g")
+	_bericht("R2 Entwicklung: Mehrfach-Eltern (off_g)", braucht_eltern.begins_with("grund.erst_faehigkeit|") and braucht_zweiten.begins_with("grund.erst_faehigkeit|") and frei_off_g.is_empty())
+
+	# Private Investoren schaltet pw/ps frei
+	var s_inv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_inv["st"]["mw"] = 15.0
+	var priv_ohne: int = 0
+	for _i: int in range(40):
+		s_inv["ask"] = []
+		var q: Dictionary = RegelnBauen.anfrage_erzeugen(s_inv)
+		if not q.is_empty() and (String(q["k"]) == "pw" or String(q["k"]) == "ps"):
+			priv_ohne += 1
+	s_inv["sk"]["investoren"] = 1
+	var priv_mit: int = 0
+	for _i: int in range(40):
+		s_inv["ask"] = []
+		var q: Dictionary = RegelnBauen.anfrage_erzeugen(s_inv)
+		if not q.is_empty() and (String(q["k"]) == "pw" or String(q["k"]) == "ps"):
+			priv_mit += 1
+	_bericht("R2 Entwicklung: Private Investoren schaltet pw/ps frei", priv_ohne == 0 and priv_mit > 0, "ohne=%d mit=%d" % [priv_ohne, priv_mit])
+
+	# Mehrstufige Rotoren I-III und Gasturbine I/II wirken spuerbar
+	var s_eff: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var wx_test: Dictionary = {"wind": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], "sun": 0.8, "cold": 1.0}
+	var w_ort: Dictionary = {"k": "wind", "q": 1.0, "alter": 0.0, "mod": 0}
+	var w0: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor1"] = 1
+	var w1: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor2"] = 1
+	var w2: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	s_eff["sk"]["rotor3"] = 1
+	var w3: float = RegelnDaten.leistung(s_eff, w_ort, 12, 0, wx_test)
+	var g_ort: Dictionary = {"k": "gas", "alter": 0.0, "mod": 0}
+	var g0: float = RegelnDaten.leistung(s_eff, g_ort, 12, 0, wx_test)
+	var gmc0: float = Regeln.kosten_je_mwh(s_eff, g_ort)
+	s_eff["sk"]["gasturbine1"] = 1
+	s_eff["sk"]["gasturbine2"] = 1
+	var g1: float = RegelnDaten.leistung(s_eff, g_ort, 12, 0, wx_test)
+	var gmc1: float = Regeln.kosten_je_mwh(s_eff, g_ort)
+	_bericht(
+		"R2 Entwicklung: Rotoren I-III und Gasturbinen wirken",
+		w1 > w0 * 1.14 and w2 > w1 * 1.14 and w3 > w2 * 1.14 and g1 > g0 * 1.11 and gmc1 < gmc0 * 0.85,
+		"wind=%.2f->%.2f gas=%.1f->%.1f mc=%.1f->%.1f" % [w0, w3, g0, g1, gmc0, gmc1]
+	)
+
+
+func _pruefe_r2_finanzierung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var bon0: Dictionary = Regeln.bonitaet(s2)
+	var ang_bank: Dictionary = Regeln.kredit_angebot(s2, "bank")
+	var ok_bank: bool = Regeln.kredit_aufnehmen(s2, "bank")
+	_bericht("R2 Finanz: Bankkredit & Bonitaet", ok_bank and String(bon0["note"]) in ["A", "B", "C", "D", "E"] and float(ang_bank["zins"]) > 0.05, "note=%s zins=%.1f%%" % [bon0["note"], float(ang_bank["zins"]) * 100.0])
+
+	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss
+	s2["cash"] = 10000.0
+	var kw: Dictionary = Regeln.baue(s2, "gas", -17.6, -15.24)
+	var ang_proj: Dictionary = Regeln.kredit_angebot(s2, "projekt", String(kw["id"]))
+	var ok_proj: bool = Regeln.kredit_aufnehmen(s2, "projekt", String(kw["id"]))
+	var doppelt: String = Regeln.darf_kredit(s2, "projekt", String(kw["id"]))
+	var kasse_vor_abriss: float = float(s2["cash"])
+	var kredite_vor: int = (s2["loans"] as Array).size()
+	Regeln.reisse_ab(s2, kw)
+	var haftung_ok: bool = (s2["loans"] as Array).size() == kredite_vor - 1 and float(s2["cash"]) < kasse_vor_abriss - 1000.0
+	_bericht("R2 Finanz: Projektkredit guenstiger & Kraftwerk haftet", ok_proj and float(ang_proj["zins"]) < float(ang_bank["zins"]) and doppelt == "grund.bereits_verpfaendet" and haftung_ok)
+
+	# Anleihe (endfaellig) und Foerderung (mit 10 % Zuschuss)
+	var s3: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s3["cash"] = 10000.0
+	var anl_gesperrt: String = Regeln.darf_kredit(s3, "anleihe")
+	s3["sk"]["anleihe_sk"] = 1
+	s3["sk"]["foerderung_sk"] = 1
+	s3["st"]["mw"] = 25.0
+	var ok_anl: bool = Regeln.kredit_aufnehmen(s3, "anleihe")
+	var w_kw: Dictionary = Regeln.baue(s3, "wind", -17.6, -15.24)
+	var ang_foerd: Dictionary = Regeln.kredit_angebot(s3, "foerderung", String(w_kw["id"]))
+	var ok_foerd: bool = Regeln.kredit_aufnehmen(s3, "foerderung", String(w_kw["id"]))
+	var zuschuss_ok: bool = float(ang_foerd["zuschuss"]) > 0.0 and float(ang_foerd["rest"]) < float(ang_foerd["betrag"])
+	_bericht("R2 Finanz: Anleihe & Foerderung (mit Zuschuss)", anl_gesperrt == "grund.braucht_faehigkeit|anleihe_sk" and ok_anl and ok_foerd and zuschuss_ok)
+
+	# Sondertilgung (teilweise & vollstaendig)
+	s3["cash"] = 20000.0
+	var rest_vor: float = float(s3["loans"][0]["rest"])
+	var teil_ok: bool = Regeln.sondertilgung(s3, 0, 1000.0)
+	var rest_nach_teil: float = float(s3["loans"][0]["rest"])
+	var anzahl_vor_voll: int = (s3["loans"] as Array).size()
+	var voll_ok: bool = Regeln.sondertilgung(s3, 0, -1.0)
+	_bericht("R2 Finanz: Sondertilgung (Teil & Voll)", teil_ok and absf((rest_vor - rest_nach_teil) - 1000.0) < 0.01 and voll_ok and (s3["loans"] as Array).size() == anzahl_vor_voll - 1)
+
+	# Bonitaet verschlechtert sich bei hohen Schulden + Verlusten + Ausfaellen
+	var bon_gut: Dictionary = Regeln.bonitaet(s3)
+	s3["cash"] = -500.0
+	s3["loans"].append({"id": 999, "art": "bank", "c": 500.0, "n": 24, "rest": 12000.0, "zins": 0.12, "endfaellig": false, "ziel": ""})
+	s3["hist"].append({"m": 1, "pf": -600, "E": 100.0, "U": 5.0, "cash": -500, "pk": 10.0})
+	var bon_schlecht: Dictionary = Regeln.bonitaet(s3)
+	_bericht("R2 Finanz: Bonitaet reagiert auf Schulden/Verluste/Ausfaelle", int(bon_schlecht["punkte"]) < int(bon_gut["punkte"]) - 20 and float(bon_schlecht["zins_aufschlag"]) > float(bon_gut["zins_aufschlag"]), "%s(%d) -> %s(%d)" % [bon_gut["note"], int(bon_gut["punkte"]), bon_schlecht["note"], int(bon_schlecht["punkte"])])
+
+
+func _pruefe_r2_verlauf_und_sturm() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	Regeln.baue_leitung(s2, "akw", "alt", 0)
+	Regeln.monat_weiter(s2)
+	Regeln.baue_leitung(s2, "alt", "muehl", 0)
+	Regeln.monat_weiter(s2)
+	var h_eintrag: Dictionary = s2["hist"][s2["hist"].size() - 1]
+	var hat_hist_felder: bool = (
+		h_eintrag.has("einnahmen")
+		and h_eintrag.has("ausgaben")
+		and h_eintrag.has("preise")
+		and h_eintrag.has("bedarf_max")
+		and h_eintrag.has("reserve")
+		and float(h_eintrag["einnahmen"]["strom"]) > 0.0
+		and float(h_eintrag["ausgaben"]["co2"]) > 0.0
+		and float(h_eintrag["preise"]["kunde_avg"]) > 100.0
+	)
+	_bericht("R2 Verlauf: Einnahmen, Ausgaben, Preise, Bedarf & Reserve", hat_hist_felder, "kunde_avg=%.1f co2=%.1f" % [float(h_eintrag.get("preise", {}).get("kunde_avg", 0.0)), float(h_eintrag.get("ausgaben", {}).get("co2", 0.0))])
+
+	# ertrag(s, o) fuer Kunde und Kraftwerk
+	var d: Dictionary = Regeln.heute(s2)
+	var e_kunde: Dictionary = Regeln.ertrag(s2, s2["sites"]["alt"], d)
+	var e_kw: Dictionary = Regeln.ertrag(s2, s2["sites"]["akw"], d)
+	var ertrag_ok: bool = (
+		String(e_kunde["art"]) == "kunde" and float(e_kunde["netto"]) > 0.0
+		and String(e_kw["art"]) == "erzeuger" and float(e_kw["co2"]) > 0.0 and float(e_kw["mwh_monat"]) > 0.0
+		and String(e_kw["empfehlung"]) == "modernisieren"
+	)
+	_bericht("R2 Ertrag: Kunde & Kraftwerk (inkl. Empfehlung)", ertrag_ok, "alt_netto=%.1f akw_empf=%s" % [float(e_kunde["netto"]), String(e_kw["empfehlung"])])
+
+	# Sturmvorsorge: Vorlauf, gefaehrdet, Leitung verstaerken, Bautrupp-Bereitschaft
+	s2["m"] = 6 # 1 Monat vor Sturm (Monat 7)
+	var vorl: Dictionary = Regeln.sturm_vorlauf(s2)
+	var gef_vor: Array = Regeln.gefaehrdet(s2)
+	var l0: Dictionary = s2["lines"][0]
+	var r_vor: float = 0.0
+	for g: Dictionary in gef_vor:
+		if int(g["id"]) == int(l0["id"]):
+			r_vor = float(g["risiko"])
+	var ok_verst: bool = Regeln.verstaerke_leitung(s2, l0)
+	var gef_nach: Array = Regeln.gefaehrdet(s2)
+	var r_nach: float = 0.0
+	for g: Dictionary in gef_nach:
+		if int(g["id"]) == int(l0["id"]):
+			r_nach = float(g["risiko"])
+	_bericht("R2 Sturm: Vorlauf & Leitungsverstaerkung senkt Risiko", bool(vorl["aktiv"]) and int(vorl["monate"]) == 1 and ok_verst and r_nach < r_vor * 0.5, "risiko=%.3f->%.3f" % [r_vor, r_nach])
+
+	# Bereitschaft faengt Sturm-Treffer sofort ab (keine Leitung geht auf 'aus')
+	s2["m"] = 7
+	Regeln.sturm_bereitschaft(s2, 1)
+	var hit_liste: Array = Regeln.sturm(s2, 16.0)
+	var ber_ok: bool = not hit_liste.is_empty() and (s2["hit"]["sofort"] as Array).size() == 1 and (s2["hit"]["ids"] as Array).is_empty() and int(s2["bereitschaft"]) == 0
+	_bericht("R2 Sturm: Bautrupp-Bereitschaft faengt Treffer sofort ab", ber_ok, "treffer=%d sofort=%d" % [hit_liste.size(), (s2["hit"]["sofort"] as Array).size()])
+
+
+func _pruefe_menue_technik() -> void:
+	Regeln.lade_karte("buchtal")
+	var tmp_dir: String = ProjectSettings.globalize_path("res://.godot/test_menue")
+	if DirAccess.dir_exists_absolute(tmp_dir):
+		for f: String in DirAccess.get_files_at(tmp_dir):
+			DirAccess.remove_absolute(tmp_dir.path_join(f))
+	DirAccess.make_dir_recursive_absolute(tmp_dir)
+
+	# 1. Spielstaende: Speichern, Laden, Autosave-Rotation, defekte Datei, Altstand-Migration
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var daten: Dictionary = {"karte": "buchtal", "firmenname": "Testnetz AG", "regelwerk": 2, "schwierigkeit": "normal", "s": s2}
+	var sp_ok: bool = Spielstaende.speichere("slot_a", daten, null, false, tmp_dir)
+	var gel: Dictionary = Spielstaende.lade("slot_a", tmp_dir)
+	var auto1: String = Spielstaende.autosave(daten, null, tmp_dir)
+	var auto2: String = Spielstaende.autosave(daten, null, tmp_dir)
+	var auto3: String = Spielstaende.autosave(daten, null, tmp_dir)
+	# Defekte Datei darf nicht abstuerzen
+	var df: FileAccess = FileAccess.open(tmp_dir.path_join("kaputt.json"), FileAccess.WRITE)
+	df.store_string("{kaputtes json!!!")
+	df.close()
+	var kaputt_erg: Dictionary = Spielstaende.lade("kaputt", tmp_dir)
+	var liste_erg: Array[Dictionary] = Spielstaende.liste(tmp_dir)
+	# Altstand-Uebernahme
+	var alt_pfad: String = tmp_dir.path_join("alt_spielstand.json")
+	var af: FileAccess = FileAccess.open(alt_pfad, FileAccess.WRITE)
+	af.store_string(JSON.stringify({"karte": "buchtal", "s": s2}))
+	af.close()
+	var mig_ok: bool = Spielstaende.uebernehme_altstand(tmp_dir, alt_pfad)
+	var del_ok: bool = Spielstaende.loesche("slot_a", tmp_dir)
+	_bericht(
+		"Menue Spielstaende: Speichern/Laden/Autosave/Defekt/Migration",
+		sp_ok and String(gel.get("firmenname", "")) == "Testnetz AG" and auto1 == "auto_1" and auto2 == "auto_2" and auto3 == "auto_3" and kaputt_erg.is_empty() and liste_erg.size() == 4 and mig_ok and del_ok
+	)
+
+	# 2. Optionen: Speichern/Laden, Tonbusse, Steuerung
+	var opt_pfad: String = tmp_dir.path_join("optionen.cfg")
+	Optionen.lade(opt_pfad)
+	Optionen.setze("oberflaeche", "ui_skala", 120)
+	Optionen.setze("spiel", "autosave_abstand", 6)
+	Optionen.setze("steuerung", "bauen", KEY_G)
+	var opt_sp: bool = Optionen.speichere(opt_pfad)
+	Optionen.lade(opt_pfad)
+	Optionen.wende_an(null)
+	var busse_ok: bool = AudioServer.get_bus_index("Musik") >= 0 and AudioServer.get_bus_index("Effekte") >= 0 and AudioServer.get_bus_index("Umgebung") >= 0
+	var taste_ok: bool = int(Optionen.hole()["steuerung"]["bauen"]) == KEY_G and InputMap.has_action("bauen")
+	Optionen.steuerung_zuruecksetzen()
+	var reset_ok: bool = int(Optionen.hole()["steuerung"]["bauen"]) == KEY_B
+	_bericht(
+		"Menue Optionen: ConfigFile, Tonbusse & Tastenbelegung",
+		opt_sp and int(Optionen.hole()["oberflaeche"]["ui_skala"]) == 120 and int(Optionen.hole()["spiel"]["autosave_abstand"]) == 6 and busse_ok and taste_ok and reset_ok
+	)
+
+	# 3. Szenen laden sauber (hauptmenue.tscn und pausemenue.tscn)
+	var hm_scn: PackedScene = load("res://menue/hauptmenue.tscn")
+	var pm_scn: PackedScene = load("res://menue/pausemenue.tscn")
+	_bericht("Menue Szenen: hauptmenue.tscn & pausemenue.tscn ladbar", hm_scn != null and pm_scn != null)
+
+	# Aufraeumen
+	for f: String in DirAccess.get_files_at(tmp_dir):
+		DirAccess.remove_absolute(tmp_dir.path_join(f))
+	DirAccess.remove_absolute(tmp_dir)
+
+
+func _pruefe_r2_ideen() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Wetterbericht: 3 Monate Vorschau, rs bleibt unveraendert, abschaltbar
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var rs_vorher: int = int(s2["rs"])
+	RegelnIdeen.setze_test_schalter({"wetterbericht": true})
+	var wb: Array = Regeln.wetterbericht(s2)
+	var rs_gleich: bool = int(s2["rs"]) == rs_vorher
+	var wb_ok: bool = wb.size() == 3 and String(wb[0]["monat"]).length() > 0 and float(wb[0]["sicherheit"]) > float(wb[2]["sicherheit"])
+	RegelnIdeen.setze_test_schalter({"wetterbericht": false})
+	var wb_aus: Array = Regeln.wetterbericht(s2)
+	RegelnIdeen.setze_test_schalter({})
+	_bericht("Idee Wetterbericht: 3-Monats-Vorhersage & abschaltbar", wb_ok and rs_gleich and wb_aus.is_empty(), "m1=%s wind=%s" % [String(wb[0]["monat"]), String(wb[0]["wind_tendenz"])])
+
+	# 2. Grosskunden-Vertraege: +12 % Preis, 2x Strafe, abschaltbar
+	var sv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	sv["sites"]["alt"]["mw"] = 6.0
+	sv["sites"]["alt"]["on"] = 1
+	Regeln.baue_leitung(sv, "akw", "alt", 0)
+	sv["lines"][0]["st"] = "ok"
+	RegelnIdeen.setze_test_schalter({"grosskunden_vertraege": true})
+	var ang: Array = Regeln.grosskunden_angebote(sv)
+	var d_vor: Dictionary = Regeln.heute(sv)
+	var v_ok: bool = Regeln.schliesse_grosskunden_vertrag(sv, "alt")
+	var d_nach: Dictionary = Regeln.heute(sv)
+	var doppelt: String = Regeln.darf_grosskunden_vertrag(sv, "alt")
+	RegelnIdeen.setze_test_schalter({"grosskunden_vertraege": false})
+	var aus_grund: String = Regeln.darf_grosskunden_vertrag(sv, "alt")
+	var ang_aus: Array = Regeln.grosskunden_angebote(sv)
+	RegelnIdeen.setze_test_schalter({})
+	var erloes_hoeher: bool = float(d_nach["rev"]) > float(d_vor["rev"]) * 1.10
+	var strafe_hoeher: bool = float(d_nach["comp"]) > float(d_vor["comp"]) * 1.90 if float(d_vor["comp"]) > 0.01 else true
+	_bericht("Idee Grosskunden-Vertrag: +12% Preis, 2x Strafe & abschaltbar", not ang.is_empty() and v_ok and doppelt == "grund.vertrag_laeuft" and erloes_hoeher and strafe_hoeher and aus_grund == "grund.idee_aus" and ang_aus.is_empty(), "rev=%.1f->%.1f" % [float(d_vor["rev"]), float(d_nach["rev"])])
+
+	# 3. Buergermeister-Wuensche: Entsteht automatisch, zahlt Praemie bei Erfuellung, abschaltbar
+	var sw: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	sw["cash"] = 20000.0
+	Regeln.baue_leitung(sw, "akw", "alt", 0)
+	sw["lines"][0]["st"] = "ok"
+	sw["sites"]["alt"]["on"] = 1
+	sw["m"] = 5
+	RegelnIdeen.setze_test_schalter({"buergermeister_wuensche": true})
+	Regeln.monat_weiter(sw)
+	var w1: Dictionary = Regeln.buergermeister_wunsch(sw)
+	var hat_wunsch: bool = not w1.is_empty() and String(w1["art"]) == "ohne_ausfall"
+	# Wunsch auf schnelle Erfuellung pruefen (fortschritt = ziel - 1 -> 1 Monat ohne Ausfall)
+	sw["sites"]["akw"]["alter"] = 0.0
+	sw["wunsch"]["fortschritt"] = int(w1.get("ziel", 6)) - 1
+	var cash_vor: float = float(sw["cash"])
+	var ev_w: Array = Regeln.monat_weiter(sw)
+	var erfuellt_ev: bool = false
+	for e: Dictionary in ev_w:
+		if String(e.get("t", "")) == "wunsch_erfuellt":
+			erfuellt_ev = true
+			break
+	var praemie_da: bool = int(sw["st"].get("wuensche", 0)) >= 1 and float(sw["cash"]) > cash_vor
+	RegelnIdeen.setze_test_schalter({"buergermeister_wuensche": false})
+	sw["m"] = 17
+	sw["wunsch"] = null
+	Regeln.monat_weiter(sw)
+	var w_aus: Dictionary = Regeln.buergermeister_wunsch(sw)
+	RegelnIdeen.setze_test_schalter({})
+	_bericht("Idee Buergermeister-Wuensche: Erzeugung, Praemie & abschaltbar", hat_wunsch and erfuellt_ev and praemie_da and w_aus.is_empty())
