@@ -2,7 +2,7 @@
 
 **Runde 2 ist fertig**, alle Schritte 0 bis 9. Runde 1 steht unten.
 
-**Bereit zum Einbauen:** ja, Commit STANDHASH · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** ja, Commit `e0cc3db` · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 2
 
