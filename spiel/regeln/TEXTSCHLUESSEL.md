@@ -64,3 +64,16 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nicht_modernisierbar` | – | Nur eigene Kraftwerke und Speicher lassen sich modernisieren |
 | `grund.max_modernisiert` | – | Schon zweimal modernisiert – Neubau oder Ausbau nötig |
 | `grund.noch_neu` | – | Anlage ist noch zu neu zum Modernisieren |
+| `grund.unbekannte_faehigkeit` | – | Unbekannte Entwicklung |
+| `grund.bedingung_skill` | `art`, optional `wert` | Erfahrungsbedingung noch nicht erfüllt (`sturm_erlebt`, `alter_ort`, `co2_hoch`, `mw`, `feld_typ`) |
+| `grund.kredit_limit` | – | Maximale Anzahl laufender Kredite dieser Art erreicht |
+| `grund.ziel_fehlt` | – | Kein Kraftwerk für diesen Kredit gewählt |
+| `grund.kein_kredit_ziel` | – | Nur eigene Kraftwerke oder Speicher können als Sicherheit dienen |
+| `grund.bereits_verpfaendet` | – | Dieses Kraftwerk haftet bereits für einen Kredit |
+| `grund.anleihe_zu_klein` | – | Firma braucht mindestens 20 MW Spitze für eine Anleihe |
+| `grund.bonitaet_zu_schlecht` | – | Bonität muss mindestens C sein |
+| `grund.nur_erneuerbar` | – | Förderkredite gelten nur für Erneuerbare und Speicher |
+| `grund.unbekannte_finanzierung` | – | Unbekannte Finanzierungsart |
+| `grund.kredit_ungueltig` | – | Kredit existiert nicht |
+| `grund.leitung_nicht_bereit` | – | Leitung ist nicht betriebsbereit |
+| `grund.schon_verstaerkt` | – | Leitung ist bereits sturmfest verstärkt |

@@ -148,6 +148,9 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 	var le_base: PackedInt32Array = PackedInt32Array()
 	le_base.resize(lines.size())
 	var lid_zu_idx: Dictionary = {}
+	var r2_netz: bool = RegelnR2.ist_r2(s)
+	var hat_leit: bool = r2_netz and RegelnDaten.hat_faehigkeit(s, "leittechnik")
+	var hat_verst: bool = r2_netz and RegelnDaten.hat_faehigkeit(s, "verstaerkung")
 	for li: int in range(lines.size()):
 		var l: Dictionary = lines[li]
 		lid_zu_idx[int(l["id"])] = li
@@ -159,6 +162,10 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 		var b_node: int = (ix[l["b"]] as Array[int])[lv_idx]
 		var lv_daten: Dictionary = RegelnDaten.SPANNUNGEN[lv_idx]
 		var c_l: float = float(lv_daten["cap"])
+		if hat_leit and lv_idx >= 1:
+			c_l *= 1.15
+		if hat_verst and bool(l.get("verstaerkt", 0)):
+			c_l *= 1.15
 		var c60: float = c_l * 0.6
 		var c40: float = c_l * 0.4
 		var w_l: float = 0.2 + float(l["d"]) * float(lv_daten["loss"]) * 90.0
@@ -533,6 +540,16 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 					aus_eb.append(eb)
 	var hat_aus: bool = not aus_eb.is_empty()
 	var opt_ab: int = int(opt.get("from", 0))
+	var sofort_eb: PackedInt32Array = PackedInt32Array()
+	var opt_sofort: Variant = opt.get("sofort", null)
+	if opt_sofort is Array:
+		for aid: Variant in opt_sofort:
+			var aid_i: int = int(aid)
+			if lid_zu_idx.has(aid_i):
+				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				if eb >= 0:
+					sofort_eb.append(eb)
+	var hat_sofort: bool = not sofort_eb.is_empty()
 
 	# Vorberechnete Metadaten fuer schnelle Stunden-Schleife
 	var n_gs: int = gs.size()
@@ -728,6 +745,13 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 				cp_arr[eb + 2] = 0.0
 				cp_arr[eb + 4] = 0.0
 				cp_arr[eb + 6] = 0.0
+		if hat_sofort and h == opt_ab:
+			for ai: int in range(sofort_eb.size()):
+				var eb: int = sofort_eb[ai]
+				cp_arr[eb] = 0.0
+				cp_arr[eb + 2] = 0.0
+				cp_arr[eb + 4] = 0.0
+				cp_arr[eb + 6] = 0.0
 
 		_spfa_loesen(graph, cp_arr)
 
@@ -842,7 +866,10 @@ static func heute(s: Dictionary) -> Dictionary:
 	var hit: Variant = s.get("hit", null)
 	if hit is Dictionary and not (hit as Dictionary).is_empty():
 		var h_dict: Dictionary = hit
-		return rechne_tag(s, int(s["m"]), s["wx"], {"out": h_dict["ids"], "from": int(h_dict["h"])})
+		var opt: Dictionary = {"out": h_dict["ids"], "from": int(h_dict["h"])}
+		if h_dict.has("sofort") and not (h_dict["sofort"] as Array).is_empty():
+			opt["sofort"] = h_dict["sofort"]
+		return rechne_tag(s, int(s["m"]), s["wx"], opt)
 	return rechne_tag(s, int(s["m"]), s["wx"])
 
 

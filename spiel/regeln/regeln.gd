@@ -132,11 +132,19 @@ static func spannungen() -> Array:
 	return RegelnDaten.SPANNUNGEN
 
 
-static func firma() -> Dictionary:
+static func firma(s: Dictionary = {}) -> Dictionary:
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.gruppiert()
 	return RegelnDaten.FIRMA
 
 
-static func meilensteine() -> Array:
+static func entwicklung() -> Array:
+	return RegelnEntwicklung.BAUM
+
+
+static func meilensteine(s: Dictionary = {}) -> Array:
+	if not s.is_empty() and RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.MEILENSTEINE_R2
 	return RegelnDaten.MEILENSTEINE
 
 
@@ -204,3 +212,59 @@ static func darf_modernisieren(s: Dictionary, o: Dictionary) -> String:
 
 static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 	return RegelnR2.modernisiere(s, o)
+
+
+static func finanzierungsarten() -> Array:
+	return RegelnFinanz.ARTEN
+
+
+static func bonitaet(s: Dictionary) -> Dictionary:
+	return RegelnFinanz.bonitaet(s)
+
+
+static func kredit_angebot(s: Dictionary, art: String, ziel_id: String = "") -> Dictionary:
+	return RegelnFinanz.angebot(s, art, ziel_id)
+
+
+static func darf_kredit(s: Dictionary, art: String, ziel_id: String = "") -> String:
+	return RegelnFinanz.darf_kredit(s, art, ziel_id)
+
+
+static func kredit_aufnehmen(s: Dictionary, art: String, ziel_id: String = "") -> bool:
+	return RegelnFinanz.kredit_aufnehmen(s, art, ziel_id)
+
+
+static func darf_sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> String:
+	return RegelnFinanz.darf_sondertilgung(s, idx, betrag)
+
+
+static func sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> bool:
+	return RegelnFinanz.sondertilgung(s, idx, betrag)
+
+
+static func ertrag(s: Dictionary, o: Dictionary, d: Dictionary = {}) -> Dictionary:
+	return RegelnR2.ertrag(s, o, d)
+
+
+static func sturm_vorlauf(s: Dictionary) -> Dictionary:
+	return RegelnR2.sturm_vorlauf(s)
+
+
+static func gefaehrdet(s: Dictionary) -> Array:
+	return RegelnR2.gefaehrdet(s)
+
+
+static func verstaerken_kosten(s: Dictionary, l: Dictionary) -> float:
+	return RegelnR2.verstaerken_kosten(s, l)
+
+
+static func darf_verstaerken(s: Dictionary, l: Dictionary) -> String:
+	return RegelnR2.darf_verstaerken(s, l)
+
+
+static func verstaerke_leitung(s: Dictionary, l: Dictionary) -> bool:
+	return RegelnR2.verstaerke_leitung(s, l)
+
+
+static func sturm_bereitschaft(s: Dictionary, anzahl: int) -> bool:
+	return RegelnR2.sturm_bereitschaft(s, anzahl)

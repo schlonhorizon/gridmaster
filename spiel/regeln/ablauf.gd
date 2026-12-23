@@ -59,7 +59,7 @@ static func sturm(s: Dictionary, h: float) -> Array:
 		var w: Array[float] = []
 		var w_sum: float = 0.0
 		for l: Dictionary in p:
-			var gew: float = float(l["d"]) * RegelnDaten.STURM_GEWICHT[int(l["v"])]
+			var gew: float = RegelnR2.sturm_gewicht_leitung(s, l)
 			w.append(gew)
 			w_sum += gew
 		var r: float = RegelnLand.zufall(s) * w_sum
@@ -71,7 +71,17 @@ static func sturm(s: Dictionary, h: float) -> Array:
 				break
 		hit.append(gewaehlt)
 		hit_ids.append(int(gewaehlt["id"]))
-	s["hit"] = {"ids": hit_ids, "h": int(ceil(h))}
+	var sofort_ids: Array[int] = []
+	var ausfall_ids: Array[int] = hit_ids
+	if RegelnR2.ist_r2(s):
+		var ber: int = clampi(int(s.get("bereitschaft", 0)), 0, RegelnDaten.bautrupps(s))
+		if ber > 0:
+			s["cash"] = float(s["cash"]) - float(ber) * 40.0
+			var abgefangen: int = mini(ber, hit_ids.size())
+			sofort_ids = hit_ids.slice(0, abgefangen)
+			ausfall_ids = hit_ids.slice(abgefangen)
+			s["bereitschaft"] = 0
+	s["hit"] = {"ids": ausfall_ids, "sofort": sofort_ids, "h": int(ceil(h))}
 	return hit
 
 
@@ -118,12 +128,16 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
 	var ms: Dictionary = s["ms"]
 	var feld_anzahl: int = RegelnLand.feld_ids().size()
-	for g: Dictionary in RegelnDaten.MEILENSTEINE:
+	var r2: bool = RegelnR2.ist_r2(s)
+	var liste: Array = RegelnEntwicklung.MEILENSTEINE_R2 if r2 else RegelnDaten.MEILENSTEINE
+	for g: Dictionary in liste:
 		var gid: String = String(g["id"])
-		if not bool(ms.get(gid, 0)) and RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl):
-			ms[gid] = 1
-			s["pt"] = int(s["pt"]) + 1
-			ev.append({"t": "ziel", "id": gid})
+		if not bool(ms.get(gid, 0)):
+			var ok: bool = RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl) if r2 else RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl)
+			if ok:
+				ms[gid] = 1
+				s["pt"] = int(s["pt"]) + 1
+				ev.append({"t": "ziel", "id": gid})
 
 
 static func monat_weiter(s: Dictionary) -> Array:
@@ -165,14 +179,29 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if s.get("hit", null) != null and float(d["U"]) < 0.05:
 		st["sturm"] = int(st["sturm"]) + 1
 
-	(s["hist"] as Array).append({
+	var fin_monat: Dictionary = {"zinsen": 0.0, "tilgung": 0.0}
+	if RegelnR2.ist_r2(s):
+		var det_z: float = 0.0
+		var det_t: float = 0.0
+		for lx: Dictionary in s["loans"]:
+			var ld: Dictionary = RegelnFinanz.monatsrate_details(lx)
+			det_z += float(ld["zins"])
+			det_t += float(ld["tilgung"])
+		fin_monat = {"zinsen": det_z, "tilgung": det_t}
+
+	var hist_eintrag: Dictionary = {
 		"m": int(s["m"]),
 		"pf": RegelnLand.js_round(pf),
 		"E": RegelnLand.runde_stellen(float(d["E"]), 1),
 		"U": RegelnLand.runde_stellen(float(d["U"]), 2),
 		"cash": RegelnLand.js_round(float(s["cash"])),
 		"pk": RegelnLand.runde_stellen(pk, 1),
-	})
+	}
+	if RegelnR2.ist_r2(s):
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]))
+		for rk: String in r2_hist:
+			hist_eintrag[rk] = r2_hist[rk]
+	(s["hist"] as Array).append(hist_eintrag)
 
 	var hit: Variant = s.get("hit", null)
 	if hit is Dictionary:
@@ -191,13 +220,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 					break
 		s["hit"] = null
 
-	var loans_neu: Array = []
-	for x: Dictionary in s["loans"]:
-		var n_rest: int = int(x["n"]) - 1
-		x["n"] = n_rest
-		if n_rest > 0:
-			loans_neu.append(x)
-	s["loans"] = loans_neu
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.buche_monat(s)
+	else:
+		var loans_neu: Array = []
+		for x: Dictionary in s["loans"]:
+			var n_rest: int = int(x["n"]) - 1
+			x["n"] = n_rest
+			if n_rest > 0:
+				loans_neu.append(x)
+		s["loans"] = loans_neu
 
 	s["m"] = int(s["m"]) + 1
 	s["h"] = 0
@@ -336,6 +368,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn"})
+	elif RegelnR2.ist_r2(s) and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
+		ev.append({"t": "warn_nah"})
 	if float(s["cash"]) < -1500.0:
 		s["over"] = 1
 		ev.append({"t": "over"})

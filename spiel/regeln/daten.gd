@@ -80,7 +80,7 @@ const ARTEN: Dictionary = {
 	"kohle": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Steinkohlekraftwerk", "modell": "kohle", "stufe": 1, "naechste": "kohle_g", "rw": 1, "mw": 30.0, "c": 4700.0, "mon": 5, "up": 78.0, "lv": [1], "r": 5.5, "ww": 1, "co2": 0.85, "leben": 180, "d": "Viel Leistung. Braucht Kühlwasser."},
 	"kohle_g": {"b": "Brennstoff", "t": "g", "src": "kohle", "art": "Großes Steinkohlekraftwerk", "modell": "kohle", "stufe": 2, "rw": 2, "mw": 70.0, "c": 9800.0, "mon": 7, "up": 165.0, "lv": [1, 2], "r": 7.2, "ww": 1, "co2": 0.72, "leben": 180, "skill": "kohle_g", "d": "Effizienter Doppelblock für 110 oder 380 kV."},
 	"braun": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Braunkohlekraftwerk", "modell": "braun", "stufe": 1, "naechste": "braun_g", "rw": 1, "mw": 36.0, "c": 5200.0, "mon": 5, "up": 95.0, "lv": [1], "r": 6.5, "feld": "C", "co2": 1.05, "leben": 180, "d": "Sehr billiger Brennstoff, nur im Kohlerevier."},
-	"braun_g": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Großes Braunkohlekraftwerk", "modell": "braun", "stufe": 2, "rw": 2, "mw": 80.0, "c": 10400.0, "mon": 7, "up": 190.0, "lv": [1, 2], "r": 8.2, "feld": "C", "co2": 0.89, "leben": 180, "skill": "braun_g", "d": "Großkraftwerk im Revier für 110 oder 380 kV."},
+	"braun_g": {"b": "Brennstoff", "t": "g", "src": "braun", "art": "Großes Braunkohlekraftwerk", "modell": "braun", "stufe": 2, "rw": 2, "mw": 80.0, "c": 10400.0, "mon": 7, "up": 190.0, "lv": [1, 2], "r": 8.2, "feld": "C", "co2": 0.89, "leben": 180, "skill": "kohle_g", "d": "Großkraftwerk im Revier für 110 oder 380 kV."},
 	"atom": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Kernkraftwerk", "modell": "atom", "stufe": 1, "naechste": "atom_g", "rw": 1, "mw": 90.0, "c": 21000.0, "mon": 12, "up": 260.0, "lv": [1, 2], "r": 8.0, "ww": 1, "co2": 0.0, "leben": 240, "skill": "atom", "d": "Riesige Leistung, teuer, lange Bauzeit."},
 	"atom_g": {"b": "Brennstoff", "t": "g", "src": "atom", "art": "Großes Kernkraftwerk", "modell": "atom", "stufe": 2, "rw": 2, "mw": 180.0, "c": 38000.0, "mon": 15, "up": 480.0, "lv": [2], "r": 10.0, "ww": 1, "co2": 0.0, "leben": 240, "skill": "atom_g", "d": "Doppelreaktor für 380 kV."},
 	# Fremde Parks
@@ -362,8 +362,11 @@ static func fixkosten(s: Dictionary) -> float:
 	var f: float = (34.0 + float((s["own"] as Array).size()) * 8.0) * up_fak
 	for o: Dictionary in kunden(s):
 		f += float(o["mw"]) * 4.0 * up_fak
-	for x: Dictionary in s["loans"]:
-		f += float(x["c"])
+	if r2:
+		f += RegelnFinanz.monatsrate_summe(s)
+	else:
+		for x: Dictionary in s["loans"]:
+			f += float(x["c"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]

@@ -332,6 +332,8 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 	var oid: String = String(o["id"])
 	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
 		reisse_ab(s, l)
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.haftung_bei_abriss(s, oid)
 	(s["sites"] as Dictionary).erase(oid)
 	var proj_neu2: Array = []
 	for p: Dictionary in s["proj"]:
@@ -345,6 +347,8 @@ static func kreditsumme(s: Dictionary) -> float:
 
 
 static func kredit(s: Dictionary) -> bool:
+	if RegelnR2.ist_r2(s):
+		return RegelnFinanz.kredit_aufnehmen(s, "bank")
 	var max_kredite: int = 4 if RegelnDaten.hat_faehigkeit(s, "bank") else 2
 	var loans: Array = s["loans"]
 	if loans.size() >= max_kredite:
@@ -414,6 +418,8 @@ static func kaufe_feld(s: Dictionary, f: String) -> bool:
 
 
 static func darf_lernen(s: Dictionary, k: String) -> String:
+	if RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.darf_lernen_r2(s, k)
 	var x: Dictionary = RegelnDaten.faehigkeit(k)
 	if RegelnDaten.hat_faehigkeit(s, k):
 		return "grund.schon_gelernt"
@@ -428,6 +434,8 @@ static func darf_lernen(s: Dictionary, k: String) -> String:
 
 
 static func lerne(s: Dictionary, k: String) -> bool:
+	if RegelnR2.ist_r2(s):
+		return RegelnEntwicklung.lerne_r2(s, k)
 	if not darf_lernen(s, k).is_empty():
 		return false
 	var x: Dictionary = RegelnDaten.faehigkeit(k)
@@ -438,8 +446,13 @@ static func lerne(s: Dictionary, k: String) -> bool:
 
 static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 	var mw_aktuell: float = float(s["st"]["mw"])
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_inv: bool = RegelnDaten.hat_faehigkeit(s, "investoren")
 	var passend: Array = []
 	for eintrag: Dictionary in RegelnDaten.ANFRAGEN_VORLAGEN:
+		var ek: String = String(eintrag["k"])
+		if r2 and not hat_inv and (ek == "pw" or ek == "ps"):
+			continue
 		if mw_aktuell >= float(eintrag["ab"]):
 			passend.append(eintrag)
 	if passend.is_empty():
