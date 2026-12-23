@@ -26,14 +26,15 @@
 - [Baustelle und Fahne](../bilder/modelle/markierungen.png). Kran mit Laufkatze und Stahlträger, Rohbau, Absperrung und gewellter Stoff mit Blitz. Von beiden Seiten geprüft, Streben abgesetzt und flackernde Warnstreifen korrigiert. Damit sind die Schritte 3 und 4 für alle Pflichtmodelle abgeschlossen.
 - [Schritt 5 – Symbole](../bilder/modelle/symbole.png). 38 eigene, einfarbige SVGs. In Godot auf hellem und [dunklem Grund](../bilder/modelle/symbole-nacht.png) in 48, 32 und 20 Pixeln verglichen. Großumspannwerk, Rotoren und Sägeblatt nachgeschärft.
 - Schritt 6. [Prüfskript](../../spiel/modelle/pruefe_modelle.gd) in Godot 4.8 nach dem Import ausgeführt. Alle 54 Pflichtmodelle mit 117 Varianten, sechs Seilpunktsätzen und 38 importierten Symbolen bestehen die Prüfung. Projektstart mit fünf Frames erfolgreich. Das Skript hat einen Typfehler beim direkten Zugriff auf `SEILPUNKTE` aufgedeckt. Die Arrays sind nun bereits in der Konstanten explizit gepackt, die Netzgruppe ist nochmals gerendert und geprüft.
+- [Drei Baustufen](../bilder/modelle/baustufen.png). Bagger und abgesteckte Grube, Rohbau mit Kran, Ausbau mit Gerüst und Kabelrollen. Schaufel geöffnet und Dachzugang nach Bildkontrolle ergänzt. Alle drei Varianten passen in einen Radius von 2,2.
 
 ## Offen
 
-- Drei Baustufen, Varianten für Dorf, Stadt und Bergdorf sowie Verkehr.
+- Varianten für Dorf, Stadt und Bergdorf sowie Verkehr.
 
 ## Selbst entschieden
 
-- `Modelle.arten()` umfasst beide Listen. `ORTE` und `NETZE` sind getrennt verfügbar. Fremde Parks akzeptieren zusätzlich `pw` und `ps`. Unbekannte Schlüssel liefern `null`.
+- `Modelle.arten()` umfasst `ORTE`, `NETZE` und `ZUSAETZE`. `baustelle_1` bis `baustelle_3` sind einzeln abrufbar. `baustelle_2` ist wie `baustelle` der Rohbau und wird nur einmal gelistet. Fremde Parks akzeptieren zusätzlich `pw` und `ps`. Unbekannte Schlüssel liefern `null`.
 - Die Haus- und Gewerbevarianten sind mit `erzeuge(art, saat)` auf vier je Schlüssel begrenzt. `netz(art)` liefert das gemeinsame Hauptmesh mit Saat 0.
 - Die Seilpunkte folgen der Reihenfolge des Prototyps. Für Portale sind sie bereits auf 80 % Breite und die jeweilige Anschlusshöhe gesetzt. Plattformen bleiben innerhalb der Radien, auch an den Ecken.
 - `Koerper` und Rotoren teilen ihr Material. `Licht*` und `Ladung*` besitzen je Instanz ein eigenes `material_override`. Für Nachtfenster im Weltsystem das Material am Knoten überschreiben.

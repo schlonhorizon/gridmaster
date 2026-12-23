@@ -15,7 +15,8 @@ const GRUPPEN := {
 		["kohle", "braun", "atom", "stahl", "chemie"],
 		["saege", "kuehl", "fabrik", "rz", "hafen", "flug"],
 		["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "kirche", "rathaus", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4"],
-		["hochhaus_1", "hochhaus_2", "hochhaus_3", "nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3", "busch", "fels_1", "fels_2", "baustelle", "fahne"],
+		["hochhaus_1", "hochhaus_2", "hochhaus_3", "nadelbaum_1", "nadelbaum_2", "nadelbaum_3", "laubbaum_1", "laubbaum_2", "laubbaum_3", "busch", "fels_1", "fels_2", "fahne"],
+		["baustelle_1", "baustelle", "baustelle_3"],
 	],
 	"netz": [["sp", "uw", "uw3", "grenz"], ["mast_20", "mast_110", "mast_380", "portal_20", "portal_110", "portal_380"]],
 	"wind": [["wind"]],
@@ -33,6 +34,7 @@ const GRUPPEN := {
 	"off": [["off"]],
 	"kunden": [["saege", "kuehl", "fabrik", "rz"], ["chemie", "flug"]],
 	"gewerbe": [["saege", "kuehl"], ["fabrik", "rz"]],
+	"baustufen": [["baustelle_1", "baustelle_2", "baustelle_3"]],
 	"symbole": [],
 	"markierungen": [["baustelle", "fahne"]],
 }
@@ -74,7 +76,7 @@ func _ready() -> void:
 			"--ladung": _ladung = clampi(wert.to_int(), 0, 3)
 			"--saat": _saat = wert.to_int()
 			"--winkel": _winkel = wert.to_float()
-	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten():
+	if not GRUPPEN.has(_reihe) and _reihe not in Modelle.arten() and _reihe != "baustelle_2":
 		push_error("Unbekannte Gruppe " + _reihe)
 		get_tree().quit(1)
 		return

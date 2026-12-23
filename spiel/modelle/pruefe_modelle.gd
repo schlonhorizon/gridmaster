@@ -16,10 +16,11 @@ const ORTE := {
 	"flug": 10.0, "rz": 6.0, "stahl": 9.0, "chemie": 10.0,
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
+const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
-const FENSTER := ["grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle"]
+const FENSTER := ["grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind": 2, "off": 3}
@@ -43,6 +44,7 @@ var _material: Material
 func _init() -> void:
 	var pflicht := PackedStringArray(ORTE.keys())
 	pflicht.append("busch")
+	pflicht.append_array(PackedStringArray(ZUSAETZE.keys()))
 	for serie: String in SERIEN:
 		for i: int in SERIEN[serie]:
 			pflicht.append("%s_%d" % [serie, i + 1])
@@ -62,6 +64,7 @@ func _init() -> void:
 		_pruefe(ort != null and Modelle.netz(park) == Modelle.netz(vorbild), park + " gehört zu " + vorbild)
 		if ort != null:
 			ort.free()
+	_pruefe(Modelle.netz("baustelle_2") == Modelle.netz("baustelle"), "Baustufe 2 ist der Standard")
 	_pruefe(Modelle.netz("unbekannt") == null, "Unbekanntes Netz akzeptiert")
 	_seile()
 	for art: String in ORTE.keys() + SYMBOLE:
@@ -80,6 +83,8 @@ func _pruefe(ok: bool, meldung: String) -> void:
 func _radius(art: String) -> float:
 	if art in ORTE:
 		return ORTE[art]
+	if art in ZUSAETZE:
+		return ZUSAETZE[art]
 	# Lokale Grenzen für die MultiMesh-Objekte ohne Tabellenwert.
 	if art in SEILE:
 		return 2.9

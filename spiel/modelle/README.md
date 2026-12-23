@@ -53,3 +53,11 @@ Bodenkontakt, Radien einschließlich der Rotorkreise, Fenster, Sonderknoten, Sei
 gemeinsam genutzte Meshes, getrennt schaltbare Materialien und die importierten SVGs.
 Die Tabellenradien gelten für die gesamte Geometrie in der XZ-Ebene. Für Modelle ohne
 eigenen Tabellenwert sind die zusätzlichen Prüfgrenzen im Skript vermerkt.
+
+## Zusätzliche Einzelmeshes
+
+`Modelle.arten()` listet die Pflichtmodelle und die zusätzlichen eindeutigen Schlüssel
+aus `Modelle.ZUSAETZE`. Die Ergänzungen können mit `erzeuge` oder `netz` abgerufen werden.
+Die Gruppe `baustufen` vergleicht `baustelle_1` (Aushub), `baustelle_2` (Rohbau) und
+`baustelle_3` (Ausbau). Der bisherige Schlüssel `baustelle` steht für den Rohbau.
+Die Wahl der Stufe bleibt unabhängig von der Saat.

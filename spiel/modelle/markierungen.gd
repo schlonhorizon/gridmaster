@@ -33,10 +33,70 @@ static func fahne(b: B) -> void:
 	b.prisma([blitz[6], blitz[5], blitz[4], blitz[3]], Vector3.BACK * 0.072, P.KALK)
 
 
-static func baustelle(b: B) -> void:
+static func baustelle(b: B, stufe: int) -> void:
 	b.fundament(3.43, 2.91, 0.35, P.ERDE)
+	if stufe == 1:
+		_aushub(b)
+	else:
+		b.quader(0.671, 0.15, -0.271, 1.719, 0.121, 1.802, P.BETON)
+		if stufe == 2:
+			_rohbau(b)
+		else:
+			_ausbau(b)
+	_schranke(b)
+
+
+static func _aushub(b: B) -> void:
+	# Die dunkle Grube liegt über Y = 0, damit sie auch auf flachem Boden sichtbar bleibt.
+	b.quader(0.671, 0.15, -0.271, 1.719, 0.024, 1.802, P.BRAUNKOHLE)
+	for x: float in [-0.124, 1.465]:
+		b.quader(x, 0.174, -0.271, 0.13, 0.143, 1.8, P.BRETTER)
+	for z: float in [-1.104, 0.562]:
+		b.quader(0.671, 0.174, z, 1.467, 0.143, 0.132, P.BRETTER)
+	for x: float in [0.019, 1.318]:
+		for z: float in [-0.944, 0.425]:
+			b.quader(x, 0.169, z, 0.087, 0.407, 0.087, P.HOLZ)
+			b.quader(x, 0.576, z, 0.093, 0.133, 0.093, P.ROT)
+	# Kettenbagger mit Gegengewicht, verglaster Kabine und Hydraulik.
+	for z: float in [-0.554, 0.207]:
+		b.platte(-0.88, 0.15, z, 1.398, 0.303, 0.293, 0.108, P.KOHLE)
+		for j: int in 4:
+			var x: float = -1.353 + 0.315 * j
+			b.rohr(Vector3(x, 0.297, z - 0.155), Vector3(x, 0.297, z + 0.155), 0.108, P.ASPHALT, 6)
+	b.zylinder(-0.87, 0.426, -0.173, 0.396, 0.396, 0.182, P.ASPHALT)
+	b.platte(-0.932, 0.608, -0.173, 1.202, 0.281, 1.012, 0.136, P.GELB)
+	b.platte(-1.223, 0.889, -0.173, 0.604, 0.317, 0.984, 0.115, P.ORANGE)
+	for i: int in 3:
+		b.quader(-1.374 + 0.134 * i, 1.206, -0.163, 0.058, 0.038, 0.507, P.EISEN)
+	b.quader(-0.633, 0.889, 0.082, 0.579, 0.599, 0.511, P.EISEN)
+	b.quader(-0.596, 0.997, 0.082, 0.532, 0.442, 0.539, P.GLAS)
+	b.quader(-0.621, 1.488, 0.082, 0.676, 0.094, 0.598, P.GELB)
+	b.quader(-0.789, 0.989, 0.354, 0.048, 0.472, 0.044, P.EISEN)
+	b.zylinder(-0.821, 1.582, 0.113, 0.068, 0.051, 0.111, P.ORANGE)
+	var fuss := Vector3(-0.542, 0.886, -0.374)
+	var gelenk := Vector3(0.409, 2.023, -0.374)
+	var ende := Vector3(0.899, 0.88, -0.374)
+	b.balken(fuss, gelenk, 0.207, 0.202, P.GELB)
+	b.balken(gelenk, ende, 0.183, 0.168, P.GELB)
+	for p: Vector3 in [fuss, gelenk, ende]:
+		b.rohr(p + Vector3.FORWARD * 0.119, p + Vector3.BACK * 0.119, 0.135, P.ORANGE, 8)
+	b.rohr(fuss + Vector3(-0.037, 0.367, 0), gelenk + Vector3(-0.141, -0.056, 0), 0.047, P.EISEN)
+	b.rohr(gelenk + Vector3(0, -0.197, 0.142), ende + Vector3(-0.091, 0.01, 0.142), 0.044, P.SILBER)
+	# Offene Schaufel mit zwei Wangen und drei Zähnen.
+	for z: float in [-0.603, -0.216]:
+		b.prisma([
+			Vector3(0.36, 0.433, z), Vector3(0.975, 0.433, z),
+			Vector3(1.11, 0.727, z), Vector3(0.866, 0.945, z),
+		], Vector3.BACK * 0.052, P.EISEN)
+	b.quader(0.664, 0.433, -0.383, 0.621, 0.068, 0.405, P.EISEN)
+	b.balken(Vector3(0.955, 0.465, -0.383), Vector3(1.056, 0.726, -0.383), 0.401, 0.094, P.EISEN)
+	b.balken(Vector3(1.056, 0.726, -0.383), Vector3(0.855, 0.908, -0.383), 0.401, 0.094, P.EISEN)
+	for z: float in [-0.545, -0.383, -0.221]:
+		b.quader(0.319, 0.445, z, 0.141, 0.051, 0.078, P.STAHL)
+
+
+static func _rohbau(b: B) -> void:
 	_kran(b)
-	b.quader(0.671, 0.15, -0.271, 1.719, 0.121, 1.802, P.BETON)
 	for x: float in [0.01, 1.312]:
 		for z: float in [0.44, -0.97]:
 			b.quader(x, 0.271, z, 0.197, 1.412, 0.197, P.SILBER)
@@ -46,7 +106,49 @@ static func baustelle(b: B) -> void:
 	b.quader(1.31, 1.023, -0.698, 0.163, 0.231, 0.381, P.KLINKER)
 	for i: int in 4:
 		b.quader(-0.96, 0.15 + i * 0.118, 0.437, 1.019, 0.109, 0.584, P.BRETTER if i % 2 == 0 else P.SAND)
-	_schranke(b)
+
+
+static func _ausbau(b: B) -> void:
+	# Die Pfeiler und die Bodenplatte des Rohbaus bleiben an ihrem Platz.
+	b.quader(0.66, 0.271, -0.267, 1.469, 1.395, 1.544, P.KLINKER)
+	for x: float in [0.01, 1.312]:
+		for z: float in [0.44, -0.97]:
+			b.quader(x, 0.271, z, 0.197, 1.412, 0.197, P.SILBER)
+	b.quader(0.66, 1.666, -0.267, 1.617, 0.141, 1.683, P.ASPHALT)
+	b.quader(0.66, 0.271, 0.524, 0.818, 0.918, 0.082, P.EISEN)
+	for i: int in 4:
+		b.quader(0.66, 0.466 + i * 0.181, 0.577, 0.694, 0.039, 0.039, P.STAHL)
+	b.fensterband(Vector3(0.146, 1.28, 0.524), Vector3(1.184, 1.28, 0.524), 0.257, 3, 0.059)
+	b.fensterband(Vector3(1.412, 0.993, 0.301), Vector3(1.412, 0.993, -0.845), 0.451, 3, 0.074)
+	b.fensterband(Vector3(1.164, 0.993, -1.05), Vector3(0.147, 0.993, -1.05), 0.451, 3, 0.074)
+	# Die letzten Dachplatten liegen auf dem Gerüst bereit.
+	for i: int in 3:
+		b.quader(1.22 - i * 0.354, 1.807, -0.267, 0.339, 0.097, 1.571, P.PETROL)
+		b.quader(-0.756, 1.791 + 0.103 * i, -0.295, 0.339, 0.097, 1.571, P.PETROL)
+	for x: float in [-0.999, -0.303]:
+		for z: float in [-1.183, 0.598]:
+			b.quader(x, 0.15, z, 0.147, 0.107, 0.148, P.EISEN)
+			b.quader(x, 0.257, z, 0.079, 2.162, 0.079, P.GELB)
+		for y: float in [2.043, 2.369]:
+			if x < -0.5:
+				b.quader(x, y, -0.292, 0.072, 0.077, 1.81, P.GELB)
+			else:
+				for z: float in [-0.978, 0.393]:
+					b.quader(x, y, z, 0.072, 0.077, 0.426, P.GELB)
+	b.quader(-0.199, 1.708, -0.292, 0.304, 0.085, 0.76, P.BRETTER)
+	for y: float in [0.95, 1.69]:
+		b.quader(-0.651, y, -0.292, 0.698, 0.101, 1.78, P.BRETTER)
+	for i: int in 2:
+		b.balken(Vector3(-0.999, 0.226 + i * 0.749, 0.598),
+				Vector3(-0.999, 0.976 + i * 0.749, -1.183), 0.068, 0.085, P.STAHL)
+	for i: int in 7:
+		b.quader(-0.651, 0.341 + i * 0.252, 0.613, 0.684, 0.055, 0.061, P.GELB)
+	# Zwei Kabelrollen vor dem Tor.
+	for x: float in [0.439, 0.981]:
+		b.zylinder(x, 0.15, 1.004, 0.255, 0.255, 0.077, P.BRETTER)
+		b.zylinder(x, 0.227, 1.004, 0.193, 0.193, 0.303, P.EISEN)
+		b.zylinder(x, 0.53, 1.004, 0.255, 0.255, 0.067, P.BRETTER)
+		b.zylinder(x, 0.597, 1.004, 0.082, 0.082, 0.016, P.HOLZ)
 
 
 static func _schranke(b: B) -> void:
