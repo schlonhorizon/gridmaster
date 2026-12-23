@@ -10,17 +10,25 @@
 - **Anschlussplätze und drei Anschlussmasten** (`f39d6ca`) · bereit. `Modelle.anschlussplaetze(schluessel, stufe)` liefert 4–6 Plätze in lokalen XZ-Koordinaten. `anschluss_mv`, `anschluss_hv`, `anschluss_ehv` mit drei Seilpunkten, Trafo und Kabelkanal. +Z nach außen drehen. Siedlungen ab Stufe 0 mit 8 Prozentpunkten Radiuszuwachs je Stufe bis zur vollen Ausdehnung. [anschluss](../bilder/modelle/r4/anschluss.png)
 - **Schaltpunkt und Umspannwerke mit je acht Feldern** (5cf184a) · bereit. `Modelle.felder(schluessel)` für `sp`, `uw`, `uw3`. Vier Felder je Seite, höhere Spannung links (−X), niedrigere rechts (+X), Schaltpunkt beidseits 20 kV. Alle 72 Seilpunkte sind lokale Meshpunkte. Sichtprobe mit je sechs angeschlossenen Leitungsabschnitten über `--felder`. [felder](../bilder/modelle/r4/felder.png)
 - **Gemeinsame Masten und Abzweige** (c96674f) · bereit. `mast_doppel_mv`, `mast_doppel_hv`, `mast_doppel_ehv`, `mast_misch`, `mast_abzweig_mv`, `mast_abzweig_hv` mit Seilpunkten je System. Mischmast zuerst 110, dann 20 kV. Alle Mastgeometrien unter 400 Dreiecken. [masten](../bilder/modelle/r4/masten.png)
-- **Hafen ohne eigene Wasserplatte und festes Schiff** (dieser Commit) · bereit. `hafen` hat einen freien Kai nach +Z. Wasserkraftwerke mit derselben Ausrichtung und alle vier kleinen Bilder kontrolliert. [ufer](../bilder/modelle/r4/ufer.png)
+- **Hafen ohne eigene Wasserplatte und festes Schiff** (b73a174) · bereit. `hafen` hat einen freien Kai nach +Z. Wasserkraftwerke mit derselben Ausrichtung und alle vier kleinen Bilder kontrolliert. [ufer](../bilder/modelle/r4/ufer.png)
+- **Neue Kraftwerke, Speicher und Rohstoffbetriebe** (e6d2ee1) · bereit. `oel`, `oel_g`, `psw`, `tagebau`, `bergwerk`, `gasfeld`, `bohrinsel`, `kohlehafen`, `lager_k`, `lager_g`. Förderrad, Schaufelrad, Kran, Flammen und Wippe bewegen sich lokal. 64 Zeitpunkte pro Antrieb auf Bewegung, Boden und Radius geprüft. Beide Häfen mit Kai nach +Z. Bilder der vereinfachten Masten erneut geprüft. [oel](../bilder/modelle/r4/oel.png) · [bergbau](../bilder/modelle/r4/bergbau.png) · [bohrinsel](../bilder/modelle/r4/bohrinsel.png) · [lager](../bilder/modelle/r4/lager.png)
+- **Bauplatz mit Fluchtschnur und Hausschild** (130bd11) · bereit. `bauplatz` mit beidseitigem Schild, vier markierten Holzpflöcken und durchhängender Schnur. Die alte Fahne bleibt als kompatibler Schlüssel erhalten. [bauplatz](../bilder/modelle/r4/bauplatz.png)
+- **Rohstoffe und Auftrag als weiße Liniensymbole** (70683eb) · bereit. `rohstoffe.svg` und `auftrag.svg` liegen unter `res://modelle/symbole/`. In drei Größen aus dem Godot-Import geprüft. [symbole](../bilder/modelle/r4/symbole.png)
+- **Wappen für die vier Baufirmen** (dieser Commit) · bereit. `firma_1` bis `firma_4` als SVG. Zwei Leitungsmasten für Brandt, Werk im Sechseck für Nordwerk, Rotor für Windhoff und Mauerwerk für Krause. [wappen](../bilder/modelle/r4/wappen.png)
 
 ### Offen
 
-Punkte 5–10
+Punkte 9–10
 
 ### Selbst entschieden
 
 Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
 
 ### Wünsche an andere
+
+- Welt – für neue Bauplätze den Schlüssel `bauplatz` verwenden.
+
+- Welt – `bohrinsel` in `Groessen.auf_see` einbeziehen. Die Kartenprobe stellt die Plattform direkt auf den Meeresspiegel. Die rein optischen Antriebe laufen bei sichtbarem Modell unabhängig vom Spieltempo.
 
 - Welt – Kai (+Z) ans Ufer drehen und Schiffe separat auf dem Wasserspiegel setzen. Die Gegenüberstellung zeigt die lokale Ausrichtung auf Land.
 

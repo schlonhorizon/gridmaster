@@ -256,3 +256,25 @@ static func umbau(b: B, see: bool) -> void:
 	b.quader(-1.169, y, -0.286, 1.226, 0.286, 1.277, P.BETON)
 	for i: int in 3:
 		b.quader(-1.533 + 0.332 * i, y + 0.286, -0.266, 0.134, 0.548, 1.101, P.STAHL)
+
+
+static func bauplatz(b: B) -> void:
+	# Holzpflöcke und Fluchtschnur lassen die eigentliche Fläche offen.
+	for i: int in 4:
+		var p := Vector3(1.326, 0, 1.321).rotated(Vector3.UP, i * PI * 0.5)
+		var q: Vector3 = p.rotated(Vector3.UP, PI * 0.5)
+		b.quader(p.x, 0, p.z, 0.164, 0.945, 0.161, P.BRETTER)
+		b.quader(p.x, 0.713, p.z, 0.177, 0.142, 0.171, P.KALK)
+		var mitte: Vector3 = (p + q) * 0.5 + Vector3.UP * 0.367
+		b.rohr(p + Vector3.UP * 0.624, mitte, 0.042, P.GELB, 4)
+		b.rohr(mitte, q + Vector3.UP * 0.624, 0.042, P.GELB, 4)
+	for s: float in [-1, 1]:
+		b.quader(s * 0.71, 0, -0.162, 0.176, 2.71, 0.187, P.HOLZ)
+	b.quader(0, 1.178, 0, 2.136, 1.622, 0.19, P.PETROL)
+	b.quader(0, 2.741, 0, 2.294, 0.163, 0.279, P.GELB)
+	for s: float in [-1, 1]:
+		var z: float = 0.117 * s
+		b.quader(0, 1.563, z, 0.957, 0.586, 0.065, P.KALK)
+		for seite: float in [-1, 1]:
+			b.balken(Vector3(seite * 0.714, 2.028, z), Vector3(0, 2.547, z), 0.074, 0.167, P.KALK)
+		b.quader(0, 1.553, z * 1.381, 0.263, 0.428, 0.063, P.PETROL)

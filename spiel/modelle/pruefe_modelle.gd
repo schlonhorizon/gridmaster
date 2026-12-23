@@ -17,6 +17,8 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"bauplatz": 2.2,
+	"oel": 4.0, "oel_g": 5.4, "psw": 5.8, "tagebau": 6.5, "bergwerk": 5.5, "gasfeld": 4.8, "bohrinsel": 6.5, "kohlehafen": 5.8, "lager_k": 4.0, "lager_g": 4.2,
 	"mast_doppel_mv": 2.9, "mast_doppel_hv": 2.9, "mast_doppel_ehv": 2.9, "mast_abzweig_mv": 2.9, "mast_abzweig_hv": 2.9, "mast_misch": 2.9,
 	"anschluss_mv": 1.9, "anschluss_hv": 1.9, "anschluss_ehv": 1.9,
 	"geo": 4.8, "geo_g": 6.2,
@@ -36,11 +38,13 @@ const ZUSAETZE := {"baustelle_1": 2.2, "baustelle_3": 2.2}
 const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadelbaum": 3, "laubbaum": 3, "fels": 2}
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
-const FENSTER := ["geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
-const RAUCH := {"geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
+const FENSTER := ["oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
+	"firma_1", "firma_2", "firma_3", "firma_4",
+	"rohstoffe", "auftrag",
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",
 	"bautrupp", "firma", "klemmbrett", "netzplan", "pause", "play",
 ]
@@ -115,7 +119,7 @@ func _init() -> void:
 	for art: String in ORTE.keys() + SYMBOLE:
 		_symbol(art)
 	print("%d Modelle, %d Varianten, %d Seilsätze, %d Symbole. %d Fehler." % [
-		pflicht.size() + NEU.size(), _varianten, SEILE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
+		pflicht.size() + NEU.size(), _varianten, Modelle.SEILPUNKTE.size(), ORTE.size() + SYMBOLE.size(), _fehler])
 	quit(0 if _fehler == 0 else 1)
 
 
@@ -186,6 +190,8 @@ func _modell(art: String) -> void:
 				kopie.free()
 			continue
 		var m := Messung.new()
+		if ort.has_method("stelle"):
+			_bewegung(ort, art)
 		_knoten(name, art, ort, kopie, m)
 		var koerper := ort.get_node_or_null("Koerper") as MeshInstance3D
 		if koerper != null and koerper.mesh != null and koerper.mesh.get_surface_count() == 1:
@@ -208,11 +214,38 @@ func _modell(art: String) -> void:
 				art + " reagiert nicht auf die Saat")
 
 
+func _bewegung(ort: Node3D, art: String) -> void:
+	ort.call("_ready")
+	ort.set_process(false)
+	for g: Node in ort.get_children():
+		if not g is MeshInstance3D or g.name == &"Koerper":
+			continue
+		var ursprung: Transform3D = g.transform
+		var bewegt: bool = false
+		var groesster: float = 0
+		var tiefster: float = INF
+		var punkte: PackedVector3Array = g.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i: int in 64:
+			ort.call("stelle", i * 0.252)
+			bewegt = bewegt or not ursprung.is_equal_approx(g.transform)
+			for punkt: Vector3 in punkte:
+				var ortsteil: Vector3 = g.transform * punkt
+				groesster = maxf(groesster, Vector2(ortsteil.x, ortsteil.z).length())
+				tiefster = minf(tiefster, ortsteil.y)
+		_pruefe(bewegt and groesster <= _radius(art) + EPS and tiefster >= -EPS,
+				"%s/%s Bewegung r=%.3f y=%.3f" % [art, g.name, groesster, tiefster])
+		ort.call("stelle", 0.0)
+
+
 func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) -> void:
 	var erwartet: Array[String] = ["Koerper"]
+	var antriebe := {"tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
+			"bohrinsel": ["Flamme"], "kohlehafen": ["Ausleger"]}
+	for teil: String in antriebe.get(art, []):
+		erwartet.append(teil)
 	var zahlen: Dictionary = {
 		"Rotor": ROTOREN.get(art, 0), "Licht": LICHT.get(art, 0),
-		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art in ["bat", "bat_m", "bat_g"] else 0,
+		"Rauch": RAUCH.get(art, 0), "Ladung": 3 if art in ["bat", "bat_m", "bat_g", "psw"] else 0,
 	}
 	for kennung: String in zahlen:
 		for i: int in zahlen[kennung]:
