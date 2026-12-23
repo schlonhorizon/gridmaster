@@ -1,0 +1,288 @@
+class_name LeisteBauen
+extends Control
+## Inhalt der Leiste beim Bauen: Kategorien unten, Bauwerke darueber, Einzelheiten im Fluegel.
+
+const KATEGORIEN := [["leitungen", -366.0], ["umspannwerke", -238.0], ["kraftwerke", 238.0], ["speicher", 366.0]]
+const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
+## Was in welcher Kategorie an welchem Platz liegt. Zahlen sind Spannungen.
+const INHALT := {
+	leitungen = [0, 1, 2],
+	umspannwerke = ["sp", "uw", "uw3"],
+	kraftwerke = ["wind", "solar", "wasser", "off", "gas", "kohle", "braun", "atom"],
+	speicher = [null, null, null, null, "bat"],
+}
+const NAME := ["klein", "mittel", "gross"]
+const BREIT := 378.0
+
+var bed: Bedienung
+var leiste: Leiste
+var kategorie := "kraftwerke"
+## Gewaehlter Eintrag, null = keiner
+var wahl: Variant = null
+## Zuletzt gezeigter Eintrag, bleibt beim Zuklappen stehen
+var _letzt: Variant = "wind"
+var _seite := -1
+## Gemerkte Groesse je Bauwerk
+var _groesse: Dictionary = {}
+var _kat: Dictionary = {}
+var _kacheln: Array[Baukachel] = []
+var _fluegel := Control.new()
+var _schiene := Wahlschiene.neu([], Callable())
+var _zeile := ""
+var _name := ""
+var _preis := ""
+var _preis_ton := Werte.TEXT
+var _hin := Button.new()
+
+
+func _ready() -> void:
+	for e: Array in KATEGORIEN:
+		var b := Symbolknopf.neu(e[0], Texte.t("leiste." + e[0]), waehle_kategorie.bind(e[0]), Vector2(66, 58), 28.0)
+		b.position = Vector2(float(e[1]) - 33.0, -59.0)
+		add_child(b)
+		_kat[e[0]] = b
+	for i in PLAETZE.size():
+		var k := Baukachel.new()
+		k.pressed.connect(func() -> void: waehle(_eintrag(i)))
+		Tipp.an(k, func() -> Variant: return _tipp(_eintrag(i)))
+		add_child(k)
+		_kacheln.append(k)
+	_fluegel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fluegel.size = Vector2(BREIT, 112)
+	_fluegel.draw.connect(_male_fluegel)
+	add_child(_fluegel)
+	_schiene.position = Vector2(14, 40)
+	_schiene.size = Vector2(BREIT - 20.0, 36)
+	_schiene.gewaehlt.connect(func(i: int) -> void:
+		_groesse[_letzt] = i
+		_nimm())
+	_fluegel.add_child(_schiene)
+	_hin.theme_type_variation = "KnopfFlach"
+	_hin.focus_mode = Control.FOCUS_NONE
+	_hin.text = Texte.t("leiste.freischalten")
+	_hin.pressed.connect(func() -> void: leiste.oeffne("entwicklung"))
+	_fluegel.add_child(_hin)
+	frische_auf()
+
+
+func _eintrag(i: int) -> Variant:
+	var l: Array = INHALT[kategorie]
+	return l[i] if i < l.size() else null
+
+
+func _ist(e: Variant) -> bool:
+	return typeof(e) == typeof(wahl) and e == wahl
+
+
+## Bauart zur gemerkten Groesse
+func bauart(e: Variant) -> String:
+	if not e is String:
+		return ""
+	var g := _groessen(e)
+	return g[clampi(int(_groesse.get(e, 0)), 0, g.size() - 1)]
+
+
+static func _groessen(e: String) -> Array[String]:
+	var erlaubt: Array[String] = Spiel.R.bauarten(Spiel.s)
+	return (Spiel.R.groessen_fuer(e) as Array[String]).filter(func(k: String) -> bool: return erlaubt.has(k))
+
+
+## Jedes Bauwerk einmal, in der Reihenfolge der Leiste.
+static func alle() -> Array[String]:
+	var l: Array[String] = []
+	for k: String in INHALT:
+		for e: Variant in INHALT[k]:
+			if e is String:
+				l.append(e)
+	return l
+
+
+static func gesperrt(e: Variant) -> bool:
+	return not faehigkeit(e).is_empty()
+
+
+## Fehlende Faehigkeit, leer wenn alles da ist.
+static func faehigkeit(e: Variant) -> String:
+	var t: Dictionary = Spiel.spannungen[e] if e is int else Spiel.arten[e]
+	return t.skill if t.has("skill") and not Spiel.hat(t.skill) else ""
+
+
+static func titel(e: Variant) -> String:
+	return Texte.t("spannung.%d" % e) if e is int else Texte.t("art." + str(e))
+
+
+func _tipp(e: Variant) -> Variant:
+	## Was schon im Fluegel steht, braucht kein Schild.
+	if e == null or _ist(e):
+		return ""
+	var z: Array = [[titel(e), "Fett"]]
+	if gesperrt(e):
+		z.append([Texte.t("bauen.lernen", [Texte.koennen(faehigkeit(e))]), "Klein"])
+	return z
+
+
+# ---------- Waehlen ----------
+func waehle_kategorie(k: String) -> void:
+	if k == kategorie:
+		return
+	lege_weg()
+	kategorie = k
+	frische_auf()
+
+
+func waehle(e: Variant) -> void:
+	if e == null:
+		return
+	if _ist(e):
+		lege_weg()
+		return
+	wahl = e
+	_letzt = e
+	_seite = -1 if (INHALT[kategorie] as Array).find(e) < 4 else 1
+	_nimm()
+
+
+## Von aussen: passende Kategorie oeffnen und das Bauwerk nehmen.
+func nimm(k: String) -> void:
+	var basis: String = Spiel.arten[k].modell
+	for kat: String in INHALT:
+		if (INHALT[kat] as Array).has(basis):
+			kategorie = kat
+			_groesse[basis] = maxi(0, _groessen(basis).find(k))
+			wahl = null
+			waehle(basis)
+			return
+
+
+func _nimm() -> void:
+	bed.brich_ab()
+	if wahl is int:
+		if not gesperrt(wahl):
+			bed.bauen.wunsch = wahl
+	elif not gesperrt(bauart(wahl)):
+		bed.waehle("", "")
+		bed.kamera.plan_an = false
+		bed.bauen.nimm(bauart(wahl))
+	frische_auf()
+
+
+func lege_weg() -> void:
+	wahl = null
+	bed.brich_ab()
+	frische_auf()
+
+
+## Eine Stufe zurueck: erst das Bauwerk aus der Hand.
+func zurueck() -> bool:
+	if wahl == null:
+		return false
+	lege_weg()
+	return true
+
+
+## -1 links, 1 rechts, 0 keiner
+func fluegel() -> int:
+	return 0 if wahl == null else _seite
+
+
+func fluegel_hoch() -> float:
+	return 122.0 if _schiene.visible else 80.0
+
+
+# ---------- Anzeige ----------
+func frische_auf() -> void:
+	if _kacheln.is_empty():
+		return
+	for n: String in _kat:
+		_kat[n].gewaehlt = n == kategorie
+	for i in _kacheln.size():
+		var e: Variant = _eintrag(i)
+		var k := _kacheln[i]
+		k.visible = e != null
+		if e == null:
+			continue
+		k.strich = [3.0, 6.0, 9.0][e] if e is int else 0.0
+		k.bild = Modellbilder.bild(e) if e is String else null
+		k.gesperrt = gesperrt(e)
+		k.gewaehlt = _ist(e)
+	_beschreibe()
+
+
+func _beschreibe() -> void:
+	var e: Variant = _letzt
+	_name = titel(e)
+	_preis_ton = Werte.TEXT
+	var fehlt := ""
+	var g: Array[String] = []
+	if e is int:
+		var sp: Dictionary = Spiel.spannungen[e]
+		fehlt = faehigkeit(e)
+		_preis = Texte.t("leiste.je_km", [Texte.geld((RegelnBauen.leitungskosten(101.0, e, Spiel.s) - RegelnBauen.leitungskosten(1.0, e, Spiel.s)) / 100.0)])
+		_zeile = Texte.t("leiste.leitung", [Texte.mw_rund(sp.cap), int(sp.max)]) if float(sp.max) < 100.0 else Texte.t("leiste.leitung_weit", [Texte.mw_rund(sp.cap)])
+	else:
+		g = _groessen(e)
+		var k := bauart(e)
+		fehlt = faehigkeit(k)
+		var c := Spiel.kosten(k)
+		_preis = Texte.geld(c)
+		if fehlt.is_empty() and Spiel.zahlbar(c):
+			_preis_ton = Werte.ROT
+		_zeile = kennzahlen(k)
+	if fehlt:
+		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
+	_hin.visible = not fehlt.is_empty()
+	_schiene.visible = g.size() > 1
+	if g.size() > 1:
+		var l: Array = []
+		for i in g.size():
+			var s := faehigkeit(g[i])
+			l.append([Texte.t("leiste." + (NAME[i] if g.size() > 2 or i == 0 else NAME[2])), Texte.t("leiste.gesperrt") if s else Texte.t("einheit.mw", [Texte.zahl(Spiel.arten[g[i]].mw, 0)]), s.is_empty(),
+				Texte.t("bauen.lernen", [Texte.koennen(s)]) if s else ""])
+		_schiene.eintraege = l
+		_schiene.wahl = clampi(int(_groesse.get(e, 0)), 0, g.size() - 1)
+	_fluegel.queue_redraw()
+
+
+## Eine Zeile dazu, was das Bauwerk leistet.
+static func kennzahlen(k: String) -> String:
+	var t: Dictionary = Spiel.arten[k]
+	if t.has("tr"):
+		return Texte.t("leiste.trafo", [Texte.t("spannung.%d" % int(t.lv[0])).trim_suffix(" kV"), Texte.t("spannung.%d" % int(t.lv[1])), Texte.mw_rund(Spiel.trafo_kapazitaet({k = k}))])
+	if k == "sp":
+		return Texte.t("leiste.schaltpunkt")
+	if t.get("src", "") == "bat":
+		return Texte.t("leiste.speicher_abend", [Texte.mw_rund(t.mw)])
+	var vorher := Spiel.bilanz()
+	var nachher := Spiel.vorschau({art = "bauen", k = k})
+	var mittel: float = nachher.mittel - vorher.mittel
+	var sicher: float = nachher.sicher - vorher.sicher
+	if sicher >= mittel - 0.05:
+		return Texte.t("leiste.immer", [Texte.mw_rund(sicher)])
+	return Texte.t("leiste.schnitt", [Texte.mw_rund(mittel), Texte.mw_rund(sicher)]) if sicher > 0.05 else Texte.t("leiste.schnitt_nie", [Texte.mw_rund(mittel)])
+
+
+func _male_fluegel() -> void:
+	var b := BREIT - 6.0
+	Stil.schreibe(_fluegel, _name, Vector2(14, 28), Werte.GROSS, Werte.FETT)
+	Stil.schreibe(_fluegel, _preis, Vector2(b, 28), Werte.GROSS, Werte.FETT, _preis_ton, 1.0)
+	Stil.schreibe(_fluegel, _zeile, Vector2(14, 97.0 if _schiene.visible else 55.0), Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE)
+
+
+func stelle(da: Dictionary) -> void:
+	var t: float = da.bauen
+	modulate.a = t
+	visible = t > 0.02
+	for i in _kacheln.size():
+		_kacheln[i].position = Vector2(PLAETZE[i], -(66.0 + 20.0 * (t - 1.0)) - 78.0)
+	var l: float = da.fluegel_l if _seite < 0 else da.fluegel_r
+	_fluegel.modulate.a = clampf(l * 1.6 - 0.6, 0.0, 1.0)
+	_fluegel.visible = l > 0.35
+	_fluegel.position = Vector2(-494.0 if _seite < 0 else 116.0, -146.0 - fluegel_hoch())
+	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 78.0 if _schiene.visible else 36.0)
+
+
+func _process(_dt: float) -> void:
+	## Aus der Hand gelegt, zum Beispiel weil gebaut wurde.
+	if wahl is String and not gesperrt(bauart(wahl)) and bed.bauen.werkzeug.is_empty():
+		wahl = null
+		frische_auf()

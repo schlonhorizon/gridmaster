@@ -1,0 +1,204 @@
+class_name Spielkamera
+extends Camera3D
+## Schraege Sicht von oben. Zoomt zum Mauszeiger, folgt weich, kippt fuer den Netzplan in die Draufsicht.
+
+const NAH := 24.0
+const OEFFNUNG := 32.0
+const PLAN_DAUER := 0.75
+
+var ziel := Vector2(-2, 6)
+var ziel_weite := 66.0
+var ort := Vector2(-2, 6)
+var weite := 66.0
+## 0 = Welt, 1 = Netzplan
+var plan := 0.0
+var plan_an := false:
+	set(v):
+		if v != plan_an:
+			plan_an = v
+			_wechsle()
+## Liefert den Umriss des Netzes im Plan
+var plan_umriss: Callable
+var _davor: Array = []
+var gesperrt := false
+## Aus den Optionen: Tempo und ob der Bildrand schiebt
+var schnell := 1.0
+## Nur im Fotomodus: um die Mitte drehen und kippen
+var dreh := 0.0
+var kipp := 0.0
+var am_rand := false
+
+var _fern := 260.0
+var _grenze := Rect2(-60, -80, 150, 160)
+var _zieht := false
+var _griff := Vector2.ZERO
+var _tasten := {}
+var _plan_roh := 0.0
+
+
+func _ready() -> void:
+	fov = OEFFNUNG
+	near = 1.0
+	far = 1500.0
+
+
+func richte_ein() -> void:
+	var r := Rect2()
+	var erst := true
+	for i: String in Spiel.felder():
+		var f: Dictionary = Spiel.felder()[i]
+		var q := Rect2(f.x, f.z, 0.01, 0.01)
+		r = q if erst else r.merge(q)
+		erst = false
+	_grenze = r.grow(26.0)
+	_fern = maxf(r.size.y + 75.0, (r.size.x + 80.0) * 0.6) / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5))
+	_setze()
+
+
+## Der Plan hat seine eigene Sicht: Er zeigt zuerst das ganze Netz. Zurueck geht es dorthin, wo man war.
+func _wechsle() -> void:
+	if plan_an:
+		_davor = [ziel, ziel_weite]
+		if plan_umriss.is_valid():
+			var r: Rect2 = plan_umriss.call()
+			var b := get_viewport().get_visible_rect().size
+			var px := minf((b.x - 200.0) / r.size.x, (b.y - 330.0) / r.size.y)
+			ziel_weite = clampf(b.y / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5) * px), NAH, _fern * 1.1)
+			ziel = _klemme(r.get_center() + Vector2(0, 24.0 / px))
+			_davor.append(ziel)
+	elif _davor.size() > 2:
+		## Wer im Plan gewandert ist, landet dort.
+		if ziel.distance_to(_davor[2]) < 6.0:
+			ziel = _davor[0]
+		ziel_weite = _davor[1]
+
+
+func springe() -> void:
+	ort = ziel
+	weite = ziel_weite
+	_plan_roh = 1.0 if plan_an else 0.0
+	_setze()
+
+
+func fliege(p: Vector2, w: float = -1.0) -> void:
+	ziel = _klemme(p)
+	if w > 0.0:
+		ziel_weite = clampf(w, NAH, _fern)
+
+
+func neigung(w: float) -> float:
+	return lerpf(0.62, 0.95, clampf(log(w / NAH) / log(_fern / NAH), 0.0, 1.0))
+
+
+## Wie fliege, aber der Punkt darf auf einem Berg liegen.
+func fliege_zu(p: Vector3, w: float) -> void:
+	w = clampf(w, NAH, _fern)
+	fliege(Vector2(p.x, p.z - p.y / tan(neigung(w))), w)
+
+
+## Bildpunkte je Einheit am Boden in der Bildmitte.
+func massstab() -> float:
+	return get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5) * weite)
+
+
+func auf_boden(maus: Vector2, land: Land) -> Vector2:
+	var von := project_ray_origin(maus)
+	var dir := project_ray_normal(maus)
+	if dir.y > -0.02:
+		return ort
+	var y := 0.0
+	var p := Vector2.ZERO
+	for i in 5:
+		var t := (y - von.y) / dir.y
+		p = Vector2(von.x + dir.x * t, von.z + dir.z * t)
+		if plan > 0.5:
+			break
+		y = land.boden(p.x, p.y) if land else 0.0
+	return p
+
+
+func _ebene(maus: Vector2) -> Vector2:
+	var von := project_ray_origin(maus)
+	var dir := project_ray_normal(maus)
+	var t := -von.y / minf(dir.y, -0.02)
+	return Vector2(von.x + dir.x * t, von.z + dir.z * t)
+
+
+func zoome(stufen: float, maus: Vector2) -> void:
+	var alt := ziel_weite
+	ziel_weite = clampf(ziel_weite * pow(1.14, stufen), NAH, _fern)
+	## Der Punkt unter der Maus bleibt, wo er ist.
+	var unter := _ebene(maus)
+	var k := ziel_weite / alt
+	var bezug := unter + (ziel - ort)
+	ziel = _klemme(bezug + (ziel - bezug) * k)
+
+
+func ziehe_an(maus: Vector2) -> void:
+	_zieht = true
+	_griff = _ebene(maus)
+
+
+func ziehe(maus: Vector2) -> void:
+	if not _zieht:
+		return
+	var weg := _griff - _ebene(maus)
+	ziel = _klemme(ort + weg)
+	ort = ziel
+	_setze()
+
+
+func lass_los() -> void:
+	_zieht = false
+
+
+func _klemme(p: Vector2) -> Vector2:
+	return p.clamp(_grenze.position, _grenze.end)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k and not k.echo and not k.ctrl_pressed:
+		_tasten[k.physical_keycode] = k.pressed
+
+
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_APPLICATION_FOCUS_OUT or was == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_tasten.clear()
+
+
+func _an(aktion: String, b: Key) -> float:
+	return 1.0 if _tasten.get(int(Optionen.hole().steuerung[aktion]), false) or _tasten.get(b, false) else 0.0
+
+
+## Liegt die Maus ganz am Bildrand und nicht auf der Oberflaeche, schiebt sie die Karte.
+func _vom_rand() -> Vector2:
+	var w := get_window()
+	if not am_rand or _zieht or not w.has_focus() or get_viewport().gui_get_hovered_control():
+		return Vector2.ZERO
+	var m := DisplayServer.mouse_get_position() - w.position
+	var g := w.size
+	if m.x < 0 or m.y < 0 or m.x >= g.x or m.y >= g.y:
+		return Vector2.ZERO
+	return Vector2(float(m.x >= g.x - 4) - float(m.x < 4), float(m.y >= g.y - 4) - float(m.y < 4))
+
+
+func _process(dt: float) -> void:
+	if not gesperrt:
+		var r := Vector2(_an("kamera_rechts", KEY_RIGHT) - _an("kamera_links", KEY_LEFT), _an("kamera_zurueck", KEY_DOWN) - _an("kamera_vor", KEY_UP)) + _vom_rand()
+		if r != Vector2.ZERO:
+			ziel = _klemme(ziel + r.normalized().rotated(-dreh) * dt * ziel_weite * 0.85 * schnell)
+	var k := 1.0 - exp(-dt * 9.0)
+	ort = ort.lerp(ziel, k)
+	weite = exp(lerpf(log(weite), log(ziel_weite), 1.0 - exp(-dt * 10.0)))
+	_plan_roh = move_toward(_plan_roh, 1.0 if plan_an else 0.0, dt / PLAN_DAUER)
+	_setze()
+
+
+func _setze() -> void:
+	plan = smoothstep(0.0, 1.0, _plan_roh)
+	var n := lerpf(neigung(weite), PI * 0.5, plan)
+	if kipp != 0.0:
+		n = clampf(n + kipp, 0.2, PI * 0.49)
+	position = Vector3(ort.x + weite * cos(n) * sin(dreh), weite * sin(n), ort.y + weite * cos(n) * cos(dreh))
+	rotation = Vector3(-n, dreh, 0.0)

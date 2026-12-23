@@ -1,13 +1,137 @@
 # Status: welt
 
-**Bereit zum Einbauen:** nein
+**Runde 2 ist fertig**, alle Schritte 0 bis 9. Runde 1 steht unten.
+
+**Bereit zum Einbauen:** ja, Commit `e0cc3db` · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 2
+
+### Fertig
+- **Leiste nach Entwurf H.** Eine gezeichnete Form (`spiel/ui/leiste.gd`, Umriss in `ui/stil/form.gd`), aus der Kategorien, Bauwerke, Größenwahl, Karten und Baustellen wachsen. Alle Maße laufen mit derselben Trägheit. Taste `B` öffnet, Esc oder Rechtsklick geht eine Stufe zurück. Geprüft bei 2560 × 1440 [neben dem Entwurf](../bilder/godot/r2/leiste-neben-entwurf.jpg) und [in der Bewegung, alle 40 ms ein Bild](../bilder/godot/r2/leiste-bewegung.jpg). Bei 1920 × 1080 ist sie 0,8-mal so groß.
+- **Design-System** in `spiel/ui/stil/`: `werte.gd` (alle Farben, Größen, Zeiten), `stil.gd` (ein Theme mit Varianten), `symbole.gd`, `bausteine/` (Fenster, Zeile, Tabelle, Kennzahl, Graph, Lasche für Meldungen, Fristsymbol, Zeigerkarte für Orte, Tipp, Wahlschiene, Eintrag und die Teile der Leiste). `schau.tscn` zeigt alles auf einer Seite ([Bild](../bilder/godot/r2/stil-schau.jpg)). `pruefe_stil.gd` findet Farbwerte, Schriftgrößen und Kästen außerhalb von `stil/`. Stand jetzt: 51 Dateien, 0 Verstöße.
+- **Spielbildschirm mit festen Plätzen** (`ecken.gd`, `fristen.gd`, `sturmkarte.gd`, `meldungen.gd`, `ortskarte.gd`, `einfuehrung.gd`). Oben links Geld, Stromreserve, Trupps, oben rechts die Zeit, oben Mitte alles mit Frist (höchstens fünf, dann „+n“), unten rechts Meldungen (höchstens vier, Probleme zuerst, nach Ursache zusammengefasst und dort lösbar), am Ort eine kleine Karte mit Zeiger. Die Stromreserve ist eine Zahl statt „Habe ich/Brauche ich“. Beim Bauen steht die Folge am Mauszeiger, oben ändert sich nichts. Sturm: Klick auf das Symbol zeigt die gefährdeten Leitungen in der Welt, Verstärken und Trupps in Bereitschaft. Angesehen mit 0, 1, 5 und 15 Einträgen je Platz: [Tag](../bilder/godot/r2/spiel-tag.jpg), [Karte](../bilder/godot/r2/ortskarte.jpg), [Sturm](../bilder/godot/r2/sturm.jpg), [Anfrage](../bilder/godot/r2/anfrage.jpg), [15 Einträge](../bilder/godot/r2/voll-15.jpg).
+- **Netzplan** (`netzplan.gd`, Anordnung in `planlage.gd`, `legende.gd`): Orte auf einem Raster, Leitungen suchen sich einen Weg um alle fremden Orte herum, nur gerade oder im 45-Grad-Winkel, Parallele liegen nebeneinander. Was einmal liegt, bleibt liegen, wenn man weiterbaut. Der Plan zeigt zuerst das ganze Netz, lässt sich frei zoomen, und beim Verlassen ist man wieder dort, wo man war. Ziehen, Auswahlrad und Ortskarte gehen auch hier. [Bild](../bilder/godot/r2/netzplan.jpg), Anordnung von 33 Leitungen dauert 5 ms.
+- **Leitwarte** (`spiel/ui/leitwarte/`): acht Seiten, die Reiter liegen unten in der Leiste.
+  - [Übersicht](../bilder/godot/r2/leitwarte.jpg): sechs Zahlen, Strom heute, Geld je Monat und „Was ansteht“ mit der Lösung als Knopf. Alles führt per Klick weiter.
+  - [Strom](../bilder/godot/r2/leitwarte-strom.jpg): Monat im Jahr anklicken, Stunde am Tag anklicken, rechts steht, wer dann läuft. Darunter Speicher, Import, Brennstoffverträge.
+  - [Kraftwerke](../bilder/godot/r2/leitwarte-kraftwerke.jpg), [Netz](../bilder/godot/r2/leitwarte-netz.jpg), [Kunden](../bilder/godot/r2/leitwarte-kunden.jpg), [Geld](../bilder/godot/r2/leitwarte-geld.jpg), [Finanzierung](../bilder/godot/r2/leitwarte-finanzierung.jpg), [Baustellen als Zeitachse](../bilder/godot/r2/leitwarte-baustellen.jpg).
+- **Entwicklung** (`spiel/ui/entwicklung/`): [Baum](../bilder/godot/r2/entwicklung.jpg) aus dem gelben Knopf, mit Ziehen und Mausrad. Aufbau und Lage kommen aus `Regeln.firma()`, neue Einträge erscheinen von selbst. Beim Überfahren leuchtet der Weg dorthin, die Karte nennt [die Bedingung](../bilder/godot/r2/entwicklung-anfang.jpg). Beim Freischalten fließt der Strom hoch und der Punkt springt an.
+- **Meilensteine** als [Abzeichen](../bilder/godot/r2/meilensteine.jpg), offene mit Fortschritt an der Kante.
+- **Bauraster im Gelände** (`welt/shader/raster.gdshaderinc`): Boden und Wasser zeichnen es selbst aus einer Datentextur, die Platten sind weg. Am [Hang](../bilder/godot/r2/raster-hang.jpg) verzerrt nichts mehr, es liegt auch auf dem [Meer](../bilder/godot/r2/raster-see.jpg) und ist [nachts](../bilder/godot/r2/raster-hang-nacht.jpg) lesbar.
+- **[Windkarte](../bilder/godot/r2/windkarte.jpg) und [Sonnenkarte](../bilder/godot/r2/sonnenkarte-nacht.jpg)** unter „Karten“, mit Linien gleicher Stärke, Legende und dem Wert unter der Maus.
+- **[Kraftwerksgrößen und Baustellen](../bilder/godot/r2/groessen-und-baustellen.jpg)**: Mittlere und große Kraftwerke stehen mehrfach oder größer da (`welt/groessen.gd`, eine Tabelle). Baustellen haben drei Stufen, beim Ausbauen und Modernisieren steht die Baustelle neben dem Kraftwerk. Alte Kraftwerke werden matt, ausgefallene dunkel.
+- **Hauptmenü**: Das Spiel startet dort, dahinter läuft [die echte Welt](../bilder/godot/r2/hauptmenue.jpg). Neues Spiel mit Firma und Schwierigkeit, Fortsetzen, [Spielstände](../bilder/godot/r2/spielstaende.jpg), Optionen, Pausemenü mit Esc, zurück ins Menü. Autosave nach dem eingestellten Abstand und beim Verlassen, F5 speichert schnell.
+- Aus den Optionen wirken: Anzeigegröße, Animationen, Kameratempo, Schieben am Bildrand, Tasten, Qualität, Schatten, Kantenglättung, SSAO, Autosave und Pause bei Ausfällen.
+- Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
+
+### Lange Partie
+Gespielt über 202 Monate mit echten Mausklicks (Skript entscheidet, bedient wird nur per Maus): alle fünf Felder bis Monat 82 gekauft, Stürme mit umgestürzten Leitungen, Anfragen zugesagt und abgesagt, Wasserkraft, [Kernkraft](../bilder/godot/r2/kernkraft-baustelle.jpg), [380 kV](../bilder/godot/r2/380-kv-ziehen.jpg), [Wind auf See](../bilder/godot/r2/wind-auf-see.jpg). Getrennt davon eine [Pleite](../bilder/godot/r2/pleite.jpg) mit neuem Spiel danach.
+Einmal habe ich nachgeholfen: In Monat 156 bekam der Stand 14 Entwicklungspunkte, weil das Skript seine Punkte für anderes ausgegeben hatte. 380 kV und Wind auf See sind also nicht aus eigener Kraft erreicht.
+
+Dabei gefunden und behoben:
+- Das Auswahlrad blieb offen, wenn man die Karte wegbewegte, und verschluckte den nächsten Klick. Jetzt schließt es sich.
+- Umgestürzte Leitungen ließen sich nur dort anklicken, wo vorher die Seile hingen. Jetzt auch auf die liegenden Masten.
+- Im Entwicklungsbaum stand beim nächsten Öffnen die Karte vom letzten Mal und verdeckte Nachbarn.
+- Im Hauptmenü lag „Laden“ außerhalb der Liste, das Pausemenü saß in der Ecke.
+- Bei 1280 × 720 schob sich die Legende des Netzplans unter die Leiste.
+- Baustellen auf See zeigten einen Bagger, jetzt gleich den Kran.
+
+Aufgefallen, nicht behoben:
+- Einmal ließ sich im Hochtal eine Leitung nicht ziehen, weil ein Berg das Umspannwerk verdeckte. Näher heran oder der Netzplan hilft.
+- Ab etwa Jahr 10 ist Geld egal (Monat 109: 30 Mio. €, Monat 202: 568 Mio. €). Das ist Sache des Balancings.
+
+Jedes Fenster bei 1280 × 720 und 1920 × 1080 angesehen, die großen Bereiche auch mit dem späten Stand bei 2560 × 1440.
+
+### 💡 Eigene Ideen
+Drei Stück, jede mit eigenem Schalter in `spiel/daten/ideen.json` (`false` schaltet sie ganz aus, geprüft). Leon entscheidet, was bleibt.
+- **Buchtaler Anzeiger** (`zeitung`): Einmal im Jahr liegt unten rechts eine Zeitung, sie öffnet sich nur auf Klick. Darin steht, was in dem Jahr wirklich war, mit einem Foto vom Ort und vier Zahlen. Grund: Der Jahreswechsel war bisher nur eine Zeile, jetzt blickt man kurz zurück. [Bild](../bilder/godot/r2/zeitung.jpg). Name und Schlagzeile sind größer als die drei Schriftgrößen aus `DESIGN.md`, sonst sieht es nicht nach Zeitung aus. Was seit dem letzten Laden passiert ist, steht nicht im Spielstand: Wer mitten im Jahr lädt, liest nur über die Zeit danach.
+- **Licht geht an** (`licht_an`): Bekommt ein Ort zum ersten Mal Strom, gehen die Fenster Haus für Haus an, von der Leitung aus durchs Dorf. Grund: Das ist der schönste Moment im Spiel und ging vorher unter. Bei Tag sieht man nur die Häuser kurz hüpfen. [Bilder alle 0,6 Sekunden](../bilder/godot/r2/licht-geht-an.jpg), dafür von Hand ausgelöst.
+- **Fotomodus** (`fotomodus`, Taste `P`): Oberfläche weg, Zeit steht, die Kamera dreht und kippt mit der rechten Maustaste, die Uhrzeit ist frei. Fotos landen in `user://fotos`. Grund: Die Welt sieht aus der Nähe gut aus, das bekam man sonst nie zu sehen. [Bild](../bilder/godot/r2/fotomodus.jpg)
+
+### Schlussprüfung
+- `pruefe.gd` 73 OK, 0 Fehler. `pruefe_stil.gd` 0 Verstöße. Import und Start ohne Bild ohne Fehlermeldung.
+- Kredit aufnehmen, Kredit ablösen und Modernisieren mit echten Klicks: gehen. Alle acht Seiten der Leitwarte mit einem alten Stand (Regelwerk 1) angesehen.
+- Behoben: Ein Kraftwerk im Umbau meldete „Noch kein Anschluss“, jetzt „Im Bau, noch 1 Monat“.
+- 149 unbenutzte Texte entfernt.
+
+### Für das Menü (`agent/regeln`)
+- `Stil.thema()` liefert das Theme. Varianten für Text: `Titel`, `Zahl`, `Fett`, `Leise` oder `Beschriftung`, `Klein`, `KleinFett`. Knöpfe: `KnopfHaupt`, `KnopfLeise`, `KnopfFlach`, `KnopfWahl`. Kästen: `Fenster`, `Zeile`, `Ohne`. `LineEdit`, `OptionButton`, `CheckButton` und `HSlider` sehen von selbst richtig aus.
+- Größe: bitte nicht `content_scale_factor` direkt setzen, sondern `Stil.groesse = 0.7 bis 1.5` und danach `Stil.passe_an(get_window())`. Das rechnet die Bildschirmgröße mit ein. Animationen aus: `Stil.bewegt = false`.
+
+### Selbst entschieden
+- Leitungen in der Leiste wählen die Spannung vor, gezogen wird wie bisher von Ort zu Ort. Ohne Wahl nimmt das Spiel wie bisher die passende.
+- Neben den kleinen Flügeln (Karten, Baustellen) heißt der Knopf weiter „Bauen“, „Fertig“ steht nur beim Bauen und in den großen Bereichen.
+- Gibt es von einem Bauwerk nur zwei Größen, heißen sie „Klein“ und „Groß“.
+- Das Anfragefenster steht mittig über der Leiste statt genau in der Bildmitte, sonst verdeckt es die Plätze, um die es geht.
+- **Aufteilung der Leitwarte:** Drei Fassungen standen zur Wahl: Kacheln wie in einer Büro-Software (Kästen in Kästen, unruhig), eine breite Spalte zum Rollen (man sieht nie das Ganze) und „links alles, rechts das Gewählte“. Die dritte ist es geworden, auf allen Seiten gleich: oben die Antwort in einem Satz, links die Liste oder das Bild, rechts Einzelheiten und Knöpfe.
+- **Aufteilung der Entwicklung:** Zur Wahl standen Spalten je Bereich (wie bisher, wirkt wie eine Liste), ein Kreis mit dem Knopf in der Mitte (Namen stehen schräg im Weg) und ein Baum, der aus dem gelben Knopf nach oben wächst. Der Baum ist es geworden: Man sieht auf einen Blick, wo man steht, und er passt zur Leiste.
+- Meilensteine, die auf der Karte unmöglich sind („12 Felder“ bei fünf Feldern), zeigt die Oberfläche nicht.
+- „Großkraftwerke Kohle“ heißt jetzt „Große Kohlekraft“, sonst stoßen zwei Namen zusammen.
+- Die Symbole aus `spiel/modelle/symbole/` benutze ich nicht: Sie sind gefüllt und kräftig, Entwurf H verlangt feine Linien. Beides gemischt sah unruhig aus.
+- Die Welt direkt starten (ohne Menü): `godot --path spiel res://welt/start.tscn`, auch mit `--tu` und `--stand`.
+- Im Jahresbild ist „immer sicher“ eine gerade Linie, damit es zur Zahl oben links passt (`Regeln.bilanz`). `Regeln.ausblick` rechnet Wasser je Jahreszeit und kommt auf andere Werte, siehe Wünsche.
+- Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
+
+---
+
+# Runde 1
 
 ## Fertig
+- Schritt 1 (Land und Kamera): Gelände als ein Mesh aus `hoehe`, Farben nach Feldart, Wasser mit Ufersaum, Fluss. Fremde Felder liegen blass im Dunst mit weichem Rand. Kamera mit WASD oder Pfeiltasten, Ziehen, Mausrad zum Mauszeiger.
+- Schritt 2 (Orte, Häuser, Bäume, Leitungen): alle Modelle eingebaut, Dörfer und Städte aus Häusern, die mit dem Bedarf wachsen. Bäume weichen Bauten und Trassen. Leitungen mit durchhängenden Seilen und Lichtpunkten in Flussrichtung, orange ab 80 %, rot ab 97 %.
+- Schritt 3 (Licht und Wetter): Tageslauf, vier Jahreszeiten, Fenster leuchten nur mit Strom, Rotoren nach Wind, Wolken, Schnee, Sturm mit Regen und umgestürzten Masten.
+- Schritt 4 (Bauen): Leiste unten mit Bild und Preis aller Bauwerke, Vorschau am Raster (eine Fläche je Rasterpunkt, Farbe nach Wind oder Sonne), Leitungen von Ort zu Ort ziehen mit Kosten, Bauzeit und Grund, `Q` wechselt die Spannung. Auswahltafel links zum Verbinden, Reparieren, Abreißen, Freischalten. Geprüft: Zwei Klicks nach der Wahl eines Bauwerks ergeben genau ein Bauwerk, 0 doppelte Rasterflächen.
+- Schritt 5 (Zeit und Spielstand): Pause mit Leertaste, Tempo 1 bis 3, Monatswechsel, Sturm um 16 Uhr mit Pause und Flug zur Leitung, automatisches Speichern in `user://spielstand.json`, Laden beim Start, neues Spiel im Menü. Tagesrechnung und Monatswechsel laufen in einem eigenen Thread. Gemessen mit `stand_77_m30` über den Monatswechsel: längstes Bild 21 ms.
+- Schritt 6 (Bilanz): oben immer sichtbar, Vorschau beim Überfahren von Baumenü, Anfragen, Fahnen und wartenden Kunden.
+- Schritt 7 (Nachrichten): Anfragen als Fenster mit Fahnen in der Welt, weggeklickt als Symbol mit Restzeit. Probleme rechts mit Grund und Reparieren-Knopf, Meldungen unten rechts.
+- Schritt 8 (Auswahlrad): Klick auf freie Fläche oder Loslassen einer Leitung im Leeren. Zeigt nur, was dort geht, mit Gesamtpreis samt Leitung. Ist das Ziel zu weit oder hat es eine andere Spannung, schlägt das Rad eine Zwischenstation vor und baut beide Leitungen mit.
+- Schritt 9 (Netzplan): `N` oder Knopf oben, Kamera hebt sich und kippt, Stelle und Zoom bleiben. Linien nach Spannung und Auslastung, Pfeile in Flussrichtung, Legende. Leitungen ziehen und das Auswahlrad gehen auch hier, mit Vorschau.
+- Schritt 10 (Firma und Klemmbrett): Fähigkeiten mit Punkten, Meilensteine; Klemmbrett mit Geld, Kraftwerken samt Merit Order, Netz, Kunden, Baustellen.
+- Schritt 11 (Einführung): neun Schritte links oben, beim Ziehen der ersten Leitungen zeigt eine Linie den Weg. Mit Mausklicks von Beginn bis August durchgespielt: Leitung, Zeit, Punkt, Mühlbach und Gaskraftwerk schalten jeweils zum nächsten Schritt weiter.
+- Schritt 12 (Tempo): Messung unten.
+- Echte Regeln (`agent/regeln`) und Modelle (`agent/modelle`) eingebaut, der Regeln-Ersatz ist gelöscht.
+
+## Tempo
+`stand_77_m50`, 1600 × 900, RTX 4070, Forward+, ohne Bildsynchronisierung.
+
+| Ansicht | Bilder je Sekunde | längstes Bild | Zeichenaufrufe | Dreiecke |
+|---|---|---|---|---|
+| normal (Weite 130) | 396 | 5,0 ms | 462 | 480 000 |
+| nah (60) | 437 | 4,4 ms | 374 | 598 000 |
+| weit (260) | 397 | 7,4 ms | 462 | 466 000 |
+| Tempo 3 über zwei Monatswechsel | 361 | 13,2 ms | 453 | 479 000 |
+| Netzplan | 185 | 9,3 ms | 449 | 21 000 |
+
+Behoben: Die Bäume wurden nach jedem Bau alle neu gesetzt, jetzt nur die betroffenen (Bauen vorher 17 ms, jetzt 4 ms). Die Wahl eines Bauwerks sortierte das ganze Raster langsam (vorher 74 ms, jetzt 2 ms). Im Netzplan wird die Welt darunter nicht mehr gezeichnet.
+
+Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen des Netzplans (rund 5 ms).
 
 ## Offen
+- Ein paar unbenutzte Texte sind noch da, bei ihnen war ich nicht sicher.
+- Steht ein großes Kraftwerk direkt an der Feldgrenze, läuft die weiße Grenzlinie sichtbar über seinen Sockel.
 
 ## Selbst entschieden
+- Das Gelände wird einmal beim Start in mehreren Threads berechnet und als Gitter gehalten. Die Welt fragt die Höhe danach aus dem Gitter ab.
+- `welt/probe.gd` bedient das Spiel über `--tu="kamera 0 0 80;warte 1;bild a.png;ende"`. So entstehen die Bilder und Bedienprüfungen.
+- Das Fenster einer Anfrage sitzt in der unteren Bildhälfte, damit die Fahnen darüber zu sehen sind. Klick auf eine Fahne wählt den Platz.
+- Gespeichert wird nach jeder Aktion, jedem Monat und beim Beenden. Es gibt einen Spielstand.
+- Liegt der Klick fürs Auswahlrad knapp neben erlaubtem Boden, nimmt es den nächsten freien Rasterpunkt.
+- Das Klemmbrett hat einen fünften Reiter „Baustellen“, damit sich Aufträge vorziehen lassen.
+- Schrift: Figtree (OFL), Quelle in `spiel/ui/schrift/LIZENZEN.md`.
 
 ## Wünsche an andere
+- **Menü (Regeln):** `MenueHintergrundWelt` zeigt eine weiße Hügelfläche, weil das Material keine Farbe hat. Übergangsweise tausche ich sie in `welt/spiel.gd` (`_neuer_knoten`) gegen `MenueWelt` aus. Bitte in `hauptmenue.gd` gleich `MenueWelt.new()` benutzen.
+- **Menü (Regeln):** Die Liste der Spielstände war zu schmal, „Laden“ lag außerhalb. Übergangsweise mache ich sie von außen breiter. Bitte `custom_minimum_size` auf etwa 860 setzen und `expand_mode` am Vorschaubild.
+- **Menü (Regeln):** Das Geld steht dort als „2400 Tsd. €“, `Texte.geld()` macht daraus „2,40 Mio. €“. Die Karte heißt „buchtal“ statt „Buchtal“. Voreinstellung „Fenster, 1920 × 1080“ wäre als „randlos“ schöner.
+- **Modelle:** Eigene Modelle für mittlere und große Kraftwerke. Sobald `Modelle.ORTE` zum Beispiel `wind_m` kennt, wird es von selbst benutzt.
+- **Regeln:** Meilensteine „7 Felder“ und „12 Felder“ sind auf Buchtal mit fünf Feldern unerreichbar.
+- **Regeln (Runde 2):** `bilanz` und `ausblick` sollten denselben Wert für „gesichert“ liefern, am besten je Jahreszeit (Wasser: fest 0,72 gegen `WASSER_FAKTOR`). Im Spielstand 77 sind es 54 gegen 60 MW.
+- **Regeln (Runde 2):** Kunden können denselben Namen bekommen („Sägewerk Holzer“, „Solarpark Investor AG“ je zweimal). Eine Nummer dahinter würde helfen.
+- Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.
 
 ## Nicht getestet
+- Eine lange Partie von einem Menschen.
+- Licht im Ort bei einem echten ersten Anschluss (nur mit nachgestelltem Ereignis), Drehen im Fotomodus mit der echten Maus (Werte gesetzt).
+- Zeitung: ruhiges Jahr, Kernkraftwerk als Schlagzeile, Laden mitten im Jahr.
+- Schwächere Rechner. Die Messung sagt nichts darüber, wie es auf einem Laptop läuft.
+- Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer

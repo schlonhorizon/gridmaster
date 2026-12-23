@@ -1,13 +1,51 @@
-# Status: modelle
+# Status der Modelle
 
-**Bereit zum Einbauen:** nein
+**Bereit zum Einbauen:** ja, ab `32fc0ed` auf `agent/modelle`.
 
 ## Fertig
 
+- Schritt 1. Alle 26 Orte und 28 Einzelmeshes, Palette, Baukasten und gemeinsame Meshes mit flachen Normalen. Alle sechs Masten und Portale haben Seilpunkte.
+- Godot 4.8 stable. Import und Projektstart mit fünf Frames erfolgreich. Eine erste Laufzeitprobe erzeugte alle 54 Modelle, prüfte die Bodenkontakte und ermittelte die Radien einschließlich der Rotorkreise. Die Grundflächen passen zu den Vorgaben aus `regeln.js`.
+- Schritt 2. [Galerie](../../spiel/modelle/README.md) mit Bildexport, Tag, Nacht, Stromausfall und Gruppenwahl. [Tag](../bilder/modelle/schlicht.png) und [Nacht](../bilder/modelle/schlicht-nacht.png) der ersten Fassung mit Godot Forward+ gerendert und angesehen. Helle Wiese gedämpft, abgeschnittene Ränder behoben und Gasfenster mit abgeschaltetem Strom geprüft.
+- [Umspannwerke und Masten](../bilder/modelle/netz.png). Trafos mit Kühlrippen, Gitterträger, Isolatoren und Seilanschlüsse ausgebaut. Nach der Bildkontrolle verdeckte Leitungen am Grenzschild tiefer gesetzt. Die sechs Einzelmeshes bleiben unter 400 Dreiecken.
+- [Windpark](../bilder/modelle/wind.png). Zwei separat drehbare Rotoren mit verwundenen Blättern, Fundamenten und Schalthaus. Nach Sichtprüfung Anfangswinkel und Wege korrigiert. Der gesamte Rotorkreis bleibt mit Radius 3,899 innerhalb von 4.
+- [Solarpark](../bilder/modelle/solar.png). Acht geneigte Tische mit insgesamt 64 Modulen, Kabelkanal und Wechselrichter. Im zweiten Render sind durch flachere Tische die drei Reihen getrennt lesbar.
+- [Gaskraftwerke](../bilder/modelle/gas.png). Klinkerhalle mit Oberlichtern und moderner Bau mit Dachlüftern, Gasleitung und Tank. Bei Tag und Nacht kontrolliert, Leitungsdurchführung aus dem Fenster ins Wandfeld verlegt.
+- [Häuser, Kirche und Rathaus](../bilder/modelle/haeuser.png). Sechs Landhäuser, vier Stadthäuser und drei Hochhäuser mit Dachvarianten und Fenstern an allen Seiten. Hauseingänge und Kirchentür nachgeschärft. Alle Wohnhäuser liegen bei 110 bis 150 Dreiecken. [Nachtansicht](../bilder/modelle/haeuser-nacht.png) kontrolliert.
+- [Bäume, Busch und Felsen](../bilder/modelle/natur.png). Drei gestufte Nadelbäume, drei mehrteilige Laubkronen, Busch und zwei Felsgruppen. Nach den Aufnahmen Kronen angehoben und ineinander ragende Zweige gekürzt. Bäume mit 88 bis 100 Dreiecken.
+- [Hafen](../bilder/modelle/hafen.png). Zwei Containerbrücken, ein Frachter, gestapelte Container und ein Lagerhaus in einem Mesh. Reflexe, Poller und Seitenfenster nach Sichtprüfung ergänzt. Das Becken gehört zum Modell und weist nach +Z.
+- [Stahlwerk](../bilder/modelle/stahl.png). Hochofen, Winderhitzer, Walzhalle, zwei Kamine und zwei schaltbar leuchtende Gießpfannen. Helle Kaminringe, Rohrkupplungen und Gleisenden im zweiten Bild überprüft.
+- [Stein- und Braunkohle](../bilder/modelle/kohle.png). Profilierte Kühltürme mit offener Mündung, getrennte Dampf- und Rauchmarker, Förderbänder und Kohlelager. Lagerplatte am zweiten Turm gekürzt und Übergabestellen an der Halle ergänzt.
+- [Wasserkraft](../bilder/modelle/wasser.png). Maschinenhaus, drei Schütze und eine Bedienbrücke mit Winden. Überlagerte Seitenflächen durch geschlossene Wehrpfeiler ersetzt und Wasserlauf deutlicher gemacht.
+- [Batteriespeicher](../bilder/modelle/speicher.png). Drei einzeln schaltbare Anzeigen an Dach und Front. Blitz und Schutzpfosten nach Sichtprüfung angepasst. Am Tag zwei Segmente und [bei Nacht eines](../bilder/modelle/speicher-nacht.png) gerendert. Galerie schaltet mit 0 bis 3.
+- [Kernkraftwerk](../bilder/modelle/atom.png). Reaktorkuppel, Maschinenhalle, zwei Kühltürme mit Dampfmarkern und Pförtnerhaus. Türme für freie Sicht versetzt und Zufahrt bis zum Rand geführt. 3.582 Dreiecke bei Radius 7,904.
+- [Wind auf See](../bilder/modelle/off.png). Drei größere Rotoren mit Leitern und Wartungsplattformen. Nach Bildvergleich hintere Turbine versetzt und Animationen mit getrennten Startwinkeln vorbereitet. Radius mit voller Drehung 7,793. In der Einzelansicht liefert die Galerie die Wasserfläche.
+- [Sägewerk, Kühlhaus, Fabrik und Rechenzentrum](../bilder/modelle/gewerbe.png). Holzlager, Lieferwagen, Sägezahndach und Serverhallen gebaut. Dachneigung, Fenster und Laderampe korrigiert, Leuchten bei Nacht geprüft.
+- [Chemiepark](../bilder/modelle/chemie.png). Kugeltank, Tanklager und drei Destillationskolonnen an einer Rohrbrücke. Rohr am vorderen Tank umgelegt und Kanten reduziert. 2.996 Dreiecke bei Radius 9,553.
+- [Flughafen](../bilder/modelle/flug.png). Piste, Tower, Vorfeld und Terminal. Halle verkürzt, Flieger gedreht und seitliche Fenster am Baukörper ausgerichtet. In der [Nachtansicht](../bilder/modelle/flug-nacht.png) sind Befeuerung und rotes Warnlicht getrennt schaltbar.
+- [Baustelle und Fahne](../bilder/modelle/markierungen.png). Kran mit Laufkatze und Stahlträger, Rohbau, Absperrung und gewellter Stoff mit Blitz. Von beiden Seiten geprüft, Streben abgesetzt und flackernde Warnstreifen korrigiert. Damit sind die Schritte 3 und 4 für alle Pflichtmodelle abgeschlossen.
+- [Schritt 5 – Symbole](../bilder/modelle/symbole.png). 38 eigene, einfarbige SVGs. In Godot auf hellem und [dunklem Grund](../bilder/modelle/symbole-nacht.png) in 48, 32 und 20 Pixeln verglichen. Großumspannwerk, Rotoren und Sägeblatt nachgeschärft.
+- Schritt 6. [Prüfskript](../../spiel/modelle/pruefe_modelle.gd) in Godot 4.8 nach dem Import ausgeführt. Alle 54 Pflichtmodelle mit 117 Varianten, sechs Seilpunktsätzen und 38 importierten Symbolen bestehen die Prüfung. Projektstart mit fünf Frames erfolgreich. Das Skript hat einen Typfehler beim direkten Zugriff auf `SEILPUNKTE` aufgedeckt. Die Arrays sind nun bereits in der Konstanten explizit gepackt, die Netzgruppe ist nochmals gerendert und geprüft.
+- [Drei Baustufen](../bilder/modelle/baustufen.png). Bagger und abgesteckte Grube, Rohbau mit Kran, Ausbau mit Gerüst und Kabelrollen. Schaufel geöffnet und Dachzugang nach Bildkontrolle ergänzt. Alle drei Varianten passen in einen Radius von 2,2.
+- [Dorf](../bilder/modelle/dorf.png). Fachwerkhaus, Scheune, Kate und Hof. Streben aus den Fensteröffnungen in die Mitte verschoben, Hecke gekürzt und verschiedene Dachfarben auch bei gleicher Saat gewählt. Tag und Nacht geprüft.
+
 ## Offen
+
+- Varianten für Stadt und Bergdorf sowie Verkehr.
 
 ## Selbst entschieden
 
+- `Modelle.arten()` umfasst `ORTE`, `NETZE` und `ZUSAETZE`. `baustelle_1` bis `baustelle_3` sind einzeln abrufbar. `baustelle_2` ist wie `baustelle` der Rohbau und wird nur einmal gelistet. Fremde Parks akzeptieren zusätzlich `pw` und `ps`. Unbekannte Schlüssel liefern `null`.
+- Die Haus- und Gewerbevarianten sind mit `erzeuge(art, saat)` auf vier je Schlüssel begrenzt. `netz(art)` liefert das gemeinsame Hauptmesh mit Saat 0.
+- Die Seilpunkte folgen der Reihenfolge des Prototyps. Für Portale sind sie bereits auf 80 % Breite und die jeweilige Anschlusshöhe gesetzt. Plattformen bleiben innerhalb der Radien, auch an den Ecken.
+- `Koerper` und Rotoren teilen ihr Material. `Licht*` und `Ladung*` besitzen je Instanz ein eigenes `material_override`. Für Nachtfenster im Weltsystem das Material am Knoten überschreiben.
+- Weiße SVGs mit transparentem Hintergrund lassen sich per `self_modulate` in der Oberfläche einfärben.
+- Für Baustelle und Fahne ohne Tabellenradius gilt der kleinste Bauplatz mit Radius 2,2. Bei Kirche und Rathaus ist die kleinste Siedlung mit Radius 5 die Prüfgrenze.
+
 ## Wünsche an andere
 
+- Keine Änderung am Vertrag nötig. Der Bereich Welt kann die ausgearbeiteten Gruppen einbauen.
+
 ## Nicht getestet
+
+- Zusammenspiel mit der fertigen Welt, vollständiger Bildserienlauf, Export und Linux.

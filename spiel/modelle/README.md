@@ -1,0 +1,65 @@
+# Modellgalerie
+
+Im Projektverzeichnis oberhalb von `spiel/` mit Godot 4.8 Standard starten.
+
+```sh
+godot --path spiel res://modelle/galerie.tscn
+godot --path spiel res://modelle/galerie.tscn -- --gruppe=netz --bild=res://../docs/bilder/modelle/netz.png
+godot --path spiel res://modelle/galerie.tscn -- --gruppe=haeuser --nacht --aus --bild=user://ausfall.png
+godot --path spiel res://modelle/galerie.tscn -- --ordner=user://modellbilder
+```
+
+Unter Windows kann `godot` durch `.\.werkzeuge\Godot_v4.8-stable_win64_console.exe` ersetzt werden.
+Bilder brauchen einen Grafiktreiber. Für Linux ohne Bildschirm eignet sich `xvfb-run godot --rendering-driver opengl3`.
+
+| Taste | Funktion |
+| --- | --- |
+| ← und → | Gruppe wechseln |
+| Pos1 | Gesamtansicht |
+| Q und E | Kamera drehen |
+| N | Tag oder Nacht |
+| S | Stromversorgung umschalten |
+| 0 bis 3 | Anzahl sichtbarer Speichersegmente, auch über `--ladung=2` wählbar |
+| Esc | Beenden |
+
+`--gruppe` nimmt auch einzelne Modellschlüssel an. Bei gleichnamigen Gruppen hat die Gruppe Vorrang.
+Mit `--winkel=28` wird die Blickrichtung in Grad gewählt. Die Kamera blickt aus 40 Grad Neigung in der
+Gruppenansicht aus 60 Einheiten Abstand auf die Modelle. Der orthogonale Bildausschnitt passt sich an.
+`--saat=1` wählt eine Farbvariante. `--ordner` rendert die Übersicht und alle Gruppen in einem Durchgang.
+Dateipfade können absolut sein oder mit `res://` oder `user://` beginnen.
+
+Die Galerie ist eine eigene Testszene ohne Spielregeln. Sie überschreibt das Material pro Knoten,
+sodass die Modelle weiterhin ihr gemeinsames Material behalten. Der Testshader wertet für Fenster
+die Vertexfarbe mit Alpha 0 aus. Die Schilder zeigen direkt die technischen Schlüssel.
+
+## Symbole
+
+Die 38 eigenen SVGs unter `res://modelle/symbole/` haben eine transparente Fläche von
+48 × 48 Pixeln und weiße Konturen und Flächen. In Godot über `self_modulate` einfärben.
+Die Gruppe `symbole` zeigt die importierten Texturen bei 1600 × 900 in 48, 32 und 20 Pixeln.
+Mit N wechselt der Hintergrund zwischen hell und dunkel.
+
+## Prüfung
+
+```sh
+godot --headless --path spiel --import
+godot --headless --path spiel --quit-after 5
+godot --headless --path spiel --script res://modelle/pruefe_modelle.gd -- --details
+```
+
+Ohne `-- --details` erscheint nur die Zusammenfassung. Ein Fehler führt zum Rückgabewert 1.
+Das Skript prüft den vollständigen Schlüsselsatz, alle Saatvarianten, Dreiecke, Normalen,
+Bodenkontakt, Radien einschließlich der Rotorkreise, Fenster, Sonderknoten, Seilpunkte,
+gemeinsam genutzte Meshes, getrennt schaltbare Materialien und die importierten SVGs.
+Die Tabellenradien gelten für die gesamte Geometrie in der XZ-Ebene. Für Modelle ohne
+eigenen Tabellenwert sind die zusätzlichen Prüfgrenzen im Skript vermerkt.
+
+## Zusätzliche Einzelmeshes
+
+`Modelle.arten()` listet die Pflichtmodelle und die zusätzlichen eindeutigen Schlüssel
+aus `Modelle.ZUSAETZE`. Die Ergänzungen können mit `erzeuge` oder `netz` abgerufen werden.
+Die Gruppe `baustufen` vergleicht `baustelle_1` (Aushub), `baustelle_2` (Rohbau) und
+`baustelle_3` (Ausbau). Der bisherige Schlüssel `baustelle` steht für den Rohbau.
+Die Wahl der Stufe bleibt unabhängig von der Saat.
+
+Vier zusätzliche Dorfgebäude stehen unter `dorfhaus_1` bis `dorfhaus_4` bereit. Vorschau mit `--gruppe=dorf`.
