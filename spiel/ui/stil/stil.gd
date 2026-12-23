@@ -138,6 +138,19 @@ static func thema() -> Theme:
 	t.set_color("font_color", "PopupMenu", Werte.TEXT)
 	t.set_color("font_hover_color", "PopupMenu", Werte.TEXT)
 	t.set_constant("v_separation", "PopupMenu", 10)
+	## Reiter und Rueckfragen im Hauptmenue
+	t.set_stylebox("panel", "TabContainer", leer(Vector2(0, 14)))
+	t.set_stylebox("tabbar_background", "TabContainer", leer(Vector2.ZERO))
+	for e: Array in [["tab_unselected", Color.TRANSPARENT], ["tab_hovered", Werte.INNEN], ["tab_selected", Werte.STROM], ["tab_disabled", Color.TRANSPARENT]]:
+		t.set_stylebox(e[0], "TabContainer", flaeche(e[1], Werte.RUND_KNOPF, Vector2(14, 7)))
+	t.set_stylebox("tab_focus", "TabContainer", leer(Vector2.ZERO))
+	t.set_color("font_selected_color", "TabContainer", Werte.AUF_STROM)
+	t.set_color("font_unselected_color", "TabContainer", Werte.LEISE)
+	t.set_color("font_hovered_color", "TabContainer", Werte.TEXT)
+	t.set_font("font", "TabContainer", schrift(Werte.FETT))
+	t.set_font_size("font_size", "TabContainer", Werte.NORMAL)
+	t.set_constant("side_margin", "TabContainer", 0)
+	t.set_stylebox("panel", "AcceptDialog", flaeche(Werte.FLAECHE, 0.0, Vector2(18, 16)))
 	for z: Array in [["checked", true], ["unchecked", false]]:
 		for a: String in ["", "_disabled"]:
 			t.set_icon(z[0] + a, "CheckButton", _schalter(z[1]))

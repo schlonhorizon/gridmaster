@@ -5,7 +5,6 @@ extends Node
 const R := preload("res://regeln/regeln.gd")
 ## Neue Spiele laufen mit diesen Regeln, alte Staende behalten ihre.
 const REGELWERK := 2
-const DATEI := "user://spielstand.json"
 ## Spielstunden je Sekunde
 const TEMPO := [0.0, 0.8, 2.0, 5.0]
 
@@ -20,6 +19,9 @@ signal tempo_neu
 signal sturm_los(ids: Array)
 
 var karte_id := "buchtal"
+var firmenname := ""
+var schwierigkeit := "normal"
+var regelwerk := REGELWERK
 var s: Dictionary = {}
 var d: Dictionary = {}
 var o: Dictionary = {}
@@ -46,10 +48,27 @@ var _nochmal := false
 var _monat := {nr = -1, fertig = false, erg = {}}
 var _auftraege: Array[int] = []
 var _linie_nr: Dictionary = {}
-var _speichern_in := -1.0
+var _gesichert := -1
 
 
 # ---------- Anfangen, laden, speichern ----------
+func _ready() -> void:
+	get_tree().node_added.connect(_neuer_knoten)
+
+
+## Uebergangsloesungen, bis spiel/menue/ sie selbst enthaelt: die echte Welt als Hintergrund
+## und eine Liste der Spielstaende, die breit genug fuer ihre Knoepfe ist.
+func _neuer_knoten(k: Node) -> void:
+	if k is MenueHintergrundWelt:
+		var eltern := k.get_parent()
+		k.set_script(null)
+		eltern.add_child.call_deferred(MenueWelt.new())
+	elif k is SpielstaendePanel:
+		k.ready.connect(func() -> void:
+			for c: ScrollContainer in k.find_children("*", "ScrollContainer", true, false):
+				c.custom_minimum_size.x = 860.0)
+
+
 func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
@@ -68,36 +87,46 @@ func setze_stand(neu: Dictionary) -> void:
 
 func neues_spiel(saat: int = -1) -> void:
 	tempo = 0
-	setze_stand(R.neues_spiel(saat if saat >= 0 else randi() % 1000000 + 1, REGELWERK))
-	speichere()
+	setze_stand(R.neues_spiel(saat if saat >= 0 else randi() % 1000000 + 1, regelwerk, schwierigkeit))
 
 
-func gibt_spielstand() -> bool:
-	return FileAccess.file_exists(DATEI)
+## Was im Hauptmenue gewaehlt wurde. Ohne Auftrag ein neues Spiel mit den ueblichen Werten.
+func uebernimm_auftrag() -> void:
+	var a := MenueUebergabe.hole_auftrag(true)
+	karte_id = a.get("karte", "buchtal")
+	firmenname = a.get("firmenname", "")
+	schwierigkeit = a.get("schwierigkeit", "normal")
+	regelwerk = int(a.get("regelwerk", REGELWERK))
+	bereite_vor()
+	tempo = 0
+	if a.get("art") == "laden" and a.get("s") is Dictionary:
+		setze_stand(a.s)
+	else:
+		neues_spiel()
 
 
-func lade() -> bool:
-	if not gibt_spielstand():
-		return false
-	var roh: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	if not roh is Dictionary or roh.get("karte") != karte_id or not roh.get("s") is Dictionary:
-		return false
-	setze_stand(roh.s)
-	return true
-
-
-func speichere() -> void:
-	_speichern_in = -1.0
-	if not speichern_an or s.is_empty():
-		return
+## Alles, was das Menue zum Speichern braucht.
+func paket() -> Dictionary:
+	if s.is_empty():
+		return {}
 	s.h = zeit
-	var f := FileAccess.open(DATEI + ".neu", FileAccess.WRITE)
-	if f == null:
-		push_warning("Spielstand laesst sich nicht schreiben: " + error_string(FileAccess.get_open_error()))
-		return
-	f.store_string(JSON.stringify({karte = karte_id, s = s}))
-	f.close()
-	DirAccess.rename_absolute(DATEI + ".neu", DATEI)
+	return {karte = karte_id, firmenname = firmenname, regelwerk = int(s.get("regelwerk", 1)), schwierigkeit = schwierigkeit, s = s}
+
+
+## Sichert auf einen der drei Autosave-Plaetze. Ein verlorenes Spiel wird nicht gesichert.
+func speichere(bild: Image = null) -> void:
+	if speichern_an and not s.is_empty() and not s.over and _gesichert != _nr:
+		_gesichert = _nr
+		Spielstaende.autosave(paket(), bild)
+
+
+## Die Welt wird verlassen: sichern und alles vergessen.
+func verlasse(bild: Image = null) -> void:
+	speichere(bild)
+	MenueUebergabe.loese_spiel_ab()
+	tempo = 0
+	halt = 0
+	s = {}
 
 
 func _notification(was: int) -> void:
@@ -247,10 +276,6 @@ func _process(dt: float) -> void:
 			_auftraege.remove_at(i)
 	if s.is_empty():
 		return
-	if _speichern_in >= 0.0:
-		_speichern_in -= dt
-		if _speichern_in < 0.0:
-			speichere()
 	if laeuft():
 		_uhr(dt * TEMPO[tempo])
 
@@ -291,13 +316,14 @@ func _uhr(schritt: float) -> void:
 		stand_neu.emit()
 		rechnung_neu.emit()
 		ereignisse.emit(e.ev)
-		speichere()
+		var abstand := int(Optionen.hole().spiel.autosave_abstand)
+		if abstand > 0 and int(s.m) % abstand == 0:
+			speichere(MenueUebergabe.hole_vorschaubild())
 
 
 # ---------- Aktionen ----------
 func _geaendert() -> void:
 	_nr += 1
-	_speichern_in = 1.5
 	stand_neu.emit()
 	rechne_neu()
 

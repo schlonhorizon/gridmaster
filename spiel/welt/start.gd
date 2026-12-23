@@ -18,12 +18,14 @@ var _zuletzt := 1
 
 func _ready() -> void:
 	var p := Probe.parameter()
-	Spiel.bereite_vor()
 	Spiel.speichern_an = not p.has("stand") and not p.has("tu") or p.has("speichern")
-	if p.has("stand"):
-		Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(p.stand)))
-	elif p.has("tu") or not Spiel.lade():
-		Spiel.setze_stand(Spiel.R.neues_spiel(77 if p.has("tu") else randi() % 1000000 + 1, Spiel.REGELWERK))
+	if MenueUebergabe.hat_auftrag() or not p.has("stand") and not p.has("tu"):
+		Spiel.uebernimm_auftrag()
+	else:
+		Spiel.bereite_vor()
+		Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK))
+	if not InputMap.has_action("netzplan"):
+		Optionen._wende_steuerung_an()
 	add_child(licht)
 	add_child(land)
 	land.baue()
@@ -49,6 +51,7 @@ func _ready() -> void:
 	ui.bed = bed
 	ui.fahnen = fahnen
 	ui.land = land
+	ui.start = self
 	add_child(ui)
 	Spiel.spiel_neu.connect(_alles_neu)
 	Spiel.tempo_neu.connect(func() -> void:
@@ -60,8 +63,33 @@ func _ready() -> void:
 	if Spiel.s.over:
 		ui.zeige_pleite()
 	probe.laufe(p)
+	MenueUebergabe.registriere_spiel(Spiel.paket, _vorschaubild)
+	wende_optionen_an()
 	if (not p.has("tu") or p.has("willkommen")) and int(Spiel.s.m) == 0 and (Spiel.s.lines as Array).is_empty():
 		ui.willkommen()
+
+
+func _exit_tree() -> void:
+	Spiel.verlasse(_vorschaubild() if ui.vorher else MenueUebergabe.hole_vorschaubild())
+
+
+## Bild fuer den Spielstand. Bei offenem Pausemenue das Bild von davor.
+func _vorschaubild() -> Image:
+	var b: Image = ui.vorher if ui.vorher else get_viewport().get_texture().get_image()
+	## So klein, wie die Liste es zeigt. Groessere Bilder schieben dort die Knoepfe aus der Zeile.
+	b = b.duplicate()
+	b.resize(144, 81, Image.INTERPOLATE_LANCZOS)
+	return b
+
+
+func wende_optionen_an() -> void:
+	var o: Dictionary = Optionen.hole()
+	Stil.bewegt = o.oberflaeche.animationen
+	Stil.groesse = clampf(float(o.oberflaeche.ui_skala) / 100.0, 0.7, 1.5)
+	Stil.passe_an(get_window())
+	kamera.schnell = float(o.oberflaeche.kamera_tempo)
+	kamera.am_rand = o.oberflaeche.rand_scrollen
+	licht.stelle_ein(o.bild)
 
 
 func _alles_neu() -> void:
@@ -100,16 +128,22 @@ func _process(dt: float) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo():
 		return
-	match (e as InputEventKey).keycode:
-		KEY_N:
-			kamera.plan_an = not kamera.plan_an
-		KEY_B:
-			ui.leiste.oeffne("" if ui.leiste.bereich == "bauen" else "bauen")
-		KEY_ESCAPE:
-			ui.zurueck()
-		KEY_SPACE:
-			if Spiel.halt == 0:
-				Spiel.tempo = 0 if Spiel.tempo > 0 else _zuletzt
-		KEY_1, KEY_2, KEY_3:
-			if Spiel.halt == 0:
-				Spiel.tempo = (e as InputEventKey).keycode - KEY_0
+	if e.is_action("netzplan"):
+		kamera.plan_an = not kamera.plan_an
+	elif e.is_action("bauen"):
+		ui.leiste.oeffne("" if ui.leiste.bereich == "bauen" else "bauen")
+	elif e.is_action("leitwarte") or e.is_action("entwicklung"):
+		var b := "leitwarte" if e.is_action("leitwarte") else "entwicklung"
+		if Spiel.halt == 0:
+			ui.leiste.oeffne("" if ui.leiste.bereich == b else b)
+	elif e.is_action("menue") or (e as InputEventKey).keycode == KEY_ESCAPE:
+		ui.zurueck()
+	elif e.is_action("schnellspeichern"):
+		if Spiel.speichern_an and Spielstaende.schnellspeichern(Spiel.paket(), _vorschaubild()):
+			ui.meldungen.melde(Texte.t("meldung.gespeichert"), Werte.GUT)
+	elif Spiel.halt == 0:
+		if e.is_action("pause"):
+			Spiel.tempo = 0 if Spiel.tempo > 0 else _zuletzt
+		for i in [1, 2, 3]:
+			if e.is_action("tempo_%d" % i):
+				Spiel.tempo = i

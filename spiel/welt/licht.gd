@@ -42,6 +42,17 @@ func _ready() -> void:
 	add_child(sonne)
 
 
+## Bildqualitaet aus den Optionen
+func stelle_ein(bild: Dictionary) -> void:
+	var stufe: int = maxi(0, Optionen.QUALITAETEN.find(bild.qualitaet))
+	env.ssao_enabled = bild.ssao and stufe > 0
+	env.glow_enabled = stufe > 0
+	sonne.shadow_enabled = bild.schatten != "aus"
+	var gross: int = {"niedrig": 1024, "mittel": 2048, "hoch": 4096}.get(bild.schatten, 1024)
+	RenderingServer.directional_shadow_atlas_set_size(gross, true)
+	get_viewport().msaa_3d = maxi(0, Optionen.MSAA_WERTE.find(bild.msaa)) as Viewport.MSAA
+
+
 static func sonnenhoehe(t: float, q: int) -> float:
 	var a: float = TAG[q][0]
 	var b: float = TAG[q][1]

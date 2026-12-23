@@ -4,6 +4,8 @@ extends Node3D
 
 const STADT := {dorf = [5.4, 2.5], kstadt = [7.6, 2.5], stadt = [10.8, 2.5], gstadt = [14.6, 2.55]}
 const HOCH := {dorf = 0.0, kstadt = 1.6, stadt = 6.4, gstadt = 13.0}
+const ROST := Color("#7d6a4f")
+const RUSS := Color("#2b2a2b")
 const HAEUSER := ["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]
 
 var land: Land
@@ -39,7 +41,7 @@ static func zufall(a: float, b: float) -> float:
 
 ## Hoehe, auf der ein Bauwerk mit Radius r steht, ohne im Hang zu versinken.
 func standhoehe(x: float, z: float, r: float, art: String = "") -> float:
-	if art == "off":
+	if Groessen.auf_see(art):
 		return Land.SPIEGEL
 	var y := land.boden(x, z)
 	for k in 6:
@@ -68,7 +70,8 @@ func gleiche_ab(sofort: bool = false) -> void:
 		if not _da.has(id):
 			_da[id] = _setze(o)
 			if sofort:
-				_da[id].da = 1.0 if o.st == "ok" else 0.0
+				_da[id].da = 0.0 if o.st == "bau" else 1.0
+		_altere(_da[id], o)
 	_plane_haeuser(sofort)
 
 
@@ -77,12 +80,12 @@ func _setze(o: Dictionary) -> Dictionary:
 	var k := Node3D.new()
 	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k), o.z)
 	add_child(k)
-	var e := {k = k, art = o.k, x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, modell = null}
+	var e := {k = k, art = o.k, x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
 	var form: String = o.k
 	if STADT.has(o.k):
 		form = "kirche" if o.k == "dorf" else "rathaus"
 		_lege_haeuser(o)
-	var m := Modelle.erzeuge(form, absi(hash(o.id)) % 100)
+	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100)
 	if m == null:
 		var q := MeshInstance3D.new()
 		q.mesh = BoxMesh.new()
@@ -92,8 +95,10 @@ func _setze(o: Dictionary) -> Dictionary:
 	k.add_child(m)
 	e.modell = m
 	_richte_ein(m, e)
-	if o.k != "off" and not STADT.has(o.k):
-		_baue_sockel(k, m)
+	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
+		for c in m.get_children():
+			if c is MeshInstance3D and c.name.begins_with("Koerper"):
+				_baue_sockel(k, m, c)
 	return e
 
 
@@ -110,17 +115,14 @@ func _richte_ein(m: Node3D, e: Dictionary) -> void:
 			elif g.name.begins_with("Ladung"):
 				e.ladung.append(g)
 		elif c is Marker3D and c.name.begins_with("Rauch"):
-			var r := _baue_rauch(1.5 if e.art in ["kohle", "braun", "atom"] else 0.8)
+			var r := _baue_rauch(1.5 if str(Spiel.arten[e.art].get("modell", "")) in ["kohle", "braun", "atom"] else 0.8)
 			c.add_child(r)
 			e.rauch.append(r)
 
 
 ## Steinsockel bis in den Hang, damit nichts in der Luft haengt.
-func _baue_sockel(k: Node3D, m: Node3D) -> void:
-	var g := m.get_child(0) as MeshInstance3D
-	if g == null or g.mesh == null:
-		return
-	var a := g.mesh.get_aabb()
+func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
+	var a := g.transform * g.mesh.get_aabb()
 	var tief := 0.0
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
 		tief = maxf(tief, k.position.y - land.hoehe(k.position.x + p.x, k.position.z + p.y))
@@ -328,30 +330,64 @@ func _process(dt: float) -> void:
 		if not e.ladung.is_empty():
 			var voll: float = Spiel.d.soc[mini(23, int(Spiel.zeit))]
 			for i in e.ladung.size():
-				var an: bool = voll * 3.0 > i + 0.12 and o.st == "ok"
+				var an: bool = voll * 3.0 > i % 3 + 0.12 and o.st == "ok"
 				e.ladung[i].set_instance_shader_parameter("faerbung", Color("#49d3a5") if an else Color("#40505a"))
 				e.ladung[i].set_instance_shader_parameter("glut", 0.8 if an else 0.0)
 	_zeichne_haeuser(dt)
 
 
 func _wachse(e: Dictionary, o: Dictionary, dt: float) -> void:
-	var fertig: bool = o.st == "ok"
-	if fertig and e.da < 1.0:
+	## Umbau und Schaden aendern nichts daran, dass das Kraftwerk dasteht.
+	var steht: bool = o.st != "bau"
+	if steht and e.da < 1.0:
 		e.da = move_toward(e.da, 1.0, dt * 1.1)
-	elif not fertig:
+	elif not steht:
 		e.da = 0.0
 	var m: Node3D = e.modell
 	m.visible = e.da > 0.01
 	m.scale.y = maxf(0.01, _feder(e.da))
-	if not fertig and e.bau == null:
-		var b := Modelle.erzeuge("baustelle")
-		var gross := maxf(1.0, float(Spiel.arten[o.k].r) / 4.0)
-		b.scale = Vector3.ONE * gross
-		for c in b.get_children():
-			if c is MeshInstance3D:
-				(c as MeshInstance3D).material_override = _stoff
-		e.k.add_child(b)
-		e.bau = b
-	elif fertig and e.bau != null:
-		e.bau.queue_free()
-		e.bau = null
+	var stufe := 0
+	if o.st in ["bau", "umbau"]:
+		stufe = clampi(1 + int(Spiel.baufortschritt(o.id) * 3.0), 1, 3)
+	if stufe != e.stufe:
+		e.stufe = stufe
+		if e.bau != null:
+			e.bau.queue_free()
+			e.bau = null
+		if stufe > 0:
+			e.bau = _baue_baustelle(stufe, o)
+			e.k.add_child(e.bau)
+
+
+## Erst Aushub, dann Rohbau, dann Ausbau. Beim Umbau steht sie klein daneben.
+func _baue_baustelle(stufe: int, o: Dictionary) -> Node3D:
+	var b := Modelle.erzeuge("baustelle_%d" % stufe)
+	var r := float(Spiel.arten[o.k].r)
+	if o.st == "umbau":
+		var p := Vector2(r * 0.62, r * 0.78)
+		b.position = Vector3(p.x, land.boden(o.x + p.x, o.z + p.y) - standhoehe(o.x, o.z, r, o.k), p.y)
+		b.scale = Vector3.ONE * 0.8
+	else:
+		b.scale = Vector3.ONE * maxf(1.0, r / 4.0)
+	for c in b.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).material_override = _stoff
+	return b
+
+
+## Alte Kraftwerke werden matt und braeunlich, kaputte dunkel.
+func _altere(e: Dictionary, o: Dictionary) -> void:
+	if Spiel.arten[o.k].t != "g" or not Spiel.r2():
+		return
+	var w := 0.0
+	if o.st == "defekt":
+		w = -2.0
+	elif o.st == "ok" and Spiel.meins(o):
+		w = clampf(remap(float(Spiel.R.zustand(Spiel.s, o).wert), 0.6, 0.1, 0.0, 0.34), 0.0, 0.34)
+	if is_equal_approx(w, e.alt):
+		return
+	e.alt = w
+	var f := Color(ROST, w) if w >= 0.0 else Color(RUSS, 0.6)
+	for g: MeshInstance3D in e.teile:
+		if not g in e.ladung:
+			g.set_instance_shader_parameter("faerbung", f)

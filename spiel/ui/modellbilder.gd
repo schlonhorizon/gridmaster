@@ -51,7 +51,7 @@ func male(arten: Array[String]) -> void:
 	stoff.vertex_color_is_srgb = true
 	stoff.roughness = 0.9
 	for art in _offen:
-		var m := Modelle.erzeuge("kirche" if art == "dorf" else "rathaus" if art in ["kstadt", "stadt", "gstadt"] else art, 1)
+		var m := Groessen.erzeuge("kirche" if art == "dorf" else "rathaus" if art in ["kstadt", "stadt", "gstadt"] else art, 1)
 		if m == null:
 			continue
 		var kasten := AABB()

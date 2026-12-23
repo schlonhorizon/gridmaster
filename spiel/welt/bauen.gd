@@ -81,7 +81,7 @@ func nimm(k: String) -> void:
 
 
 func _baue_geist(k: String) -> void:
-	_geist = Modelle.erzeuge(k, 1)
+	_geist = Groessen.erzeuge(k, 1)
 	add_child(_geist)
 	for c in _geist.get_children():
 		if c is MeshInstance3D:

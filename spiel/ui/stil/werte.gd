@@ -45,6 +45,8 @@ const PLAN_VOLL := Color("#d63a26")
 const PLAN_KUNDE := Color("#ffffff")
 
 ## Licht fuer die Bilder der Bauwerke
+## Dunkler Verlauf hinter dem Hauptmenue
+const SCHATTEN_MENUE := Color("#1c2422")
 const LICHT_HIMMEL := Color("#dfe8f2")
 const LICHT_SONNE := Color("#fff1d8")
 

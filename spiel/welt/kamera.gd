@@ -21,6 +21,9 @@ var plan_an := false:
 var plan_umriss: Callable
 var _davor: Array = []
 var gesperrt := false
+## Aus den Optionen: Tempo und ob der Bildrand schiebt
+var schnell := 1.0
+var am_rand := false
 
 var _fern := 260.0
 var _grenze := Rect2(-60, -80, 150, 160)
@@ -161,15 +164,27 @@ func _notification(was: int) -> void:
 		_tasten.clear()
 
 
-func _an(a: Key, b: Key) -> float:
-	return 1.0 if _tasten.get(a, false) or _tasten.get(b, false) else 0.0
+func _an(aktion: String, b: Key) -> float:
+	return 1.0 if _tasten.get(int(Optionen.hole().steuerung[aktion]), false) or _tasten.get(b, false) else 0.0
+
+
+## Liegt die Maus ganz am Bildrand und nicht auf der Oberflaeche, schiebt sie die Karte.
+func _vom_rand() -> Vector2:
+	var w := get_window()
+	if not am_rand or _zieht or not w.has_focus() or get_viewport().gui_get_hovered_control():
+		return Vector2.ZERO
+	var m := DisplayServer.mouse_get_position() - w.position
+	var g := w.size
+	if m.x < 0 or m.y < 0 or m.x >= g.x or m.y >= g.y:
+		return Vector2.ZERO
+	return Vector2(float(m.x >= g.x - 4) - float(m.x < 4), float(m.y >= g.y - 4) - float(m.y < 4))
 
 
 func _process(dt: float) -> void:
 	if not gesperrt:
-		var r := Vector2(_an(KEY_D, KEY_RIGHT) - _an(KEY_A, KEY_LEFT), _an(KEY_S, KEY_DOWN) - _an(KEY_W, KEY_UP))
+		var r := Vector2(_an("kamera_rechts", KEY_RIGHT) - _an("kamera_links", KEY_LEFT), _an("kamera_zurueck", KEY_DOWN) - _an("kamera_vor", KEY_UP)) + _vom_rand()
 		if r != Vector2.ZERO:
-			ziel = _klemme(ziel + r.normalized() * dt * ziel_weite * 0.85)
+			ziel = _klemme(ziel + r.normalized() * dt * ziel_weite * 0.85 * schnell)
 	var k := 1.0 - exp(-dt * 9.0)
 	ort = ort.lerp(ziel, k)
 	weite = exp(lerpf(log(weite), log(ziel_weite), 1.0 - exp(-dt * 10.0)))

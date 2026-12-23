@@ -25,6 +25,12 @@ var tipp := Tipp.new()
 var netzplan := Netzplan.new()
 var legende := Legende.new()
 var bilder := Modellbilder.new()
+var pause: Pausemenue
+## Bild der Welt ohne Pausemenue, fuer den Spielstand
+var vorher: Image
+## Wurzel der Welt
+var start: Node3D
+var _abdunkeln := ColorRect.new()
 var _werkzeug := ""
 ## Fenster, die nacheinander aufgehen sollen
 var _warten: Array[Callable] = []
@@ -47,6 +53,10 @@ func _ready() -> void:
 	leitstand.meldungen = meldungen
 	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, fenster, tipp]:
 		flaeche.add_child(c)
+	_abdunkeln.color = Werte.SCHLEIER
+	_abdunkeln.visible = false
+	_abdunkeln.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flaeche.add_child(_abdunkeln)
 	entwicklung.leiste = leiste
 	leiste.melde_gross("leitwarte", leitstand)
 	leiste.melde_gross("entwicklung", entwicklung)
@@ -159,6 +169,10 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	if pause:
+		## Die Optionen setzen den Massstab des Fensters selbst, hier gilt der eigene.
+		Stil.groesse = clampf(float(Optionen.hole().oberflaeche.ui_skala) / 100.0, 0.7, 1.5)
+		Stil.passe_an(get_window())
 	if _werkzeug != bed.bauen.werkzeug:
 		_werkzeug = bed.bauen.werkzeug
 		frische_auf()
@@ -241,6 +255,8 @@ func _ereignisse(liste: Array) -> void:
 			"vertrag":
 				meldungen.melde(Texte.t("meldung.vertrag"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("quelle." + e.k), "brief")
 			"defekt":
+				if Optionen.hole().spiel.pause_bei_ereignis:
+					Spiel.tempo = 0
 				meldungen.melde(Texte.t("meldung.defekt", [Spiel.ort(e.id).n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.defekt_text", [Texte.geld(float(e.get("c", 0.0)))]), "werkzeug")
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
@@ -308,7 +324,7 @@ func _pleite() -> void:
 	fenster.weg_klickbar = false
 	fenster.titel(Texte.t("fenster.pleite"), "", false)
 	fenster.satz(Texte.t("fenster.pleite_text"))
-	fenster.knoepfe([[Texte.t("knopf.neues_spiel"), _neues_spiel, true]])
+	fenster.knoepfe([[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, true]])
 
 
 func _neues_spiel() -> void:
@@ -334,20 +350,21 @@ func willkommen() -> void:
 		fenster.knoepfe([[Texte.t("knopf.los"), fenster.schliesse, true]]))
 
 
+## Das Pausemenue gehoert dem Bereich Regeln, hier wird es nur geoeffnet.
 func menue() -> void:
-	if _fenster_offen():
+	if _fenster_offen() or pause:
 		return
-	fenster.oeffne(300)
-	fenster.titel(Texte.t("spiel.name"))
-	fenster.inhalt.add_child(Stil.knopf(Texte.t("knopf.weiter"), fenster.schliesse, "KnopfHaupt"))
-	var neu := Stil.knopf(Texte.t("knopf.neues_spiel"), Callable())
-	neu.pressed.connect(func() -> void:
-		if neu.has_meta("sicher"):
-			_neues_spiel()
-		else:
-			neu.set_meta("sicher", true)
-			neu.text = Texte.t("knopf.sicher_neu"))
-	fenster.inhalt.add_child(neu)
-	fenster.inhalt.add_child(Stil.knopf(Texte.t("knopf.beenden"), func() -> void:
-		Spiel.speichere()
-		get_tree().quit()))
+	vorher = get_viewport().get_texture().get_image()
+	pause = Pausemenue.new()
+	Spiel.halt += 1
+	pause.fortgesetzt.connect(func() -> void:
+		Spiel.halt -= 1
+		pause = null
+		vorher = null
+		start.wende_optionen_an())
+	pause.spielstand_geladen.connect(func(_slot: String, _daten: Dictionary) -> void:
+		get_tree().reload_current_scene.call_deferred())
+	_abdunkeln.visible = true
+	flaeche.add_child(pause)
+	pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause.tree_exited.connect(func() -> void: _abdunkeln.visible = false)

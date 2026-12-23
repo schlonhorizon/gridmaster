@@ -19,6 +19,9 @@
 - **Meilensteine** als [Abzeichen](../bilder/godot/r2/meilensteine.jpg), offene mit Fortschritt an der Kante.
 - **Bauraster im Gelände** (`welt/shader/raster.gdshaderinc`): Boden und Wasser zeichnen es selbst aus einer Datentextur, die Platten sind weg. Am [Hang](../bilder/godot/r2/raster-hang.jpg) verzerrt nichts mehr, es liegt auch auf dem [Meer](../bilder/godot/r2/raster-see.jpg) und ist [nachts](../bilder/godot/r2/raster-hang-nacht.jpg) lesbar.
 - **[Windkarte](../bilder/godot/r2/windkarte.jpg) und [Sonnenkarte](../bilder/godot/r2/sonnenkarte-nacht.jpg)** unter „Karten“, mit Linien gleicher Stärke, Legende und dem Wert unter der Maus.
+- **[Kraftwerksgrößen und Baustellen](../bilder/godot/r2/groessen-und-baustellen.jpg)**: Mittlere und große Kraftwerke stehen mehrfach oder größer da (`welt/groessen.gd`, eine Tabelle). Baustellen haben drei Stufen, beim Ausbauen und Modernisieren steht die Baustelle neben dem Kraftwerk. Alte Kraftwerke werden matt, ausgefallene dunkel.
+- **Hauptmenü**: Das Spiel startet dort, dahinter läuft [die echte Welt](../bilder/godot/r2/hauptmenue.jpg). Neues Spiel mit Firma und Schwierigkeit, Fortsetzen, [Spielstände](../bilder/godot/r2/spielstaende.jpg), Optionen, Pausemenü mit Esc, zurück ins Menü. Autosave nach dem eingestellten Abstand und beim Verlassen, F5 speichert schnell.
+- Aus den Optionen wirken: Anzeigegröße, Animationen, Kameratempo, Schieben am Bildrand, Tasten, Qualität, Schatten, Kantenglättung, SSAO, Autosave und Pause bei Ausfällen.
 - Schrift Barlow (OFL), Skalierung über `content_scale_factor`.
 
 ### Für das Menü (`agent/regeln`)
@@ -34,6 +37,8 @@
 - **Aufteilung der Entwicklung:** Zur Wahl standen Spalten je Bereich (wie bisher, wirkt wie eine Liste), ein Kreis mit dem Knopf in der Mitte (Namen stehen schräg im Weg) und ein Baum, der aus dem gelben Knopf nach oben wächst. Der Baum ist es geworden: Man sieht auf einen Blick, wo man steht, und er passt zur Leiste.
 - Meilensteine, die auf der Karte unmöglich sind („12 Felder“ bei fünf Feldern), zeigt die Oberfläche nicht.
 - „Großkraftwerke Kohle“ heißt jetzt „Große Kohlekraft“, sonst stoßen zwei Namen zusammen.
+- Die Symbole aus `spiel/modelle/symbole/` benutze ich nicht: Sie sind gefüllt und kräftig, Entwurf H verlangt feine Linien. Beides gemischt sah unruhig aus.
+- Die Welt direkt starten (ohne Menü): `godot --path spiel res://welt/start.tscn`, auch mit `--tu` und `--stand`.
 - Im Jahresbild ist „immer sicher“ eine gerade Linie, damit es zur Zahl oben links passt (`Regeln.bilanz`). `Regeln.ausblick` rechnet Wasser je Jahreszeit und kommt auf andere Werte, siehe Wünsche.
 - Neue Spiele starten mit Regelwerk 2, alte Stände behalten ihre Regeln.
 
@@ -86,6 +91,11 @@ Am meisten kosten noch die Namensschilder (rund 1 ms je Bild) und das Zeichnen d
 - Schrift: Figtree (OFL), Quelle in `spiel/ui/schrift/LIZENZEN.md`.
 
 ## Wünsche an andere
+- **Menü (Regeln):** `MenueHintergrundWelt` zeigt eine weiße Hügelfläche, weil das Material keine Farbe hat. Übergangsweise tausche ich sie in `welt/spiel.gd` (`_neuer_knoten`) gegen `MenueWelt` aus. Bitte in `hauptmenue.gd` gleich `MenueWelt.new()` benutzen.
+- **Menü (Regeln):** Die Liste der Spielstände war zu schmal, „Laden“ lag außerhalb. Übergangsweise mache ich sie von außen breiter. Bitte `custom_minimum_size` auf etwa 860 setzen und `expand_mode` am Vorschaubild.
+- **Menü (Regeln):** Das Geld steht dort als „2400 Tsd. €“, `Texte.geld()` macht daraus „2,40 Mio. €“. Die Karte heißt „buchtal“ statt „Buchtal“. Voreinstellung „Fenster, 1920 × 1080“ wäre als „randlos“ schöner.
+- **Modelle:** Eigene Modelle für mittlere und große Kraftwerke. Sobald `Modelle.ORTE` zum Beispiel `wind_m` kennt, wird es von selbst benutzt.
+- **Regeln:** Meilensteine „7 Felder“ und „12 Felder“ sind auf Buchtal mit fünf Feldern unerreichbar.
 - **Regeln (Runde 2):** `bilanz` und `ausblick` sollten denselben Wert für „gesichert“ liefern, am besten je Jahreszeit (Wasser: fest 0,72 gegen `WASSER_FAKTOR`). Im Spielstand 77 sind es 54 gegen 60 MW.
 - **Regeln (Runde 2):** Kunden können denselben Namen bekommen („Sägewerk Holzer“, „Solarpark Investor AG“ je zweimal). Eine Nummer dahinter würde helfen.
 - Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.

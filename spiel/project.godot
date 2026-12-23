@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Gridmaster"
-run/main_scene="res://welt/start.tscn"
+run/main_scene="res://menue/hauptmenue.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.725, 0.859, 0.91, 1)
 boot_splash/show_image=false
