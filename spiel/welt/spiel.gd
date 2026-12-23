@@ -28,6 +28,7 @@ func setze_stand(neu: Dictionary) -> void:
 	zeit = float(s.get("h", 7.0))
 	d = R.heute(s)
 	o = R.ausblick(s)
+	_merke_linien()
 	stand_neu.emit()
 	rechnung_neu.emit()
 
@@ -66,3 +67,67 @@ func zur_zeit(reihe: Array, t: float = -1.0) -> float:
 	var x := clampf((zeit if t < 0.0 else t) - 0.5, 0.0, 23.0)
 	var i := int(x)
 	return lerpf(reihe[i], reihe[mini(23, i + 1)], x - i)
+
+
+# ---------- Fragen an die Tagesrechnung ----------
+var _linie_nr: Dictionary = {}
+
+
+func _merke_linien() -> void:
+	_linie_nr.clear()
+	for i in (s.lines as Array).size():
+		_linie_nr[int(s.lines[i].id)] = i
+
+
+func reihe_linie(id: int) -> Array:
+	var i: int = _linie_nr.get(id, -1)
+	return d.line[i] if i >= 0 and i < (d.line as Array).size() else []
+
+
+func fluss(l: Dictionary) -> float:
+	var r := reihe_linie(int(l.id))
+	return 0.0 if r.is_empty() or l.st != "ok" or liegt(l) else zur_zeit(r)
+
+
+func kapazitaet(l: Dictionary) -> float:
+	return [8.0, 40.0, 160.0][int(l.v)]
+
+
+## Umgestuerzt, auch wenn der Sturm gerade erst zugeschlagen hat.
+func liegt(l: Dictionary) -> bool:
+	if l.st == "aus":
+		return true
+	return s.get("hit") != null and zeit >= float(s.hit.h) - 0.5 and _in(s.hit.ids, int(l.id))
+
+
+func _in(ids: Array, id: int) -> bool:
+	for i: Variant in ids:
+		if int(i) == id:
+			return true
+	return false
+
+
+## Anteil des Bedarfs, der gerade ankommt. 0, wenn nicht am Netz.
+func versorgung(id: String) -> float:
+	var q: Variant = d.cust.get(id)
+	if q == null or not s.sites.has(id) or not s.sites[id].get("on", 0):
+		return 0.0
+	return clampf(zur_zeit(q.s) / maxf(0.01, zur_zeit(q.l)), 0.0, 1.0)
+
+
+func leistung(id: String) -> float:
+	var g: Variant = d.gen.get(id)
+	return 0.0 if g == null else zur_zeit(g)
+
+
+func wind_jetzt() -> float:
+	return clampf(zur_zeit(s.wx.wind), 0.0, 1.0)
+
+
+## Wie weit eine Baustelle ist, 0 bis 1.
+func baufortschritt(id: Variant) -> float:
+	for i in (s.proj as Array).size():
+		var p: Dictionary = s.proj[i]
+		if str(p.id) == str(id):
+			return clampf((float(p.of) - float(p.left) + zeit / 24.0) / float(p.of), 0.0, 1.0)
+	return 0.0

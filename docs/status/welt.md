@@ -4,9 +4,10 @@
 
 ## Fertig
 - Schritt 1 (Land und Kamera): Gelände als ein Mesh aus `hoehe`, Farben nach Feldart, Wasser mit Ufersaum, Fluss. Fremde Felder liegen blass im Dunst mit weichem Rand. Kamera mit WASD oder Pfeiltasten, Ziehen, Mausrad zum Mauszeiger.
+- Schritt 2 (Orte, Häuser, Bäume, Leitungen): alle Modelle eingebaut, Dörfer und Städte aus Häusern, die mit dem Bedarf wachsen. Bäume weichen Bauten und Trassen. Leitungen mit durchhängenden Seilen und Lichtpunkten in Flussrichtung, orange ab 80 %, rot ab 97 %.
 
 ## Offen
-- Schritte 2 bis 12
+- Schritte 3 bis 12
 
 ## Selbst entschieden
 - Das Gelände wird einmal beim Start in mehreren Threads berechnet und als Gitter gehalten. Die Welt fragt die Höhe danach aus dem Gitter ab.
@@ -14,6 +15,7 @@
 - Schrift: Figtree (OFL), Quelle in `spiel/ui/schrift/LIZENZEN.md`.
 
 ## Wünsche an andere
+- Modelle: In `SEILPUNKTE` die Werte bitte als `PackedVector3Array([...])` schreiben. Als einfache Klammern bleiben es je nach Ladeweg gewöhnliche Arrays, und typisierter Zugriff liest dann falschen Speicher. Die Welt liest sie vorerst Punkt für Punkt aus.
 
 ## Nicht getestet
 - Andere Grafikkarten als die in diesem Rechner, Linux, Compatibility-Renderer

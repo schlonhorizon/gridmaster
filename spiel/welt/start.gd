@@ -4,6 +4,9 @@ extends Node3D
 var land := Land.new()
 var kamera := Spielkamera.new()
 var licht := Licht.new()
+var orte := Orte.new()
+var leitungen := Leitungen.new()
+var baeume := Baeume.new()
 var probe := Probe.new()
 
 var _druck := Vector2.INF
@@ -19,6 +22,15 @@ func _ready() -> void:
 	add_child(licht)
 	add_child(land)
 	land.baue()
+	orte.land = land
+	leitungen.land = land
+	baeume.land = land
+	baeume.leitungen = leitungen
+	for k: Node in [orte, leitungen, baeume]:
+		add_child(k)
+	orte.gleiche_ab(true)
+	leitungen.gleiche_ab()
+	baeume.baue()
 	add_child(kamera)
 	kamera.make_current()
 	kamera.richte_ein()
