@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_pruefe_bauen()
 	_pruefe_netz_und_tag()
 	_pruefe_verlauf()
+	_pruefe_bilanz_und_vorschau()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -487,3 +488,102 @@ func _pruefe_verlauf() -> void:
 			fehler_detail.is_empty(),
 			fehler_detail if not fehler_detail.is_empty() else "max_cash=%.6f, max_tag=%.6f" % [max_cash_abw, max_tag_abw]
 		)
+
+
+func _pruefe_bilanz_und_vorschau() -> void:
+	Regeln.lade_karte("buchtal")
+	var s50: Dictionary = _lade_json("res://tests/pruefdaten/stand_77_m50.json")
+	var r50: Dictionary = _lade_json("res://tests/pruefdaten/rechnung_77_m50.json")
+	var b: Dictionary = Regeln.bilanz(s50, 12.0)
+
+	# 1. Konsistenz mit ausblick und Grundbeziehungen
+	var a_soll: Dictionary = r50["ausblick"]
+	var ok_konsistenz: bool = (
+		absf(float(b["kommt_an"]) - float(a_soll["safe"])) < 0.001
+		and absf(float(b["bedarf_max"]) - float(a_soll["peak"]["load"])) < 0.001
+		and int(b["monat"]) == int(a_soll["peak"]["m"])
+		and int(b["stunde"]) == int(a_soll["peak"]["h"])
+		and float(b["sicher"]) <= float(b["mittel"]) + 1e-9
+		and float(b["mittel"]) <= float(b["hoechstens"]) + 1e-9
+		and float(b["bedarf_mittel"]) <= float(b["bedarf_max"]) + 1e-9
+		and float(b["bedarf_jetzt"]) > 0.0
+	)
+	_bericht(
+		"Bilanz: Konsistenz mit ausblick (stand_77_m50)",
+		ok_konsistenz,
+		"sicher=%.1f mittel=%.1f max=%.1f bedarf_max=%.1f kommt_an=%.1f bremst=%s" % [
+			float(b["sicher"]), float(b["mittel"]), float(b["hoechstens"]),
+			float(b["bedarf_max"]), float(b["kommt_an"]), str(b["netz_bremst"]),
+		]
+	)
+
+	# 2. netz_bremst pruefen: wenn sicher >= bedarf_max aber Leitung ausfaellt
+	var s_eng: Dictionary = s50.duplicate(true)
+	s_eng["sites"]["test_gas"] = {"id": "test_gas", "k": "gas", "f": "alt", "n": "Testgas", "x": 0.0, "z": 0.0, "st": "ok", "m": 0, "mw": 20.0}
+	s_eng["lines"].append({"id": 9999, "a": "test_gas", "b": "akw", "v": 0, "d": 5.0, "st": "ok", "n": 0})
+	for l: Dictionary in s_eng["lines"]:
+		if String(l["a"]) == "kessel" or String(l["b"]) == "kessel":
+			l["st"] = "aus"
+	var b_eng: Dictionary = Regeln.bilanz(s_eng, 19.0)
+	var eng_ok: bool = (
+		float(b_eng["sicher"]) >= float(b_eng["bedarf_max"])
+		and float(b_eng["kommt_an"]) < float(b_eng["bedarf_max"]) - 1.0
+		and bool(b_eng["netz_bremst"]) == true
+	)
+	_bericht("Bilanz: netz_bremst bei Leitungsausfall", eng_ok, "sicher=%.1f bedarf_max=%.1f kommt_an=%.1f bremst=%s" % [float(b_eng["sicher"]), float(b_eng["bedarf_max"]), float(b_eng["kommt_an"]), str(b_eng["netz_bremst"])])
+
+	# 3. vorschau: bauen (Gas +12 sicher, Wind +mittel/+hoechstens), s unveraendert
+	var vorher_json: String = JSON.stringify(s50)
+	var v_gas: Dictionary = Regeln.vorschau(s50, {"art": "bauen", "k": "gas", "x": 0.0, "z": 0.0}, 12.0)
+	var v_wind: Dictionary = Regeln.vorschau(s50, {"art": "bauen", "k": "wind", "x": 30.0, "z": -50.0}, 12.0)
+	var v_bauen_ok: bool = (
+		not v_gas.has("kommt_an")
+		and absf((float(v_gas["sicher"]) - float(b["sicher"])) - 12.0) < 0.001
+		and absf((float(v_gas["mittel"]) - float(b["mittel"])) - 12.0) < 0.001
+		and absf((float(v_gas["hoechstens"]) - float(b["hoechstens"])) - 12.0) < 0.001
+		and absf(float(v_wind["sicher"]) - float(b["sicher"])) < 0.001
+		and float(v_wind["mittel"]) > float(b["mittel"])
+		and float(v_wind["hoechstens"]) > float(v_wind["mittel"])
+		and JSON.stringify(s50) == vorher_json
+	)
+	_bericht("Vorschau: bauen (gas & wind, unveraendert)", v_bauen_ok)
+
+	# 4. vorschau: wartender Kunde (ort) und Anfrage (anfrage)
+	var s_neu: Dictionary = Regeln.neues_spiel(77)
+	var b0: Dictionary = Regeln.bilanz(s_neu, 19.0, false)
+	var v_ort: Dictionary = Regeln.vorschau(s_neu, {"art": "ort", "id": "alt"}, 19.0)
+	var erwart_alt_max: float = 2.0 * 1.35
+	var v_ort_ok: bool = (
+		absf(float(b0["bedarf_max"])) < 1e-6
+		and absf(float(v_ort["bedarf_max"]) - erwart_alt_max) < 0.001
+		and float(v_ort["bedarf_jetzt"]) > 0.0
+		and not v_ort.has("kommt_an")
+	)
+	_bericht("Vorschau: wartender Kunde (ort)", v_ort_ok, "bedarf_max=%.2f" % float(v_ort["bedarf_max"]))
+
+	s_neu["ask"].append({
+		"id": "q99",
+		"k": "fabrik",
+		"n": "Testfabrik",
+		"mw": 4.0,
+		"until": 10,
+		"spots": [{"x": 0.0, "z": 0.0, "f": "alt", "d": 10, "q": 0.0}],
+	})
+	var v_anf: Dictionary = Regeln.vorschau(s_neu, {"art": "anfrage", "id": "q99", "platz": 0}, 12.0)
+	var v_anf_ok: bool = absf(float(v_anf["bedarf_max"]) - 4.0) < 0.001 and not v_anf.has("kommt_an")
+	_bericht("Vorschau: Anfrage (anfrage)", v_anf_ok, "bedarf_max=%.2f" % float(v_anf["bedarf_max"]))
+
+	# 5. Rechenzeit: bilanz (ohne kommt_an) und vorschau muessen unter 2 ms liegen
+	var t0: int = Time.get_ticks_usec()
+	for _i: int in range(50):
+		Regeln.bilanz(s50, 12.0, false)
+	var ms_bilanz: float = float(Time.get_ticks_usec() - t0) / 50000.0
+	var t1: int = Time.get_ticks_usec()
+	for _i: int in range(50):
+		Regeln.vorschau(s50, {"art": "bauen", "k": "wind", "x": 30.0, "z": -50.0}, 12.0)
+	var ms_vorschau: float = float(Time.get_ticks_usec() - t1) / 50000.0
+	_bericht(
+		"Bilanz & Vorschau Tempo (< 2 ms)",
+		ms_bilanz < 2.0 and ms_vorschau < 2.0,
+		"bilanz=%.3f ms, vorschau=%.3f ms" % [ms_bilanz, ms_vorschau]
+	)

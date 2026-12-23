@@ -152,8 +152,8 @@ static func kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	return RegelnDaten.kosten_je_mwh(s, o)
 
 
-static func bilanz(s: Dictionary, h: float = 12.0) -> Dictionary:
-	return RegelnBilanz.bilanz(s, h)
+static func bilanz(s: Dictionary, h: float = 12.0, mit_netz: bool = true) -> Dictionary:
+	return RegelnBilanz.bilanz(s, h, mit_netz)
 
 
 static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dictionary:
