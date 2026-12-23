@@ -26,6 +26,12 @@ func _ready() -> void:
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_strength = 0.9
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	umwelt.environment = env
 	add_child(umwelt)
 	sonne.shadow_enabled = true
@@ -53,7 +59,7 @@ static func rampe(stufen: Array, e: float) -> Color:
 	return Color(stufen[i]).lerp(Color(stufen[i + 1]), clampf((e - STUFEN[i]) / (STUFEN[i + 1] - STUFEN[i]), 0.0, 1.0))
 
 
-func stelle(dt: float, kamera: Spielkamera) -> void:
+func stelle(dt: float, kamera: Spielkamera, sturm: float = 0.0) -> void:
 	var q := Spiel.jahreszeit()
 	var t := Spiel.zeit
 	hoehe = lerpf(sonnenhoehe(t, q), 0.55, kamera.plan)
@@ -61,9 +67,9 @@ func stelle(dt: float, kamera: Spielkamera) -> void:
 	var dunkel := smoothstep(0.14, -0.12, hoehe)
 	var k := 1.0 if _erst else 1.0 - exp(-dt * 1.5)
 	_erst = false
-	_schnee = lerpf(_schnee, 0.85 if q == 3 else 0.0, k)
+	_schnee = lerpf(_schnee, 0.66 if q == 3 else 0.0, k)
 	_herbst = lerpf(_herbst, 1.0 if q == 2 else 0.0, k)
-	var himmel := rampe(DUNST, hoehe)
+	var himmel := rampe(DUNST, hoehe).lerp(Color("#7f8a94").darkened(dunkel * 0.5), sturm * 0.75)
 	env.background_color = himmel
 	RenderingServer.global_shader_parameter_set("dunst", himmel.srgb_to_linear())
 	RenderingServer.global_shader_parameter_set("nacht", nacht)
@@ -75,7 +81,7 @@ func stelle(dt: float, kamera: Spielkamera) -> void:
 		dir.x = -0.7
 	sonne.look_at_from_position(dir.normalized() * 100.0, Vector3.ZERO)
 	sonne.light_color = rampe(SONNE, hoehe)
-	sonne.light_energy = lerpf(0.42 + 0.48 * clampf(hoehe * 2.4, 0.0, 1.0), 0.26, dunkel)
+	sonne.light_energy = lerpf(0.42 + 0.48 * clampf(hoehe * 2.4, 0.0, 1.0), 0.42, dunkel) * (1.0 - sturm * 0.55)
 	sonne.directional_shadow_max_distance = kamera.weite * 2.1 + 20.0
 	env.ambient_light_color = Color("#e9eef2").lerp(Color("#6f86cf"), dunkel)
-	env.ambient_light_energy = lerpf(0.36, 0.24, dunkel)
+	env.ambient_light_energy = lerpf(0.36, 0.38, dunkel) * (1.0 - sturm * 0.12)

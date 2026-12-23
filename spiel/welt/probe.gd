@@ -75,6 +75,10 @@ func _tu(befehl: String) -> void:
 		"stunde":
 			Spiel.zeit = z.call(1)
 			await _bilder(2)
+		"monat":
+			## Nur fuer Bilder: Jahreszeit umstellen, ohne zu rechnen.
+			Spiel.s.m = int(z.call(1))
+			await _bilder(2)
 		"tempo":
 			Spiel.tempo = int(z.call(1))
 		"zeig":

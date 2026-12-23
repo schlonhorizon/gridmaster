@@ -27,5 +27,5 @@ void lege_dunst(inout vec3 farbe, inout vec3 leuchten, inout float rauheit, vec3
 
 void lege_schnee(inout vec3 farbe, float oben, float hoehe) {
 	float s = schnee * smoothstep(0.35, 0.8, oben) * smoothstep(-0.6, 0.2, hoehe);
-	farbe = mix(farbe, vec3(0.83, 0.88, 0.93), s);
+	farbe = mix(farbe, vec3(0.72, 0.79, 0.87), s);
 }

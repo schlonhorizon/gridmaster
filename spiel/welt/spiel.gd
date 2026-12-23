@@ -1,7 +1,7 @@
 extends Node
 ## Die einzige Stelle, die mit den Regeln spricht. Haelt Spielstand, Tagesrechnung und Uhr.
 
-const R := preload("res://welt/regeln_ersatz.gd")
+const R := preload("res://regeln/regeln.gd")
 
 ## Orte, Leitungen oder Felder haben sich geaendert.
 signal stand_neu
@@ -131,3 +131,8 @@ func baufortschritt(id: Variant) -> float:
 		if str(p.id) == str(id):
 			return clampf((float(p.of) - float(p.left) + zeit / 24.0) / float(p.of), 0.0, 1.0)
 	return 0.0
+
+
+func feld_bei(x: float, z: float) -> String:
+	var f: Variant = R.feld_bei(x, z)
+	return f if f is String else ""

@@ -7,6 +7,7 @@ var licht := Licht.new()
 var orte := Orte.new()
 var leitungen := Leitungen.new()
 var baeume := Baeume.new()
+var wetter := Wetter.new()
 var probe := Probe.new()
 
 var _druck := Vector2.INF
@@ -25,8 +26,9 @@ func _ready() -> void:
 	orte.land = land
 	leitungen.land = land
 	baeume.land = land
+	wetter.land = land
 	baeume.leitungen = leitungen
-	for k: Node in [orte, leitungen, baeume]:
+	for k: Node in [orte, leitungen, baeume, wetter]:
 		add_child(k)
 	orte.gleiche_ab(true)
 	leitungen.gleiche_ab()
@@ -40,7 +42,8 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	licht.stelle(dt, kamera)
+	wetter.stelle(dt, kamera)
+	licht.stelle(dt, kamera, wetter.sturm)
 	for f: String in Spiel.felder():
 		var w := 0.0
 		if Spiel.gehoert(f):
