@@ -4,6 +4,7 @@ const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
 const Kraftwerke := preload("res://modelle/kraftwerke.gd")
+const Hafen := preload("res://modelle/hafen.gd")
 const ARTEN := ["saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 
 
@@ -28,15 +29,7 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 				b.dach(-0.6, 2.77, z, 5.3, 0.76, 1.22, P.ROTBRAUN, P.SAND)
 			Kraftwerke.kamin(b, plan, 2.9, -1.3, 5, 0.43)
 		"hafen":
-			b.quader(0, 0, 0, 12, 0.15, 10, P.KIES)
-			for i: int in 16:
-				var farbe: Color = [P.ROT, akzent, P.GELB, P.NADEL][(i + int(i / 4.0)) % 4]
-				b.quader(-1.3 + (i % 4) * 1.93, 0.15, -3.4 + floorf(i / 4.0) * 1.3, 1.72, 0.84, 0.83, farbe)
-			for z: int in [-2, 2]:
-				for x: int in [-5, -3]:
-					b.quader(x, 0.15, z, 0.4, 5.4, 0.4, P.ORANGE)
-				b.quader(-4.2, 5.55, z, 6.4, 0.42, 0.52, P.ORANGE)
-			_halle(b, 2, 3, 5.7, 1.9, 2.45, P.WEISS, akzent)
+			Hafen.baue(b, variante)
 		"flug":
 			b.quader(0, 0, -2.8, 17.8, 0.16, 2.8, P.ASPHALT)
 			for i: int in range(-3, 4):
