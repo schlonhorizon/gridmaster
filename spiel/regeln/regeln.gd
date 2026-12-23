@@ -212,3 +212,31 @@ static func darf_modernisieren(s: Dictionary, o: Dictionary) -> String:
 
 static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 	return RegelnR2.modernisiere(s, o)
+
+
+static func finanzierungsarten() -> Array:
+	return RegelnFinanz.ARTEN
+
+
+static func bonitaet(s: Dictionary) -> Dictionary:
+	return RegelnFinanz.bonitaet(s)
+
+
+static func kredit_angebot(s: Dictionary, art: String, ziel_id: String = "") -> Dictionary:
+	return RegelnFinanz.angebot(s, art, ziel_id)
+
+
+static func darf_kredit(s: Dictionary, art: String, ziel_id: String = "") -> String:
+	return RegelnFinanz.darf_kredit(s, art, ziel_id)
+
+
+static func kredit_aufnehmen(s: Dictionary, art: String, ziel_id: String = "") -> bool:
+	return RegelnFinanz.kredit_aufnehmen(s, art, ziel_id)
+
+
+static func darf_sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> String:
+	return RegelnFinanz.darf_sondertilgung(s, idx, betrag)
+
+
+static func sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> bool:
+	return RegelnFinanz.sondertilgung(s, idx, betrag)

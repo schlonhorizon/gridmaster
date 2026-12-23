@@ -362,8 +362,11 @@ static func fixkosten(s: Dictionary) -> float:
 	var f: float = (34.0 + float((s["own"] as Array).size()) * 8.0) * up_fak
 	for o: Dictionary in kunden(s):
 		f += float(o["mw"]) * 4.0 * up_fak
-	for x: Dictionary in s["loans"]:
-		f += float(x["c"])
+	if r2:
+		f += RegelnFinanz.monatsrate_summe(s)
+	else:
+		for x: Dictionary in s["loans"]:
+			f += float(x["c"])
 	var sites: Dictionary = s["sites"]
 	for id: String in sites:
 		var o: Dictionary = sites[id]

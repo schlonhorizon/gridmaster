@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_pruefe_r2_groessen()
 	_pruefe_r2_zeit_und_alterung()
 	_pruefe_r2_entwicklung()
+	_pruefe_r2_finanzierung()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -786,3 +787,55 @@ func _pruefe_r2_entwicklung() -> void:
 		w1 > w0 * 1.14 and w2 > w1 * 1.14 and w3 > w2 * 1.14 and g1 > g0 * 1.11 and gmc1 < gmc0 * 0.85,
 		"wind=%.2f->%.2f gas=%.1f->%.1f mc=%.1f->%.1f" % [w0, w3, g0, g1, gmc0, gmc1]
 	)
+
+
+func _pruefe_r2_finanzierung() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var bon0: Dictionary = Regeln.bonitaet(s2)
+	var ang_bank: Dictionary = Regeln.kredit_angebot(s2, "bank")
+	var ok_bank: bool = Regeln.kredit_aufnehmen(s2, "bank")
+	_bericht("R2 Finanz: Bankkredit & Bonitaet", ok_bank and String(bon0["note"]) in ["A", "B", "C", "D", "E"] and float(ang_bank["zins"]) > 0.05, "note=%s zins=%.1f%%" % [bon0["note"], float(ang_bank["zins"]) * 100.0])
+
+	# Projektkredit fuer ein Kraftwerk + Haftung bei Abriss
+	s2["cash"] = 10000.0
+	var kw: Dictionary = Regeln.baue(s2, "gas", -17.6, -15.24)
+	var ang_proj: Dictionary = Regeln.kredit_angebot(s2, "projekt", String(kw["id"]))
+	var ok_proj: bool = Regeln.kredit_aufnehmen(s2, "projekt", String(kw["id"]))
+	var doppelt: String = Regeln.darf_kredit(s2, "projekt", String(kw["id"]))
+	var kasse_vor_abriss: float = float(s2["cash"])
+	var kredite_vor: int = (s2["loans"] as Array).size()
+	Regeln.reisse_ab(s2, kw)
+	var haftung_ok: bool = (s2["loans"] as Array).size() == kredite_vor - 1 and float(s2["cash"]) < kasse_vor_abriss - 1000.0
+	_bericht("R2 Finanz: Projektkredit guenstiger & Kraftwerk haftet", ok_proj and float(ang_proj["zins"]) < float(ang_bank["zins"]) and doppelt == "grund.bereits_verpfaendet" and haftung_ok)
+
+	# Anleihe (endfaellig) und Foerderung (mit 10 % Zuschuss)
+	var s3: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s3["cash"] = 10000.0
+	var anl_gesperrt: String = Regeln.darf_kredit(s3, "anleihe")
+	s3["sk"]["anleihe_sk"] = 1
+	s3["sk"]["foerderung_sk"] = 1
+	s3["st"]["mw"] = 25.0
+	var ok_anl: bool = Regeln.kredit_aufnehmen(s3, "anleihe")
+	var w_kw: Dictionary = Regeln.baue(s3, "wind", -17.6, -15.24)
+	var ang_foerd: Dictionary = Regeln.kredit_angebot(s3, "foerderung", String(w_kw["id"]))
+	var ok_foerd: bool = Regeln.kredit_aufnehmen(s3, "foerderung", String(w_kw["id"]))
+	var zuschuss_ok: bool = float(ang_foerd["zuschuss"]) > 0.0 and float(ang_foerd["rest"]) < float(ang_foerd["betrag"])
+	_bericht("R2 Finanz: Anleihe & Foerderung (mit Zuschuss)", anl_gesperrt == "grund.braucht_faehigkeit|anleihe_sk" and ok_anl and ok_foerd and zuschuss_ok)
+
+	# Sondertilgung (teilweise & vollstaendig)
+	s3["cash"] = 20000.0
+	var rest_vor: float = float(s3["loans"][0]["rest"])
+	var teil_ok: bool = Regeln.sondertilgung(s3, 0, 1000.0)
+	var rest_nach_teil: float = float(s3["loans"][0]["rest"])
+	var anzahl_vor_voll: int = (s3["loans"] as Array).size()
+	var voll_ok: bool = Regeln.sondertilgung(s3, 0, -1.0)
+	_bericht("R2 Finanz: Sondertilgung (Teil & Voll)", teil_ok and absf((rest_vor - rest_nach_teil) - 1000.0) < 0.01 and voll_ok and (s3["loans"] as Array).size() == anzahl_vor_voll - 1)
+
+	# Bonitaet verschlechtert sich bei hohen Schulden + Verlusten + Ausfaellen
+	var bon_gut: Dictionary = Regeln.bonitaet(s3)
+	s3["cash"] = -500.0
+	s3["loans"].append({"id": 999, "art": "bank", "c": 500.0, "n": 24, "rest": 12000.0, "zins": 0.12, "endfaellig": false, "ziel": ""})
+	s3["hist"].append({"m": 1, "pf": -600, "E": 100.0, "U": 5.0, "cash": -500, "pk": 10.0})
+	var bon_schlecht: Dictionary = Regeln.bonitaet(s3)
+	_bericht("R2 Finanz: Bonitaet reagiert auf Schulden/Verluste/Ausfaelle", int(bon_schlecht["punkte"]) < int(bon_gut["punkte"]) - 20 and float(bon_schlecht["zins_aufschlag"]) > float(bon_gut["zins_aufschlag"]), "%s(%d) -> %s(%d)" % [bon_gut["note"], int(bon_gut["punkte"]), bon_schlecht["note"], int(bon_schlecht["punkte"])])

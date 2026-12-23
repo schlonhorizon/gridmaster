@@ -332,6 +332,8 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 	var oid: String = String(o["id"])
 	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
 		reisse_ab(s, l)
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.haftung_bei_abriss(s, oid)
 	(s["sites"] as Dictionary).erase(oid)
 	var proj_neu2: Array = []
 	for p: Dictionary in s["proj"]:
@@ -345,6 +347,8 @@ static func kreditsumme(s: Dictionary) -> float:
 
 
 static func kredit(s: Dictionary) -> bool:
+	if RegelnR2.ist_r2(s):
+		return RegelnFinanz.kredit_aufnehmen(s, "bank")
 	var max_kredite: int = 4 if RegelnDaten.hat_faehigkeit(s, "bank") else 2
 	var loans: Array = s["loans"]
 	if loans.size() >= max_kredite:

@@ -195,13 +195,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 					break
 		s["hit"] = null
 
-	var loans_neu: Array = []
-	for x: Dictionary in s["loans"]:
-		var n_rest: int = int(x["n"]) - 1
-		x["n"] = n_rest
-		if n_rest > 0:
-			loans_neu.append(x)
-	s["loans"] = loans_neu
+	if RegelnR2.ist_r2(s):
+		RegelnFinanz.buche_monat(s)
+	else:
+		var loans_neu: Array = []
+		for x: Dictionary in s["loans"]:
+			var n_rest: int = int(x["n"]) - 1
+			x["n"] = n_rest
+			if n_rest > 0:
+				loans_neu.append(x)
+		s["loans"] = loans_neu
 
 	s["m"] = int(s["m"]) + 1
 	s["h"] = 0
