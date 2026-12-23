@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_pruefe_r3_umwelt_und_szenarien()
 	_pruefe_r3_baufirmen()
 	_pruefe_r4_geld_ruhig()
+	_pruefe_r4_auftraege()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1528,4 +1529,57 @@ func _pruefe_r4_geld_ruhig() -> void:
 		"R4 Geld: geld_lage (mit Grund), guv (1/12 Mon.) & vermoegen",
 		gl_ok and guv_ok and vm_ok,
 		"erw=%.0f letzter=%.0f gruende=%d ek=%.0f" % [float(gl["erwartet"]), float(gl["letzter"]), (gl["gruende"] as Array).size(), float(vm["eigenkapital"])]
+	)
+
+
+func _pruefe_r4_auftraege() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	s["st"]["mw"] = 12.0
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l0["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["proj"] = []
+
+	# 1. Bauplatz-Frist 12 Monate, Anschluss-Frist 24 Monate, Ablehnen kostenlos
+	var q: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+	var frist_bauplatz: int = int(q.get("until", 0)) - int(s["m"])
+	var liste1: Array[Dictionary] = Regeln.auftraege(s)
+	var hat_felder: bool = not liste1.is_empty()
+	for a: Dictionary in liste1:
+		for pflicht: String in ["id", "art", "ort", "k", "name", "status", "fortschritt", "ziel", "bis", "belohnung", "folge"]:
+			if not a.has(pflicht):
+				hat_felder = false
+	var cash_vor_abl: float = float(s["cash"])
+	var abl_ok: bool = Regeln.lehne_ab(s, String(q["id"]))
+	var abl_gratis: bool = absf(float(s["cash"]) - cash_vor_abl) < 0.001
+
+	# 2. Annehmen macht Bauplatz zu laufendem Anschluss mit 24 Monaten Frist und Folge
+	var q2: Dictionary = RegelnBauen.anfrage_erzeugen(s)
+	var ann_ok: bool = Regeln.nimm_an(s, String(q2["id"]))
+	var liste2: Array[Dictionary] = Regeln.auftraege(s)
+	var hat_laufend_24: bool = false
+	for a: Dictionary in liste2:
+		if String(a["art"]) == "anschluss" and String(a["status"]) == "laeuft" and int(a["bis"]) == int(s["m"]) + 24 and float(a["folge"]) > 0.0:
+			hat_laufend_24 = true
+			break
+
+	# 3. Neues Feld staffelt Kunden nacheinander statt alle auf einmal
+	s["st"]["orte"] = 5
+	s["st"]["mw"] = 20.0
+	s["m"] = 14
+	var kauf_ok: bool = Regeln.kaufe_feld(s, "kueste")
+	var kueste_ms: Array[int] = []
+	for id_k: String in s["sites"]:
+		var ok: Dictionary = s["sites"][id_k]
+		if String(ok["f"]) == "kueste" and String(RegelnDaten.ARTEN[ok["k"]]["t"]) == "c":
+			kueste_ms.append(int(ok.get("m", 0)))
+	kueste_ms.sort()
+	var gestaffelt: bool = kueste_ms.size() >= 2 and kueste_ms[-1] > kueste_ms[0]
+
+	_bericht(
+		"R4 Auftraege: Einheitliche Liste, 12/24 Mon. Fristen, kostenloses Ablehnen & Feld-Staffelung",
+		frist_bauplatz == 12 and hat_felder and abl_ok and abl_gratis and ann_ok and hat_laufend_24 and kauf_ok and gestaffelt,
+		"frist=%d kueste_m=%s" % [frist_bauplatz, str(kueste_ms)]
 	)

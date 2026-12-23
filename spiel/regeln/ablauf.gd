@@ -111,6 +111,7 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 						b *= 0.70 + 0.30 * RegelnLand.clamp64(ans_f / 100.0, 0.0, 1.0)
 				s["cash"] = float(s["cash"]) + b
 				if o.has("due") and int(o["due"]) != 0:
+					RegelnAuftraege.vermerke_anschluss(s, o, true)
 					o.erase("due")
 					st["anf"] = int(st["anf"]) + 1
 				ev.append({"t": "join", "id": id, "b": b})
@@ -368,7 +369,14 @@ static func monat_weiter(s: Dictionary) -> Array:
 	for o: Dictionary in ort_liste:
 		if o.has("due") and int(o["due"]) != 0 and sm >= int(o["due"]):
 			s["cash"] = float(s["cash"]) - 150.0
-			RegelnBauen.reisse_ab(s, o)
+			if RegelnR2.ist_r2(s):
+				RegelnAuftraege.vermerke_anschluss(s, o, false)
+				st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - 5.0, 0.0, 100.0), 1)
+			if bool(o.get("req", 0)):
+				RegelnBauen.reisse_ab(s, o)
+			else:
+				o.erase("due")
+				o.erase("auftrag_angenommen")
 			ev.append({"t": "weg", "n": o["n"]})
 		if String(RegelnDaten.ARTEN[o["k"]]["t"]) == "c" and not bool(o.get("on", 0)) and o.has("m") and int(o["m"]) == sm and own.has(o["f"]):
 			ev.append({"t": "ask", "id": o["id"]})
@@ -378,10 +386,15 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if int(q["until"]) > sm:
 			ask_neu.append(q)
 	s["ask"] = ask_neu
-	if sm >= int(s["nq"]) and ask_neu.size() < 2:
+	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 2) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
+	if sm >= int(s["nq"]) and max_ask:
 		var q_neu: Dictionary = RegelnBauen.anfrage_erzeugen(s)
 		if not q_neu.is_empty():
-			s["nq"] = sm + 3 + int(floor(RegelnLand.zufall(s) * 3.0))
+			if RegelnR2.ist_r2(s):
+				var abst: int = RegelnAuftraege.anfrage_abstand(s)
+				s["nq"] = sm + abst + int(floor(RegelnLand.zufall(s) * 2.0))
+			else:
+				s["nq"] = sm + 3 + int(floor(RegelnLand.zufall(s) * 3.0))
 			ev.append({"t": "anfrage", "id": q_neu["id"]})
 		else:
 			s["nq"] = sm + 1

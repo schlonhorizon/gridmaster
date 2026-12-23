@@ -102,6 +102,18 @@ static func vermoegen(s: Dictionary) -> Dictionary:
 	return RegelnFinanzlage.vermoegen(s)
 
 
+static func auftraege(s: Dictionary) -> Array[Dictionary]:
+	return RegelnAuftraege.auftraege(s)
+
+
+static func nimm_an(s: Dictionary, id: String) -> bool:
+	return RegelnAuftraege.nimm_an(s, id)
+
+
+static func lehne_ab(s: Dictionary, id: String) -> bool:
+	return RegelnAuftraege.lehne_ab(s, id)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 

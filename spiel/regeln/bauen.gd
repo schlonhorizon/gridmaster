@@ -487,6 +487,7 @@ static func kaufe_feld(s: Dictionary, f: String) -> bool:
 	var feld: Dictionary = RegelnLand.karte()["felder"][f]
 	s["cash"] = float(s["cash"]) - float(feld["preis"])
 	(s["own"] as Array).append(f)
+	RegelnAuftraege.staffele_feld_kunden(s, f)
 	return true
 
 
@@ -618,7 +619,7 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 		"k": qk,
 		"n": gew_name,
 		"mw": mw_wert,
-		"until": int(s["m"]) + 3,
+		"until": int(s["m"]) + RegelnAuftraege.bauplatz_frist(s),
 		"spots": sp,
 	}
 	if String(t["t"]) == "c":
@@ -653,7 +654,7 @@ static func antworte(s: Dictionary, id: String, platz: int) -> Dictionary:
 	if not darf_bauen(s, qk, float(p["x"]), float(p["z"]), id).is_empty():
 		return {}
 	ask.remove_at(idx)
-	var frist: int = int(RegelnR2.schwierigkeit_daten(s)["frist"]) if RegelnR2.ist_r2(s) else 10
+	var frist: int = RegelnAuftraege.anschluss_frist(s) if RegelnR2.ist_r2(s) else 10
 	var extra: Dictionary = {
 		"n": String(q["n"]),
 		"mw": float(q["mw"]),
