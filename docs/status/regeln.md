@@ -3,10 +3,10 @@
 **Bereit zum Einbauen:** nein
 
 ## Fertig
-- Schritt 1 (Gerüst und Prüflauf): `spiel/regeln/regeln.gd` mit allen Vertragsfunktionen aus `docs/SCHNITTSTELLEN.md`, aufgeteilt in `daten.gd`, `land.gd`, `bauen.gd`, `netz.gd`, `ablauf.gd`, `bilanz.gd`, `TEXTSCHLUESSEL.md` und Prüflauf `spiel/tests/pruefe.gd` (6 OK, 0 Fehler).
+- Schritt 1 (Gerüst und Prüflauf): `spiel/regeln/regeln.gd` mit allen Vertragsfunktionen aus `docs/SCHNITTSTELLEN.md`, aufgeteilt in `daten.gd`, `land.gd`, `bauen.gd`, `netz.gd`, `ablauf.gd`, `bilanz.gd`, `TEXTSCHLUESSEL.md` und Prüflauf `spiel/tests/pruefe.gd`.
+- Schritt 2 (Land): 32-Bit-Zufall (`zufall`, `rs` bitgenau wie JS `R(s)`), `hash_wert`, `noise`, Felder, `hoehe`, `fluss_abstand`, `gelaende`, `wind`, `sonne`, `einrasten`, `hat_wasser`, `nachbar`. Gegen alle 441 Proben in `land.json` geprüft: maximale Abweichung 0,0000005 (Toleranz 0,0001), 0 Abweichungen bei `feld_bei` und `einrasten` (13 OK, 0 Fehler).
 
 ## Offen
-- Schritt 2: Land (Zufall, Gelände, Wind, Sonne, Raster)
 - Schritt 3: Bauen (`darf_bauen`, `plane_leitung` u. a.)
 - Schritt 4: Netz und Tag (`heute`, `ausblick`, `kritisch`)
 - Schritt 5: Ganzer Verlauf (`verlauf_77.json`, `verlauf_231.json`)
@@ -20,9 +20,10 @@
 - Regeln auf sechs Untermodule aufgeteilt (`daten.gd`, `land.gd`, `bauen.gd`, `netz.gd`, `ablauf.gd`, `bilanz.gd`) mit `Regeln` (`regeln.gd`) als reiner statischer Fassade.
 - `meilensteine()` liefert reine Daten (`id`, `n`, `d`); die Bedingungsprüfung liegt in `RegelnDaten.ziel_erfuellt`.
 - Alle Gründe und Fehlermeldungen folgen einheitlich dem Schema `grund.<schluessel>` bzw. `grund.<schluessel>|arg1|...`, dokumentiert in `spiel/regeln/TEXTSCHLUESSEL.md`.
+- `js_round` rundet wie JS `Math.round` (`floor(x + 0.5)`) statt GDScript-`round`, damit negative Koordinaten beim Bauraster (`einrasten`) exakt übereinstimmen.
 
 ## Wünsche an andere
 - Bereich Welt (`spiel/daten/texte.json`): Die in `spiel/regeln/TEXTSCHLUESSEL.md` gelisteten Schlüssel `grund.*` in `texte.json` eintragen.
 
 ## Nicht getestet
-- Schritte 2 bis 10 noch nicht umgesetzt.
+- Schritte 3 bis 10 noch nicht umgesetzt.
