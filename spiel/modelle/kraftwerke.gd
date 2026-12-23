@@ -3,6 +3,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
+const Energie := preload("res://modelle/energie.gd")
 const Speicher := preload("res://modelle/speicher.gd")
 const Kernkraft := preload("res://modelle/kernkraft.gd")
 const Wasser := preload("res://modelle/wasser.gd")
@@ -13,6 +14,8 @@ const Windpark := preload("res://modelle/windpark.gd")
 
 static func baue(b: B, plan: Bauplan, art: String) -> void:
 	match art:
+		"bio", "bio_m":
+			Energie.biogas(b, plan, art == "bio_m")
 		"wind_m", "wind_g", "off_g":
 			Windpark.ausbau(b, plan, art)
 		"wind":
