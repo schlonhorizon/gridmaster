@@ -76,45 +76,65 @@ static func _trafo(b: B, x: float, z: float, s: float) -> void:
 		b.quader(u, h + 0.8 * s, v, 0.23 * s, 0.16 * s, 0.23 * s, P.SILBER)
 
 
-static func station(b: B, plan: Bauplan, art: String) -> void:
-	if art == "sp":
-		b.fundament(3.35, 2.66, 0.38)
-		_portal(b, -0.75, 2.52, 1.12, 0.15, false)
-		b.quader(0, 0.15, 0.29, 1.68, 1.16, 1.03, P.KESSEL)
-		b.quader(0, 1.31, 0.29, 1.82, 0.15, 1.18, P.PETROL)
-		b.quader(0, 0.51, 0.81, 0.4, 0.4, 0.06, P.GELB)
-		for j: int in [-1, 0, 1]:
-			b.zylinder(j * 0.55, 1.46, 0.29, 0.13, 0.095, 0.48, P.ROTBRAUN, 6)
-			b.rohr(Vector3(j * 0.55, 1.94, 0.29), Vector3(j * 0.55, 2.52, -0.75), 0.055, P.EISEN)
-		return
-	var grenze: bool = art == "grenz"
+static func felder(art: String) -> Array[Dictionary]:
+	var aus: Array[Dictionary] = []
+	if art not in ["sp", "uw", "uw3"]:
+		return aus
+	var klein: bool = art == "sp"
 	var gross: bool = art == "uw3"
-	var s: float = 1.04 if gross else (0.96 if grenze else 0.75)
-	var anzahl: int = 1 if grenze else 2
-	var h: float = 6.35 if gross else (5.6 if grenze else 4.12)
-	b.fundament(8.45 * s, 6.38 * s, 0.65 * s)
-	_portal(b, -2.29 * s, h, 3.42 * s, 0.15, gross)
-	if gross:
-		_portal(b, -1.05, 4.46, 3.56, 0.15, true)
-	for i: int in anzahl:
-		var x: float = (i - 0.5 * (anzahl - 1)) * 3.93 * s
-		_trafo(b, x, 0.86 * s, s)
-		for j: int in [-1, 0, 1]:
-			var u: float = x + j * 0.94 * s
-			var ziel: float = 4.46 if gross else (h - 1.67 if grenze else h)
-			var z: float = -1.05 if gross else -2.29 * s
-			b.zylinder(u, ziel - 0.62, z, 0.132, 0.11, 0.53, P.PETROL, 6)
-			b.rohr(Vector3(u, 0.15 + 3.15 * s, 1.14 * s), Vector3(u, ziel - 0.62, z), 0.048, P.EISEN, 4, false)
-			if gross:
-				b.rohr(Vector3(u, ziel, z), Vector3(u, h - 0.1, -2.29 * s), 0.058, P.ASPHALT, 4, false)
-	# Wartungsweg und ein kurzes Geländer lassen die Zufahrt frei.
-	b.quader(0, 0.15, 2.52 * s, 6.97 * s, 0.035, 0.46 * s, P.BETON)
-	for seite: int in [-1, 1]:
+	var x: float = 1.24 if klein else (3.413 if gross else 2.441)
+	var schritt: float = 0.739 if klein else (1.759 if gross else 1.267)
+	for s: float in [-1, 1]:
+		var v: int = 0 if klein else int(gross) + int(s < 0)
+		var h: float = [2.043, 3.42, 4.93][v]
 		for i: int in 4:
-			b.quader(seite * 3.88 * s, 0.15, (i - 1.5) * 1.58 * s, 0.09, 0.76 * s, 0.09, P.ASPHALT)
-		b.quader(seite * 3.88 * s, 0.15 + 0.65 * s, 0, 0.1, 0.11, 4.82 * s, P.STAHL)
-	if grenze:
-		_grenze(b, plan, h)
+			var ort := Vector3(x * s, 0, (i - 1.5) * schritt)
+			var p := ort + Vector3.UP * h
+			var d := Vector3.BACK * schritt * 0.287
+			aus.append({v = v, ort = ort, richtung = Vector2(s, 0),
+					seile = PackedVector3Array([p - d, p, p + d])})
+	return aus
+
+
+static func station(b: B, plan: Bauplan, art: String) -> void:
+	if art == "grenz":
+		b.fundament(8.112, 6.125, 0.624)
+		_portal(b, -2.198, 5.6, 3.283, 0.15, false)
+		_trafo(b, 0, 0.826, 0.96)
+		_grenze(b, plan, 5.6)
+		return
+	var klein: bool = art == "sp"
+	var gross: bool = art == "uw3"
+	var n: int = 2 if gross else 1
+	var s: float = 0.444 if klein else (1.057 if gross else 0.933)
+	b.fundament(3.342 if klein else (8.42 if gross else 6.087),
+			3.132 if klein else (7.482 if gross else 5.325), 0.347 if klein else 0.834)
+	for j: int in n:
+		_trafo(b, 0, (j - (n - 1) * 0.5) * 3.377, s)
+	var liste: Array[Dictionary] = felder(art)
+	for j: int in 2:
+		var feld: Dictionary = liste[j * 4]
+		var start: Vector3 = feld.ort
+		var schritt: float = absf(start.z) / 1.5
+		var hoehe: float = feld.seile[0].y - 0.473
+		var seite: float = signf(start.x)
+		var innen: float = start.x - seite * 0.218
+		var farbe: Color = [P.KESSEL, P.BLAU, P.ORANGE][feld.v]
+		b.quader(innen, hoehe - 0.143, 0, 0.164, 0.191, schritt * 3.92, farbe)
+		for i: int in 5:
+			var z: float = (i - 2) * schritt * 0.943
+			b.quader(innen, 0.15, z, 0.151, hoehe - 0.177, 0.13, P.STAHL)
+			b.quader(innen, 0.15, z, 0.292, 0.244, 0.253, P.SCHIEFER)
+		for i: int in 4:
+			var f: Dictionary = liste[4 * j + i]
+			b.quader(start.x, hoehe, f.ort.z, 0.537, 0.131, schritt * 0.866, P.EISEN)
+			for p: Vector3 in f.seile:
+				var r: float = schritt * 0.101
+				b.rohr(p - Vector3.UP * 0.37, p, r * 0.724, P.ROTBRAUN, 5, false)
+				b.zylinder(p.x, p.y - 0.111, p.z, r, r, 0.111, P.KALK, 5)
+			var ziel := Vector3(seite * 0.934 * s, 2.932 * s, (floori(i * 0.5) - 0.5) * 3.377 + 0.28 * s if gross else 0.28 * s)
+			var a := Vector3(innen, hoehe, f.ort.z)
+			b.rohr(a, ziel, 0.046, P.SCHIEFER, 4, false)
 
 
 static func _grenze(b: B, plan: Bauplan, h: float) -> void:
@@ -132,3 +152,50 @@ static func _grenze(b: B, plan: Bauplan, h: float) -> void:
 		for j: int in [-1, 1]:
 			leuchte.balken(Vector3(1.52 * i, y, 0), Vector3(1.06 * i, y + j * 0.24, 0), 0.12, 0.17, P.KALK)
 	plan.teil("Licht1", leuchte.netz(), Vector3(0, h - 0.83, -1.79))
+
+
+static func anschluss(b: B, punkte: PackedVector3Array) -> void:
+	var h: float = punkte[0].y
+	var r: float = absf(punkte[0].x)
+	b.fundament(1.47, 1.33, 0.19)
+	b.quader(0, 0.03, -0.97, 0.53, 0.126, 1.356, P.STAHL)
+	b.quader(0, 0.156, -1.02, 0.254, 0.092, 1.224, P.GELB)
+	b.quader(0, 0.15, 0, 1.237, 0.943, 1.141, P.KESSEL)
+	b.quader(0, 1.093, 0, 1.329, 0.158, 1.232, P.PETROL)
+	for i: int in 5:
+		b.quader((i - 2) * 0.211, 0.312, 0.599, 0.117, 0.612, 0.136, P.PETROL)
+	b.quader(0, 0.489, 0.686, 0.356, 0.313, 0.063, P.GELB)
+	b.zylinder(0, 1.251, 0, r * 0.348, 0.153, h - 1.639, P.STAHL)
+	for p: Vector3 in punkte:
+		var kopf: Vector3 = p - Vector3.UP * 0.438
+		b.balken(Vector3(0, h - 0.438, 0), kopf, 0.221, 0.178, P.EISEN)
+		if h > 3:
+			b.balken(Vector3(0, h - 1.21, 0), kopf, 0.107, 0.106, P.STAHL)
+		b.rohr(kopf, p, 0.113, P.ROTBRAUN)
+		for y: float in [0.09, 0.26]:
+			b.zylinder(p.x, h - y, p.z, 0.16, 0.145, 0.071, P.KALK)
+		b.rohr(Vector3(0, 1.206, 0), Vector3(p.x * 0.62, 1.353, p.z), 0.053, P.GELB)
+		b.rohr(Vector3(p.x * 0.62, 1.353, p.z), kopf, 0.043, P.GELB)
+
+
+static func gemeinsam(b: B, art: String, punkte: PackedVector3Array) -> void:
+	var klein: bool = art.ends_with("_mv")
+	var zweig: bool = art.contains("abzweig")
+	var hoch: bool = art.ends_with("_ehv")
+	var h: float = punkte[2].y + 0.673
+	if klein:
+		b.zylinder(0, 0, 0, 0.325, 0.253, 0.513, P.BETON)
+		b.zylinder(0, 0.513, 0, 0.192, 0.119, h - 0.513, P.HOLZ)
+	else:
+		b.gittermast(h, 1.073 if hoch else 0.768, 0.176)
+	var farbe: Color = P.HOLZ if klein else P.STAHL
+	for i: int in punkte.size():
+		var p: Vector3 = punkte[i]
+		var oben := p + Vector3.UP * 0.414
+		var mitte := Vector3(0, oben.y, 0)
+		b.rohr(mitte, oben, 0.132, farbe, 3, false)
+		b.rohr(mitte - Vector3.UP * 0.611, oben, 0.063, P.SCHIEFER, 3, false)
+		b.rohr(p, oben, 0.124, P.PETROL, 3, false)
+		b.dreieck(p, p + Vector3(0.113, 0, -0.084), p + Vector3(-0.113, 0, -0.084), P.KALK)
+		if i == 2:
+			b.quader(0, oben.y + 0.086, 0, 0.409, 0.176, 0.416, P.GELB if zweig or art == "mast_misch" else P.BLAU)

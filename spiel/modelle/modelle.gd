@@ -14,6 +14,8 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"mast_doppel_mv", "mast_doppel_hv", "mast_doppel_ehv", "mast_abzweig_mv", "mast_abzweig_hv", "mast_misch",
+	"anschluss_mv", "anschluss_hv", "anschluss_ehv",
 	"geo", "geo_g",
 	"bio", "bio_m",
 	"mast_liegt_mv", "mast_liegt_hv", "mast_liegt_ehv", "seil_liegt",
@@ -45,19 +47,79 @@ const ZUSAETZE := [
 ]
 
 # Reihenfolge je Ebene entspricht den Leitungen des Prototyps, in lokalen Koordinaten.
-# Die explizite Umwandlung erzeugt schon in der Konstanten gepackte Arrays.
-const SEILPUNKTE: Dictionary[String, PackedVector3Array] = {
-	"mast_20": [Vector3(-0.75, 2.9, 0), Vector3(0, 3.2, 0), Vector3(0.75, 2.9, 0)] as PackedVector3Array,
-	"mast_110": [Vector3(-1.6, 5.4, 0), Vector3(1.6, 5.4, 0), Vector3(-1, 7, 0), Vector3(1, 7, 0)] as PackedVector3Array,
-	"mast_380": [Vector3(-2.6, 8, 0), Vector3(2.6, 8, 0), Vector3(-2, 9.8, 0),
-		Vector3(2, 9.8, 0), Vector3(-1.2, 11.3, 0), Vector3(1.2, 11.3, 0)] as PackedVector3Array,
-	"portal_20": [Vector3(-0.6, 2, 0), Vector3(0, 2, 0), Vector3(0.6, 2, 0)] as PackedVector3Array,
-	"portal_110": [Vector3(-1.28, 4.2, 0), Vector3(1.28, 4.2, 0), Vector3(-0.8, 4.2, 0), Vector3(0.8, 4.2, 0)] as PackedVector3Array,
-	"portal_380": [Vector3(-2.08, 6.4, 0), Vector3(2.08, 6.4, 0), Vector3(-1.6, 6.4, 0),
-		Vector3(1.6, 6.4, 0), Vector3(-0.96, 6.4, 0), Vector3(0.96, 6.4, 0)] as PackedVector3Array,
-}
+static var SEILPUNKTE: Dictionary[String, PackedVector3Array] = _seilpunkte()
+static var _huellen: Dictionary[String, PackedVector2Array] = {}
+const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
+
+
+static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
+	var punkte: Dictionary[String, PackedVector3Array] = {
+	"mast_doppel_mv": PackedVector3Array([Vector3(-1, 2.52, 0), Vector3(-0.86, 3.2, 0), Vector3(-0.62, 3.88, 0), Vector3(1, 2.52, 0), Vector3(0.86, 3.2, 0), Vector3(0.62, 3.88, 0)]),
+	"mast_doppel_hv": PackedVector3Array([Vector3(-1.78, 4.52, 0), Vector3(-1.531, 5.96, 0), Vector3(-1.104, 7.4, 0), Vector3(1.78, 4.52, 0), Vector3(1.531, 5.96, 0), Vector3(1.104, 7.4, 0)]),
+	"mast_doppel_ehv": PackedVector3Array([Vector3(-2.62, 7.56, 0), Vector3(-2.253, 9.393, 0), Vector3(-1.624, 11.226, 0), Vector3(2.62, 7.56, 0), Vector3(2.253, 9.393, 0), Vector3(1.624, 11.226, 0)]),
+	"mast_abzweig_mv": PackedVector3Array([Vector3(-1, 2.72, 0), Vector3(1, 2.72, 0), Vector3(0, 3.14, -1)]),
+	"mast_abzweig_hv": PackedVector3Array([Vector3(-1.75, 5.4, 0), Vector3(1.75, 5.4, 0), Vector3(0, 6.25, -1.75)]),
+	"mast_misch": PackedVector3Array([Vector3(-1.78, 6.12, 0), Vector3(1.78, 6.12, 0), Vector3(0, 7.52, -1.03), Vector3(-1.19, 3.54, 0), Vector3(1.19, 3.54, 0), Vector3(0, 4.43, -0.768)]),
+	"anschluss_mv": PackedVector3Array([Vector3(-0.55, 2.6, 0.22), Vector3(0, 2.6, -0.4), Vector3(0.55, 2.6, 0.22)]),
+	"anschluss_hv": PackedVector3Array([Vector3(-0.76, 4.2, 0.22), Vector3(0, 4.2, -0.4), Vector3(0.76, 4.2, 0.22)]),
+	"anschluss_ehv": PackedVector3Array([Vector3(-0.98, 6.4, 0.22), Vector3(0, 6.4, -0.4), Vector3(0.98, 6.4, 0.22)]),
+	"mast_20": PackedVector3Array([Vector3(-0.75, 2.9, 0), Vector3(0, 3.2, 0), Vector3(0.75, 2.9, 0)]),
+	"mast_110": PackedVector3Array([Vector3(-1.6, 5.4, 0), Vector3(1.6, 5.4, 0), Vector3(-1, 7, 0), Vector3(1, 7, 0)]),
+	"mast_380": PackedVector3Array([Vector3(-2.6, 8, 0), Vector3(2.6, 8, 0), Vector3(-2, 9.8, 0),
+		Vector3(2, 9.8, 0), Vector3(-1.2, 11.3, 0), Vector3(1.2, 11.3, 0)]),
+	"portal_20": PackedVector3Array([Vector3(-0.6, 2, 0), Vector3(0, 2, 0), Vector3(0.6, 2, 0)]),
+	"portal_110": PackedVector3Array([Vector3(-1.28, 4.2, 0), Vector3(1.28, 4.2, 0), Vector3(-0.8, 4.2, 0), Vector3(0.8, 4.2, 0)]),
+	"portal_380": PackedVector3Array([Vector3(-2.08, 6.4, 0), Vector3(2.08, 6.4, 0), Vector3(-1.6, 6.4, 0),
+		Vector3(1.6, 6.4, 0), Vector3(-0.96, 6.4, 0), Vector3(0.96, 6.4, 0)]),
+	}
+	punkte.make_read_only()
+	return punkte
+
+
+## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
+static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
+	var aus: Array[Dictionary] = []
+	if schluessel in SIEDLUNG:
+		var anteil: float = 0.94 if schluessel == "dorf" else 0.84
+		var r: float = SIEDLUNG[schluessel] * minf(1, anteil + 0.08 * maxi(0, stufe)) + 1.41
+		for i: int in 6:
+			var n := Vector2.RIGHT.rotated(i * TAU / 6)
+			aus.append({ort = Vector3(n.x, 0, n.y) * (r + 0.76), richtung = n})
+		return aus
+	if not _huellen.has(schluessel):
+		var m: Mesh = netz(schluessel)
+		if m == null:
+			return aus
+		var umriss := PackedVector2Array()
+		for p: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			umriss.append(Vector2(p.x, p.z))
+		_huellen[schluessel] = Geometry2D.convex_hull(umriss)
+	var h: PackedVector2Array = _huellen[schluessel]
+	var ufer: bool = schluessel in ["hafen", "kohlehafen"] or schluessel.begins_with("wasser")
+	for seite: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		if ufer and seite == Vector2.DOWN:
+			continue
+		var rand: float = -INF
+		for p: Vector2 in h:
+			rand = maxf(rand, p.dot(seite))
+		var quer: Vector2 = seite.orthogonal()
+		var a: float = INF
+		var b: float = -INF
+		for p: Vector2 in h:
+			if p.dot(seite) >= rand - 0.32:
+				a = minf(a, p.dot(quer))
+				b = maxf(b, p.dot(quer))
+		var doppelt: bool = (ufer and seite == Vector2.UP) or (not ufer and seite.y != 0 and b - a > 4)
+		for t: float in ([0.24, 0.76] if doppelt else [0.5]):
+			var q: Vector2 = seite * (rand + 0.76) + quer * lerpf(a, b, t)
+			aus.append({ort = Vector3(q.x, 0, q.y), richtung = seite})
+	return aus
 
 static var _plaene: Dictionary[String, Bauplan] = {}
+
+
+static func felder(schluessel: String) -> Array[Dictionary]:
+	return Netzbau.felder(schluessel)
 
 
 static func arten() -> PackedStringArray:
@@ -109,7 +171,11 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		return null
 	var plan := Bauplan.new()
 	var b := B.new()
-	if SEILPUNKTE.has(art):
+	if art.begins_with("anschluss_"):
+		Netzbau.anschluss(b, SEILPUNKTE[art])
+	elif art.begins_with("mast_") and SEILPUNKTE.has(art) and not art.get_slice("_", 1).is_valid_int():
+		Netzbau.gemeinsam(b, art, SEILPUNKTE[art])
+	elif SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
 		Freileitung.schaden(b, art)

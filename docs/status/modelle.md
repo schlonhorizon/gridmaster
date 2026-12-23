@@ -1,5 +1,41 @@
 # Status der Modelle
 
+## Runde 4
+
+**Bereit zum Einbauen:** ja, auf `agent/modelle` ab den genannten Commits.
+
+### Fertig
+
+- Geothermie (`5d93cd2`) bereit. Danach main (`fa1ebfc`) und den freigegebenen Spielstand aus agent/regeln (`f32bafb`) übernommen.
+- **Anschlussplätze und drei Anschlussmasten** (`f39d6ca`) · bereit. `Modelle.anschlussplaetze(schluessel, stufe)` liefert 4–6 Plätze in lokalen XZ-Koordinaten. `anschluss_mv`, `anschluss_hv`, `anschluss_ehv` mit drei Seilpunkten, Trafo und Kabelkanal. +Z nach außen drehen. Siedlungen ab Stufe 0 mit 8 Prozentpunkten Radiuszuwachs je Stufe bis zur vollen Ausdehnung. [anschluss](../bilder/modelle/r4/anschluss.png)
+- **Schaltpunkt und Umspannwerke mit je acht Feldern** (5cf184a) · bereit. `Modelle.felder(schluessel)` für `sp`, `uw`, `uw3`. Vier Felder je Seite, höhere Spannung links (−X), niedrigere rechts (+X), Schaltpunkt beidseits 20 kV. Alle 72 Seilpunkte sind lokale Meshpunkte. Sichtprobe mit je sechs angeschlossenen Leitungsabschnitten über `--felder`. [felder](../bilder/modelle/r4/felder.png)
+- **Gemeinsame Masten und Abzweige** (c96674f) · bereit. `mast_doppel_mv`, `mast_doppel_hv`, `mast_doppel_ehv`, `mast_misch`, `mast_abzweig_mv`, `mast_abzweig_hv` mit Seilpunkten je System. Mischmast zuerst 110, dann 20 kV. Alle Mastgeometrien unter 400 Dreiecken. [masten](../bilder/modelle/r4/masten.png)
+- **Hafen ohne eigene Wasserplatte und festes Schiff** (dieser Commit) · bereit. `hafen` hat einen freien Kai nach +Z. Wasserkraftwerke mit derselben Ausrichtung und alle vier kleinen Bilder kontrolliert. [ufer](../bilder/modelle/r4/ufer.png)
+
+### Offen
+
+Punkte 5–10
+
+### Selbst entschieden
+
+Die Kartenprobe verwendet Buchtal und die Vorschau aus dem Spiel bei 76 × 64 Pixeln. Frühere offene Listen sind durch Runde 4 ersetzt.
+
+### Wünsche an andere
+
+- Welt – Kai (+Z) ans Ufer drehen und Schiffe separat auf dem Wasserspiegel setzen. Die Gegenüberstellung zeigt die lokale Ausrichtung auf Land.
+
+- Welt – `feld.seile` direkt mit dem Orts-Transform in die Welt setzen. `feld.ort` ist der Bodenpunkt im selben Bezugssystem.
+
+- Welt – einen Platz dauerhaft wählen und bei gedrehten Anlagen Ort und Richtung gemeinsam drehen.
+
+### Nicht getestet
+
+Linux, Export und die spätere Einbindung durch andere Branches.
+
+---
+
+# Status der Modelle
+
 ## Runde 3
 
 **Bereit zum Einbauen:** ja, auf `agent/modelle` ab `b1d5785` für den bisherigen Bestand. Die jeweils aufgeführten Schlüssel sind mit dem angegebenen Stand freigegeben.
@@ -19,7 +55,7 @@
 - **2b · Leitungsschäden** (`5b39570`) · bereit `mast_liegt_mv`, `mast_liegt_hv`, `mast_liegt_ehv`, `seil_liegt`. Gebrochene Holzmasten, eingeknickte Stahlprofile, Absperrbaken und abgerissene Seile. Sichtprüfung in der Vorschau sowie aus 45 und 119 Einheiten Abstand. [schaeden](../bilder/modelle/r3/schaeden.png) · [fern](../bilder/modelle/r3/fern.png)
 - **Abgleich mit Regelwerk 2** (`d93f351`) · `origin/agent/regeln` auf `e1434d2` mit Bauwerksradien und Menüpfaden übernommen. Import, Spielstart, Modelltest und Leitungsvorschau in der neuen Leiste geprüft. `Modellbilder` verwendet intern die Ebenenindizes 0–2 und lädt die unveränderten Schlüssel mit Spannungswert.
 - **3a · Biogas** (`767c7ba`) · bereit `bio`, `bio_m`. Fermenter mit Membrandach und Leiter, Maschinenhaus mit Abgaspunkt und Fahrsilo. Beim Ausbau kommt eine zweite Kuppel hinzu. Kamin und Zuleitung nach Prüfung aus der Sichtachse verschoben. [biogas](../bilder/modelle/r3/biogas.png)
-- **3b · Geothermie** (dieser Commit) · bereit `geo`, `geo_g`. Bohrköpfe mit Manometern, Rücklauf, Vorlauf und ein bzw. drei Wärmetauscher auf Karte und in der Vorschau geprüft. [geothermie](../bilder/modelle/r3/geothermie.png)
+- **3b · Geothermie** (`5d93cd2`) · bereit `geo`, `geo_g`. Bohrköpfe mit Manometern, Rücklauf, Vorlauf und ein bzw. drei Wärmetauscher auf Karte und in der Vorschau geprüft. [geothermie](../bilder/modelle/r3/geothermie.png)
 
 ### Offen
 

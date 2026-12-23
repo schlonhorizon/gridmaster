@@ -3,13 +3,11 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const I := preload("res://modelle/industrie.gd")
-const Verkehr := preload("res://modelle/verkehr.gd")
 
 
 static func baue(b: B, variante: int) -> void:
 	b.platte(0, 0, -1.41, 12.68, 0.46, 7.46, 0.84, P.ASPHALT)
 	b.platte(0, 0.46, -1.41, 12.55, 0.08, 7.35, 0.83, P.KIES)
-	b.platte(0, 0, 3.52, 12.48, 0.105, 3.46, 0.96, P.WASSER)
 	b.quader(0, 0.46, 2.22, 11.07, 0.15, 0.18, P.BETON)
 	for i: int in 8:
 		b.quader(-5.18 + i * 1.48, 0.135, 2.34, 0.24, 0.46, 0.2, P.EISEN)
@@ -18,16 +16,6 @@ static func baue(b: B, variante: int) -> void:
 		b.zylinder(x, 0.78, 2.05, 0.174, 0.174, 0.095, P.GELB, 6)
 	for z: float in [-0.52, 1.66]:
 		b.quader(-0.52, 0.54, z, 10.6, 0.086, 0.15, P.STAHL)
-	var schiff := B.new()
-	Verkehr.frachter(schiff)
-	b.einsetzen(schiff, Vector3(-0.29, 0.105, 3.62), PI * 0.5)
-	for i: int in 9:
-		var x: float = -4.85 + 1.16 * i
-		var z: float = 4.917 - 0.12 * (i % 3)
-		var farbe: Color = P.WASSER.lerp(P.WEISS, 0.23 + 0.18 * (i % 2))
-		b.quader(x, 0.105, z, 0.49 + 0.14 * (i % 3), 0.018, 0.068, farbe)
-	for i: int in 2:
-		b.quader(4.31 + i * 0.41, 0.105, 3.53 + i * 0.27, 0.89, 0.018, 0.073, P.SILBER)
 	var farben: Array[Color] = [P.ROT, P.BLAU, P.GELB, P.PETROL, P.KALK, P.KLINKER]
 	for i: int in 8:
 		var x: float = -4.74 + (i % 4) * 1.97
