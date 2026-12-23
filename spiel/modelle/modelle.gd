@@ -14,6 +14,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"mast_liegt_mv", "mast_liegt_hv", "mast_liegt_ehv", "seil_liegt",
 	"leitung_20", "leitung_110", "leitung_380",
 	"umbau", "umbau_see",
 	"atom_g",
@@ -108,6 +109,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 	var b := B.new()
 	if SEILPUNKTE.has(art):
 		Netzbau.mast(b, art, SEILPUNKTE[art])
+	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
+		Freileitung.schaden(b, art)
 	elif art.begins_with("leitung_"):
 		var mast: String = "mast_" + art.get_slice("_", 1)
 		Freileitung.muster(b, mast, SEILPUNKTE[mast])

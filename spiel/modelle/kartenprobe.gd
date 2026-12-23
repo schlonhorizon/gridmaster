@@ -141,7 +141,7 @@ func _draw() -> void:
 	var y: float = groesse.y - LEISTE
 	draw_rect(Rect2(0, y, groesse.x, LEISTE), Werte.FLAECHE)
 	draw_line(Vector2(0, y), Vector2(groesse.x, y), Werte.KONTUR, Werte.STRICH)
-	var breite: float = _abstand * _kamera.massstab()
+	var breite: float = minf(groesse.x / _liste.size(), maxf(176, _abstand * _kamera.massstab()))
 	for i: int in _liste.size():
 		var art: String = _liste[i]
 		var bild: Texture2D = Modellbilder.bild(art)
