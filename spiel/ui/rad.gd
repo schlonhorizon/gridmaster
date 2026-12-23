@@ -2,6 +2,8 @@ class_name Rad
 extends Control
 ## Auswahlrad um die Maus: was hier moeglich ist. Beim Leitungsziehen wird das Neue gleich verbunden.
 
+signal abreissen(was: Dictionary)
+
 const KACHEL := Vector2(82, 82)
 
 var bed: Bedienung
@@ -37,7 +39,25 @@ func _ready() -> void:
 
 func auf(maus: Vector2, boden: Vector2, von: String, nach: String = "") -> void:
 	zu()
-	_wahl = _sammle(boden, von, nach)
+	_oeffne(maus, boden, von, _sammle(boden, von, nach))
+
+
+## Was man mit einem Ort oder einer Leitung machen kann
+func taten(maus: Vector2, art: String, id: Variant) -> void:
+	zu()
+	var wo := bed.kamera.auf_boden(maus, bed.land)
+	var liste := Radtaten.ort(bed, id) if art == "ort" else Radtaten.linie(bed, id)
+	for t: Array in liste:
+		if t[0] == "abriss":
+			t[4] = func() -> void: abreissen.emit(Spiel.ort(id) if art == "ort" else Spiel.leitung(id))
+	if liste.is_empty():
+		bed.waehle(art, id)
+		return
+	_oeffne(maus, wo, "", liste.map(func(t: Array) -> Dictionary: return {symbol = t[0], name = t[1], unten = t[2], sperre = t[3], tat = t[4], zwischen = false}))
+
+
+func _oeffne(maus: Vector2, boden: Vector2, von: String, wahl: Array) -> void:
+	_wahl = wahl
 	_von = von
 	_ziel = boden
 	_anker = bed.im_bild(boden.x, boden.y)
@@ -150,7 +170,10 @@ func _zwischen(k: String, ziel: Vector2, von: String, nach: String) -> Dictionar
 # ---------- Darstellung ----------
 func _kachel(e: Dictionary) -> Radkachel:
 	var b := Radkachel.new()
-	b.bild = Modellbilder.bild(e.k)
+	if e.has("tat"):
+		b.symbol = e.symbol
+	else:
+		b.bild = Modellbilder.bild(e.k)
 	b.blass = not (e.sperre as String).is_empty()
 	b.zwischen = e.zwischen
 	b.size = KACHEL
@@ -168,6 +191,14 @@ func _zeig(e: Dictionary) -> void:
 		if _von:
 			bed.bauen.zeige_weg([Vector2(Spiel.ort(_von).x, Spiel.ort(_von).z), _ziel], Color(Werte.TEXT, 0.9))
 		return
+	if e.has("tat"):
+		_name.text = e.name
+		_unten.text = Texte.grund(e.sperre) if e.sperre else e.unten
+		_unten.visible = not _unten.text.is_empty()
+		Stil.faerbe(_unten, Werte.ROT if e.sperre else Werte.LEISE)
+		_folge.visible = false
+		return
+	_unten.visible = true
 	_name.text = Texte.t("leitung.plan2", [Texte.t("art." + e.k), Texte.geld(e.kosten)])
 	var u := ""
 	if e.sperre:
@@ -231,6 +262,9 @@ func _nimm(e: Dictionary) -> void:
 		bed.meldung.emit(Texte.grund(e.sperre), Werte.ROT)
 		return
 	zu()
+	if e.has("tat"):
+		(e.tat as Callable).call()
+		return
 	var id := Spiel.baue(e.k, e.x, e.z)
 	if id.is_empty():
 		return

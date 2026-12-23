@@ -12,8 +12,14 @@
   - Reparieren geht sofort im Sturmmonat: Zeichen, Karte am Ort, Netzplan, Meldung, Leitwarte. Geht es nicht, steht der Grund daneben. Geprüft: im Sturm repariert, nach dem Monatswechsel steht die Leitung.
   - Wer neben einer umgestürzten Leitung neu zieht, [wird gefragt](../bilder/godot/r3/doppelte-leitung.jpg), ob er lieber reparieren will.
   - Portale stehen außerhalb der wirklichen Häuser und Gebäude und verteilen sich um den Ort, auch wenn er wächst. Leitungen gehen um fremde Gebäude herum ([dichtes Netz](../bilder/godot/r3/trassen-spaet.jpg)). `l.weg` aus den Regeln wird benutzt, sobald es da ist, bis dahin sucht `welt/trassen.gd` selbst einen Weg, nur fürs Bild. Ein neues Bauwerk kostet dabei 16 ms bei 200 Orten.
+- **2. Bedienung**
+  - Rechte Maustaste: auf freier Fläche [das Bau-Rad](../bilder/godot/r3/rad-rechts.jpg), auf einem Ort oder einer Leitung ein Rad mit Taten (Leitung ziehen, Ausbauen, Modernisieren, Reparieren, zweite Leitung, Verstärken, Ansehen, Abreißen mit Rückfrage). Ist etwas in der Hand oder offen, bricht sie ab. Links wählt nur noch aus, zieht und schiebt.
+  - Karte [drehen](../bilder/godot/r3/gedreht.jpg): Mausrad halten und ziehen, `Q` und `E`. Oben rechts erscheint dann ein Kompass, Klick stellt zurück. Netzplan bleibt genordet. Spannung wechseln liegt jetzt auf `V`.
+  - Klick neben Pausemenü, Leitwarte und Entwicklung schließt sie.
+  - Meldungen sind alle 340 × 56, Klick klappt Einzelheiten und die Lösung auf.
 
 ### Selbst entschieden (Runde 3)
+- Im Netzplan gibt es kein Bau-Rad auf freier Fläche, weil der Plan die Orte verschoben zeigt.
 - Kurze Leitungen haben keinen Mast. Fallen sie um, liegt trotzdem einer da, sonst sieht man zu wenig.
 
 ### Offen, Wünsche und nicht getestet (Runde 3)

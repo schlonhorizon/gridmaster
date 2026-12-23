@@ -282,3 +282,13 @@ static func schreibe(auf: CanvasItem, t: String, p: Vector2, groesse_: int = Wer
 	var b := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse_).x
 	auf.draw_string(f, Vector2(roundf(p.x - b * ausrichtung), roundf(p.y)), t, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse_, farbe)
 	return b
+
+
+## Text, der in die Breite passt, sonst mit Auslassungspunkten.
+static func kuerze(t: String, breite: float, groesse_: int, gewicht: int = Werte.MITTEL) -> String:
+	var f := schrift(gewicht)
+	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse_).x <= breite:
+		return t
+	while t.length() > 1 and f.get_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, groesse_).x > breite:
+		t = t.left(-1)
+	return t.strip_edges(false, true) + "…"

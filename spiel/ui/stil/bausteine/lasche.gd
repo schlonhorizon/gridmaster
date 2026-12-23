@@ -1,72 +1,85 @@
 class_name Lasche
 extends Control
-## Meldung als schmale Lasche am rechten Rand. Eingeklappt nur ein Symbol, ausgeklappt mit Text und Loesung.
+## Meldung am rechten Rand: Symbol, Titel, eine Zeile, immer gleich gross. Klick klappt mehr und die Loesung auf.
 
 signal geklickt
 
-const ZU := 54.0
+const ZU := 56.0
 const HOCH := 56.0
+const BREIT := 340.0
 
 var symbol := "info"
 var ton := Werte.GUT
 var kopf := ""
 var text := ""
-## [Beschriftung, Tat, geht]
-var loesung: Array = []
-## Klick auf den Text zeigt die Stelle.
-var hin: Callable
 var auf := false
-var breit := ZU
+## Neben einem grossen Bereich bleibt nur das Symbol.
+var schmal := false
+var breit := BREIT
 var hoch := HOCH
-var _knopf: Button
+var _schnitt := Control.new()
+var _innen := Stil.stapel(3)
 var _kasten := Doppelkasten.neu(Vector4(Werte.RUND_AUSSEN, 0, 0, Werte.RUND_AUSSEN), [true, true, false, true])
 
 
 func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	clip_contents = false
+	_schnitt.clip_contents = true
+	_schnitt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_schnitt)
+	_schnitt.add_child(_innen)
 
 
+## e: symbol, ton, kopf, text, mehr = [[links, rechts, Farbe]], loesung = [Text, Tat, geht], hin = Tat
 func setze(e: Dictionary) -> void:
 	symbol = e.symbol
 	ton = e.ton
 	kopf = e.kopf
 	text = e.get("text", "")
-	hin = e.get("hin", Callable())
-	loesung = e.get("loesung", [])
-	if _knopf:
-		_knopf.queue_free()
-		_knopf = null
+	Stil.leere(_innen)
+	var b := BREIT - ZU - 18.0
+	_innen.custom_minimum_size.x = b
+	if Stil.schrift().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x > b:
+		_innen.add_child(Stil.text(text, "Klein", Color.TRANSPARENT, b))
+	for z: Array in e.get("mehr", []):
+		var q := Zeile.neu(z[0], z[1], z[2] if z.size() > 2 else Werte.TEXT)
+		q.custom_minimum_size.x = 0.0
+		_innen.add_child(q)
+	var r := Stil.reihe(8)
+	var loesung: Array = e.get("loesung", [])
 	if not loesung.is_empty():
-		_knopf = Stil.knopf(loesung[0], loesung[1], "KnopfHaupt")
-		_knopf.disabled = not loesung[2]
-		add_child(_knopf)
+		var k := Stil.knopf(loesung[0], loesung[1], "KnopfHaupt")
+		k.disabled = not loesung[2]
+		r.add_child(k)
+	if (e.get("hin", Callable()) as Callable).is_valid():
+		if loesung.is_empty():
+			r.add_child(Stil.knopf(e.get("hin_text", Texte.t("knopf.zeigen")), e.hin))
+		else:
+			## Neben der Loesung reicht das Auge.
+			r.add_child(Symbolknopf.neu("auge", Texte.t("knopf.zeigen"), e.hin, Vector2(38, 34), 20.0))
+	if r.get_child_count() > 0:
+		var rand := MarginContainer.new()
+		rand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rand.add_theme_constant_override("margin_top", 5)
+		rand.add_child(r)
+		_innen.add_child(rand)
 	queue_redraw()
 
 
-func ziel_breit() -> float:
-	if not auf:
-		return ZU
-	var b := maxf(Stil.schrift(Werte.FETT).get_string_size(kopf, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x, Stil.schrift().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x)
-	if _knopf:
-		b = maxf(b, _knopf.get_combined_minimum_size().x)
-	return minf(420.0, ZU + b + 26.0)
-
-
 func ziel_hoch() -> float:
-	return HOCH + (44.0 if auf and _knopf else 0.0)
+	return HOCH + (_innen.get_combined_minimum_size().y + 13.0 if auf and _innen.get_child_count() > 0 else 0.0)
 
 
 func lauf(k: float) -> void:
-	var zb := ziel_breit()
+	var zb := ZU if schmal else BREIT
 	var zh := ziel_hoch()
 	breit = zb if absf(zb - breit) < 0.4 else lerpf(breit, zb, k)
 	hoch = zh if absf(zh - hoch) < 0.4 else lerpf(hoch, zh, k)
 	size = Vector2(breit, hoch)
-	if _knopf:
-		_knopf.position = Vector2(ZU - 2.0, 52)
-		_knopf.modulate.a = clampf((hoch - HOCH) / 44.0 * 1.6 - 0.6, 0.0, 1.0)
-		_knopf.visible = hoch > HOCH + 16.0
+	_schnitt.visible = hoch > HOCH + 2.0
+	_schnitt.position = Vector2(ZU, HOCH - 5.0)
+	_schnitt.size = Vector2(maxf(0.0, breit - ZU), maxf(0.0, hoch - HOCH + 2.0))
+	_innen.size = _innen.get_combined_minimum_size()
 	queue_redraw()
 
 
@@ -78,13 +91,11 @@ func _gui_input(e: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_style_box(_kasten, Rect2(Vector2.ZERO, size))
-	Symbole.zeichne(self, symbol, Vector2(29, 28), 26, ton)
-	var a := clampf((breit - ZU) / maxf(1.0, ziel_breit() - ZU if auf else 200.0) * 1.6 - 0.6, 0.0, 1.0)
+	Symbole.zeichne(self, symbol, Vector2(30, HOCH * 0.5), 26, ton)
+	var a := clampf((breit - ZU) / (BREIT - ZU) * 1.6 - 0.6, 0.0, 1.0)
 	if a <= 0.0:
 		return
-	var b := breit - ZU - 10.0
+	var b := breit - ZU - 14.0
+	draw_string(Stil.schrift(Werte.FETT), Vector2(ZU, 25 if text else 34), Stil.kuerze(kopf, b, Werte.NORMAL, Werte.FETT), HORIZONTAL_ALIGNMENT_LEFT, b, Werte.NORMAL, Color(ton, a))
 	if text:
-		draw_string(Stil.schrift(Werte.FETT), Vector2(ZU, 26), kopf, HORIZONTAL_ALIGNMENT_LEFT, b, Werte.NORMAL, Color(ton, a))
-		draw_string(Stil.schrift(), Vector2(ZU, 44), text, HORIZONTAL_ALIGNMENT_LEFT, b, Werte.KLEIN, Color(Werte.LEISE, a))
-	else:
-		draw_string(Stil.schrift(Werte.FETT), Vector2(ZU, 34), kopf, HORIZONTAL_ALIGNMENT_LEFT, b, Werte.NORMAL, Color(ton, a))
+		draw_string(Stil.schrift(), Vector2(ZU, 43), Stil.kuerze(text, b, Werte.KLEIN), HORIZONTAL_ALIGNMENT_LEFT, b, Werte.KLEIN, Color(Werte.LEISE, a))

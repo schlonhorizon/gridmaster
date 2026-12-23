@@ -27,6 +27,7 @@ var legende := Legende.new()
 var bilder := Modellbilder.new()
 var zeitung := Zeitung.new()
 var foto := Fotomodus.new()
+var kompass := Kompass.new()
 var pause: Pausemenue
 ## Bild der Welt ohne Pausemenue, fuer den Spielstand
 var vorher: Image
@@ -55,7 +56,8 @@ func _ready() -> void:
 	leitstand.bed = bed
 	leitstand.leiste = leiste
 	leitstand.meldungen = meldungen
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, meldungen, fristen, leiste, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
+	kompass.kamera = bed.kamera
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ecken, kompass, meldungen, fristen, leiste, rad, merkzettel, anfrage, zeitung, fenster, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -72,6 +74,14 @@ func _ready() -> void:
 	bed.liegt_schon.connect(_liegt_schon)
 	bed.rad_zu.connect(rad.zu)
 	bed.zurueck.connect(zurueck.bind(false))
+	bed.taten_auf.connect(rad.taten)
+	rad.abreissen.connect(_frage_abriss)
+	bed.offen = func() -> bool: return not leiste.bereich.is_empty() or fristen.sturm_offen()
+	bed.daneben = func() -> bool:
+		if not leiste.gross_offen():
+			return false
+		leiste.oeffne("")
+		return true
 	bed.auswahl_neu.connect(frische_auf)
 	fristen.anfrage_auf.connect(anfrage.zeige)
 	meldungen.kraftwerk_bauen.connect(func() -> void:
@@ -230,6 +240,18 @@ func _zeige_ort(id: String) -> Callable:
 			bed.zeige("ort", id)
 
 
+## Was eine Meldung ueber einen Ort beim Aufklappen zeigt
+static func _mehr_ort(id: String) -> Array:
+	var w := Spiel.ort(id)
+	if w.is_empty():
+		return []
+	if Spiel.art(w).t == "c":
+		var v := Spiel.erwartet(w)
+		return [[Texte.t("ort.braucht"), Texte.mw_rund(Spiel.R.spitze(w))], [Texte.t("ort.bringt"), Texte.t("ort.etwa", [Texte.geld(v)]), Werte.GUT if v >= 0.0 else Werte.ROT]]
+	var mw := float(w.get("mw", Spiel.art(w).get("mw", 0.0)))
+	return [[Texte.t("ort.leistung"), Texte.mw_rund(mw)]] if mw > 0.0 else []
+
+
 func _ereignisse(liste: Array) -> void:
 	if Ideen.an("zeitung"):
 		zeitung.sammle(liste)
@@ -249,14 +271,14 @@ func _ereignisse(liste: Array) -> void:
 				else:
 					var w := Spiel.ort(str(p.id))
 					if not w.is_empty():
-						meldungen.melde(Texte.t("meldung.fertig"), Werte.GUT, _zeige_ort(w.id), w.n)
+						meldungen.melde(Texte.t("meldung.fertig"), Werte.GUT, _zeige_ort(w.id), w.n, "", _mehr_ort(w.id))
 			"join":
 				var b := float(e.get("b", 0.0))
-				meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker")
+				meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker", _mehr_ort(e.id))
 			"feed":
-				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom")
+				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom", _mehr_ort(e.id))
 			"ask":
-				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker")
+				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
 			"anfrage":
 				var id: String = e.id
 				_zeige_bald(func() -> void: anfrage.zeige(id))
@@ -353,6 +375,15 @@ func _liegt_schon(l: Dictionary, neu: Callable) -> void:
 	fenster.knoepfe(liste)
 
 
+func _frage_abriss(was: Dictionary) -> void:
+	fenster.oeffne(440)
+	fenster.titel(Texte.t("fenster.abreissen", [Merkzettel.name_linie(was) if was.has("a") else was.n]))
+	fenster.satz(Texte.t("fenster.abreissen_text"))
+	fenster.knoepfe([[Texte.t("knopf.behalten"), fenster.schliesse], [Texte.t("knopf.abreissen"), func() -> void:
+		fenster.schliesse()
+		Spiel.reisse_ab(was), true]])
+
+
 func _krise() -> void:
 	fenster.oeffne(480)
 	fenster.titel(Texte.t("fenster.krise"))
@@ -405,7 +436,11 @@ func menue() -> void:
 		Spiel.halt -= 1
 		pause = null
 		vorher = null
-		start.wende_optionen_an())
+		start.wende_optionen_an(), CONNECT_ONE_SHOT)
+	## Klick neben das Menue schliesst es wie jedes andere Fenster.
+	pause.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and pause and not pause.is_queued_for_deletion():
+			pause.call("_schliessen"))
 	pause.spielstand_geladen.connect(func(_slot: String, _daten: Dictionary) -> void:
 		get_tree().reload_current_scene.call_deferred())
 	_abdunkeln.visible = true

@@ -8,6 +8,8 @@ signal rad_auf(maus: Vector2, boden: Vector2, von: String, nach: String)
 signal rad_zu
 ## Rechtsklick ohne etwas in der Hand: eine Stufe zurueck.
 signal zurueck
+## Rechtsklick auf einen Ort oder eine Leitung: was man damit machen kann
+signal taten_auf(maus: Vector2, art: String, id: Variant)
 signal anfrage_auf(id: String)
 ## Zwischen den beiden Orten liegt schon eine umgestuerzte Leitung.
 signal liegt_schon(l: Dictionary, neu: Callable)
@@ -30,6 +32,11 @@ var unter: Dictionary = {}
 var maus := Vector2.INF
 var boden := Vector2.ZERO
 var rad_offen := false
+## Steht gerade etwas offen, das ein Rechtsklick schliessen soll?
+var offen: Callable = func() -> bool: return false
+## Klick neben ein grosses Fenster schliesst es. Liefert, ob etwas zuging.
+var daneben: Callable = func() -> bool: return false
+var _dreht := false
 
 var _druck := Vector2.INF
 var _druck_ort := ""
@@ -198,6 +205,7 @@ func brich_ab() -> void:
 	_druck = Vector2.INF
 	_druck_ort = ""
 	_schiebt = false
+	_dreht = false
 	kamera.lass_los()
 
 
@@ -250,9 +258,14 @@ func _process(_dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		maus = (e as InputEventMouse).position
+	if _dreht:
+		if e is InputEventMouseMotion:
+			kamera.drehe(-(e as InputEventMouseMotion).relative.x * 0.006)
+		elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE and not e.is_pressed():
+			_dreht = false
 	## Loslassen zaehlt auch ueber der Oberflaeche.
 	if e is InputEventMouseButton and not e.is_pressed() and _druck != Vector2.INF:
-		if (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+		if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_los((e as InputEventMouseButton).position, get_viewport().gui_get_hovered_control() == null)
 
 
@@ -270,19 +283,25 @@ func _unhandled_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				rad_zu.emit()
 				kamera.zoome(maxf(b.factor, 1.0), b.position)
-			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
+			MOUSE_BUTTON_MIDDLE:
+				_dreht = not kamera.plan_an
+			MOUSE_BUTTON_LEFT:
 				if rad_offen:
 					rad_zu.emit()
 					return
+				if daneben.call():
+					return
 				_druck = b.position
-				_druck_ort = triff_ort(b.position, true) if b.button_index == MOUSE_BUTTON_LEFT and bauen.werkzeug.is_empty() else ""
+				_druck_ort = triff_ort(b.position, true) if bauen.werkzeug.is_empty() else ""
 				_schiebt = false
 			MOUSE_BUTTON_RIGHT:
 				if rad_offen or bauen.werkzeug or not bauen.zug.is_empty():
 					rad_zu.emit()
 					brich_ab()
-				else:
+				elif offen.call():
 					zurueck.emit()
+				else:
+					_rechts(b.position)
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
 		if _schiebt:
@@ -295,7 +314,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				kamera.ziehe_an(_druck)
 				kamera.ziehe(p)
 	elif e is InputEventKey and e.is_pressed() and not e.is_echo():
-		if (e as InputEventKey).keycode == KEY_Q:
+		if (e as InputEventKey).keycode == KEY_V:
 			bauen.wechsle_spannung()
 
 
@@ -387,8 +406,28 @@ func _klick(p: Vector2) -> void:
 	if f and not Spiel.gehoert(f):
 		waehle("feld", f)
 		return
-	if not auswahl.is_empty():
+	waehle("", "")
+
+
+func _rechts(p: Vector2) -> void:
+	var q := triff_fahne(p)
+	var o := triff_ort(p)
+	var z := triff_zeichen(p)
+	var l := triff_leitung(p) if z < 0 and o.is_empty() else z
+	if not q.is_empty():
+		anfrage_auf.emit(q.id)
+	elif l >= 0:
 		waehle("", "")
-		return
-	if f:
-		rad_auf.emit(p, b, "", "")
+		taten_auf.emit(p, "linie", l)
+	elif o:
+		waehle("", "")
+		taten_auf.emit(p, "ort", o)
+	elif not auswahl.is_empty():
+		waehle("", "")
+	elif kamera.plan < 0.5:
+		var b := kamera.auf_boden(p, land)
+		var f := Spiel.feld_bei(b.x, b.y)
+		if f and Spiel.gehoert(f):
+			rad_auf.emit(p, b, "", "")
+		elif f:
+			waehle("feld", f)
