@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_pruefe_r2_zeit_und_alterung()
 	_pruefe_r2_entwicklung()
 	_pruefe_r2_finanzierung()
+	_pruefe_r2_verlauf_und_sturm()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
 
@@ -839,3 +840,59 @@ func _pruefe_r2_finanzierung() -> void:
 	s3["hist"].append({"m": 1, "pf": -600, "E": 100.0, "U": 5.0, "cash": -500, "pk": 10.0})
 	var bon_schlecht: Dictionary = Regeln.bonitaet(s3)
 	_bericht("R2 Finanz: Bonitaet reagiert auf Schulden/Verluste/Ausfaelle", int(bon_schlecht["punkte"]) < int(bon_gut["punkte"]) - 20 and float(bon_schlecht["zins_aufschlag"]) > float(bon_gut["zins_aufschlag"]), "%s(%d) -> %s(%d)" % [bon_gut["note"], int(bon_gut["punkte"]), bon_schlecht["note"], int(bon_schlecht["punkte"])])
+
+
+func _pruefe_r2_verlauf_und_sturm() -> void:
+	Regeln.lade_karte("buchtal")
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	Regeln.baue_leitung(s2, "akw", "alt", 0)
+	Regeln.monat_weiter(s2)
+	Regeln.baue_leitung(s2, "alt", "muehl", 0)
+	Regeln.monat_weiter(s2)
+	var h_eintrag: Dictionary = s2["hist"][s2["hist"].size() - 1]
+	var hat_hist_felder: bool = (
+		h_eintrag.has("einnahmen")
+		and h_eintrag.has("ausgaben")
+		and h_eintrag.has("preise")
+		and h_eintrag.has("bedarf_max")
+		and h_eintrag.has("reserve")
+		and float(h_eintrag["einnahmen"]["strom"]) > 0.0
+		and float(h_eintrag["ausgaben"]["co2"]) > 0.0
+		and float(h_eintrag["preise"]["kunde_avg"]) > 100.0
+	)
+	_bericht("R2 Verlauf: Einnahmen, Ausgaben, Preise, Bedarf & Reserve", hat_hist_felder, "kunde_avg=%.1f co2=%.1f" % [float(h_eintrag.get("preise", {}).get("kunde_avg", 0.0)), float(h_eintrag.get("ausgaben", {}).get("co2", 0.0))])
+
+	# ertrag(s, o) fuer Kunde und Kraftwerk
+	var d: Dictionary = Regeln.heute(s2)
+	var e_kunde: Dictionary = Regeln.ertrag(s2, s2["sites"]["alt"], d)
+	var e_kw: Dictionary = Regeln.ertrag(s2, s2["sites"]["akw"], d)
+	var ertrag_ok: bool = (
+		String(e_kunde["art"]) == "kunde" and float(e_kunde["netto"]) > 0.0
+		and String(e_kw["art"]) == "erzeuger" and float(e_kw["co2"]) > 0.0 and float(e_kw["mwh_monat"]) > 0.0
+		and String(e_kw["empfehlung"]) == "modernisieren"
+	)
+	_bericht("R2 Ertrag: Kunde & Kraftwerk (inkl. Empfehlung)", ertrag_ok, "alt_netto=%.1f akw_empf=%s" % [float(e_kunde["netto"]), String(e_kw["empfehlung"])])
+
+	# Sturmvorsorge: Vorlauf, gefaehrdet, Leitung verstaerken, Bautrupp-Bereitschaft
+	s2["m"] = 6 # 1 Monat vor Sturm (Monat 7)
+	var vorl: Dictionary = Regeln.sturm_vorlauf(s2)
+	var gef_vor: Array = Regeln.gefaehrdet(s2)
+	var l0: Dictionary = s2["lines"][0]
+	var r_vor: float = 0.0
+	for g: Dictionary in gef_vor:
+		if int(g["id"]) == int(l0["id"]):
+			r_vor = float(g["risiko"])
+	var ok_verst: bool = Regeln.verstaerke_leitung(s2, l0)
+	var gef_nach: Array = Regeln.gefaehrdet(s2)
+	var r_nach: float = 0.0
+	for g: Dictionary in gef_nach:
+		if int(g["id"]) == int(l0["id"]):
+			r_nach = float(g["risiko"])
+	_bericht("R2 Sturm: Vorlauf & Leitungsverstaerkung senkt Risiko", bool(vorl["aktiv"]) and int(vorl["monate"]) == 1 and ok_verst and r_nach < r_vor * 0.5, "risiko=%.3f->%.3f" % [r_vor, r_nach])
+
+	# Bereitschaft faengt Sturm-Treffer sofort ab (keine Leitung geht auf 'aus')
+	s2["m"] = 7
+	Regeln.sturm_bereitschaft(s2, 1)
+	var hit_liste: Array = Regeln.sturm(s2, 16.0)
+	var ber_ok: bool = not hit_liste.is_empty() and (s2["hit"]["sofort"] as Array).size() == 1 and (s2["hit"]["ids"] as Array).is_empty() and int(s2["bereitschaft"]) == 0
+	_bericht("R2 Sturm: Bautrupp-Bereitschaft faengt Treffer sofort ab", ber_ok, "treffer=%d sofort=%d" % [hit_liste.size(), (s2["hit"]["sofort"] as Array).size()])

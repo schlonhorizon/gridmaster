@@ -240,3 +240,31 @@ static func darf_sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) ->
 
 static func sondertilgung(s: Dictionary, idx: int, betrag: float = -1.0) -> bool:
 	return RegelnFinanz.sondertilgung(s, idx, betrag)
+
+
+static func ertrag(s: Dictionary, o: Dictionary, d: Dictionary = {}) -> Dictionary:
+	return RegelnR2.ertrag(s, o, d)
+
+
+static func sturm_vorlauf(s: Dictionary) -> Dictionary:
+	return RegelnR2.sturm_vorlauf(s)
+
+
+static func gefaehrdet(s: Dictionary) -> Array:
+	return RegelnR2.gefaehrdet(s)
+
+
+static func verstaerken_kosten(s: Dictionary, l: Dictionary) -> float:
+	return RegelnR2.verstaerken_kosten(s, l)
+
+
+static func darf_verstaerken(s: Dictionary, l: Dictionary) -> String:
+	return RegelnR2.darf_verstaerken(s, l)
+
+
+static func verstaerke_leitung(s: Dictionary, l: Dictionary) -> bool:
+	return RegelnR2.verstaerke_leitung(s, l)
+
+
+static func sturm_bereitschaft(s: Dictionary, anzahl: int) -> bool:
+	return RegelnR2.sturm_bereitschaft(s, anzahl)

@@ -75,3 +75,5 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_erneuerbar` | – | Förderkredite gelten nur für Erneuerbare und Speicher |
 | `grund.unbekannte_finanzierung` | – | Unbekannte Finanzierungsart |
 | `grund.kredit_ungueltig` | – | Kredit existiert nicht |
+| `grund.leitung_nicht_bereit` | – | Leitung ist nicht betriebsbereit |
+| `grund.schon_verstaerkt` | – | Leitung ist bereits sturmfest verstärkt |

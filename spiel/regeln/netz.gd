@@ -540,6 +540,16 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 					aus_eb.append(eb)
 	var hat_aus: bool = not aus_eb.is_empty()
 	var opt_ab: int = int(opt.get("from", 0))
+	var sofort_eb: PackedInt32Array = PackedInt32Array()
+	var opt_sofort: Variant = opt.get("sofort", null)
+	if opt_sofort is Array:
+		for aid: Variant in opt_sofort:
+			var aid_i: int = int(aid)
+			if lid_zu_idx.has(aid_i):
+				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				if eb >= 0:
+					sofort_eb.append(eb)
+	var hat_sofort: bool = not sofort_eb.is_empty()
 
 	# Vorberechnete Metadaten fuer schnelle Stunden-Schleife
 	var n_gs: int = gs.size()
@@ -735,6 +745,13 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 				cp_arr[eb + 2] = 0.0
 				cp_arr[eb + 4] = 0.0
 				cp_arr[eb + 6] = 0.0
+		if hat_sofort and h == opt_ab:
+			for ai: int in range(sofort_eb.size()):
+				var eb: int = sofort_eb[ai]
+				cp_arr[eb] = 0.0
+				cp_arr[eb + 2] = 0.0
+				cp_arr[eb + 4] = 0.0
+				cp_arr[eb + 6] = 0.0
 
 		_spfa_loesen(graph, cp_arr)
 
@@ -849,7 +866,10 @@ static func heute(s: Dictionary) -> Dictionary:
 	var hit: Variant = s.get("hit", null)
 	if hit is Dictionary and not (hit as Dictionary).is_empty():
 		var h_dict: Dictionary = hit
-		return rechne_tag(s, int(s["m"]), s["wx"], {"out": h_dict["ids"], "from": int(h_dict["h"])})
+		var opt: Dictionary = {"out": h_dict["ids"], "from": int(h_dict["h"])}
+		if h_dict.has("sofort") and not (h_dict["sofort"] as Array).is_empty():
+			opt["sofort"] = h_dict["sofort"]
+		return rechne_tag(s, int(s["m"]), s["wx"], opt)
 	return rechne_tag(s, int(s["m"]), s["wx"])
 
 
