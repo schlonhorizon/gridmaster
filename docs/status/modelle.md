@@ -11,17 +11,20 @@
 - **Straßen- und Uferdorf mit Wasserturm und Mühle** (3643ce2) · bereit. `Modelle.dorfmodell(einwohner, form = 0)` behält das Kirchdorf, Form 1 liefert `strassendorf_1` bis `_8`, Form 2 `uferdorf_1` bis `_8` mit Ufer nach +Z. Unveränderte Bestandsgeometrie und Anschlüsse in allen Stufen getestet. Uferformen zur Vergleichbarkeit an Land gezeigt. [dorf1](../bilder/modelle/zusatz/dorf1.png) · [dorf2](../bilder/modelle/zusatz/dorf2.png) · [strassendorf1](../bilder/modelle/zusatz/strassendorf1.png) · [strassendorf2](../bilder/modelle/zusatz/strassendorf2.png) · [uferdorf1](../bilder/modelle/zusatz/uferdorf1.png) · [uferdorf2](../bilder/modelle/zusatz/uferdorf2.png)
 - **Vier Wachstumsstufen je Stadt mit festen Anschlüssen** (b451263) · bereit. `Modelle.stadtmodell(art, stufe)` wählt `kstadt_1` bis `_4`, `stadt_1` bis `_4` oder `gstadt_1` bis `_4`. Rathaus, Konzerthaus und Fernsehturm. Alle zwölf Stufen auf Wachstum und identische Anschlussplätze pro Größe geprüft. Vergleich auf ebenem Gelände verkleinert (65, 44 und 32 Prozent), damit alle Stufen im sichtbaren Feld liegen. [kstadt](../bilder/modelle/zusatz/kstadt.png) · [stadt](../bilder/modelle/zusatz/stadt.png) · [gstadt](../bilder/modelle/zusatz/gstadt.png)
 - **Straßen, Gleise und Brücken als MultiMesh-Bausteine** (0304737) · bereit. Je sechs Straßen- und Gleisteile plus `bahnuebergang`. Gelände über vier Eckhöhen je Instanz. [Maße und Anschlüsse](../../spiel/modelle/README.md#straßen-und-schienen). Beide Brücken am Fluss mit separaten Beispielauflagern geprüft, höchstens 804 Dreiecke pro Teil. [weg0](../bilder/modelle/zusatz/weg0.png) · [weg1](../bilder/modelle/zusatz/weg1.png) · [weg2](../bilder/modelle/zusatz/weg2.png) · [weg3](../bilder/modelle/zusatz/weg3.png) · [uebergang](../bilder/modelle/zusatz/uebergang.png) · [fluss](../bilder/modelle/zusatz/fluss.png)
-- **Sechs Ereignisbilder aus Buchtal für die Leitwarte** (dieser Commit) · bereit. `res://modelle/szenen/` enthält `gaskrise`, `sturm`, `flaute`, `hitze`, `kaelte`, `notfall` als PNG in 960 × 540. Ohne Text, mit Randverlauf zu `#393E43`. Über `res://modelle/aufnahme.tscn` erneut renderbar. Kleinansichten 320 × 180. [szenen](../bilder/modelle/zusatz/szenen.png)
+- **Sechs Ereignisbilder aus Buchtal für die Leitwarte** (b05d03a) · bereit. `res://modelle/szenen/` enthält `gaskrise`, `sturm`, `flaute`, `hitze`, `kaelte`, `notfall` als PNG in 960 × 540. Ohne Text, mit Randverlauf zu `#393E43`. Über `res://modelle/aufnahme.tscn` erneut renderbar. Kleinansichten 320 × 180. [szenen](../bilder/modelle/zusatz/szenen.png)
+- **Kraftwerke mit gemeinsamem Material altern lassen** (dieser Commit) · bereit. `Modelle.setze_alter(werk, wert)` nutzt ein gemeinsames Material und einen Instanzwert von 0 bis 1. Fenster, Ladung und Lichter bleiben erhalten. Die Bilder zeigen neu, halb gealtert, alt, nach dem Zurücksetzen. Die Prüfleiste zeigt hier echte Kartenausschnitte in 64 × 64. [alter_gas](../bilder/modelle/zusatz/alter_gas.png) · [alter_kohle](../bilder/modelle/zusatz/alter_kohle.png) · [alter_atom](../bilder/modelle/zusatz/alter_atom.png)
 
 ### Offen
 
-Punkte 6–7
+Punkt 7
 
 ### Selbst entschieden
 
 Die Kartenprobe rendert auf Buchtal mit den 76 × 64 Pixel großen Vorschaubildern des Spiels. Neue Modelle ergänzen die bisherigen Schlüssel. Keine Spielregeln geändert.
 
 ### Wünsche an andere
+
+- Welt – `setze_alter` nach der Materialvergabe am Werk und bei Altersänderungen aufrufen. Nach der Modernisierung mit 0 zurücksetzen.
 
 - Welt – für gleichbleibende Anschlüsse den konkreten Stufenschlüssel übergeben. Die alten Ortsaufrufe bleiben erhalten.
 

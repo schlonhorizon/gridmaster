@@ -110,11 +110,11 @@ static func dorfmodell(einwohner: int, form: int = 0) -> String:
 	return "%s_%d" % [typ, clampi(1 + floori((einwohner - 400) / 100.0), 1, 8)]
 
 
-## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func stadtmodell(art: String, stufe: int = 1) -> String:
 	return "%s_%d" % [art, clampi(stufe, 1, 4)] if art in Stadtbild.ARTEN else ""
 
 
+## Lokale XZ-Richtungen. +Z am Anschluss zeigt aus dem Werk heraus.
 static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictionary]:
 	var aus: Array[Dictionary] = []
 	if schluessel.get_slice("_", 0) in Stadtbild.ARTEN and schluessel in ORTE:
@@ -159,6 +159,23 @@ static func anschlussplaetze(schluessel: String, stufe: int = 0) -> Array[Dictio
 	return aus
 
 static var _plaene: Dictionary[String, Bauplan] = {}
+
+
+static var _alterung: ShaderMaterial
+
+
+static func alterungsstoff() -> ShaderMaterial:
+	if _alterung == null:
+		_alterung = ShaderMaterial.new()
+		_alterung.shader = preload("res://modelle/alterung.gdshader")
+	return _alterung
+
+
+static func setze_alter(werk: Node3D, wert: float) -> void:
+	for teil: Node in werk.get_children():
+		if teil is MeshInstance3D and not (teil.name.begins_with("Licht") or teil.name.begins_with("Ladung")):
+			teil.material_override = alterungsstoff()
+			teil.set_instance_shader_parameter("alter", clampf(wert, 0, 1))
 
 
 ## Je ein Material für einzelne Verbraucher und für ganze Häusergruppen teilen.

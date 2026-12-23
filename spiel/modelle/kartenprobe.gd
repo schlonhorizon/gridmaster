@@ -6,6 +6,8 @@ const HANDEL := [preload("res://modelle/symbole/import.svg"), preload("res://mod
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
+var _alter: bool = false
+var _ausschnitte: Array[Texture2D] = []
 var _vergleich: bool = false
 var _versorgung: ShaderMaterial
 var _haeuser: ShaderMaterial
@@ -43,6 +45,7 @@ func _ready() -> void:
 	Spiel.tempo = 0
 	_liste.assign(str(p.get("reihe", "wind,solar,gas")).split(",", false))
 	_umbau = p.has("umbau")
+	_alter = p.has("alter")
 	_vergleich = p.has("vergleich")
 	if _vergleich:
 		_versorgung = Modelle.versorgungsstoff()
@@ -95,6 +98,15 @@ func _ready() -> void:
 		if Modellbilder.bild(_bildschluessel(art)) == null:
 			_ende("Vorschau fehlt für " + art)
 			return
+	if _alter:
+		await RenderingServer.frame_post_draw
+		var aufnahme: Image = get_viewport().get_texture().get_image()
+		var abstand: float = _abstand * _kamera.massstab()
+		for i: int in _liste.size():
+			var x: float = bild.x * 0.5 + (i - _liste.size() * 0.5) * abstand
+			var teil: Image = aufnahme.get_region(Rect2i(roundi(x), roundi((bild.y - LEISTE - abstand) * 0.5), roundi(abstand), roundi(abstand)))
+			teil.resize(64, 64, Image.INTERPOLATE_LANCZOS)
+			_ausschnitte.append(ImageTexture.create_from_image(teil))
 	queue_redraw()
 	for i: int in 4:
 		await RenderingServer.frame_post_draw
@@ -189,6 +201,10 @@ func _setze(art: String, i: int) -> float:
 		h = maxf(h, kasten.end.y)
 		if not meer and g.name.begins_with("Koerper") and art in Spiel.arten:
 			_orte._baue_sockel(sockel, m, g)
+	if _alter:
+		Modelle.setze_alter(m, minf(i * 0.5, 1.0))
+		if i == 3:
+			Modelle.setze_alter(m, 0)
 	if Probe.parameter().has("anschluss"):
 		var plaetze: Array[Dictionary] = Modelle.anschlussplaetze(art)
 		var platz: Dictionary = plaetze.back()
@@ -256,7 +272,9 @@ func _draw() -> void:
 				draw_circle(mitte, k * 0.64, Werte.FLAECHE)
 				draw_texture_rect(zeichen, Rect2(mitte - Vector2.ONE * k * 0.5, Vector2.ONE * k), false)
 			draw_texture_rect(zeichen, Rect2(lage + Vector2(90, 23), Vector2(18, 18)), false)
-		if _vergleich and i % 2:
+		if i < _ausschnitte.size():
+			draw_texture_rect(_ausschnitte[i], Rect2(lage + Vector2(6, 0), Vector2(64, 64)), false)
+		elif _vergleich and i % 2:
 			if not has_node("Ausfall%d" % i):
 				var klein := TextureRect.new()
 				klein.name = "Ausfall%d" % i
