@@ -157,12 +157,13 @@ static func monat_weiter(s: Dictionary) -> Array:
 		sturm(s, float(wx["storm"]))
 
 	var d: Dictionary = RegelnNetz.heute(s)
-	var pf: float = RegelnNetz.ergebnis(s, d)
+	var d_monat: Dictionary = RegelnFinanzlage.monatsmix(s, d) if RegelnR2.ist_r2(s) else d
+	var pf: float = RegelnNetz.ergebnis(s, d_monat)
 	var roh_monat: Dictionary = {}
 	var umw_monat: Dictionary = {}
 	if RegelnR2.ist_r2(s):
-		roh_monat = RegelnRohstoffe.berechne_monat(s, d, true)
-		umw_monat = RegelnUmwelt.buche_monat(s, d, ev)
+		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true)
+		umw_monat = RegelnUmwelt.buche_monat(s, d_monat, ev)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -177,18 +178,18 @@ static func monat_weiter(s: Dictionary) -> Array:
 	for sk: String in RegelnDaten.QUELLEN:
 		if sk == "bat" or sk == "psw":
 			continue
-		if d.has(sk):
-			var s_arr: Array = d[sk]
+		if d_monat.has(sk):
+			var s_arr: Array = d_monat[sk]
 			for h: int in range(24):
 				gsum += float(s_arr[h])
 
-	if float(d["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
+	if float(d_monat["U"]) < 0.05 and not RegelnDaten.kunden(s).is_empty():
 		st["ruhe"] = int(st["ruhe"]) + 1
 	else:
 		st["ruhe"] = 0
 	st["best"] = maxi(int(st["best"]), int(st["ruhe"]))
 	st["mw"] = maxf(float(st["mw"]), pk)
-	st["gruen"] = float(d["green"]) / gsum if gsum != 0.0 else 0.0
+	st["gruen"] = float(d_monat["green"]) / gsum if gsum != 0.0 else 0.0
 	if s.get("hit", null) != null and float(d["U"]) < 0.05:
 		st["sturm"] = int(st["sturm"]) + 1
 
@@ -205,15 +206,26 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var hist_eintrag: Dictionary = {
 		"m": int(s["m"]),
 		"pf": RegelnLand.js_round(pf),
-		"E": RegelnLand.runde_stellen(float(d["E"]), 1),
-		"U": RegelnLand.runde_stellen(float(d["U"]), 2),
+		"E": RegelnLand.runde_stellen(float(d_monat["E"]), 1),
+		"U": RegelnLand.runde_stellen(float(d_monat["U"]), 2),
 		"cash": RegelnLand.js_round(float(s["cash"])),
 		"pk": RegelnLand.runde_stellen(pk, 1),
 	}
 	if RegelnR2.ist_r2(s):
-		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
+		var r2_hist: Dictionary = RegelnR2.monatsverlauf_details(s, d_monat, float(fin_monat["zinsen"]), float(fin_monat["tilgung"]), roh_monat, umw_monat)
 		for rk: String in r2_hist:
 			hist_eintrag[rk] = r2_hist[rk]
+		var ereignis_tag: String = ""
+		if s.get("hit", null) is Dictionary and not ((s["hit"] as Dictionary).get("ids", []) as Array).is_empty():
+			ereignis_tag = "sturm"
+		elif int(s.get("kris", 0)) > 0:
+			ereignis_tag = "krise"
+		elif bool(wx.get("calm", 0)):
+			ereignis_tag = "flaute"
+		elif bool(wx.get("hitze", 0)):
+			ereignis_tag = "hitze"
+		if not ereignis_tag.is_empty():
+			hist_eintrag["ereignis"] = ereignis_tag
 	(s["hist"] as Array).append(hist_eintrag)
 
 	var hit: Variant = s.get("hit", null)

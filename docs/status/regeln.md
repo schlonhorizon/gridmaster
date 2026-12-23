@@ -1,6 +1,22 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 3 – Alle Abschnitte (1–9) fertig & bereit: ja** (88 OK, 0 Fehler; 0 Stil-Verstöße) · **Regelwerk 2 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1 bereit: ja** (90 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+
+## Runde 4 – Fertig
+- **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
+  - `spiel/regeln/finanzlage.gd`: Mehr-Tages-Mix (Flau / Normal / Windig + gezeigter Tag) und weicher saisonaler Jahresverlauf in Regelwerk 2 (`daten.gd`); Sturm-Ausfall zählt exakt 1 Tag (`1/30`) statt 30 Tage. Geprüft über kleines, mittleres und großes Netz (max. Abweichung vom 6-Monats-Umfeld: 19,3 % / 15,6 % / 11,3 %, alle ≤ 20 %).
+  - `Regeln.geld_lage(s)` (`{erwartet, schnitt_12, letzter, gruende: [{schluessel, betrag}]}` — garantiert mindestens einen Grund bei jeder >10-%-Abweichung), `Regeln.guv(s, monate)` (`{einnahmen, ausgaben, ergebnis}` für 1 oder 12 Monate) und `Regeln.vermoegen(s)` (`{anlagen, kasse, schulden, eigenkapital}`) exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Neue Schlüssel (`geld.grund.*`, `guv.*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+
+## Runde 4 – Offen
+- Abschnitt 2 (Weniger Anfragen, mehr Zeit, `auftraege`)
+- Abschnitt 3 (Ökostrom zuteilen)
+- Abschnitt 4 (Leitungen: Abzweigen, Umwandeln, immer Abreißen)
+- Abschnitt 5 (Ruhigerer Anfang)
+- Abschnitt 6 (Echter Projektkredit beim Bauen)
+- Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
+- Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
+- Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
 
 ## Runde 3 – Fertig
 - **Abschnitt 1 (Fehler):**

@@ -355,16 +355,21 @@ static func baue_aus(s: Dictionary, o: Dictionary) -> bool:
 # --- Preise, Verlauf und Ertrag je Ort/Kraftwerk (B6) ---
 
 static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, tilgung: float, roh_monat: Dictionary = {}, umw_monat: Dictionary = {}) -> Dictionary:
-	var srv_arr: Array = d["srv"]
-	var imp_arr: Array = d["imp"]
-	var exp_arr: Array = d["exp"]
 	var srv_sum: float = 0.0
 	var imp_sum: float = 0.0
 	var exp_sum: float = 0.0
-	for h: int in range(24):
-		srv_sum += float(srv_arr[h])
-		imp_sum += float(imp_arr[h])
-		exp_sum += float(exp_arr[h])
+	if d.has("srv_sum_mix"):
+		srv_sum = float(d["srv_sum_mix"])
+		imp_sum = float(d["imp_sum_mix"])
+		exp_sum = float(d["exp_sum_mix"])
+	else:
+		var srv_arr: Array = d["srv"]
+		var imp_arr: Array = d["imp"]
+		var exp_arr: Array = d["exp"]
+		for h: int in range(24):
+			srv_sum += float(srv_arr[h])
+			imp_sum += float(imp_arr[h])
+			exp_sum += float(exp_arr[h])
 
 	var eigen_mwh: float = 0.0
 	for src_k: String in ["solar", "wind", "wasser", "bio", "geo", "atom", "braun", "kohle", "gas", "oel"]:

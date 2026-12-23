@@ -256,18 +256,29 @@ static func wind_faktor(w: float, q: float) -> float:
 	return minf(1.0, 1.1 * pow(v, 1.25))
 
 
+static func _saison_faktor_r2(m: int, w: float, kaelte: float) -> float:
+	# Sanfter Jahresverlauf (kein harter Quartalssprung): Winter hoch (w * kaelte), Sommer niedriger.
+	var winkel: float = (float(m % 12) - 10.5) * PI / 6.0
+	var t: float = 0.5 + 0.5 * cos(winkel) # 1.0 im Winter (m=10/11), 0.0 im Sommer (m=4/5)
+	var k_sommer: float = 1.0 - (w - 1.0) * 0.35
+	var k_winter: float = w * kaelte
+	return k_sommer + (k_winter - k_sommer) * t
+
+
 static func bedarf(s: Dictionary, o: Dictionary, m: int, h: int, kaelte: float = 1.0) -> float:
-	var _s_unused: Dictionary = s
 	var c: Dictionary = ARTEN[o["k"]]
-	var q: int = jahreszeit(m)
 	var w: float = float(c["w"])
 	var k: float
-	if q == 3:
-		k = w * kaelte
-	elif q == 1:
-		k = 1.0 - (w - 1.0) * 0.35
+	if RegelnR2.ist_r2(s):
+		k = _saison_faktor_r2(m, w, kaelte)
 	else:
-		k = 1.0 + (w - 1.0) * 0.35
+		var q: int = jahreszeit(m)
+		if q == 3:
+			k = w * kaelte
+		elif q == 1:
+			k = 1.0 - (w - 1.0) * 0.35
+		else:
+			k = 1.0 + (w - 1.0) * 0.35
 	var prof: Array = PROFILE[c["p"]]
 	return float(o["mw"]) * float(prof[h]) * k
 

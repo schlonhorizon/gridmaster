@@ -87,3 +87,36 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
 | `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
 | `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |
+
+## Runde 4: Geldlage & GuV (`geld_lage`, `guv`)
+
+| Schlüssel | Parameter | Bedeutung |
+|---|---|---|
+| `geld.grund.sturm` | – | Sturmschaden |
+| `geld.grund.krise` | – | Gaskrise |
+| `geld.grund.flaute` | – | Dunkelflaute |
+| `geld.grund.hitze` | – | Hitzewelle |
+| `geld.grund.ausfall` | – | Versorgungsausfall |
+| `geld.grund.brennstoff` | – | Brennstoff & CO₂ |
+| `geld.grund.stromhandel` | – | Import & Export |
+| `geld.grund.umwelt` | – | CO₂-Abgabe |
+| `geld.grund.rohstoffe` | – | Rohstoffe & Transport |
+| `geld.grund.ausbau` | – | Netz & Kraftwerke verändert |
+| `geld.grund.zinsen` | – | Kreditkosten |
+| `geld.grund.jahreszeit` | – | Jahreszeit |
+| `geld.grund.steuer` | – | Unternehmenssteuer |
+| `guv.strom` | – | Stromverkauf |
+| `guv.export` | – | Stromexport |
+| `guv.rohstoffe` | – | Rohstoffverkauf |
+| `guv.brennstoff` | – | Brennstoff |
+| `guv.co2` | – | CO₂-Abgabe |
+| `guv.import` | – | Stromimport |
+| `guv.ppa` | – | Fremdstrom |
+| `guv.ausfall` | – | Entschädigung |
+| `guv.verlust` | – | Netzverluste |
+| `guv.transport` | – | Rohstofftransport |
+| `guv.umwelt` | – | Umweltstrafe |
+| `guv.unterhalt` | – | Unterhalt |
+| `guv.zinsen` | – | Zinsen |
+| `guv.tilgung` | – | Tilgung |
+| `guv.steuer` | – | Steuer |

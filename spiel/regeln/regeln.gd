@@ -88,6 +88,20 @@ static func kuendige_bauvertrag(s: Dictionary) -> bool:
 	return RegelnBaufirmen.kuendige_bauvertrag(s)
 
 
+# --- Runde 4: Geldlage, GuV, Vermoegen, Auftraege, Oekostrom, Abzweige, Projektkredit, Spannweite ---
+
+static func geld_lage(s: Dictionary) -> Dictionary:
+	return RegelnFinanzlage.geld_lage(s)
+
+
+static func guv(s: Dictionary, monate: int = 1) -> Dictionary:
+	return RegelnFinanzlage.guv(s, monate)
+
+
+static func vermoegen(s: Dictionary) -> Dictionary:
+	return RegelnFinanzlage.vermoegen(s)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 
