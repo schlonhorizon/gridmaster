@@ -1,5 +1,32 @@
 # Status der Modelle
 
+## Vorrat nach Runde 5
+
+**Bereit zum Einbauen:** ja, einzeln ab den genannten Commits auf `agent/modelle`.
+
+### Fertig
+
+- `origin/main` bis ed183c0 übernommen (3cadf96).
+- **Strommast und getrennte Pfeile für Import und Export** (dieser Commit) · bereit. `import` zum Mast, `export` vom Mast weg. In der Kartenprobe mit `--handel` bei 18, 32 und 48 Pixeln verglichen. [handel](../bilder/modelle/zusatz/handel.png)
+
+### Offen
+
+Punkte 2–7
+
+### Selbst entschieden
+
+Die Kartenprobe rendert auf Buchtal mit den 76 × 64 Pixel großen Vorschaubildern des Spiels. Neue Modelle ergänzen die bisherigen Schlüssel. Keine Spielregeln geändert.
+
+### Wünsche an andere
+
+Keine Voraussetzung für Runde 5.
+
+### Nicht getestet
+
+Linux, Export und die spätere Verwendung durch andere Branches.
+
+---
+
 ## Runde 5
 
 **Bereit zum Einbauen:** ja, ab den jeweils genannten Commits auf `agent/modelle`.
