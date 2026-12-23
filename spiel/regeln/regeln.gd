@@ -198,6 +198,10 @@ static func notfall_entscheide(s: Dictionary, wahl: String, orte: Array = []) ->
 	return RegelnNotfall.entscheide(s, wahl, orte)
 
 
+static func ereignisinfo(s: Dictionary, id: String) -> Dictionary:
+	return RegelnNotfall.ereignisinfo(s, id)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 

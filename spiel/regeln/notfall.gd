@@ -319,3 +319,124 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 		return true
 
 	return false
+
+
+# --- Runde 5 Abschnitt 6: Ereignisse fuer diesen Spieler erklaeren ---
+
+static func ereignisinfo(s: Dictionary, id: String) -> Dictionary:
+	# Liefert {wirkung_monat, dauer, ursachen, massnahmen} berechnet auf dem echten Netz dieses Spielers.
+	# wirkung_monat in Tsd. EUR (negativ = Mehrkosten/Ergebnisverlust pro Monat).
+	var m: int = int(s.get("m", 0))
+	var wx_basis: Dictionary = {
+		"wind": (s.get("wx", {}) as Dictionary).get("wind", []).duplicate(),
+		"sun": float((s.get("wx", {}) as Dictionary).get("sun", 0.75)),
+		"cold": 1.0,
+	}
+	if (wx_basis["wind"] as Array).size() < 24:
+		var wa: Array[float] = []
+		wa.resize(24)
+		wa.fill(0.45)
+		wx_basis["wind"] = wa
+
+	var s_norm: Dictionary = s.duplicate(false)
+	s_norm["kris"] = 0
+	s_norm["hit"] = null
+	var px_norm: Dictionary = (s.get("px", {"gas": 98, "kohle": 68, "oel": 132}) as Dictionary).duplicate()
+	if int(s.get("kris", 0)) > 0:
+		px_norm["gas"] = 98
+		px_norm["kohle"] = 68
+		px_norm["oel"] = 132
+	s_norm["px"] = px_norm
+	s_norm["wx"] = wx_basis
+	var d_norm: Dictionary = RegelnNetz.rechne_tag(s_norm, m, wx_basis)
+	var pf_norm: float = RegelnFinanzlage.ergebnis_aus_mix(s_norm, d_norm) if RegelnR2.ist_r2(s_norm) else RegelnNetz.ergebnis(s_norm, d_norm)
+
+	var wirkung: float = 0.0
+	var dauer: int = 1
+	var ursachen: Array[String] = []
+	var massnahmen: Array[String] = []
+
+	match id:
+		"krise":
+			dauer = maxi(1, int(s.get("kris", 0))) if int(s.get("kris", 0)) > 0 else 5
+			var s_k: Dictionary = s_norm.duplicate(false)
+			s_k["kris"] = dauer
+			s_k["px"] = {"gas": 185, "kohle": 84, "oel": 175}
+			var d_k: Dictionary = RegelnNetz.rechne_tag(s_k, m, wx_basis)
+			var pf_k: float = RegelnFinanzlage.ergebnis_aus_mix(s_k, d_k) if RegelnR2.ist_r2(s_k) else RegelnNetz.ergebnis(s_k, d_k)
+			wirkung = pf_k - pf_norm
+			ursachen = ["ereignis.ursache.gaspreis"]
+			if float(d_k["impc"]) > float(d_norm["impc"]) + 1.0:
+				ursachen.append("ereignis.ursache.importpreis")
+			massnahmen = ["ereignis.massnahme.brennstoffvertrag", "ereignis.massnahme.gasspeicher", "ereignis.massnahme.erneuerbare"]
+
+		"hitze":
+			dauer = 1
+			var wx_h: Dictionary = wx_basis.duplicate(true)
+			wx_h["hitze"] = 1
+			wx_h["sun"] = 1.0
+			var d_h: Dictionary = RegelnNetz.rechne_tag(s_norm, m, wx_h)
+			var pf_h: float = RegelnFinanzlage.ergebnis_aus_mix(s_norm, d_h) if RegelnR2.ist_r2(s_norm) else RegelnNetz.ergebnis(s_norm, d_h)
+			wirkung = pf_h - pf_norm
+			ursachen = ["ereignis.ursache.wasser_niedrig", "ereignis.ursache.kuehlwasser"]
+			massnahmen = ["ereignis.massnahme.solar_speicher", "ereignis.massnahme.netzanschluss"]
+
+		"kaelte":
+			dauer = 1
+			var wx_c: Dictionary = wx_basis.duplicate(true)
+			wx_c["cold"] = 1.15
+			var m_wi: int = 10 if RegelnDaten.jahreszeit(m) != 3 else m
+			var d_c0: Dictionary = RegelnNetz.rechne_tag(s_norm, m_wi, wx_basis)
+			var pf_c0: float = RegelnFinanzlage.ergebnis_aus_mix(s_norm, d_c0) if RegelnR2.ist_r2(s_norm) else RegelnNetz.ergebnis(s_norm, d_c0)
+			var d_c: Dictionary = RegelnNetz.rechne_tag(s_norm, m_wi, wx_c)
+			var pf_c: float = RegelnFinanzlage.ergebnis_aus_mix(s_norm, d_c) if RegelnR2.ist_r2(s_norm) else RegelnNetz.ergebnis(s_norm, d_c)
+			wirkung = pf_c - pf_c0
+			ursachen = ["ereignis.ursache.heizbedarf", "ereignis.ursache.importspitze"]
+			massnahmen = ["ereignis.massnahme.reserve_ausbauen", "ereignis.massnahme.importvertrag"]
+
+		"sturm":
+			dauer = 1
+			var gef: Array = RegelnR2.gefaehrdet(s)
+			var lines_ok: int = gef.size()
+			var fak_st: float = 0.5 if RegelnDaten.hat_faehigkeit(s, "sturm") else 1.0
+			var erwartete_treffer: int = maxi(1, RegelnLand.js_round((1.0 + float(lines_ok) / 14.0) * fak_st)) if lines_ok >= 2 else 0
+			var rep_sum: float = 0.0
+			var hat_krit: bool = false
+			for gi: int in range(mini(erwartete_treffer, gef.size())):
+				var lid: int = int((gef[gi] as Dictionary)["id"])
+				if not ((gef[gi] as Dictionary).get("dunkel", []) as Array).is_empty():
+					hat_krit = true
+				for l: Dictionary in s.get("lines", []):
+					if int(l["id"]) == lid:
+						rep_sum += RegelnBauen.reparaturkosten(l, s)
+						break
+			var ausfall_schaetz: float = 65.0 * float(erwartete_treffer) if hat_krit else 15.0 * float(erwartete_treffer)
+			wirkung = -(rep_sum + ausfall_schaetz)
+			ursachen = ["ereignis.ursache.freileitungen"]
+			if hat_krit:
+				ursachen.append("ereignis.ursache.keine_redundanz")
+			massnahmen = ["ereignis.massnahme.bereitschaft", "ereignis.massnahme.verstaerken", "ereignis.massnahme.ringnetz"]
+
+		"flaute":
+			dauer = 1
+			var wx_f: Dictionary = wx_basis.duplicate(true)
+			wx_f["calm"] = 1
+			var wf: Array[float] = []
+			wf.resize(24)
+			wf.fill(0.03)
+			wx_f["wind"] = wf
+			var d_f: Dictionary = RegelnNetz.rechne_tag(s_norm, m, wx_f)
+			var pf_f: float = RegelnFinanzlage.ergebnis_aus_mix(s_norm, d_f) if RegelnR2.ist_r2(s_norm) else RegelnNetz.ergebnis(s_norm, d_f)
+			wirkung = pf_f - pf_norm
+			ursachen = ["ereignis.ursache.wind_fehlt", "ereignis.ursache.import_teuer"]
+			massnahmen = ["ereignis.massnahme.speicher_gas", "ereignis.massnahme.importvertrag"]
+
+		_:
+			return {"wirkung_monat": 0.0, "dauer": 0, "ursachen": [], "massnahmen": []}
+
+	return {
+		"wirkung_monat": RegelnLand.runde_stellen(wirkung, 1),
+		"dauer": dauer,
+		"ursachen": ursachen,
+		"massnahmen": massnahmen,
+	}

@@ -204,3 +204,24 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `ereignis.kunde_kuendigt` | {n} kündigt den Anschluss nach wiederholten Ausfällen |
 | `ereignis.lizenz_warnung` | Warnung: Bei weiteren Ausfällen droht der Verlust der Lizenz ({anzahl}/{grenze}) |
 | `ereignis.lizenz_verlust` | Lizenz nach wiederholten Stromausfällen entzogen |
+| `ereignis.ursache.gaspreis` | Gaspreis steigt stark auf dem Weltmarkt |
+| `ereignis.ursache.importpreis` | Importstrom verteuert sich mit dem Gaspreis |
+| `ereignis.ursache.wasser_niedrig` | Niedrigwasser drosselt Wasserkraftwerke |
+| `ereignis.ursache.kuehlwasser` | Warmes Flusswasser bremst Kraftwerke mit Kühlwasser |
+| `ereignis.ursache.heizbedarf` | Kälte treibt den Strombedarf der Haushalte hoch |
+| `ereignis.ursache.importspitze` | Teurer Import springt für die Kältespitze ein |
+| `ereignis.ursache.freileitungen` | Sturmböen gefährden ungeschützte Freileitungen |
+| `ereignis.ursache.keine_redundanz` | Einzelne Leitungen ohne Ausweichweg bedrohen Kunden |
+| `ereignis.ursache.wind_fehlt` | Windparks liefern bei Flaute kaum Strom |
+| `ereignis.ursache.import_teuer` | Fehlender Windstrom muss teuer importiert werden |
+| `ereignis.massnahme.brennstoffvertrag` | Gaspreis per 12-Monats-Vertrag festschreiben |
+| `ereignis.massnahme.gasspeicher` | Gasspeicher bauen und günstig vorab füllen |
+| `ereignis.massnahme.erneuerbare` | Anteil eigener Wind-, Solar- oder Wasserkraft erhöhen |
+| `ereignis.massnahme.solar_speicher` | Solarparks und Batteriespeicher nutzen den Sonnenschein |
+| `ereignis.massnahme.netzanschluss` | Netzanschluss ausbauen oder Importvertrag sichern |
+| `ereignis.massnahme.reserve_ausbauen` | Regelbare Kraftwerke oder Speicher ausbauen |
+| `ereignis.massnahme.importvertrag` | Importvertrag mit festem Preis abschließen |
+| `ereignis.massnahme.bereitschaft` | Bautrupps vor dem Sturm in Bereitschaft stellen |
+| `ereignis.massnahme.verstaerken` | Gefährdete Leitungen gegen Sturm verstärken |
+| `ereignis.massnahme.ringnetz` | Zweite Ausweichleitung zu wichtigen Kunden legen |
+| `ereignis.massnahme.speicher_gas` | Speicher oder Gaskraftwerk für windstille Tage bereithalten |

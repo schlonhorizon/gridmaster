@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1–3 bereit: ja** (Import/Netzanschluss/Abregelung + `strom_jetzt`/`typtage`/`reserve`/`anschlussvorschau`/`aussenhandel`/`ortsdaten`/`netze`/`ertrag`-Korrektur + Notfall bei Stromausfall; 106 Prüfungen, 0 Fehler) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 – Abschnitte 1–7 bereit: ja** (alle Funktionen aus `runde5-absprache.md` fertig & geprüft; 110 Prüfungen, 0 Fehler; Abschluss-Balancing läuft) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
@@ -43,10 +43,13 @@
   - Anfragen-Takt in R2 (`auftraege.gd`, `ablauf.gd`): im ersten Jahr genau 1 Bauplatz-Anfrage (`m=11`), danach höchstens **1 offene Bauplatz-Anfrage** gleichzeitig und mindestens **8 Monate Abstand** (`Entspannt: 9`, `Normal/Hart: 8`; geprüft: `monate=[11, 19, 28, 36]`, `ask_max=1`).
   - `ANFRAGEN_VORLAGEN_R2` in `spiel/regeln/daten.gd` (R1-Vorlagen unberührt): **12 eigene erfundene Namen je Art** ohne „Name 2“-Kopien, jede Vorlage trägt ein eigenes `modell`-Feld (inkl. `molkerei`, `baeckerei`, `tischlerei`, `papier`, `moebel`, `fahrrad`), das auf `ask`, `auftraege()` und den platzierten `site` übertragen wird.
   - Schadensbegrenzung (`ablauf.gd`): höchstens **1 Defekt je Monat** und keine altersbedingten Defekte im selben Monat wie ein Sturmschaden.
+- **Abschnitt 6 (Ereignisse erklären — `ereignisinfo`) — bereit: ja:**
+  - `Regeln.ereignisinfo(s, id)` (`spiel/regeln/notfall.gd`) für `krise`, `hitze`, `kaelte`, `sturm` und `flaute`: rechnet die echte monatliche Auswirkung (`wirkung_monat` in Tsd. €) auf dem aktuellen Netz dieses Spielers, Dauer (`dauer`) sowie konkrete `ursachen` und `massnahmen` (Schlüssel in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert).
+- **Abschnitt 7 (P90-Projektkredit, abschaltbar) — bereit: ja:**
+  - In `spiel/regeln/finanz.gd` (`projektangebot`) und `spiel/daten/ideen.json` (`"projektkredit_p90": true`): Wind- und Solar-Projektkredite werden über den P90-Ertrag (`ertrag_schwach`) bemessen; das Angebot liefert zusätzlich `ertrag_normal` („normales Jahr“), `ertrag_schwach` („schwaches Jahr“) und `p90_aktiv`. Abschaltbar über `ideen.json` (getestet).
 
 ## Runde 5 – Offen
-- Abschnitt 6 & 7: `ereignisinfo(s, id)` & P90-Projektkredit (abschaltbar)
-- Abschluss: Balancing mit beiden Spielern, Einführungs-Prüfung, Doku & CI
+- Abschluss: Balancing mit beiden Spielern (Import, Abregelung, Notfälle; Geld neu einstellen gegen 10 Mio. € in Jahr 5), Doku (`balancing.md`, `REGELWERK2.md`) & CI
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
