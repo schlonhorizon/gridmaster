@@ -318,6 +318,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 					if int(l["id"]) == pid_i:
 						l["st"] = "ok"
 						break
+			if RegelnR2.ist_r2(s):
+				RegelnBaufirmen.baustelle_fertig(s, p)
 			ev.append({"t": "done", "p": p})
 		else:
 			proj_neu.append(p)

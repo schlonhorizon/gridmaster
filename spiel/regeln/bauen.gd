@@ -36,6 +36,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
 		return "grund.nur_regelwerk2"
+	if fuer.is_empty() and ignorier_ort.is_empty():
+		var bf_grund: String = RegelnBaufirmen.darf_bauen_mit_firma(s, k)
+		if not bf_grund.is_empty():
+			return bf_grund
 	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
 	if not (f is String) or not own.has(f):
@@ -230,7 +234,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
-		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s)
+		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s, "", true)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
 

@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_pruefe_r4_abzweig_umwandeln_abriss()
 	_pruefe_r4_ruhiger_anfang()
 	_pruefe_r4_projektkredit()
+	_pruefe_r4_baufirmen()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1322,7 +1323,7 @@ func _pruefe_r3_baufirmen() -> void:
 	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s["cash"] = 60000.0
 	var ang0: Array = Regeln.baufirmen(s)
-	var felder_ok: bool = ang0.size() == 4
+	var felder_ok: bool = ang0.size() >= 4
 	for a: Dictionary in ang0:
 		for k: String in ["id", "name", "preisfaktor", "tempo", "risiko", "laufzeit", "text"]:
 			if not a.has(k):
@@ -1403,7 +1404,7 @@ func _pruefe_r3_baufirmen() -> void:
 	Regeln.monat_weiter(s_alt)
 	var alt_ok: bool = (
 		d_alt.has("rev") and lj_alt.has("bedarf") and ls_alt.has("gesichert")
-		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() == 4
+		and um_alt.has("co2_je_mwh") and rh_alt.has("gas") and bf_alt.size() >= 4
 		and sh_alt.has("angeschlossen") and not l_alt.has("weg")
 	)
 	_bericht("R3 Kompatibilitaet: Alte Spielstaende ohne R3-Felder laufen fehlerfrei", alt_ok)
@@ -1811,4 +1812,50 @@ func _pruefe_r4_projektkredit() -> void:
 		"R4 Projektkredit: DSCR >= 1.3, Wasser/Gas+Vertrag > Wind, +1 Mon. & Non-Recourse-Verwertung",
 		vergleich_ok and gebaut_ok and non_recourse_ok,
 		"ltv gas+=%.0f%% gas-=%.0f%% wind=%.0f%% wasser=%.0f%% zins=%.1f%%" % [ltv_gas_mit * 100.0, ltv_gas_ohne * 100.0, ltv_wind * 100.0, ltv_wasser * 100.0, float(ang_gas_mit["zins"]) * 100.0]
+	)
+
+
+func _pruefe_r4_baufirmen() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	var firmen: Array = Regeln.baufirmen(s)
+	var wappen_gef: Dictionary = {}
+	var felder_ok: bool = true
+	var frueh_frei: bool = false
+	for f: Dictionary in firmen:
+		for pflicht: String in ["firma", "wappen", "spezialgebiet", "staerken", "schwaechen", "ruf"]:
+			if not f.has(pflicht):
+				felder_ok = false
+		if not String(f.get("wappen", "")).is_empty():
+			wappen_gef[String(f["wappen"])] = true
+			if bool(f.get("freigeschaltet", false)):
+				frueh_frei = true
+		if String(f.get("firma", "")).find("EPC") >= 0:
+			felder_ok = false
+	var alle_vier: bool = wappen_gef.has("firma_1") and wappen_gef.has("firma_2") and wappen_gef.has("firma_3") and wappen_gef.has("firma_4")
+
+	# 1. firma_1 ist frueh ohne baufirmen_sk verfuegbar und spart 15 % bei Leitungen
+	var c_leit_eigen: float = float(Regeln.plane_leitung(s, "akw", "alt", 0)["c"])
+	var f1_ok: bool = Regeln.schliesse_bauvertrag(s, "firma_1")
+	var c_leit_f1: float = float(Regeln.plane_leitung(s, "akw", "alt", 0)["c"])
+	var f1_billiger: bool = f1_ok and c_leit_f1 < c_leit_eigen * 0.90
+
+	# 2. firma_3 (Briesental Wind & Solar) lehnt fossiles Gaskraftwerk ab, erlaubt Wind
+	s["sk"]["baufirmen_sk"] = 1
+	var f3_ok: bool = Regeln.schliesse_bauvertrag(s, "firma_3")
+	var gas_gesperrt: String = Regeln.darf_bauen(s, "gas", 6.0, 12.0)
+	var wind_frei: String = Regeln.darf_bauen(s, "wind", 6.0, 12.0)
+
+	# 3. Ruf steigt nach abgeschlossenen Baustellen und schaltet Stammkunden-Rabatt frei
+	Regeln.schliesse_bauvertrag(s, "firma_1")
+	var ruf0: float = RegelnBaufirmen.ruf_von(s, "firma_1")
+	for _i: int in range(3):
+		RegelnBaufirmen.baustelle_fertig(s, {"baufirma": "firma_1"})
+	var ruf3: float = RegelnBaufirmen.ruf_von(s, "firma_1")
+	var rabatt3: float = RegelnBaufirmen.stammkunden_rabatt(s, "firma_1")
+	_bericht(
+		"R4 Baufirmen: 4 Firmen mit Wappen/Charakter, fruehe Firma, kein Fossil bei Wind-Spezialist & Ruf/Rabatt",
+		felder_ok and alle_vier and frueh_frei and f1_billiger and f3_ok and gas_gesperrt == "grund.baufirma_kein_fossil" and wind_frei.is_empty() and ruf3 > ruf0 and rabatt3 >= 0.05,
+		"leit=%.0f->%.0f ruf=%.0f->%.0f rab=%.0f%%" % [c_leit_eigen, c_leit_f1, ruf0, ruf3, rabatt3 * 100.0]
 	)

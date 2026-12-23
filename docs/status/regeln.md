@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–6 bereit: ja** (95 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–7 bereit: ja** (96 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -30,8 +30,12 @@
   - Eigenanteil 25–35 % zzgl. 2 % Abschlussgebühr, 60 Monate Laufzeit, Zins leicht über A-Bankkredit (9,5 % vs. 8,5 %), +1 Monat Bauzeit. Deckungsprüfung (DSCR ≥ 1,30): Wasser (75 % LTV) und Gas mit Liefervertrag (75 %) erhalten deutlich mehr als Gas ohne Vertrag (53 %) oder Wind ohne Vertrag (65 %); zu schwache Standorte werden mit `grund.deckung_zu_niedrig` abgelehnt.
   - Echte Non-Recourse-Haftung: Trägt sich das Kraftwerk 6 Monate lang nicht, verwertet die Bank das Kraftwerk (`projekt_verwertet`) ohne Belastung der Firmenkasse. Alte Projektkredite laufen nach alten Regeln weiter.
 
+- **Abschnitt 7 (Baufirmen mit Charakter, Namen & Ruf):**
+  - `spiel/regeln/baufirmen.gd`: `Regeln.baufirmen(s)` liefert alle R3-Felder sowie `firma`, `wappen`, `spezialgebiet`, `staerken`, `schwaechen`, `ruf`, `auftraege` und `rabatt` exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Vier erfundene, im Netz auf Kollisionsfreiheit geprüfte Firmennamen: `firma_1` **Kempfer & Söhne Netzbau** (früh ohne Skill verfügbar, pünktlich, −15 % bei Leitungen, 1 Baustelle gleichzeitig), `firma_2`/`rundum` **Hagenberg Kraftwerksbau** (12 Mon. Festpreis, ohne eigenen Trupp, −10 % bei Großkraftwerken), `firma_3`/`projekt` **Briesental Wind & Solar** (1 Mon. schneller bei Erneuerbaren, lehnt Gas/Kohle/Öl mit `grund.baufirma_kein_fossil` ab), `firma_4`/`billig` **Billig-Bau Zwickler** (−16 %, 30 % Risiko für Verzug/Nachforderung).
+  - Ruf (`0–100`) steigt bei pünktlich abgeschlossenen Baustellen (+3) und fällt bei Verzug/Nachforderung (−8); Stammkunden-Rabatt (−5 % ab 3, −10 % ab 8 abgeschlossenen Aufträgen).
+
 ## Runde 4 – Offen
-- Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
 - Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
 - Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)
 
