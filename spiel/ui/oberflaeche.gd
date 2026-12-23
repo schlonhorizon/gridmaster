@@ -69,6 +69,7 @@ func _ready() -> void:
 	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))
 	bed.anfrage_auf.connect(anfrage.zeige)
 	bed.rad_auf.connect(rad.auf)
+	bed.liegt_schon.connect(_liegt_schon)
 	bed.rad_zu.connect(rad.zu)
 	bed.zurueck.connect(zurueck.bind(false))
 	bed.auswahl_neu.connect(frische_auf)
@@ -333,6 +334,23 @@ func fotografiere() -> void:
 	leiste.oeffne("")
 	bed.kamera.plan_an = false
 	foto.oeffne()
+
+
+func _liegt_schon(l: Dictionary, neu: Callable) -> void:
+	var r := Spiel.reparatur(l)
+	fenster.oeffne(480)
+	fenster.titel(Texte.t("fenster.liegt"))
+	fenster.satz(Texte.t("fenster.liegt_text", [Spiel.ort(l.a).n, Spiel.ort(l.b).n]))
+	if r.grund:
+		fenster.satz(Texte.grund(r.grund), "Leise")
+	var liste: Array = [[Texte.t("knopf.neue_leitung"), func() -> void:
+		fenster.schliesse()
+		neu.call()]]
+	if not r.grund:
+		liste.append([Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), func() -> void:
+			fenster.schliesse()
+			Spiel.repariere([int(l.id)]), true])
+	fenster.knoepfe(liste)
 
 
 func _krise() -> void:

@@ -181,6 +181,11 @@ func _linie(l: Dictionary) -> Array:
 	var z: Array = [[name_linie(l)]]
 	if Spiel.liegt(l):
 		z.append([Texte.t("leitung.liegt"), Werte.ROT])
+		var r := Spiel.reparatur(l)
+		if r.grund:
+			z.append([Texte.grund(r.grund)])
+		elif bed.unter.get("zeichen", false):
+			z.append([Texte.t("leitung.reparieren", [Texte.geld(r.preis)])])
 	elif l.st == "bau":
 		z.append([Texte.t("leitung.bau")])
 	else:

@@ -1,8 +1,23 @@
 # Status: welt
 
-**Runde 2 ist fertig**, alle Schritte 0 bis 9. Runde 1 steht unten.
+**Runde 3 läuft.** Runde 2 und 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Commit `e0cc3db` · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 2 ja (`e0cc3db`), Runde 3 Abschnitt 1 ja · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 3
+
+### Fertig
+- **1. Fehler bei Leitungen**
+  - Umgestürzte Leitungen [sieht man](../bilder/godot/r3/umgestuerzt.jpg): gerissene Seile und Masten liegen am Boden, dazu Funken, Rauch und ein rotes Zeichen, das [von weit weg](../bilder/godot/r3/umgestuerzt-fern.jpg) gleich groß bleibt. Klick auf das Zeichen repariert, danach wird es gelb mit Hammer.
+  - Reparieren geht sofort im Sturmmonat: Zeichen, Karte am Ort, Netzplan, Meldung, Leitwarte. Geht es nicht, steht der Grund daneben. Geprüft: im Sturm repariert, nach dem Monatswechsel steht die Leitung.
+  - Wer neben einer umgestürzten Leitung neu zieht, [wird gefragt](../bilder/godot/r3/doppelte-leitung.jpg), ob er lieber reparieren will.
+  - Portale stehen außerhalb der wirklichen Häuser und Gebäude und verteilen sich um den Ort, auch wenn er wächst. Leitungen gehen um fremde Gebäude herum ([dichtes Netz](../bilder/godot/r3/trassen-spaet.jpg)). `l.weg` aus den Regeln wird benutzt, sobald es da ist, bis dahin sucht `welt/trassen.gd` selbst einen Weg, nur fürs Bild. Ein neues Bauwerk kostet dabei 16 ms bei 200 Orten.
+
+### Selbst entschieden (Runde 3)
+- Kurze Leitungen haben keinen Mast. Fallen sie um, liegt trotzdem einer da, sonst sieht man zu wenig.
+
+### Offen, Wünsche und nicht getestet (Runde 3)
+- Regeln: Bei alten Ständen ist das Monatsergebnis jetzt negativ (Stand Monat 64: vorher +2,71 Mio. €, mit den neuen Regeln −358 Tsd. €). Bitte prüfen, ob das so gewollt ist.
 
 ## Runde 2
 

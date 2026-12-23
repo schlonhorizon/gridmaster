@@ -342,14 +342,16 @@ func _linie(l: Dictionary) -> void:
 	_kopf(Merkzettel.name_linie(l), "", Werte.TEXT, Texte.t("leitung.plan2", [Texte.t("spannung.%d" % int(l.v)), Texte.km(l.d)]))
 	var p := Spiel.auftrag("line", id)
 	if Spiel.liegt(l):
+		_satz(Texte.t("leitung.liegt"), "Fett", Werte.ROT)
+		var r := Spiel.reparatur(l)
 		var f := Spiel.auftrag("fix", id)
 		if not f.is_empty():
-			_satz(Texte.t("leitung.liegt"), "Fett", Werte.ROT)
-			_im_bau(f, false)
+			_im_bau(f, true)
 			return
-		_satz(Texte.t("leitung.liegt"), "Fett", Werte.ROT)
-		if l.st == "aus":
-			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(RegelnBauen.reparaturkosten(l, Spiel.s))]), RegelnBauen.darf_reparieren(Spiel.s, l), func() -> void: Spiel.repariere([id]), true)
+		if r.grund:
+			_satz(Texte.grund(r.grund))
+		if not r.laeuft:
+			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
 		return
 	if not p.is_empty():
 		_im_bau(p, true)

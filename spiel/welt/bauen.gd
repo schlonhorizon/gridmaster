@@ -318,7 +318,11 @@ func zieh(boden: Vector2, ueber: String) -> void:
 	var f := Color(1, 0.98, 0.92, 0.9)
 	if ueber:
 		f = FARBE_JA if str(zug.plan.get("e", "")).is_empty() else FARBE_NEIN
-	zeige_weg([von, bis], f)
+	var punkte: Array = [von]
+	if ueber:
+		for q: Variant in zug.plan.get("weg", []):
+			punkte.append(Vector2(float(q[0]), float(q[1])))
+	zeige_weg(punkte + [bis], f)
 
 
 func zeige_weg(punkte: Array, farbe: Color) -> void:

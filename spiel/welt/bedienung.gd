@@ -9,6 +9,8 @@ signal rad_zu
 ## Rechtsklick ohne etwas in der Hand: eine Stufe zurueck.
 signal zurueck
 signal anfrage_auf(id: String)
+## Zwischen den beiden Orten liegt schon eine umgestuerzte Leitung.
+signal liegt_schon(l: Dictionary, neu: Callable)
 signal meldung(text: String, farbe: Color)
 
 const SCHWELLE := 6.0
@@ -162,6 +164,25 @@ func triff_leitung(p: Vector2) -> int:
 	return best
 
 
+## Zeichen ueber einer umgestuerzten Leitung, im Bild immer gleich gross
+func zeichen_stelle(l: Dictionary) -> Vector2:
+	if kamera.plan > 0.4:
+		var p := linie_im_bild(l)
+		return p[p.size() >> 1] if p.size() > 1 else Vector2.INF
+	var w := leitungen.trassen.weg(int(l.id))
+	if w.size() < 2:
+		return Vector2.INF
+	var m := (w[w.size() >> 1] + w[(w.size() >> 1) - 1]) * 0.5
+	return im_bild(m.x, m.y, land.boden(m.x, m.y)) - Vector2(0, 44)
+
+
+func triff_zeichen(p: Vector2) -> int:
+	for l: Dictionary in Spiel.s.lines:
+		if Spiel.liegt(l) and zeichen_stelle(l).distance_to(p) < 24.0:
+			return int(l.id)
+	return -1
+
+
 ## Fahne unter der Maus: {id, platz, schluessel}
 func triff_fahne(p: Vector2) -> Dictionary:
 	for e: Dictionary in Fahnen.plaetze():
@@ -196,7 +217,10 @@ func _process(_dt: float) -> void:
 		elif not _schiebt:
 			var o := triff_ort(maus)
 			var q := triff_fahne(maus)
-			if not q.is_empty():
+			var k := triff_zeichen(maus)
+			if k >= 0:
+				unter = {art = "linie", id = k, zeichen = true}
+			elif not q.is_empty():
 				unter = {art = "anfrage", id = q.id, platz = q.platz, schluessel = q.schluessel}
 			elif o:
 				unter = {art = "ort", id = o}
@@ -300,8 +324,13 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		rad_auf.emit(p, Vector2(Spiel.ort(nach).x, Spiel.ort(nach).z), von, nach)
 		return
 	if nach:
-		verbinde(von, nach, bauen.zug.wunsch)
+		var wunsch: int = bauen.zug.wunsch
+		var alt := Spiel.kaputte(von, nach)
 		bauen.lass_leitung()
+		if alt.is_empty():
+			verbinde(von, nach, wunsch)
+		else:
+			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch))
 		return
 	var b := kamera.auf_boden(p, land)
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
@@ -332,6 +361,15 @@ func _klick(p: Vector2) -> void:
 		var id := Spiel.baue(k, w.x, w.y)
 		if id:
 			waehle("ort", id)
+		return
+	var z := triff_zeichen(p)
+	if z >= 0:
+		var r := Spiel.reparatur(Spiel.leitung(z))
+		if r.grund:
+			waehle("linie", z)
+			meldung.emit(Texte.grund(r.grund), Werte.WARN if r.laeuft else Werte.ROT)
+		else:
+			Spiel.repariere([z])
 		return
 	var q := triff_fahne(p)
 	if not q.is_empty():

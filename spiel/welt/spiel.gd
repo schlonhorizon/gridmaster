@@ -348,7 +348,7 @@ func repariere(ids: Array) -> bool:
 	var ja := false
 	for id: int in ids:
 		var l := leitung(id)
-		if not l.is_empty() and l.st == "aus" and R.repariere(s, l):
+		if not l.is_empty() and str(reparatur(l).grund).is_empty() and R.repariere(s, l):
 			ja = true
 	if ja:
 		_geaendert()
@@ -511,7 +511,7 @@ func leitungen_von(id: String) -> Array:
 
 func auftrag(was: String, id: Variant) -> Dictionary:
 	for p: Dictionary in s.proj:
-		if p.t == was and str(p.id) == str(id) or (was == "line" and p.t == "line" and int(p.id) == int(id)):
+		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix"] and p.t == was and int(p.id) == int(id)):
 			return p
 	return {}
 
@@ -630,6 +630,22 @@ func liegt(l: Dictionary) -> bool:
 		return true
 	var hit: Variant = s.get("hit")
 	return hit is Dictionary and zeit >= float(hit.h) - 0.5 and _in(hit.ids, int(l.id))
+
+
+## Was Reparieren kostet und warum es gerade nicht geht. Gilt auch im Sturmmonat selbst.
+func reparatur(l: Dictionary) -> Dictionary:
+	var g := RegelnBauen.darf_reparieren(s, l)
+	if l.st != "aus" and hat("auto"):
+		g = "grund.repariert_selbst"
+	return {preis = RegelnBauen.reparaturkosten(l, s), laeuft = not auftrag("fix", l.id).is_empty() or g == "grund.repariert_selbst", grund = g}
+
+
+## Umgestuerzte Leitung zwischen zwei Orten, die noch niemand repariert. Leer, wenn es keine gibt.
+func kaputte(a: String, b: String) -> Dictionary:
+	for l: Dictionary in s.lines:
+		if (l.a == a and l.b == b or l.a == b and l.b == a) and liegt(l) and not reparatur(l).laeuft:
+			return l
+	return {}
 
 
 static func _in(ids: Array, id: int) -> bool:

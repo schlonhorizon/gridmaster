@@ -106,12 +106,16 @@ func _leitung(v: VBoxContainer, l: Dictionary) -> void:
 	if l.get("verstaerkt", 0):
 		v.add_child(Stil.text(Texte.t("ort.sturmfest"), "Leise"))
 	v.add_child(Stil.luft())
-	if l.st == "aus" and Spiel.auftrag("fix", id).is_empty():
-		knopf(v, Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(RegelnBauen.reparaturkosten(l, Spiel.s))]), RegelnBauen.darf_reparieren(Spiel.s, l), func() -> void: Spiel.repariere([id]), true)
+	if Spiel.liegt(l):
+		var r := Spiel.reparatur(l)
+		if r.grund:
+			v.add_child(Stil.text(Texte.grund(r.grund), "Leise"))
+		if not r.laeuft:
+			knopf(v, Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
 	var q := Spiel.plane(l.a, l.b, int(l.v))
-	if l.st == "ok" and q.get("v", -1) == int(l.v) and int(q.n) < 2:
+	if l.st == "ok" and not Spiel.liegt(l) and q.get("v", -1) == int(l.v) and int(q.n) < 2:
 		knopf(v, Texte.t("knopf.mit_preis", [Texte.t("knopf.zweite"), Texte.geld(q.c)]), q.e, func() -> void: bed.verbinde(l.a, l.b, int(l.v)), m > 0.97)
-	if Spiel.r2() and l.st == "ok" and not l.get("verstaerkt", 0):
+	if Spiel.r2() and l.st == "ok" and not Spiel.liegt(l) and not l.get("verstaerkt", 0):
 		knopf(v, Texte.t("knopf.mit_preis", [Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, l))]), Spiel.R.darf_verstaerken(Spiel.s, l), func() -> void: Spiel.verstaerke(id))
 	knopf(v, Texte.t("lw.karte"), "", lw.zur_karte.bind("linie", id))
 

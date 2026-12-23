@@ -69,7 +69,7 @@ func frische_auf() -> void:
 	for x: Dictionary in Spiel.s.lines:
 		if Spiel.liegt(x):
 			liegen.append(int(x.id))
-			if x.st == "aus" and Spiel.auftrag("fix", x.id).is_empty():
+			if not Spiel.reparatur(x).laeuft:
 				offen.append(int(x.id))
 	## Was fehlt, nach Ursache zusammengefasst
 	var nach: Dictionary = {}
@@ -92,7 +92,7 @@ func frische_auf() -> void:
 			var c := _summe(offen)
 			var g := Spiel.zahlbar(c)
 			e.loesung = [Texte.t("knopf.mit_preis", [Texte.t("knopf.alle_reparieren" if offen.size() > 1 else "knopf.reparieren"), Texte.geld(c)]) if g.is_empty() else Texte.grund(g), func() -> void: Spiel.repariere(offen), g.is_empty()]
-		elif Spiel.s.get("hit") == null:
+		else:
 			e.ton = Werte.WARN
 			e.text = Texte.t("problem.wird_repariert")
 		l.append(e)

@@ -84,8 +84,9 @@ func pflanze() -> void:
 			r = Orte.STADT[o.k][0]
 		frei["o%s,%s,%s" % [id, o.x, o.z]] = Vector3(o.x, r + 1.2, o.z)
 	for l: Dictionary in Spiel.s.lines:
-		var e := leitungen.enden(l)
-		frei["l%d,%s" % [int(l.id), e[0]]] = [e[0], e[1], [1.7, 3.0, 4.4][int(l.v)]]
+		var w := leitungen.trassen.weg(int(l.id))
+		for i in w.size() - 1:
+			frei["l%d,%s,%s" % [int(l.id), w[i], w[i + 1]]] = [w[i], w[i + 1], [1.7, 3.0, 4.4][int(l.v)]]
 	var weg := _frei.keys().any(func(k: String) -> bool: return not frei.has(k))
 	if weg or _stehen.is_empty():
 		_stehen = _alle.duplicate()

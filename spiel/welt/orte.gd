@@ -60,6 +60,66 @@ func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
 
 
+## Punkte der wirklichen Grundflaeche in der Ebene. Bei Doerfern jedes Haus, das steht oder gleich steht.
+func grundriss(id: String) -> PackedVector2Array:
+	var aus := PackedVector2Array()
+	if not _da.has(id):
+		return aus
+	var e: Dictionary = _da[id]
+	var m := Vector2(e.k.position.x, e.k.position.z)
+	if not e.has("riss"):
+		e.riss = _umriss(e.modell)
+	for q: Vector2 in e.riss:
+		aus.append(m + q)
+	if STADT.has(e.art):
+		for h in _haeuser:
+			if h.ort == id and h.soll:
+				var w: float = roundf(h.r * 3.0) * PI * 0.5 + (h.r - 0.5) * 0.3
+				var b: AABB = (_mengen[h.soll] as MultiMesh).mesh.get_aabb()
+				_rand(aus, Transform2D(-w, Vector2(1.12, 1.12), 0.0, Vector2(h.pos.x, h.pos.z)), Rect2(b.position.x, b.position.z, b.size.x, b.size.z))
+	return aus
+
+
+## Punkte rund um ein Rechteck, dicht genug, dass kein schmaler Streifen dazwischen durchpasst
+static func _rand(aus: PackedVector2Array, t: Transform2D, r: Rect2) -> void:
+	for i in 5:
+		var f := i / 4.0
+		aus.append(t * Vector2(lerpf(r.position.x, r.end.x, f), r.position.y))
+		aus.append(t * Vector2(lerpf(r.position.x, r.end.x, f), r.end.y))
+		aus.append(t * Vector2(r.position.x, lerpf(r.position.y, r.end.y, f)))
+		aus.append(t * Vector2(r.end.x, lerpf(r.position.y, r.end.y, f)))
+
+
+## Huelle des Modells von oben, ohne Rotoren, alle halbe Einheit ein Punkt
+func _umriss(m: Node3D) -> PackedVector2Array:
+	var alle := PackedVector2Array()
+	for c in m.get_children():
+		if c is MeshInstance3D and c.name.begins_with("Koerper"):
+			var g := c as MeshInstance3D
+			for i in g.mesh.get_surface_count():
+				for v: Vector3 in g.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					var q := g.transform * v
+					alle.append(Vector2(q.x, q.z))
+	var huelle := Geometry2D.convex_hull(alle)
+	var aus := PackedVector2Array()
+	for i in huelle.size() - 1:
+		var n := maxi(1, ceili(huelle[i].distance_to(huelle[i + 1]) / 0.5))
+		for k in n:
+			aus.append(huelle[i].lerp(huelle[i + 1], float(k) / n))
+	return aus
+
+
+## Je Ort ein Wert, der sich aendert, wenn dort etwas Neues steht oder waechst
+func bau_stand() -> Dictionary:
+	var t: Dictionary = {}
+	for id: String in _da:
+		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z])
+	for h in _haeuser:
+		if h.soll:
+			t[h.ort] = hash([t[h.ort], h.soll, h.pos.x])
+	return t
+
+
 # ---------- Abgleich mit dem Spielstand ----------
 func gleiche_ab(sofort: bool = false) -> void:
 	for id: String in _da.keys():
@@ -118,7 +178,7 @@ func _richte_ein(m: Node3D, e: Dictionary) -> void:
 			elif g.name.begins_with("Ladung"):
 				e.ladung.append(g)
 		elif c is Marker3D and c.name.begins_with("Rauch"):
-			var r := _baue_rauch(1.5 if str(Spiel.arten[e.art].get("modell", "")) in ["kohle", "braun", "atom"] else 0.8)
+			var r := baue_rauch(1.5 if str(Spiel.arten[e.art].get("modell", "")) in ["kohle", "braun", "atom"] else 0.8)
 			c.add_child(r)
 			e.rauch.append(r)
 
@@ -153,7 +213,7 @@ static var _rauch_netz: SphereMesh
 static var _rauch_stoff: StandardMaterial3D
 
 
-func _baue_rauch(gross: float) -> GPUParticles3D:
+static func baue_rauch(gross: float) -> GPUParticles3D:
 	if _rauch_netz == null:
 		_rauch_netz = SphereMesh.new()
 		_rauch_netz.radius = 0.5

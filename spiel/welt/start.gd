@@ -32,6 +32,7 @@ func _ready() -> void:
 	for k: Node in [orte, leitungen, baeume, wetter, bauen, bed]:
 		k.set("land", land)
 	baeume.leitungen = leitungen
+	leitungen.trassen.orte = orte
 	for k: Node in [bauen, bed]:
 		k.set("kamera", kamera)
 		k.set("orte", orte)
