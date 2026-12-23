@@ -1,0 +1,150 @@
+class_name Spielkamera
+extends Camera3D
+## Schraege Sicht von oben. Zoomt zum Mauszeiger, folgt weich, kippt fuer den Netzplan in die Draufsicht.
+
+const NAH := 24.0
+const OEFFNUNG := 32.0
+const PLAN_DAUER := 0.75
+
+var ziel := Vector2(-2, 6)
+var ziel_weite := 66.0
+var ort := Vector2(-2, 6)
+var weite := 66.0
+## 0 = Welt, 1 = Netzplan
+var plan := 0.0
+var plan_an := false
+var gesperrt := false
+
+var _fern := 260.0
+var _grenze := Rect2(-60, -80, 150, 160)
+var _zieht := false
+var _griff := Vector2.ZERO
+var _tasten := {}
+var _plan_roh := 0.0
+
+
+func _ready() -> void:
+	fov = OEFFNUNG
+	near = 1.0
+	far = 1500.0
+
+
+func richte_ein() -> void:
+	var r := Rect2()
+	var erst := true
+	for i: String in Spiel.felder():
+		var f: Dictionary = Spiel.felder()[i]
+		var q := Rect2(f.x, f.z, 0.01, 0.01)
+		r = q if erst else r.merge(q)
+		erst = false
+	_grenze = r.grow(26.0)
+	_fern = maxf(r.size.y + 75.0, (r.size.x + 80.0) * 0.6) / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5))
+	_setze()
+
+
+func springe() -> void:
+	ort = ziel
+	weite = ziel_weite
+	_plan_roh = 1.0 if plan_an else 0.0
+	_setze()
+
+
+func fliege(p: Vector2, w: float = -1.0) -> void:
+	ziel = _klemme(p)
+	if w > 0.0:
+		ziel_weite = clampf(w, NAH, _fern)
+
+
+## Bildpunkte je Einheit am Boden in der Bildmitte.
+func massstab() -> float:
+	return get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5) * weite)
+
+
+func auf_boden(maus: Vector2, land: Land) -> Vector2:
+	var von := project_ray_origin(maus)
+	var dir := project_ray_normal(maus)
+	if dir.y > -0.02:
+		return ort
+	var y := 0.0
+	var p := Vector2.ZERO
+	for i in 5:
+		var t := (y - von.y) / dir.y
+		p = Vector2(von.x + dir.x * t, von.z + dir.z * t)
+		if plan > 0.5:
+			break
+		y = land.boden(p.x, p.y) if land else 0.0
+	return p
+
+
+func _ebene(maus: Vector2) -> Vector2:
+	var von := project_ray_origin(maus)
+	var dir := project_ray_normal(maus)
+	var t := -von.y / minf(dir.y, -0.02)
+	return Vector2(von.x + dir.x * t, von.z + dir.z * t)
+
+
+func zoome(stufen: float, maus: Vector2) -> void:
+	var alt := ziel_weite
+	ziel_weite = clampf(ziel_weite * pow(1.14, stufen), NAH, _fern)
+	## Der Punkt unter der Maus bleibt, wo er ist.
+	var unter := _ebene(maus)
+	var k := ziel_weite / alt
+	var bezug := unter + (ziel - ort)
+	ziel = _klemme(bezug + (ziel - bezug) * k)
+
+
+func ziehe_an(maus: Vector2) -> void:
+	_zieht = true
+	_griff = _ebene(maus)
+
+
+func ziehe(maus: Vector2) -> void:
+	if not _zieht:
+		return
+	var weg := _griff - _ebene(maus)
+	ziel = _klemme(ort + weg)
+	ort = ziel
+	_setze()
+
+
+func lass_los() -> void:
+	_zieht = false
+
+
+func _klemme(p: Vector2) -> Vector2:
+	return p.clamp(_grenze.position, _grenze.end)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k and not k.echo and not k.ctrl_pressed:
+		_tasten[k.physical_keycode] = k.pressed
+
+
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_APPLICATION_FOCUS_OUT or was == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_tasten.clear()
+
+
+func _an(a: Key, b: Key) -> float:
+	return 1.0 if _tasten.get(a, false) or _tasten.get(b, false) else 0.0
+
+
+func _process(dt: float) -> void:
+	if not gesperrt:
+		var r := Vector2(_an(KEY_D, KEY_RIGHT) - _an(KEY_A, KEY_LEFT), _an(KEY_S, KEY_DOWN) - _an(KEY_W, KEY_UP))
+		if r != Vector2.ZERO:
+			ziel = _klemme(ziel + r.normalized() * dt * ziel_weite * 0.85)
+	var k := 1.0 - exp(-dt * 9.0)
+	ort = ort.lerp(ziel, k)
+	weite = exp(lerpf(log(weite), log(ziel_weite), 1.0 - exp(-dt * 10.0)))
+	_plan_roh = move_toward(_plan_roh, 1.0 if plan_an else 0.0, dt / PLAN_DAUER)
+	_setze()
+
+
+func _setze() -> void:
+	plan = smoothstep(0.0, 1.0, _plan_roh)
+	var t := clampf(log(weite / NAH) / log(_fern / NAH), 0.0, 1.0)
+	var neigung := lerpf(lerpf(0.62, 0.95, t), PI * 0.5, plan)
+	position = Vector3(ort.x, weite * sin(neigung), ort.y + weite * cos(neigung))
+	rotation = Vector3(-neigung, 0.0, 0.0)

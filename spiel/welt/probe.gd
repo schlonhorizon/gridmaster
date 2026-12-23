@@ -1,0 +1,148 @@
+class_name Probe
+extends Node
+## Bedient das Spiel von selbst, um Bilder zu machen und Ablaeufe zu pruefen.
+## Aufruf: godot --path spiel -- --stand=<json> --bild=<datei>
+## oder    godot --path spiel -- --tu="kamera 0 0 80;warte 1;bild a.png;klick 800 450;ende"
+
+var start: Node
+
+
+static func parameter() -> Dictionary:
+	var p := {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var i := a.find("=")
+			p[a.substr(2) if i < 0 else a.substr(2, i - 2)] = "" if i < 0 else a.substr(i + 1)
+	return p
+
+
+func laufe(p: Dictionary) -> void:
+	var folge: PackedStringArray = []
+	if p.has("tu"):
+		folge.append_array((p.tu as String).split(";", false))
+	elif p.has("bild"):
+		folge = ["warte 1.5", "bild " + str(p.bild), "ende"]
+	for b in folge:
+		await _tu(b.strip_edges())
+
+
+func _maus(p: Vector2, taste: int, unten: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.position = p
+	e.global_position = p
+	e.button_index = taste as MouseButton
+	e.pressed = unten
+	Input.parse_input_event(e)
+
+
+func _zeige(p: Vector2, von: Vector2 = Vector2.ZERO) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = p
+	e.global_position = p
+	e.relative = p - von
+	Input.parse_input_event(e)
+
+
+func _taste(name: String, unten: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = OS.find_keycode_from_string(name)
+	e.physical_keycode = e.keycode
+	e.pressed = unten
+	Input.parse_input_event(e)
+
+
+func _bilder(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _tu(befehl: String) -> void:
+	var w := befehl.split(" ", false)
+	var z := func(i: int) -> float: return float(w[i]) if w.size() > i else 0.0
+	match w[0]:
+		"warte":
+			await get_tree().create_timer(z.call(1)).timeout
+		"bild":
+			await RenderingServer.frame_post_draw
+			var b := get_viewport().get_texture().get_image()
+			var f := " ".join(w.slice(1))
+			var e := b.save_jpg(f, 0.88) if f.ends_with(".jpg") else b.save_png(f)
+			print("Bild %s: %s" % [f, error_string(e)])
+		"kamera":
+			start.kamera.fliege(Vector2(z.call(1), z.call(2)), z.call(3))
+			start.kamera.springe()
+			await _bilder(2)
+		"stunde":
+			Spiel.zeit = z.call(1)
+			await _bilder(2)
+		"tempo":
+			Spiel.tempo = int(z.call(1))
+		"zeig":
+			_zeige(Vector2(z.call(1), z.call(2)))
+			await _bilder(2)
+		"klick", "rechts":
+			var p := Vector2(z.call(1), z.call(2))
+			var t := MOUSE_BUTTON_LEFT if w[0] == "klick" else MOUSE_BUTTON_RIGHT
+			_zeige(p)
+			await _bilder(2)
+			_maus(p, t, true)
+			await _bilder(2)
+			_maus(p, t, false)
+			await _bilder(3)
+		"zieh":
+			var a := Vector2(z.call(1), z.call(2))
+			var b := Vector2(z.call(3), z.call(4))
+			_zeige(a)
+			await _bilder(2)
+			_maus(a, MOUSE_BUTTON_LEFT, true)
+			for i in 12:
+				_zeige(a.lerp(b, (i + 1) / 12.0), a.lerp(b, i / 12.0))
+				await _bilder(1)
+			if w.size() < 6:
+				_maus(b, MOUSE_BUTTON_LEFT, false)
+			await _bilder(3)
+		"los":
+			_maus(Vector2(z.call(1), z.call(2)), MOUSE_BUTTON_LEFT, false)
+			await _bilder(3)
+		"rad":
+			for i in absi(int(z.call(3))):
+				_maus(Vector2(z.call(1), z.call(2)), MOUSE_BUTTON_WHEEL_UP if z.call(3) > 0 else MOUSE_BUTTON_WHEEL_DOWN, true)
+				await _bilder(2)
+		"taste":
+			_taste(w[1], true)
+			await _bilder(2)
+			_taste(w[1], false)
+			await _bilder(2)
+		"halte":
+			_taste(w[1], true)
+			await get_tree().create_timer(z.call(2)).timeout
+			_taste(w[1], false)
+		"sag":
+			var a := Expression.new()
+			a.parse(" ".join(w.slice(1)), ["start", "Spiel"])
+			print("%s = %s" % [" ".join(w.slice(1)), a.execute([start, Spiel], self)])
+		"tempo_messen":
+			await _miss(z.call(1) if w.size() > 1 else 4.0)
+		"ende":
+			get_tree().quit()
+		_:
+			push_error("Unbekannter Befehl: " + befehl)
+
+
+func _miss(sekunden: float) -> void:
+	var zeiten: Array[float] = []
+	var ende := Time.get_ticks_usec() + int(sekunden * 1e6)
+	var alt := Time.get_ticks_usec()
+	while Time.get_ticks_usec() < ende:
+		await get_tree().process_frame
+		var jetzt := Time.get_ticks_usec()
+		zeiten.append((jetzt - alt) / 1000.0)
+		alt = jetzt
+	zeiten.sort()
+	var summe := 0.0
+	for v in zeiten:
+		summe += v
+	print("Bilder je Sekunde %.0f, mittel %.2f ms, 99 %% %.2f ms, laengstes %.2f ms, Zeichenaufrufe %d, Dreiecke %d, Speicher %.0f MB" % [
+		1000.0 * zeiten.size() / summe, summe / zeiten.size(), zeiten[int(zeiten.size() * 0.99)], zeiten[-1],
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])

@@ -1,0 +1,63 @@
+extends Node
+## Alle sichtbaren Texte kommen aus texte.json. {0}, {1} ... werden ersetzt.
+
+var _t: Dictionary = {}
+
+
+func _enter_tree() -> void:
+	_t = JSON.parse_string(FileAccess.get_file_as_string("res://daten/texte.json"))
+
+
+## Text zu einem Schluessel. Fehlt er, erscheint der Schluessel selbst, damit es auffaellt.
+func t(schluessel: String, werte: Array = []) -> String:
+	if not _t.has(schluessel):
+		push_warning("Text fehlt: " + schluessel)
+		return schluessel
+	return (_t[schluessel] as String).format(werte)
+
+
+func gibt_es(schluessel: String) -> bool:
+	return _t.has(schluessel)
+
+
+## Gruende aus den Regeln: "grund.zu_nah|Altdorf"
+func grund(g: String) -> String:
+	if g.is_empty():
+		return ""
+	var teile := g.split("|")
+	return t(teile[0], Array(teile.slice(1)))
+
+
+func zahl(v: float, stellen: int = 1) -> String:
+	return String.num(v, stellen).pad_decimals(stellen).replace(".", ",")
+
+
+func mw(v: float) -> String:
+	return zahl(v, 0 if absf(v) >= 100.0 else 1) + " MW"
+
+
+func geld(v: float) -> String:
+	if absf(v) >= 1000.0:
+		return zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2) + " Mio. €"
+	return zahl(v, 0) + " Tsd. €"
+
+
+func geld_vz(v: float) -> String:
+	return ("+" if v >= 0 else "−") + geld(absf(v))
+
+
+func monate(n: int) -> String:
+	return t("zeit.monat_1" if n == 1 else "zeit.monat_n", [n])
+
+
+func km(d: float) -> String:
+	return "%d km" % roundi(d)
+
+
+func monat(m: int) -> String:
+	return t("monat.%d" % (m % 12))
+
+
+func jahreszeit(m: int) -> String:
+	@warning_ignore("integer_division")
+	return t("jahreszeit.%d" % ((m % 12) / 3))
