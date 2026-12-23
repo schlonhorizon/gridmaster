@@ -70,4 +70,6 @@ func _draw() -> void:
 	var raus: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN, Vector2.UP][_seite]
 	var p := PackedVector2Array([a + quer * 11.0 - raus, a + raus * 11.0, a - quer * 11.0 - raus])
 	draw_colored_polygon(p, Werte.FLAECHE)
-	draw_polyline(p, Werte.FLAECHE, 1.0, true)
+	## Der Umriss laeuft um den Zeiger herum, die Kante darunter ist offen.
+	var v := raus * Werte.VERSATZ
+	draw_polyline(PackedVector2Array([a + quer * 10.5 - v, a + raus * 10.5, a - quer * 10.5 - v]), Werte.KONTUR, Werte.STRICH, true)

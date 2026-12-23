@@ -18,8 +18,16 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	MenueTexte.wende_stil_an(self)
 
+	# Sanfter Schleier hinter dem Pausemenue; Klick daneben schliesst das Menue
+	var schleier: ColorRect = ColorRect.new()
+	schleier.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	schleier.color = Werte.SCHLEIER
+	schleier.gui_input.connect(_on_schleier_input)
+	add_child(schleier)
+
 	_mitte = CenterContainer.new()
 	_mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mitte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_mitte)
 
 	_haupt_panel = PanelContainer.new()
@@ -37,7 +45,7 @@ func _ready() -> void:
 	box.add_child(titel)
 
 	_status_lbl = Label.new()
-	_status_lbl.theme_type_variation = &"Beschriftung"
+	_status_lbl.theme_type_variation = &"Klein"
 	box.add_child(_status_lbl)
 
 	var b_weiter: Button = Button.new()
@@ -74,7 +82,7 @@ func _ready() -> void:
 	box.add_child(b_hm)
 
 	var b_ende: Button = Button.new()
-	b_ende.theme_type_variation = &"KnopfLeise"
+	b_ende.theme_type_variation = &"KnopfFlach"
 	b_ende.text = MenueTexte.t("menue.beenden")
 	b_ende.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(b_ende)
@@ -97,6 +105,16 @@ func _ready() -> void:
 	_optionen_panel.visible = false
 	_optionen_panel.zurueck_gewaehlt.connect(func() -> void: _zeige(_haupt_panel))
 	_mitte.add_child(_optionen_panel)
+
+
+func _on_schleier_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if not _haupt_panel.visible:
+				_zeige(_haupt_panel)
+			else:
+				_schliessen()
 
 
 func _zeige(ziel: Control) -> void:

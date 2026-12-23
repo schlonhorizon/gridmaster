@@ -130,7 +130,7 @@ Regeln.entwicklung() -> Array
 Regeln.firma(s: Dictionary = {}) -> Dictionary
 Regeln.meilensteine(s: Dictionary = {}) -> Array
 ```
-- `Regeln.entwicklung()` liefert alle **44 Fähigkeiten** als Array von Dictionaries:
+- `Regeln.entwicklung()` liefert alle **58 Fähigkeiten** als Array von Dictionaries:
   ```gdscript
   {
       "id": String,
@@ -269,4 +269,35 @@ Regeln.buergermeister_wunsch(s: Dictionary) -> Dictionary
 - **`wetterbericht`:** 3-Monats-Vorhersage (`m`, `monat`, `jahreszeit`, `wind_mittel`, `wind_tendenz`, `sonne`, `sonne_tendenz`, `hinweis`: `""|"sturm"|"flaute"|"hitze"`, `sicherheit`: `0.90/0.72/0.55`). Verändert `s["rs"]` nicht.
 - **`grosskunden_vertraege`:** 12-Monats-Lieferverträge für angeschlossene Kunden ab 4 MW (`+12 %` Kundenpreis, dafür `2×` Ausfallstrafe bei Unterversorgung). Gespeichert unter `s["gvertraege"][id]`.
 - **`buergermeister_wuensche`:** Jährliche Stadtwünsche (`ohne_ausfall`, `gruen_anteil`, `leitung_sturm`) mit Prämie (450–600 Tsd. €) bei Erfüllung und ohne Strafe bei Ignorieren. Ereignisse `{"t": "wunsch_neu", ...}` und `{"t": "wunsch_erfuellt", ...}`.
+
+---
+
+## 10. Runde 3: Leitungsführung, Sofort-Reparatur & Anzeige-Daten
+
+### Leitungsführung und Sturm-Reparatur (Abschnitt 1)
+- `Regeln.darf_reparieren(s, l) -> String` & `Regeln.repariere(s, l) -> bool`: gelten jetzt auch sofort im Sturmmonat für Leitungen in `s["hit"]["ids"]` (Reparatur startet sofort und stellt die Leitung zum nächsten Monatswechsel wieder her).
+- `Regeln.darf_leitung(s, a, b, wunsch := -1) -> String`: meldet `"grund.leitung_umgestuerzt"` (und `plane_leitung` liefert `"umgestuerzt_id"`), wenn zwischen `a` und `b` eine umgestürzte Leitung liegt.
+- `plane_leitung` / `baue_leitung` (nur R2): berechnet bei Hindernissen Knickpunkte `l["weg"] = [[x, z], ...]` (höchstens 3 Knicke) und zählt die echte Streckenlänge mit. Alte Leitungen ohne `weg` bleiben gerade.
+- `darf_bauen` (nur R2): blockiert eigene Bauten und neue Anfragen auf/unter bestehenden Leitungen mit `"grund.auf_leitung"`.
+
+### Anzeige-Daten (Abschnitt 7)
+```gdscript
+Regeln.lage_jetzt(s: Dictionary, h: float) -> Dictionary
+# {"bedarf": float, "geliefert": float, "fehlt": float, "quellen": Dictionary}
+
+Regeln.lage_schlimmste(s: Dictionary) -> Dictionary
+# {"monat": int, "stunde": int, "gesichert": float, "bedarf": float, "uebrig": float, "quellen": Dictionary}
+
+Regeln.stromhandel(s: Dictionary) -> Dictionary
+# {"angeschlossen": bool, "grenze_mw": float, "import_mwh": float, "export_mwh": float, "kosten": float, "erloes": float}
+
+Regeln.rohstoffe(s: Dictionary) -> Dictionary
+# je Rohstoff ("braunkohle", "steinkohle", "gas", "oel"):
+# {"foerderung", "verbrauch", "vorrat", "reicht_monate", "preis", "einkauf", "verkauf", "verkaufspreis", "regel"}
+
+Regeln.setze_rohstoffhandel(s: Dictionary, rohstoff: String, regel: String) -> bool
+# regel: "nichts" | "ueberschuss" | "alles"
+```
+`lage_jetzt` und `lage_schlimmste` nutzen einen Zustands-Zwischenspeicher (< 0,1 ms je Aufruf bei unverändertem Stand).
+
 

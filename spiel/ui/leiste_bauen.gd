@@ -27,7 +27,7 @@ var _groesse: Dictionary = {}
 var _kat: Dictionary = {}
 var _kacheln: Array[Baukachel] = []
 var _fluegel := Control.new()
-var _schiene := Wahlschiene.neu([], Callable())
+var _schiene := Groessenwahl.new()
 var _zeile := ""
 var _name := ""
 var _preis := ""
@@ -48,11 +48,11 @@ func _ready() -> void:
 		add_child(k)
 		_kacheln.append(k)
 	_fluegel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fluegel.size = Vector2(BREIT, 112)
+	_fluegel.size = Vector2(BREIT, 190)
 	_fluegel.draw.connect(_male_fluegel)
 	add_child(_fluegel)
-	_schiene.position = Vector2(14, 40)
-	_schiene.size = Vector2(BREIT - 20.0, 36)
+	_schiene.position = Vector2(12, 40)
+	_schiene.size = Vector2(BREIT - 16.0, Groessenwahl.HOCH)
 	_schiene.gewaehlt.connect(func(i: int) -> void:
 		_groesse[_letzt] = i
 		_nimm())
@@ -186,7 +186,7 @@ func fluegel() -> int:
 
 
 func fluegel_hoch() -> float:
-	return 122.0 if _schiene.visible else 80.0
+	return 206.0 if _schiene.visible else 80.0
 
 
 # ---------- Anzeige ----------
@@ -201,8 +201,7 @@ func frische_auf() -> void:
 		k.visible = e != null
 		if e == null:
 			continue
-		k.strich = [3.0, 6.0, 9.0][e] if e is int else 0.0
-		k.bild = Modellbilder.bild(e) if e is String else null
+		k.bild = Modellbilder.bild(e if e is String else "leitung_%d" % e)
 		k.gesperrt = gesperrt(e)
 		k.gewaehlt = _ist(e)
 	_beschreibe()
@@ -233,11 +232,13 @@ func _beschreibe() -> void:
 	_hin.visible = not fehlt.is_empty()
 	_schiene.visible = g.size() > 1
 	if g.size() > 1:
+		_preis = ""
 		var l: Array = []
 		for i in g.size():
 			var s := faehigkeit(g[i])
-			l.append([Texte.t("leiste." + (NAME[i] if g.size() > 2 or i == 0 else NAME[2])), Texte.t("leiste.gesperrt") if s else Texte.t("einheit.mw", [Texte.zahl(Spiel.arten[g[i]].mw, 0)]), s.is_empty(),
-				Texte.t("bauen.lernen", [Texte.koennen(s)]) if s else ""])
+			var c := Spiel.kosten(g[i])
+			l.append({bild = Modellbilder.bild(g[i]), mass = Modellbilder.verhaeltnis(g[i], g[-1]), mw = Texte.t("einheit.mw", [Texte.zahl(Spiel.arten[g[i]].mw, 0)]), preis = Texte.geld(c), ton = Werte.ROT if s.is_empty() and Spiel.zahlbar(c) else Werte.LEISE,
+				geht = s.is_empty(), tipp = [[Texte.t("leiste." + (NAME[i] if g.size() > 2 or i == 0 else NAME[2])), "Fett"]] + ([[Texte.t("bauen.lernen", [Texte.koennen(s)]), "Klein"]] if s else [])})
 		_schiene.eintraege = l
 		_schiene.wahl = clampi(int(_groesse.get(e, 0)), 0, g.size() - 1)
 	_fluegel.queue_redraw()
@@ -258,14 +259,14 @@ static func kennzahlen(k: String) -> String:
 	var sicher: float = nachher.sicher - vorher.sicher
 	if sicher >= mittel - 0.05:
 		return Texte.t("leiste.immer", [Texte.mw_rund(sicher)])
-	return Texte.t("leiste.schnitt", [Texte.mw_rund(mittel), Texte.mw_rund(sicher)]) if sicher > 0.05 else Texte.t("leiste.schnitt_nie", [Texte.mw_rund(mittel)])
+	return Texte.t("leiste.schnitt", [Texte.mw_rund(mittel), Texte.mw_rund(sicher)]) if sicher > 0.05 else Texte.t("leiste.schnitt_nacht" if t.get("src", "") == "solar" else "leiste.schnitt_nie", [Texte.mw_rund(mittel)])
 
 
 func _male_fluegel() -> void:
 	var b := BREIT - 6.0
 	Stil.schreibe(_fluegel, _name, Vector2(14, 28), Werte.GROSS, Werte.FETT)
 	Stil.schreibe(_fluegel, _preis, Vector2(b, 28), Werte.GROSS, Werte.FETT, _preis_ton, 1.0)
-	Stil.schreibe(_fluegel, _zeile, Vector2(14, 97.0 if _schiene.visible else 55.0), Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE)
+	Stil.schreibe(_fluegel, _zeile, Vector2(14, 183.0 if _schiene.visible else 55.0), Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE)
 
 
 func stelle(da: Dictionary) -> void:
@@ -278,7 +279,7 @@ func stelle(da: Dictionary) -> void:
 	_fluegel.modulate.a = clampf(l * 1.6 - 0.6, 0.0, 1.0)
 	_fluegel.visible = l > 0.35
 	_fluegel.position = Vector2(-494.0 if _seite < 0 else 116.0, -146.0 - fluegel_hoch())
-	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 78.0 if _schiene.visible else 36.0)
+	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 164.0 if _schiene.visible else 36.0)
 
 
 func _process(_dt: float) -> void:

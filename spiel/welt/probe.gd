@@ -116,6 +116,16 @@ func _tu(befehl: String) -> void:
 			if w.size() < 6:
 				_maus(b, MOUSE_BUTTON_LEFT, false)
 			await _bilder(3)
+		"dreh":
+			## Mausrad halten und ziehen: dreh x y dx
+			var a := Vector2(z.call(1), z.call(2))
+			_zeige(a)
+			_maus(a, MOUSE_BUTTON_MIDDLE, true)
+			for i in 12:
+				_zeige(a + Vector2(z.call(3) * (i + 1) / 12.0, 0), a + Vector2(z.call(3) * i / 12.0, 0))
+				await _bilder(1)
+			_maus(a + Vector2(z.call(3), 0), MOUSE_BUTTON_MIDDLE, false)
+			await _bilder(3)
 		"los":
 			_maus(Vector2(z.call(1), z.call(2)), MOUSE_BUTTON_LEFT, false)
 			await _bilder(3)

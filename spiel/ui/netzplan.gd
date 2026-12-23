@@ -125,7 +125,6 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 		draw_polyline(p, Werte.STROM, dick + 8.0, true)
 	if Spiel.liegt(l):
 		_gestrichelt(p, Werte.PLAN_VOLL, maxf(3.0, dick * 0.8), 0.1, dick + 5.0)
-		zahlen.append([l, p, Texte.t("plan.liegt"), true, h])
 		return
 	if l.st == "bau":
 		_gestrichelt(p, Werte.PLAN_BAU, dick, 9.0, 8.0)

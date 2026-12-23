@@ -5,7 +5,8 @@ extends Control
 
 signal geklickt(i: int)
 
-## [{name, werte: Array, ton: Color, art: "linie" | "flaeche" | "stapel" | "balken", strich: bool}]
+## [{name, werte: Array, ton: Color, art: "linie" | "flaeche" | "stapel" | "balken", strich: bool, luecke: bool}]
+## luecke: gestreifte Schicht im Stapel, die fehlt
 var reihen: Array = []:
 	set(v):
 		reihen = v
@@ -257,6 +258,9 @@ func _male_stapel(n: int) -> void:
 			if a2 - a < 0.0005 and b2 - b < 0.0005:
 				continue
 			var q := PackedVector2Array([Vector2(_x(i), _y(a)), Vector2(_x(i), _y(a2)), Vector2(_x(i + 1) + 0.3, _y(b2)), Vector2(_x(i + 1) + 0.3, _y(b))])
+			if r.get("luecke", false):
+				_male_luecke(q, r.ton)
+				continue
 			draw_primitive(PackedVector2Array([q[0], q[1], q[2]]), PackedColorArray([r.ton, r.ton, r.ton]), PackedVector2Array())
 			draw_primitive(PackedVector2Array([q[0], q[2], q[3]]), PackedColorArray([r.ton, r.ton, r.ton]), PackedVector2Array())
 		var oben := PackedVector2Array()
@@ -265,6 +269,17 @@ func _male_stapel(n: int) -> void:
 			oben.append(Vector2(_x(i), _y(unten[i])))
 		## Schmale Fuge zwischen den Schichten
 		draw_polyline(oben, Werte.FLAECHE, 1.5, true)
+
+
+func _male_luecke(q: PackedVector2Array, ton: Color) -> void:
+	var f := Color(ton, 0.28)
+	draw_primitive(PackedVector2Array([q[0], q[1], q[2]]), PackedColorArray([f, f, f]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([q[0], q[2], q[3]]), PackedColorArray([f, f, f]), PackedVector2Array())
+	var x := ceilf(q[0].x / 7.0) * 7.0
+	while x < q[2].x:
+		var t := (x - q[0].x) / maxf(0.01, q[2].x - q[0].x)
+		draw_line(Vector2(x, lerpf(q[0].y, q[3].y, t)), Vector2(x, lerpf(q[1].y, q[2].y, t)), ton, 2.5)
+		x += 7.0
 
 
 func _male_balken(n: int, f: Rect2) -> void:

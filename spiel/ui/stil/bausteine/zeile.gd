@@ -52,5 +52,6 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var y := size.y * 0.5 + 6.0
-	Stil.schreibe(self, links, Vector2(0, y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+	var r := Stil.schrift(Werte.FETT).get_string_size(rechts, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x
+	Stil.schreibe(self, Stil.kuerze(links, size.x - r - (10.0 if rechts else 0.0), Werte.NORMAL), Vector2(0, y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
 	Stil.schreibe(self, rechts, Vector2(size.x, y), Werte.NORMAL, Werte.FETT, ton, 1.0)

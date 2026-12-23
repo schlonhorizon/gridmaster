@@ -4,6 +4,10 @@ extends RefCounted
 
 const _PROFILE_NAMEN: Array[String] = ["hh", "stadt", "band", "tag", "flug"]
 static var _solar_jahresmittel: float = -1.0
+static var _cache_heute_sig: String = ""
+static var _cache_heute_erg: Dictionary = {}
+static var _cache_schlimm_sig: String = ""
+static var _cache_schlimm_erg: Dictionary = {}
 
 
 static func _gib_solar_jahresmittel() -> float:
@@ -62,6 +66,10 @@ static func _erzeugung_beitrag(s: Dictionary, k: String, mw_vorgabe: float, q_we
 		var s_fak: float = 1.12 if (RegelnR2.ist_r2(s) and not bool(t.get("priv", 0)) and RegelnDaten.hat_faehigkeit(s, "solar_g")) else 1.0
 		var mittel_s: float = mw * _gib_solar_jahresmittel() * oq * s_fak
 		return [0.0, mittel_s, mw * s_fak]
+	if src == "geo":
+		var oq_g: float = q_wert if q_wert > 0.0 else 0.75
+		var g_val: float = mw * (0.6 + 0.5 * oq_g)
+		return [g_val, g_val, g_val]
 	var gas_fak: float = 1.12 if (RegelnR2.ist_r2(s) and src == "gas" and k != "alt" and RegelnDaten.hat_faehigkeit(s, "gasturbine1")) else 1.0
 	return [mw * gas_fak, mw * gas_fak, mw * gas_fak]
 
@@ -251,6 +259,8 @@ static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dict
 					q_val = RegelnLand.runde_stellen(RegelnLand.wind(rx, rz), 2)
 				elif src == "solar":
 					q_val = RegelnLand.runde_stellen(RegelnLand.sonne(rx, rz), 2)
+				elif src == "geo":
+					q_val = RegelnLand.runde_stellen(float(RegelnLand.vorkommen(rx, rz).get("waerme", 0.0)), 2)
 			zusatz_erzeuger.append({"k": k, "mw": float(t.get("mw", 0.0)), "q": q_val})
 
 	elif art == "anfrage":
@@ -272,3 +282,188 @@ static func vorschau(s: Dictionary, aktion: Dictionary, h: float = 12.0) -> Dict
 	var erg: Dictionary = _grundbilanz(s, h, zusatz_kunden, zusatz_erzeuger)
 	erg["netz_bremst"] = false
 	return erg
+
+
+# --- Runde 3 Abschnitt 7: Schnelle Anzeige-Daten (mit Zwischenspeicher) ---
+
+static func _zustand_signatur(s: Dictionary) -> String:
+	var teile: PackedStringArray = PackedStringArray()
+	teile.append(str(int(s.get("m", 0))))
+	teile.append(str(int(s.get("nl", 0))))
+	teile.append(str(int(s.get("regelwerk", 1))))
+	teile.append(String(s.get("schwierigkeit", "normal")))
+	var rule: Dictionary = s.get("rule", {})
+	teile.append("%d:%d" % [int(bool(rule.get("imp", 1))), int(bool(rule.get("bat", 1)))])
+	var sk: Dictionary = s.get("sk", {})
+	teile.append(str(sk.size()))
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		teile.append("H:%s:%d" % [str((hit as Dictionary).get("ids", [])), int((hit as Dictionary).get("h", 0))])
+	else:
+		teile.append("H0")
+	var wx: Dictionary = s.get("wx", {})
+	teile.append("%.2f:%d:%d:%.2f" % [float(wx.get("sun", 0.0)), int(wx.get("calm", 0)), int(wx.get("hitze", 0)), float(wx.get("cold", 1.0))])
+	var sites: Dictionary = s.get("sites", {})
+	teile.append("S%d" % sites.size())
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		teile.append("%s:%s:%s:%d:%.1f:%d" % [id, String(o["k"]), String(o["st"]), int(bool(o.get("on", 0))), float(o.get("mw", 0.0)), int(o.get("mod", 0))])
+	var lines: Array = s.get("lines", [])
+	teile.append("L%d" % lines.size())
+	for l: Dictionary in lines:
+		teile.append("%d:%s:%d" % [int(l["id"]), String(l["st"]), int(bool(l.get("verstaerkt", 0)))])
+	return "|".join(teile)
+
+
+static func _heute_gecached(s: Dictionary) -> Dictionary:
+	var sig: String = _zustand_signatur(s)
+	if sig == _cache_heute_sig and not _cache_heute_erg.is_empty():
+		return _cache_heute_erg
+	_cache_heute_erg = RegelnNetz.heute(s)
+	_cache_heute_sig = sig
+	return _cache_heute_erg
+
+
+static func lage_jetzt(s: Dictionary, h: float) -> Dictionary:
+	var d: Dictionary = _heute_gecached(s)
+	var h_norm: float = fposmod(h, 24.0)
+	var h0: int = int(floor(h_norm)) % 24
+	var h1: int = (h0 + 1) % 24
+	var frac: float = h_norm - floor(h_norm)
+
+	var load_arr: Array = d["load"]
+	var srv_arr: Array = d["srv"]
+	var bedarf: float = float(load_arr[h0]) + (float(load_arr[h1]) - float(load_arr[h0])) * frac
+	var geliefert: float = float(srv_arr[h0]) + (float(srv_arr[h1]) - float(srv_arr[h0])) * frac
+	var fehlt: float = maxf(0.0, bedarf - geliefert)
+	if fehlt < 0.01:
+		fehlt = 0.0
+
+	var quellen: Dictionary = {}
+	for qk: String in RegelnDaten.QUELLEN:
+		if d.has(qk):
+			var arr: Array = d[qk]
+			var v: float = float(arr[h0]) + (float(arr[h1]) - float(arr[h0])) * frac
+			if v > 0.005:
+				quellen[qk] = RegelnLand.runde_stellen(v, 2)
+
+	return {
+		"bedarf": RegelnLand.runde_stellen(bedarf, 2),
+		"geliefert": RegelnLand.runde_stellen(geliefert, 2),
+		"fehlt": RegelnLand.runde_stellen(fehlt, 2),
+		"quellen": quellen,
+	}
+
+
+static func lage_schlimmste(s: Dictionary) -> Dictionary:
+	var sig: String = _zustand_signatur(s)
+	if sig == _cache_schlimm_sig and not _cache_schlimm_erg.is_empty():
+		return _cache_schlimm_erg
+
+	var grund: Dictionary = _grundbilanz(s, 12.0, [], [])
+	var monat: int = int(grund["monat"])
+	var stunde: int = int(grund["stunde"])
+	var bedarf: float = float(grund["bedarf_max"])
+
+	# Gesicherte Leistung je Quelle fuer den schlimmsten Monat berechnen
+	var hat_leitung: Dictionary = {}
+	for l: Dictionary in s["lines"]:
+		if String(l["st"]) == "ok":
+			hat_leitung[String(l["a"])] = true
+			hat_leitung[String(l["b"])] = true
+
+	var q_idx: int = RegelnDaten.jahreszeit(monat)
+	var r2: bool = RegelnR2.ist_r2(s)
+	var quellen: Dictionary = {}
+	var gesichert_summe: float = 0.0
+	var sites: Dictionary = s["sites"]
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["st"]) != "ok" or not hat_leitung.has(id):
+			continue
+		var k: String = String(o["k"])
+		var t: Dictionary = RegelnDaten.ARTEN[k]
+		var tt: String = String(t["t"])
+		if tt == "n":
+			var imp_mw: float = float(t["mw"]) * 0.7
+			if imp_mw > 0.0:
+				quellen["imp"] = float(quellen.get("imp", 0.0)) + imp_mw
+				gesichert_summe += imp_mw
+		elif tt == "g":
+			var src: String = String(t.get("src", ""))
+			if src == "wind" or src == "solar" or src == "bat" or src == "psw":
+				continue
+			var mw_o: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else float(t["mw"])
+			var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if r2 else 1.0
+			var beitrag: float = mw_o * z_fak
+			if src == "wasser":
+				beitrag *= RegelnDaten.WASSER_FAKTOR[q_idx] if r2 else 0.72
+			elif src == "gas" and r2 and k != "alt" and RegelnDaten.hat_faehigkeit(s, "gasturbine1"):
+				beitrag *= 1.12
+			if beitrag > 0.0:
+				quellen[src] = float(quellen.get(src, 0.0)) + beitrag
+				gesichert_summe += beitrag
+
+	for qk: String in quellen:
+		quellen[qk] = RegelnLand.runde_stellen(float(quellen[qk]), 2)
+
+	var erg: Dictionary = {
+		"monat": monat,
+		"stunde": stunde,
+		"gesichert": RegelnLand.runde_stellen(gesichert_summe, 2),
+		"bedarf": RegelnLand.runde_stellen(bedarf, 2),
+		"uebrig": RegelnLand.runde_stellen(gesichert_summe - bedarf, 2),
+		"quellen": quellen,
+	}
+	_cache_schlimm_sig = sig
+	_cache_schlimm_erg = erg
+	return erg
+
+
+static func stromhandel(s: Dictionary) -> Dictionary:
+	var angeschlossen: bool = false
+	var grenze_mw: float = 0.0
+	var own: Array = s.get("own", [])
+	var sites: Dictionary = s.get("sites", {})
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o["k"]) == "grenz":
+			var mw_g: float = float(RegelnDaten.ARTEN["grenz"]["mw"])
+			if own.has(o["f"]):
+				for l: Dictionary in RegelnDaten.leitungen_von(s, id):
+					if String(l["st"]) == "ok":
+						angeschlossen = true
+						grenze_mw += mw_g
+						break
+	var import_mwh: float = 0.0
+	var export_mwh: float = 0.0
+	var kosten: float = 0.0
+	var erloes: float = 0.0
+	var hist: Array = s.get("hist", [])
+	if not hist.is_empty():
+		var h_last: Dictionary = hist[hist.size() - 1]
+		import_mwh = float(h_last.get("imp_mwh", 0.0))
+		export_mwh = float(h_last.get("exp_mwh", 0.0))
+		if h_last.has("ausgaben") and h_last["ausgaben"] is Dictionary:
+			kosten = float((h_last["ausgaben"] as Dictionary).get("import", 0.0))
+		if h_last.has("einnahmen") and h_last["einnahmen"] is Dictionary:
+			erloes = float((h_last["einnahmen"] as Dictionary).get("export", 0.0))
+	elif angeschlossen:
+		var d: Dictionary = _heute_gecached(s)
+		var imp_s: float = 0.0
+		var exp_s: float = 0.0
+		for h_i: int in range(24):
+			imp_s += float((d["imp"] as Array)[h_i])
+			exp_s += float((d["exp"] as Array)[h_i])
+		import_mwh = imp_s * 30.0
+		export_mwh = exp_s * 30.0
+		kosten = float(d["impc"])
+		erloes = float(d["expr"])
+	return {
+		"angeschlossen": angeschlossen,
+		"grenze_mw": RegelnLand.runde_stellen(grenze_mw, 1),
+		"import_mwh": RegelnLand.runde_stellen(import_mwh, 1),
+		"export_mwh": RegelnLand.runde_stellen(export_mwh, 1),
+		"kosten": RegelnLand.runde_stellen(kosten, 2),
+		"erloes": RegelnLand.runde_stellen(erloes, 2),
+	}

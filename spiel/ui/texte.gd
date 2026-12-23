@@ -40,6 +40,16 @@ func mw(v: float) -> String:
 	return t("einheit.mw", [zahl(v, 0 if absf(v) >= 100.0 else 1)])
 
 
+## Menge im Monat mit Punkt nach je drei Stellen: 12.400 MWh
+func tausend(v: float) -> String:
+	var z := str(roundi(absf(v)))
+	var i := z.length() - 3
+	while i > 0:
+		z = z.insert(i, ".")
+		i -= 3
+	return t("brett.mwh", [z])
+
+
 ## Feste Werte ohne ",0"
 func mw_rund(v: float) -> String:
 	return t("einheit.mw", [zahl(v, 0 if absf(v - roundf(v)) < 0.05 else 1)])
@@ -50,6 +60,8 @@ func mw_vz(v: float) -> String:
 
 
 func geld(v: float) -> String:
+	if absf(v) < 0.5:
+		return t("einheit.euro_null")
 	if absf(v) >= 1000.0:
 		return t("einheit.mio", [zahl(v / 1000.0, 0 if absf(v) >= 1e5 else 2)])
 	return t("einheit.tsd", [zahl(v, 0)])

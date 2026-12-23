@@ -80,3 +80,10 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.idee_aus` | – | Funktion in `spiel/daten/ideen.json` abgeschaltet |
 | `grund.kein_grosskunde` | – | Kunde ist nicht am Netz oder kleiner als 4 MW |
 | `grund.vertrag_laeuft` | – | Für diesen Großkunden läuft bereits ein Liefervertrag |
+| `grund.auf_leitung` | – | Hier verläuft bereits eine Stromleitung |
+| `grund.leitung_umgestuerzt` | – | Leitung umgestürzt – statt Neubau reparieren |
+| `grund.nicht_umgestuerzt` | – | Leitung ist nicht beschädigt |
+| `grund.nur_hochtal` | – | Nur im Hochtal möglich |
+| `grund.nur_kueste` | – | Nur direkt an der Küste möglich |
+| `grund.kein_vorkommen` | `rohstoff` | Hier liegt kein ausreichendes Vorkommen ({0}) |
+| `grund.unbekannte_baufirma` | – | Unbekannter Bauvertrag |

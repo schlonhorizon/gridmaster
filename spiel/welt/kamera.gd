@@ -23,8 +23,10 @@ var _davor: Array = []
 var gesperrt := false
 ## Aus den Optionen: Tempo und ob der Bildrand schiebt
 var schnell := 1.0
-## Nur im Fotomodus: um die Mitte drehen und kippen
+## Um die Bildmitte gedreht, der Netzplan bleibt immer genordet.
 var dreh := 0.0
+var ziel_dreh := 0.0
+## Nur im Fotomodus
 var kipp := 0.0
 var am_rand := false
 
@@ -75,6 +77,7 @@ func _wechsle() -> void:
 
 func springe() -> void:
 	ort = ziel
+	dreh = ziel_dreh
 	weite = ziel_weite
 	_plan_roh = 1.0 if plan_an else 0.0
 	_setze()
@@ -93,7 +96,23 @@ func neigung(w: float) -> float:
 ## Wie fliege, aber der Punkt darf auf einem Berg liegen.
 func fliege_zu(p: Vector3, w: float) -> void:
 	w = clampf(w, NAH, _fern)
-	fliege(Vector2(p.x, p.z - p.y / tan(neigung(w))), w)
+	fliege(Vector2(p.x, p.z) - Vector2(sin(ziel_dreh), cos(ziel_dreh)) * p.y / tan(neigung(w)), w)
+
+
+## Zur Kamera hin, also im Bild nach unten
+func her() -> Vector2:
+	return Vector2(sin(ziel_dreh), cos(ziel_dreh))
+
+
+func drehe(um: float) -> void:
+	ziel_dreh += um
+
+
+func norde() -> void:
+	## Kuerzester Weg zurueck
+	dreh = wrapf(dreh, -PI, PI)
+	ziel_dreh = 0.0
+
 
 
 ## Bildpunkte je Einheit am Boden in der Bildmitte.
@@ -187,7 +206,11 @@ func _process(dt: float) -> void:
 	if not gesperrt:
 		var r := Vector2(_an("kamera_rechts", KEY_RIGHT) - _an("kamera_links", KEY_LEFT), _an("kamera_zurueck", KEY_DOWN) - _an("kamera_vor", KEY_UP)) + _vom_rand()
 		if r != Vector2.ZERO:
-			ziel = _klemme(ziel + r.normalized().rotated(-dreh) * dt * ziel_weite * 0.85 * schnell)
+			ziel = _klemme(ziel + r.normalized().rotated(-dreh * (1.0 - plan)) * dt * ziel_weite * 0.85 * schnell)
+		var q := float(_tasten.get(KEY_E, false)) - float(_tasten.get(KEY_Q, false))
+		if q != 0.0 and not plan_an:
+			drehe(q * dt * 1.7 * schnell)
+	dreh = lerpf(dreh, ziel_dreh, 1.0 - exp(-dt * 12.0)) if absf(ziel_dreh - dreh) > 0.0005 else ziel_dreh
 	var k := 1.0 - exp(-dt * 9.0)
 	ort = ort.lerp(ziel, k)
 	weite = exp(lerpf(log(weite), log(ziel_weite), 1.0 - exp(-dt * 10.0)))
@@ -200,5 +223,6 @@ func _setze() -> void:
 	var n := lerpf(neigung(weite), PI * 0.5, plan)
 	if kipp != 0.0:
 		n = clampf(n + kipp, 0.2, PI * 0.49)
-	position = Vector3(ort.x + weite * cos(n) * sin(dreh), weite * sin(n), ort.y + weite * cos(n) * cos(dreh))
-	rotation = Vector3(-n, dreh, 0.0)
+	var w := wrapf(dreh, -PI, PI) * (1.0 - plan)
+	position = Vector3(ort.x + weite * cos(n) * sin(w), weite * sin(n), ort.y + weite * cos(n) * cos(w))
+	rotation = Vector3(-n, w, 0.0)
