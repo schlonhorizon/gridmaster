@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"bauplatz": 2.2,
 	"oel": 4.0, "oel_g": 5.4, "psw": 5.8, "tagebau": 6.5, "bergwerk": 5.5, "gasfeld": 4.8, "bohrinsel": 6.5, "kohlehafen": 5.8, "lager_k": 4.0, "lager_g": 4.2,
 	"mast_doppel_mv": 2.9, "mast_doppel_hv": 2.9, "mast_doppel_ehv": 2.9, "mast_abzweig_mv": 2.9, "mast_abzweig_hv": 2.9, "mast_misch": 2.9,
 	"anschluss_mv": 1.9, "anschluss_hv": 1.9, "anschluss_ehv": 1.9,
