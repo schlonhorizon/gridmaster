@@ -3,11 +3,16 @@ class_name RegelnFinanz
 extends RefCounted
 
 const ARTEN: Array = [
-	{"id": "bank", "n": "Bankkredit", "d": "Sofort verfügbar, flexibel, höherer Zins. 24 Monate.", "laufzeit": 24, "basis_zins": 0.10, "endfaellig": false, "braucht_ziel": false},
-	{"id": "projekt", "n": "Projektkredit", "d": "Bis 75 % eines Kraftwerks, günstiger Zins. Das Kraftwerk haftet. 48 Monate.", "laufzeit": 48, "basis_zins": 0.05, "endfaellig": false, "braucht_ziel": true},
+	{"id": "bank", "n": "Bankkredit", "d": "Sofort verfügbar, flexibel, kürzer. Die ganze Firma haftet. 24 Monate.", "laufzeit": 24, "basis_zins": 0.10, "endfaellig": false, "braucht_ziel": false},
+	{"id": "projekt", "n": "Projektkredit", "d": "Beim Kraftwerksbau: 25–35 % Eigenanteil, 60 Monate. Nur das Kraftwerk haftet.", "laufzeit": 60, "basis_zins": 0.095, "endfaellig": false, "braucht_ziel": true},
 	{"id": "anleihe", "n": "Anleihe", "d": "6.000 Tsd. € für 60 Monate. Laufend nur Zinsen, volle Rückzahlung am Ende.", "laufzeit": 60, "basis_zins": 0.06, "endfaellig": true, "braucht_ziel": false},
 	{"id": "foerderung", "n": "Förderkredit", "d": "Für Erneuerbare & Speicher: 2 % Basiszins und 10 % Tilgungszuschuss. 48 Monate.", "laufzeit": 48, "basis_zins": 0.02, "endfaellig": false, "braucht_ziel": true},
 ]
+
+const PROJEKT_LAUFZEIT: int = 60
+const PROJEKT_MIN_DECKUNG: float = 1.30
+const PROJEKT_GEBUEHR_SATZ: float = 0.02
+const PROJEKT_RUECKSTAND_LIMIT: int = 6
 
 
 static func _annuitaet(rest: float, zins_pa: float, monate: int) -> float:
@@ -287,21 +292,214 @@ static func monatsrate_summe(s: Dictionary) -> float:
 	return summe
 
 
-static func buche_monat(s: Dictionary) -> Dictionary:
+static func _projekt_leer(grund: String, zins: float = 0.095, ertrag: float = 0.0) -> Dictionary:
+	return {
+		"moeglich": false,
+		"grund": grund,
+		"eigenanteil": 0.0,
+		"betrag": 0.0,
+		"zins": zins,
+		"laufzeit": PROJEKT_LAUFZEIT,
+		"rate": 0.0,
+		"ertrag": RegelnLand.runde_stellen(ertrag, 1),
+		"deckung": 0.0,
+		"gebuehr": 0.0,
+	}
+
+
+static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	if bool(s.get("over", 0)):
+		return _projekt_leer("grund.spiel_beendet")
+	if not RegelnR2.ist_r2(s):
+		return _projekt_leer("grund.nur_regelwerk2")
+	if not RegelnDaten.ARTEN.has(k):
+		return _projekt_leer("grund.kein_kredit_ziel")
+	var t: Dictionary = RegelnDaten.ARTEN[k]
+	if String(t["t"]) != "g" or bool(t.get("priv", 0)) or t.has("mwh") or float(t.get("c", 0.0)) < 500.0:
+		return _projekt_leer("grund.kein_kredit_ziel")
+	if t.has("skill") and not RegelnDaten.hat_faehigkeit(s, String(t["skill"])):
+		return _projekt_leer("grund.braucht_faehigkeit|%s" % String(t["skill"]))
+	if _zaehle_art(s, "projekt") >= 4:
+		return _projekt_leer("grund.kredit_limit")
+
+	var pos: Array = RegelnLand.einrasten(x, z)
+	var rx: float = float(pos[0])
+	var rz: float = float(pos[1])
+	var bau_grund: String = RegelnBauen.darf_bauen(s, k, rx, rz)
+	if not bau_grund.is_empty():
+		return _projekt_leer(bau_grund)
+
+	var baukosten: float = RegelnR2.baukosten_fuer(s, k)
+	var bon: Dictionary = bonitaet(s)
+	var sd: Dictionary = RegelnR2.schwierigkeit_daten(s)
+	var zins_fak: float = float(sd["zins_fak"])
+	var aufschlag: float = float(bon["zins_aufschlag"])
+	# Etwas hoeherer Zins als ein Bankkredit bei guter Bonitaet (A: Bank 8,5 %, Projekt 9,5 %).
+	var zins: float = maxf(0.04, 0.095 * zins_fak + maxf(0.0, aufschlag * 0.40))
+
+	var src: String = String(t.get("src", ""))
+	var mw: float = float(t.get("mw", 0.0))
+	var vt: Dictionary = s.get("vt", {})
+	var k_preis_fak: float = RegelnR2.kundenpreis_faktor(s)
+	var up_fak: float = RegelnR2.unterhalt_faktor(s)
+	var kw_up_fak: float = float(sd.get("kw_up_fak", 1.0))
+	var off_fak: float = 2.0 if (String(t.get("modell", "")) == "off" and int(t.get("stufe", 1)) == 1) else 1.0
+	var up_monat: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak
+
+	var q_standort: float = 1.0
+	if src == "wind":
+		q_standort = RegelnLand.wind(rx, rz)
+	elif src == "solar":
+		q_standort = RegelnLand.sonne(rx, rz)
+	elif src == "geo":
+		q_standort = float(RegelnLand.vorkommen(rx, rz)["waerme"])
+
+	var probe: Dictionary = {"k": k, "q": q_standort, "alter": 0.0, "mod": 0}
+	var brenn_mc: float = RegelnDaten.brennstoff_kosten_je_mwh(s, probe)
+	var co2_mc: float = RegelnR2.co2_kosten_je_mwh(s, probe)
+
+	var max_ltv: float = 0.70
+	var erloes_mwh: float = 140.0 * k_preis_fak
+	var cf_bank: float = 0.50
+	var var_mc_bank: float = brenn_mc + co2_mc
+
+	if src == "wasser":
+		max_ltv = 0.75
+		erloes_mwh = 132.0 * k_preis_fak
+		cf_bank = 0.62
+	elif src == "geo" or src == "bio" or src == "atom":
+		max_ltv = 0.75
+		erloes_mwh = 136.0 * k_preis_fak
+		cf_bank = 0.66 * (q_standort if src == "geo" else 1.0)
+	elif src == "gas":
+		var hat_vertrag: bool = vt.has("gas")
+		max_ltv = 0.75 if hat_vertrag else 0.68
+		erloes_mwh = 148.0 * k_preis_fak
+		cf_bank = 0.48 if hat_vertrag else 0.34
+		if not hat_vertrag:
+			# Ohne Liefervertrag rechnet die Bank einen Risikoaufschlag auf den Gaspreis ein.
+			var_mc_bank = brenn_mc * 1.22 + co2_mc
+	elif src == "kohle" or src == "braun":
+		var hat_kv: bool = (src == "kohle" and vt.has("kohle"))
+		max_ltv = 0.72 if hat_kv else 0.68
+		erloes_mwh = 138.0 * k_preis_fak
+		cf_bank = 0.56 if hat_kv else 0.48
+		if not hat_kv and src == "kohle":
+			var_mc_bank = brenn_mc * 1.12 + co2_mc
+	elif src == "oel":
+		max_ltv = 0.65
+		erloes_mwh = 162.0 * k_preis_fak
+		cf_bank = 0.28
+		var_mc_bank = brenn_mc * 1.12 + co2_mc
+	elif src == "wind":
+		max_ltv = 0.65
+		erloes_mwh = 84.0 * k_preis_fak
+		var w_mit: float = 0.52 if String(t.get("modell", "")) == "off" else 0.42
+		cf_bank = RegelnDaten.wind_faktor(w_mit, q_standort) * 0.68
+	elif src == "solar":
+		max_ltv = 0.65
+		erloes_mwh = 88.0 * k_preis_fak
+		cf_bank = 0.22 * q_standort * 0.78
+
+	var mwh_monat: float = mw * 720.0 * cf_bank
+	var deckungsbeitrag: float = maxf(0.0, erloes_mwh - var_mc_bank)
+	var ertrag: float = maxf(0.0, (mwh_monat * deckungsbeitrag) / 1000.0 - up_monat)
+
+	var max_betrag_ltv: float = float(RegelnLand.js_round(baukosten * max_ltv / 10.0) * 10)
+	var ann_je_1: float = _annuitaet(1.0, zins, PROJEKT_LAUFZEIT)
+	var max_rate_dscr: float = ertrag / PROJEKT_MIN_DECKUNG
+	var max_betrag_dscr: float = floor((max_rate_dscr / ann_je_1) / 10.0) * 10.0 if ann_je_1 > 1e-9 else 0.0
+	var betrag: float = minf(max_betrag_ltv, maxf(0.0, max_betrag_dscr))
+
+	if betrag < baukosten * 0.30 or betrag < 250.0:
+		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag)
+
+	var rate: float = _annuitaet(betrag, zins, PROJEKT_LAUFZEIT)
+	var deckung: float = ertrag / rate if rate > 1e-9 else 0.0
+	if deckung < PROJEKT_MIN_DECKUNG - 0.001:
+		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag)
+
+	var gebuehr: float = maxf(10.0, float(RegelnLand.js_round(betrag * PROJEKT_GEBUEHR_SATZ / 10.0) * 10))
+	var eigenanteil: float = maxf(0.0, baukosten - betrag) + gebuehr
+	return {
+		"moeglich": true,
+		"grund": "",
+		"eigenanteil": eigenanteil,
+		"betrag": betrag,
+		"zins": zins,
+		"laufzeit": PROJEKT_LAUFZEIT,
+		"rate": RegelnLand.runde_stellen(rate, 2),
+		"ertrag": RegelnLand.runde_stellen(ertrag, 1),
+		"deckung": RegelnLand.runde_stellen(deckung, 2),
+		"gebuehr": gebuehr,
+	}
+
+
+static func projektkredit_anlegen(s: Dictionary, ort_id: String, ang: Dictionary) -> Dictionary:
+	var nl: int = int(s["nl"])
+	s["nl"] = nl + 1
+	var eintrag: Dictionary = {
+		"id": nl,
+		"art": "projekt",
+		"projekt_neu": 1,
+		"c": float(ang["rate"]),
+		"n": int(ang["laufzeit"]),
+		"rest": float(ang["betrag"]),
+		"zins": float(ang["zins"]),
+		"endfaellig": false,
+		"ziel": ort_id,
+		"start": float(ang["betrag"]),
+		"zuschuss": 0.0,
+		"gebuehr": float(ang.get("gebuehr", 0.0)),
+		"rueckstand": 0,
+		"ertrag_plan": float(ang.get("ertrag", 0.0)),
+	}
+	(s["loans"] as Array).append(eintrag)
+	return eintrag
+
+
+static func buche_monat(s: Dictionary, d_monat: Dictionary = {}, ev: Array = []) -> Dictionary:
 	var z_sum: float = 0.0
 	var t_sum: float = 0.0
 	var neu: Array = []
+	var verwertungen: Array[Dictionary] = []
+	var sites: Dictionary = s["sites"]
 	for x: Dictionary in s["loans"]:
+		var ist_neu_proj: bool = bool(x.get("projekt_neu", 0))
+		var ziel_id: String = String(x.get("ziel", ""))
+		if ist_neu_proj and not sites.has(ziel_id):
+			continue
 		var det: Dictionary = monatsrate_details(x)
+		var gesamt_rate: float = float(det["gesamt"])
 		z_sum += float(det["zins"])
 		t_sum += float(det["tilgung"])
 		if x.has("rest"):
 			x["rest"] = maxf(0.0, float(x["rest"]) - float(det["tilgung"]))
 		var n_rest: int = int(x["n"]) - 1
 		x["n"] = n_rest
-		if n_rest > 0 and (not x.has("rest") or float(x["rest"]) > 0.01):
+
+		var verwertet: bool = false
+		if ist_neu_proj and n_rest > 0 and float(x.get("rest", 0.0)) > 0.01:
+			var o: Dictionary = sites[ziel_id]
+			if String(o.get("st", "")) == "ok":
+				var ert: Dictionary = RegelnR2.ertrag(s, o, d_monat)
+				var proj_netto: float = float(ert.get("netto", 0.0))
+				if proj_netto < gesamt_rate * 0.85:
+					x["rueckstand"] = int(x.get("rueckstand", 0)) + 1
+				else:
+					x["rueckstand"] = maxi(0, int(x.get("rueckstand", 0)) - 1)
+				if int(x.get("rueckstand", 0)) >= PROJEKT_RUECKSTAND_LIMIT:
+					verwertet = true
+					verwertungen.append({"id": ziel_id, "n": String(o.get("n", "")), "rest": float(x.get("rest", 0.0))})
+		if not verwertet and n_rest > 0 and (not x.has("rest") or float(x["rest"]) > 0.01):
 			neu.append(x)
 	s["loans"] = neu
+	for v: Dictionary in verwertungen:
+		var vid: String = String(v["id"])
+		if sites.has(vid):
+			# Bank verwertet das Kraftwerk ohne Nachschusspflicht der Firma (Non-Recourse).
+			RegelnBauen.reisse_ab(s, sites[vid])
+		ev.append({"t": "projekt_verwertet", "id": vid, "n": String(v["n"]), "rest": RegelnLand.runde_stellen(float(v["rest"]), 1)})
 	return {"zinsen": z_sum, "tilgung": t_sum}
 
 
@@ -310,9 +508,10 @@ static func haftung_bei_abriss(s: Dictionary, ort_id: String) -> float:
 	var neu: Array = []
 	for x: Dictionary in s["loans"]:
 		if String(x.get("ziel", "")) == ort_id:
-			var rest: float = float(x.get("rest", 0.0))
-			s["cash"] = float(s["cash"]) - rest
-			abgezogen += rest
+			if not bool(x.get("projekt_neu", 0)):
+				var rest: float = float(x.get("rest", 0.0))
+				s["cash"] = float(s["cash"]) - rest
+				abgezogen += rest
 		else:
 			neu.append(x)
 	s["loans"] = neu

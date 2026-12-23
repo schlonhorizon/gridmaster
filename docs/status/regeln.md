@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–5 bereit: ja** (94 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1–6 bereit: ja** (95 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -25,8 +25,12 @@
   - Erstes Jahr (`m < 12`) in Regelwerk 2 spielt auf dem Startfeld (`alt` mit Altdorf, Mühlbach, Sägewerk, eigenem Windpark und erster Anfrage); `Regeln.darf_feld` sperrt das zweite Feld sichtbar mit `grund.feld_erstes_jahr|<monate>`.
   - Nach jedem weiteren Feldkauf gilt ein Feldkauf-Abstand (`letzter_feldkauf`: 8 Mon. Entspannt, 10 Mon. Normal, 12 Mon. Hart), sichtbar über `grund.feld_abstand|<monate>`. Alte Spielstände ohne `letzter_feldkauf` und Regelwerk 1 bleiben unverändert.
 
+- **Abschnitt 6 (Echter Projektkredit beim Bauen):**
+  - `Regeln.projektangebot(s, k, x, z)` (`{moeglich, grund, eigenanteil, betrag, zins, laufzeit, rate, ertrag, deckung}`) und `Regeln.baue(s, k, x, z, {"bezahlen": "kasse" | "projekt"})` exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Eigenanteil 25–35 % zzgl. 2 % Abschlussgebühr, 60 Monate Laufzeit, Zins leicht über A-Bankkredit (9,5 % vs. 8,5 %), +1 Monat Bauzeit. Deckungsprüfung (DSCR ≥ 1,30): Wasser (75 % LTV) und Gas mit Liefervertrag (75 %) erhalten deutlich mehr als Gas ohne Vertrag (53 %) oder Wind ohne Vertrag (65 %); zu schwache Standorte werden mit `grund.deckung_zu_niedrig` abgelehnt.
+  - Echte Non-Recourse-Haftung: Trägt sich das Kraftwerk 6 Monate lang nicht, verwertet die Bank das Kraftwerk (`projekt_verwertet`) ohne Belastung der Firmenkasse. Alte Projektkredite laufen nach alten Regeln weiter.
+
 ## Runde 4 – Offen
-- Abschnitt 6 (Echter Projektkredit beim Bauen)
 - Abschnitt 7 (Baufirmen mit Namen, Charakter & Ruf)
 - Abschnitt 8 (Spannweite, Fähigkeits-Sätze, Meilensteine/Kundennamen, Menü-Wünsche)
 - Abschnitt 9 (Abschluss-Balancing mit beiden Spielern & Doku)

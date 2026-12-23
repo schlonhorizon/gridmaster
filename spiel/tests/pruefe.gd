@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_pruefe_r4_oekostrom()
 	_pruefe_r4_abzweig_umwandeln_abriss()
 	_pruefe_r4_ruhiger_anfang()
+	_pruefe_r4_projektkredit()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1725,4 +1726,89 @@ func _pruefe_r4_ruhiger_anfang() -> void:
 		"R4 Anfang: Erstes Jahr auf Startfeld, danach Feldkauf-Abstand (R1 unveraendert)",
 		grund_j1 == "grund.feld_erstes_jahr|7" and not kauf_j1 and grund_j2.is_empty() and kauf_j2 and grund_abstand == "grund.feld_abstand|7" and not kauf_frueh and grund_frei.is_empty() and kauf_frei and r1_frei,
 		"j1=%s abst=%s" % [grund_j1, grund_abstand]
+	)
+
+
+func _pruefe_r4_projektkredit() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 20000.0
+	s["own"] = ["alt", "berg"]
+	var gx: float = 6.0
+	var gz: float = 12.0
+	# 1. Gas mit Vertrag bekommt mehr als Gas ohne Vertrag und mehr LTV als Wind ohne
+	var ang_gas_ohne: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
+	s["vt"]["gas"] = {"p": 102, "n": 12}
+	var ang_gas_mit: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
+	var ang_wind: Dictionary = Regeln.projektangebot(s, "wind", gx, gz)
+	# Wasser am Bergfluss suchen (eingerastete Koordinaten im Hochtal pruefen)
+	var ang_wasser: Dictionary = {}
+	for wx_i: int in range(14, 46, 2):
+		for wz_i: int in range(28, 88, 2):
+			var cand: Dictionary = Regeln.projektangebot(s, "wasser", float(wx_i), float(wz_i))
+			if bool(cand.get("moeglich", false)):
+				ang_wasser = cand
+				break
+		if not ang_wasser.is_empty():
+			break
+	var bank_a: Dictionary = Regeln.kredit_angebot(s, "bank")
+	var ltv_gas_mit: float = float(ang_gas_mit["betrag"]) / Regeln.baukosten_fuer(s, "gas")
+	var ltv_gas_ohne: float = float(ang_gas_ohne["betrag"]) / Regeln.baukosten_fuer(s, "gas")
+	var ltv_wind: float = float(ang_wind["betrag"]) / Regeln.baukosten_fuer(s, "wind")
+	var ltv_wasser: float = float(ang_wasser.get("betrag", 0.0)) / Regeln.baukosten_fuer(s, "wasser")
+	var felder_ok: bool = true
+	for pflicht: String in ["moeglich", "grund", "eigenanteil", "betrag", "zins", "laufzeit", "rate", "ertrag", "deckung"]:
+		if not ang_gas_mit.has(pflicht):
+			felder_ok = false
+	var vergleich_ok: bool = (
+		felder_ok
+		and bool(ang_gas_mit["moeglich"]) and bool(ang_wasser.get("moeglich", false))
+		and ltv_gas_mit > ltv_gas_ohne + 0.05
+		and ltv_wasser > ltv_wind + 0.05
+		and float(ang_gas_mit["deckung"]) >= 1.30
+		and float(ang_gas_mit["zins"]) > float(bank_a["zins"])
+		and int(ang_gas_mit["laufzeit"]) == 60
+	)
+
+	# 2. Bauen mit {"bezahlen": "projekt"}: Eigenanteil statt Vollpreis, +1 Monat Bauzeit, Kredit angelegt
+	var cash_vor: float = float(s["cash"])
+	var o_proj: Dictionary = Regeln.baue(s, "gas", gx, gz, {"bezahlen": "projekt"})
+	var gezahlt: float = cash_vor - float(s["cash"])
+	var bau_mon_norm: int = RegelnBauen.bauzeit(s, int(RegelnDaten.ARTEN["gas"]["mon"]))
+	var bau_mon_proj: int = int((s["proj"][0] as Dictionary)["of"]) if not (s["proj"] as Array).is_empty() else 0
+	var gebaut_ok: bool = (
+		not o_proj.is_empty()
+		and absf(gezahlt - float(ang_gas_mit["eigenanteil"])) < 1.0
+		and bau_mon_proj == bau_mon_norm + 1
+		and (s["loans"] as Array).size() == 1
+		and bool((s["loans"][0] as Dictionary).get("projekt_neu", 0))
+	)
+
+	# 3. Traegt sich das Kraftwerk 6 Monate nicht (nicht angeschlossen -> 0 Ertrag), verwertet die Bank es OHNE Firmenhaftung
+	o_proj["st"] = "ok"
+	s["proj"] = []
+	var verwertet_ev: bool = false
+	var cash_nach_verwertung: float = 0.0
+	var cash_vor_verwertung: float = 0.0
+	for _i: int in range(8):
+		cash_vor_verwertung = float(s["cash"])
+		var evs: Array = Regeln.monat_weiter(s)
+		for e: Dictionary in evs:
+			if String(e.get("t", "")) == "projekt_verwertet":
+				verwertet_ev = true
+				cash_nach_verwertung = float(s["cash"])
+				break
+		if verwertet_ev:
+			break
+	# Keine Restschuld von ~1400 aus Firmenkasse abgezogen (nur normale Monatsrate/Fixkosten)
+	var non_recourse_ok: bool = (
+		verwertet_ev
+		and not s["sites"].has(String(o_proj["id"]))
+		and (s["loans"] as Array).is_empty()
+		and (cash_vor_verwertung - cash_nach_verwertung) < 500.0
+	)
+	_bericht(
+		"R4 Projektkredit: DSCR >= 1.3, Wasser/Gas+Vertrag > Wind, +1 Mon. & Non-Recourse-Verwertung",
+		vergleich_ok and gebaut_ok and non_recourse_ok,
+		"ltv gas+=%.0f%% gas-=%.0f%% wind=%.0f%% wasser=%.0f%% zins=%.1f%%" % [ltv_gas_mit * 100.0, ltv_gas_ohne * 100.0, ltv_wind * 100.0, ltv_wasser * 100.0, float(ang_gas_mit["zins"]) * 100.0]
 	)

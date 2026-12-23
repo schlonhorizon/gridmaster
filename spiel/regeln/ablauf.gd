@@ -255,7 +255,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		s["hit"] = null
 
 	if RegelnR2.ist_r2(s):
-		RegelnFinanz.buche_monat(s)
+		RegelnFinanz.buche_monat(s, d_monat, ev)
 	else:
 		var loans_neu: Array = []
 		for x: Dictionary in s["loans"]:
