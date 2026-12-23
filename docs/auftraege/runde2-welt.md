@@ -2,14 +2,14 @@
 
 Branch `agent/welt`. Leon hat gespielt und ist von Welt, Leitungen, Rad, Einrasten und Nebel begeistert. Die Oberfläche findet er schlecht: zu groß, zu viel gleichzeitig, sieht nach KI-Baukasten aus. Heute Nacht wird daraus ein richtiges Spiel.
 
-Lies zuerst `docs/DESIGN.md` und `docs/FEATURES.md`. Sieh dir `docs/bilder/feedback/` an. Nimm dir am Anfang Zeit: Skizziere den ganzen Bildschirm neu, vergleiche zwei, drei Aufteilungen und halte in der Statusdatei fest, warum du dich wofür entschieden hast. Du darfst von DESIGN.md abweichen, wenn etwas nachweislich besser ist, mit Begründung.
+Lies zuerst `docs/DESIGN.md` und `docs/FEATURES.md`. Sieh dir `docs/bilder/feedback/` und die Entwürfe in `docs/entwuerfe/` an. Der Spielbildschirm soll so aussehen wie der Entwurf der Richtung, die Leon im Startauftrag nennt. Leg dein Ergebnis bei 1920 × 1080 daneben und gleiche ab. Für alles, was der Entwurf nicht zeigt (Leitwarte, Entwicklung, Netzplan, Fenster), entwirfst du zwei, drei Aufteilungen in derselben Sprache und hältst fest, warum du dich wofür entschieden hast. Du darfst von DESIGN.md abweichen, wenn etwas nachweislich besser ist, mit Begründung.
 
 ## 1. Design-System
 `spiel/ui/stil/` nach `docs/DESIGN.md`: Werte, Theme mit Varianten, Bausteine, Schauszene, Prüfskript. Skalierung neu, bei 2560 × 1440 deutlich kleiner als jetzt. Früh pushen und in der Statusdatei „**Stil bereit: ja**“ melden, das Hauptmenü des anderen Agenten baut darauf auf.
 
 ## 2. Spielbildschirm neu ordnen
 - Feste Plätze aus `docs/DESIGN.md`. Alles, was heute links oben erscheint, verschwindet dort.
-- **Zentrale Leiste** unten Mitte, „Bauen“ groß in der Mitte. Taste `B` oder Klick: Die anderen Knöpfe gleiten weg, links und rechts fahren die Bauwerke aus, mit Reitern je Kategorie und Platz für viele weitere, auch für kleine, mittlere und große Ausführungen. Bilder der Bauwerke bleiben. Esc, Rechtsklick oder nochmal Klick klappt zu.
+- **Zentrale Leiste** unten Mitte, „Bauen“ groß in der Mitte. Taste `B` oder Klick: Die anderen Knöpfe gleiten weg, links und rechts fahren die Bauwerke aus, mit Reitern je Kategorie und Platz für viele weitere, auch für kleine, mittlere und große Ausführungen. Die Größe wählt man beim Bauen, ausbauen kann man später über die Ortskarte. Bilder der Bauwerke bleiben. Esc, Rechtsklick oder nochmal Klick klappt zu.
 - **Stromreserve** ersetzt „Habe ich / Brauche ich“. Zum Fehler im alten Balken: `_zeig.skala` läuft langsam nach, der rote Teil wird aber sofort mit dem Zielwert gezeichnet, darum schießt er über den Rand. Achte bei jedem neuen Instrument darauf und zeichne nie außerhalb der eigenen Fläche.
 - **Anfragen** oben Mitte als lebendige Symbole: Bild, Ring mit Restzeit, sanftes Pulsieren, kein Wort „wartet“. Neue Anfragen kommen erst groß in die Mitte. Kunden ohne Frist sind keine Entscheidung: Sie zeigen sich in der Welt mit einem Zeichen über dem Ort und zusammengefasst in einem Symbol.
 - **Meldungen** alle unten rechts. Probleme bleiben, werden zusammengefasst und lassen sich dort lösen (Reparieren).
@@ -43,7 +43,7 @@ Komplett neu, als Gegenstand: ein Tablet mit Rahmen, das ins Bild gleitet. Nur S
 ## 5. Entwicklung statt Firma
 Der Skilltree als echter Baum mit Ästen, gezeichneten Verbindungen, Symbolen und Zuständen, in dem man ziehen und zoomen kann. Freischalten fühlt sich gut an (kurze Animation). Gesperrtes zeigt seine Bedingung. Meilensteine als eigene, schöne Reihe von Abzeichen. Bau ihn so, dass er mit den Daten aus Regelwerk 2 wächst.
 
-„Leitwarte“ und „Entwicklung“ sind Vorschläge. Namen stehen nur in `texte.json`.
+„Leitwarte“ und „Entwicklung“ hat Leon bestätigt. Namen stehen nur in `texte.json`.
 
 ## 6. Bauraster und Kartenansichten
 Das Raster zeichnet der Gelände-Shader mit einer Datentextur, statt eigener Platten. Dann verformt sich am Hang nichts und nichts überlappt. Windkarte und Sonnenkarte als Ansicht unter „Karten“, mit Legende. Nachts beim Bauen gut lesbar.

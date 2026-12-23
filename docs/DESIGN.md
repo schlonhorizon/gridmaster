@@ -1,6 +1,6 @@
 # Design-System
 
-Gilt für jede Oberfläche im Spiel. Ziel: Eine Änderung an einer Stelle wirkt überall, so wie CSS auf einer Webseite. In Godot heißt das `Theme`. Die Richtung ist ein erster Vorschlag von Claude, Leon und Codex dürfen sie ändern, die Struktur bleibt.
+Gilt für jede Oberfläche im Spiel. Ziel: Eine Änderung an einer Stelle wirkt überall, so wie CSS auf einer Webseite. In Godot heißt das `Theme`. Welche Richtung gilt, sagt Leon im Startauftrag (A, B, C oder A+C). Steht dort keine, frag ihn einmal, bevor du das Aussehen baust.
 
 ## So ist es gebaut
 `spiel/ui/stil/` ist die einzige Quelle:
@@ -10,6 +10,18 @@ Gilt für jede Oberfläche im Spiel. Ziel: Eine Änderung an einer Stelle wirkt 
 - `schau.tscn`: zeigt alle Bausteine in allen Zuständen
 
 Regeln, die ein Prüfskript `stil/pruefe_stil.gd` kontrolliert: Außerhalb von `stil/` keine Farbwerte, keine Schriftgrößen, keine `StyleBoxFlat.new()`. `thema.gd` wird darin aufgelöst.
+
+## Die Richtungen
+Bilder und Quelltext mit allen Maßen und Farben liegen in `docs/entwuerfe/`. Die Aufteilung des Bildschirms ist in allen gleich, die Zahlen darin sind Beispiele.
+
+| | Fläche | Schrift | Hauptaktion | Merkmale |
+|---|---|---|---|---|
+| **A Leitwarte** | Tinte `#14212B`, schwebend, Rundung 6 | Barlow, Barlow Condensed | gelbes Sechseck | Zeigerinstrument für die Reserve, Ringe für Baustellen und Fristen |
+| **B Schweizer Plakat** | Weiß, bündig am Bildschirmrand, Rundung 5 nur nach innen | Inter Tight, Zahlen 38 | schwarzer Block | Reserve wird bei Mangel zur roten Fläche, Fortschritt als Balken |
+| **C Straßenschilder** | Schilderblau `#0B4A94` mit weißem Innenrand, Rundung 10 | Overpass | gelbe Raute | Ortstafel, Warndreieck, weiße Zusatzschilder |
+| **A+C** | wie A | wie A, auf Schildern Overpass | wie A | Was in der Welt steht, ist ein Schild aus C: Ortstafel am Dorf, Wegweiser am Kraftwerk, Warndreieck bei Gefahr |
+
+Der nächste Abschnitt beschreibt A. Bei B oder C ersetzt du Farben, Schrift und Rundung durch die Werte aus dem Entwurf, die Regeln darunter gelten weiter.
 
 ## Gestalt
 Bildwelt: Leitwarte und Schweizer Grafik. Ruhige dunkle Instrumente auf der hellen Welt, Schrift und Raster tragen die Gestaltung, Farbe bedeutet immer etwas. Freundlich, nicht technisch kalt.

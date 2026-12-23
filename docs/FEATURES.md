@@ -12,6 +12,7 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 🌙 | Hauptmenü mit Fortsetzen, Neues Spiel, Spielstände, Optionen, Beenden | Regeln (Menü) |
 | 🌙 | Mehrere Spielstände mit Bild, Datum, Firmenname; Autosave | Regeln (Menü) |
 | 🌙 | Kartenauswahl, vorerst mit einer Karte, weitere als gesperrt vorbereitet | Regeln (Menü) |
+| 🌙 | Drei Schwierigkeiten: Entspannt, Normal, Hart | Regeln |
 | 🌙 | Optionen wie in echten Spielen: Auflösung, Fenster/Vollbild/randlos, VSync, Bildrate, Qualität, Schatten, Kantenglättung, Größe der Oberfläche, Ton, Tastenbelegung, Autosave | Regeln (Menü) |
 | 🔧 | Einführung für die ersten Schritte: zeigt auf die Stelle, statt oben links ein Kästchen | Welt |
 | ⬜ | Karte mit etwa 15 Feldern, später bis 50; kleinere Karten schalten größere frei | |
@@ -40,7 +41,7 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 | 🔧 | Bauraster verformt sich am Hang | Welt |
 | ✅ | Freies Platzieren, Auswahlrad, Einrasten am Rand, Nebel beim Freischalten, Reichweitenkreis | |
 
-## Leitwarte (bisher Klemmbrett)
+## Leitwarte (bisher Klemmbrett, Name von Leon bestätigt)
 | | Wunsch | Wer |
 |---|---|---|
 | 🌙 | Komplett neu, sieht aus wie ein Gegenstand (Tablet) | Welt |
@@ -55,13 +56,13 @@ Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Sta
 ## Entwicklung (bisher Firma)
 | | Wunsch | Wer |
 |---|---|---|
-| 🌙 | Neuer Name, Punkte als deutliches Symbol an der Leiste | Welt |
+| 🌙 | Name „Entwicklung“ (von Leon bestätigt), Punkte als deutliches Symbol an der Leiste | Welt |
 | 🌙 | Viel größerer Skilltree, grafisch als Baum | Regeln, Welt |
 | 🌙 | Erzeugung in erneuerbarem und klassischem Pfad | Regeln |
 | 🌙 | Mehrstufige Verbesserungen (Rotoren I bis III, bessere Turbinen) | Regeln |
 | 🌙 | Fähigkeiten erst, wenn sie spürbar sind: sturmfeste Masten nach dem ersten Sturm | Regeln |
 | 🌙 | Fremde Wind- und Solarparks („Private Investoren“) als Freischaltung | Regeln |
-| 🌙 | Kraftwerke in klein, mittel, groß, nacheinander freigeschaltet | Regeln, Welt, Modelle |
+| 🌙 | Kraftwerke in klein, mittel, groß: beim Bauen wählbar und später am selben Platz ausbaubar, nacheinander freigeschaltet | Regeln, Welt, Modelle |
 | 🔧 | Meilensteine schöner zeigen, nicht als Liste unter dem Baum | Welt |
 
 ## Wirtschaft und Netz
