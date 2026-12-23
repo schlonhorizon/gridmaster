@@ -114,6 +114,14 @@ static func lehne_ab(s: Dictionary, id: String) -> bool:
 	return RegelnAuftraege.lehne_ab(s, id)
 
 
+static func setze_tarif(s: Dictionary, ort_id: String, tarif: String) -> bool:
+	return RegelnOekostrom.setze_tarif(s, ort_id, tarif)
+
+
+static func gruenstrom(s: Dictionary) -> Dictionary:
+	return RegelnOekostrom.berechne(s)
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "") -> String:
 	return RegelnBauen.darf_bauen(s, k, x, z, fuer)
 

@@ -165,6 +165,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if RegelnR2.ist_r2(s):
 		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true)
 		umw_monat = RegelnUmwelt.buche_monat(s, d_monat, ev)
+		RegelnOekostrom.buche_monat(s, d_monat)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 

@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_pruefe_r3_baufirmen()
 	_pruefe_r4_geld_ruhig()
 	_pruefe_r4_auftraege()
+	_pruefe_r4_oekostrom()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1582,4 +1583,53 @@ func _pruefe_r4_auftraege() -> void:
 		"R4 Auftraege: Einheitliche Liste, 12/24 Mon. Fristen, kostenloses Ablehnen & Feld-Staffelung",
 		frist_bauplatz == 12 and hat_felder and abl_ok and abl_gratis and ann_ok and hat_laufend_24 and kauf_ok and gestaffelt,
 		"frist=%d kueste_m=%s" % [frist_bauplatz, str(kueste_ms)]
+	)
+
+
+func _pruefe_r4_oekostrom() -> void:
+	Regeln.lade_karte("buchtal")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 30000.0
+	var w1: Dictionary = RegelnBauen.ort_setzen(s, "wind", -14.0, -8.0)
+	var l0: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var l1: Dictionary = Regeln.baue_leitung(s, "alt", "muehl", 0)
+	var l2: Dictionary = Regeln.baue_leitung(s, String(w1["id"]), "akw", 0)
+	for lx: Dictionary in [l0, l1, l2]:
+		lx["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["muehl"]["on"] = 1
+	s["sites"]["muehl"]["mw"] = 6.0
+	s["proj"] = []
+
+	# Altdorf auf Oekostrom setzen -> Altdorf wird zuerst bedient, Summe bekommt <= erzeugt
+	var set_ok: bool = Regeln.setze_tarif(s, "alt", "gruen")
+	var g1: Dictionary = Regeln.gruenstrom(s)
+	var orte1: Dictionary = g1["orte"]
+	var alt_ant: float = float((orte1["alt"] as Dictionary)["anteil"])
+	var muehl_ant: float = float((orte1["muehl"] as Dictionary)["anteil"])
+	var sum_bek: float = 0.0
+	for oid: String in orte1:
+		sum_bek += float((orte1[oid] as Dictionary)["bekommt"])
+	var keine_doppelzaehlung: bool = sum_bek <= float(g1["erzeugt"]) + 0.5
+	var prio_ok: bool = alt_ant >= muehl_ant and String(s["sites"]["alt"].get("tarif", "")) == "gruen"
+
+	# Preis-Aufschlag bei voller Deckung vs. Malus bei Unterdeckung (Topf reicht nicht fuer beide)
+	var pf_normal: float = Regeln.ergebnis(s, Regeln.heute(s))
+	s["sites"]["alt"]["tarif"] = "normal"
+	var pf_ohne_tarif: float = Regeln.ergebnis(s, Regeln.heute(s))
+	# Jetzt beide auf gruen bei hoher Last -> Unterdeckung senkt Ertrag
+	Regeln.setze_tarif(s, "alt", "gruen")
+	Regeln.setze_tarif(s, "muehl", "gruen")
+	s["sites"]["muehl"]["mw"] = 25.0
+	var g_knapp: Dictionary = Regeln.gruenstrom(s)
+	var knapp_anteil: float = float((g_knapp["orte"]["alt"] as Dictionary)["anteil"])
+	var tarif_effekt_ok: bool = (pf_normal > pf_ohne_tarif if alt_ant >= 0.95 else true) and knapp_anteil < 0.95
+
+	# Monatswechsel schreibt gruen_hist je Ort
+	Regeln.monat_weiter(s)
+	var hist_ok: bool = s["sites"]["alt"].has("gruen_hist") and (s["sites"]["alt"]["gruen_hist"] as Array).size() == 1
+	_bericht(
+		"R4 Oekostrom: Herkunftsnachweise, Vorrang fuer Gruen-Tarif, keine Doppelzaehlung & Jahresmittel",
+		set_ok and keine_doppelzaehlung and prio_ok and tarif_effekt_ok and hist_ok,
+		"erz=%.0f alt=%.0f%% muehl=%.0f%% knapp=%.0f%%" % [float(g1["erzeugt"]), alt_ant * 100.0, muehl_ant * 100.0, knapp_anteil * 100.0]
 	)

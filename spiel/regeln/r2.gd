@@ -378,7 +378,7 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 			for h: int in range(24):
 				eigen_mwh += float(arr[h])
 
-	var rev: float = float(d["rev"])
+	var rev: float = float(d["rev"]) + float(RegelnOekostrom.tarif_netto_tsd(s, d)["delta"])
 	var expr: float = float(d["expr"])
 	var fuels: float = float(d["fuels"])
 	var co2c: float = float(d.get("co2c", 0.0))

@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1 & 2 bereit: ja** (91 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 4 – Abschnitt 1, 2 & 3 bereit: ja** (92 OK, 0 Fehler) · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -12,8 +12,11 @@
   - `spiel/regeln/auftraege.gd`: `Regeln.auftraege(s) -> Array[Dictionary]` (`{id, art, ort, k, name, status, fortschritt, ziel, bis, belohnung, folge}`), `Regeln.nimm_an(s, id)` und `Regeln.lehne_ab(s, id)` exakt nach `docs/auftraege/runde4-absprache.md`.
   - Ruhigeres Tempo in Regelwerk 2: höchstens eine neue Anfrage alle 6 Monate (Normal), nie mehr als 3 offene Aufträge; Bauplatz-Frist 12 Monate, Anschluss-Frist 24 Monate, Bürgermeister-Wünsche 3–5 Jahre (36–48 Monate) mit guten Belohnungen (600–850 Tsd. €) und erreichbaren Zielen; Kunden neu gekaufter Felder melden sich nacheinander im 4-Monats-Takt; Ablehnen ist kostenlos, Folgen entstehen erst nach Annahme.
 
+- **Abschnitt 3 (Ökostrom zuteilen):**
+  - `spiel/regeln/oekostrom.gd`: `Regeln.setze_tarif(s, ort_id, tarif)` (`"normal"` / `"gruen"`, Feld `o.tarif`) und `Regeln.gruenstrom(s)` (`{erzeugt, vergeben, uebrig, orte: {id: {anteil, bekommt, braucht, tarif}}}` in MWh/Monat) exakt nach `docs/auftraege/runde4-absprache.md`.
+  - Herkunftsnachweise ohne Doppelzählung: erst `"gruen"`-Orte aus dem erneuerbaren Monatstopf, Rest anteilig an `"normal"`-Orte. +8 % Tarifaufschlag bei voller Deckung (≥ 95 %), bei Unterdeckung entfällt der Aufschlag, −5 % Zufriedenheitsabzug und −2 Ansehen/Monat. Rollierendes 12-Monats-Mittel je Ort (`o.gruen_hist`) steuert Bürgermeister-Wünsche „55 % Ökostrom“.
+
 ## Runde 4 – Offen
-- Abschnitt 3 (Ökostrom zuteilen)
 - Abschnitt 4 (Leitungen: Abzweigen, Umwandeln, immer Abreißen)
 - Abschnitt 5 (Ruhigerer Anfang)
 - Abschnitt 6 (Echter Projektkredit beim Bauen)

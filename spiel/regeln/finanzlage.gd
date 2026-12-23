@@ -293,7 +293,8 @@ static func ergebnis_aus_mix(s: Dictionary, d_mix: Dictionary) -> float:
 	if RegelnR2.ist_r2(s):
 		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d_mix, false)
 		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d_mix)
-		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"])
+		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d_mix)
+		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"])
 		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
 	return vor_steuer
 
