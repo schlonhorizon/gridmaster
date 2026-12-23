@@ -77,3 +77,6 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.kredit_ungueltig` | – | Kredit existiert nicht |
 | `grund.leitung_nicht_bereit` | – | Leitung ist nicht betriebsbereit |
 | `grund.schon_verstaerkt` | – | Leitung ist bereits sturmfest verstärkt |
+| `grund.idee_aus` | – | Funktion in `spiel/daten/ideen.json` abgeschaltet |
+| `grund.kein_grosskunde` | – | Kunde ist nicht am Netz oder kleiner als 4 MW |
+| `grund.vertrag_laeuft` | – | Für diesen Großkunden läuft bereits ein Liefervertrag |

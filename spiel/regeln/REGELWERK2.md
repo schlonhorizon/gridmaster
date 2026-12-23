@@ -253,3 +253,20 @@ Regeln.sturm_bereitschaft(s: Dictionary, anzahl: int) -> bool
 ```
 - `verstaerke_leitung` setzt dauerhaft `l["verstaerkt"] = 1` (−75 % Sturmrisiko; mit Skill `verstaerkung` zusätzlich +15 % Leitungskapazität).
 - `sturm_bereitschaft` reserviert `0..bautrupps(s)` Trupps für den kommenden Sturm (`40 Tsd. €/Monat` je Trupp beim Auslösen des Sturms). Jeder reservierte Trupp fängt im Sturm einen Treffer sofort ab (nur 1 Stunde Ausfall statt 8, Leitung bleibt `"ok"`; in `s["hit"]` stehen `"ids"` für umgestürzte und `"sofort"` für abgefangene Leitungen).
+
+---
+
+## 9. Eigene Ideen (einzeln schaltbar in `spiel/daten/ideen.json`)
+
+```gdscript
+Regeln.idee_aktiv(name: String) -> bool
+Regeln.wetterbericht(s: Dictionary) -> Array
+Regeln.grosskunden_angebote(s: Dictionary) -> Array
+Regeln.darf_grosskunden_vertrag(s: Dictionary, id: String) -> String
+Regeln.schliesse_grosskunden_vertrag(s: Dictionary, id: String) -> bool
+Regeln.buergermeister_wunsch(s: Dictionary) -> Dictionary
+```
+- **`wetterbericht`:** 3-Monats-Vorhersage (`m`, `monat`, `jahreszeit`, `wind_mittel`, `wind_tendenz`, `sonne`, `sonne_tendenz`, `hinweis`: `""|"sturm"|"flaute"|"hitze"`, `sicherheit`: `0.90/0.72/0.55`). Verändert `s["rs"]` nicht.
+- **`grosskunden_vertraege`:** 12-Monats-Lieferverträge für angeschlossene Kunden ab 4 MW (`+12 %` Kundenpreis, dafür `2×` Ausfallstrafe bei Unterversorgung). Gespeichert unter `s["gvertraege"][id]`.
+- **`buergermeister_wuensche`:** Jährliche Stadtwünsche (`ohne_ausfall`, `gruen_anteil`, `leitung_sturm`) mit Prämie (450–600 Tsd. €) bei Erfüllung und ohne Strafe bei Ignorieren. Ereignisse `{"t": "wunsch_neu", ...}` und `{"t": "wunsch_erfuellt", ...}`.
+

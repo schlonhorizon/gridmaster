@@ -365,6 +365,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 	verbinde_kunden(s, ev)
 	st["orte"] = RegelnDaten.kunden(s).size()
 	ziele_pruefen(s, ev)
+	if RegelnR2.ist_r2(s):
+		RegelnIdeen.bereinige_vertraege(s)
+		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
 
 	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn"})

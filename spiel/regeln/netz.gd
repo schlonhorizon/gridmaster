@@ -603,10 +603,12 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 
 	var cs_id: Array[String] = []
 	var cs_pr: PackedFloat64Array = PackedFloat64Array()
+	var cs_strafe: PackedFloat64Array = PackedFloat64Array()
 	var cs_cust_l: Array = []
 	var cs_cust_s: Array = []
 	cs_id.resize(n_cs)
 	cs_pr.resize(n_cs)
+	cs_strafe.resize(n_cs)
 	cs_cust_l.resize(n_cs)
 	cs_cust_s.resize(n_cs)
 	for ci: int in range(n_cs):
@@ -614,7 +616,11 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		var cid: String = String(c_ort["id"])
 		cs_id[ci] = cid
 		var base_pr: float = float(c_ort["pr"]) if (c_ort.has("pr") and float(c_ort["pr"]) != 0.0) else float(RegelnDaten.ARTEN[c_ort["k"]]["pr"])
-		cs_pr[ci] = base_pr * preis_fak
+		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, cid) if r2 else {}
+		var gv_bonus: float = 1.0 + float(gv.get("bonus", 0.0))
+		var gv_strafe: float = float(gv.get("strafe_fak", 1.0))
+		cs_pr[ci] = base_pr * preis_fak * gv_bonus
+		cs_strafe[ci] = strafe_mwh * gv_strafe
 		cs_cust_l[ci] = d_cust[cid]["l"]
 		cs_cust_s[ci] = d_cust[cid]["s"]
 
@@ -802,7 +808,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var u_val: float = l_val - v
 			if u_val > 0.01:
 				u_sum += u_val
-				comp_sum += u_val * strafe_mwh
+				comp_sum += u_val * cs_strafe[ci]
 		d_load[h] = h_load
 		d_srv[h] = h_srv
 

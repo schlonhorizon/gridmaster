@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_pruefe_r2_entwicklung()
 	_pruefe_r2_finanzierung()
 	_pruefe_r2_verlauf_und_sturm()
+	_pruefe_r2_ideen()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -960,3 +961,69 @@ func _pruefe_menue_technik() -> void:
 	for f: String in DirAccess.get_files_at(tmp_dir):
 		DirAccess.remove_absolute(tmp_dir.path_join(f))
 	DirAccess.remove_absolute(tmp_dir)
+
+
+func _pruefe_r2_ideen() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Wetterbericht: 3 Monate Vorschau, rs bleibt unveraendert, abschaltbar
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var rs_vorher: int = int(s2["rs"])
+	RegelnIdeen.setze_test_schalter({"wetterbericht": true})
+	var wb: Array = Regeln.wetterbericht(s2)
+	var rs_gleich: bool = int(s2["rs"]) == rs_vorher
+	var wb_ok: bool = wb.size() == 3 and String(wb[0]["monat"]).length() > 0 and float(wb[0]["sicherheit"]) > float(wb[2]["sicherheit"])
+	RegelnIdeen.setze_test_schalter({"wetterbericht": false})
+	var wb_aus: Array = Regeln.wetterbericht(s2)
+	RegelnIdeen.setze_test_schalter({})
+	_bericht("Idee Wetterbericht: 3-Monats-Vorhersage & abschaltbar", wb_ok and rs_gleich and wb_aus.is_empty(), "m1=%s wind=%s" % [String(wb[0]["monat"]), String(wb[0]["wind_tendenz"])])
+
+	# 2. Grosskunden-Vertraege: +12 % Preis, 2x Strafe, abschaltbar
+	var sv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	sv["sites"]["alt"]["mw"] = 6.0
+	sv["sites"]["alt"]["on"] = 1
+	Regeln.baue_leitung(sv, "akw", "alt", 0)
+	sv["lines"][0]["st"] = "ok"
+	RegelnIdeen.setze_test_schalter({"grosskunden_vertraege": true})
+	var ang: Array = Regeln.grosskunden_angebote(sv)
+	var d_vor: Dictionary = Regeln.heute(sv)
+	var v_ok: bool = Regeln.schliesse_grosskunden_vertrag(sv, "alt")
+	var d_nach: Dictionary = Regeln.heute(sv)
+	var doppelt: String = Regeln.darf_grosskunden_vertrag(sv, "alt")
+	RegelnIdeen.setze_test_schalter({"grosskunden_vertraege": false})
+	var aus_grund: String = Regeln.darf_grosskunden_vertrag(sv, "alt")
+	var ang_aus: Array = Regeln.grosskunden_angebote(sv)
+	RegelnIdeen.setze_test_schalter({})
+	var erloes_hoeher: bool = float(d_nach["rev"]) > float(d_vor["rev"]) * 1.10
+	var strafe_hoeher: bool = float(d_nach["comp"]) > float(d_vor["comp"]) * 1.90 if float(d_vor["comp"]) > 0.01 else true
+	_bericht("Idee Grosskunden-Vertrag: +12% Preis, 2x Strafe & abschaltbar", not ang.is_empty() and v_ok and doppelt == "grund.vertrag_laeuft" and erloes_hoeher and strafe_hoeher and aus_grund == "grund.idee_aus" and ang_aus.is_empty(), "rev=%.1f->%.1f" % [float(d_vor["rev"]), float(d_nach["rev"])])
+
+	# 3. Buergermeister-Wuensche: Entsteht automatisch, zahlt Praemie bei Erfuellung, abschaltbar
+	var sw: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	sw["cash"] = 20000.0
+	Regeln.baue_leitung(sw, "akw", "alt", 0)
+	sw["lines"][0]["st"] = "ok"
+	sw["sites"]["alt"]["on"] = 1
+	sw["m"] = 5
+	RegelnIdeen.setze_test_schalter({"buergermeister_wuensche": true})
+	Regeln.monat_weiter(sw)
+	var w1: Dictionary = Regeln.buergermeister_wunsch(sw)
+	var hat_wunsch: bool = not w1.is_empty() and String(w1["art"]) == "ohne_ausfall"
+	# Wunsch auf schnelle Erfuellung pruefen (fortschritt = ziel - 1 -> 1 Monat ohne Ausfall)
+	sw["sites"]["akw"]["alter"] = 0.0
+	sw["wunsch"]["fortschritt"] = int(w1.get("ziel", 6)) - 1
+	var cash_vor: float = float(sw["cash"])
+	var ev_w: Array = Regeln.monat_weiter(sw)
+	var erfuellt_ev: bool = false
+	for e: Dictionary in ev_w:
+		if String(e.get("t", "")) == "wunsch_erfuellt":
+			erfuellt_ev = true
+			break
+	var praemie_da: bool = int(sw["st"].get("wuensche", 0)) >= 1 and float(sw["cash"]) > cash_vor
+	RegelnIdeen.setze_test_schalter({"buergermeister_wuensche": false})
+	sw["m"] = 17
+	sw["wunsch"] = null
+	Regeln.monat_weiter(sw)
+	var w_aus: Dictionary = Regeln.buergermeister_wunsch(sw)
+	RegelnIdeen.setze_test_schalter({})
+	_bericht("Idee Buergermeister-Wuensche: Erzeugung, Praemie & abschaltbar", hat_wunsch and erfuellt_ev and praemie_da and w_aus.is_empty())

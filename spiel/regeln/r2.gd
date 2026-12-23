@@ -454,8 +454,9 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 				if lv - sv > 0.01:
 					u_sum += lv - sv
 		var basis_pr: float = float(o["pr"]) if (o.has("pr") and float(o["pr"]) != 0.0) else float(t["pr"])
-		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0)
-		var strafe: float = float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0
+		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, id) if r2 else {}
+		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0)))
+		var strafe: float = (float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0) * float(gv.get("strafe_fak", 1.0))
 		var ein: float = s_sum * pr_eff * 0.03
 		var netz_mw: float = float(schwierigkeit_daten(s).get("netz_mw_kosten", 4.0)) if r2 else 4.0
 		var aus_up: float = float(o["mw"]) * netz_mw * up_fak if bool(o.get("on", 0)) else 0.0

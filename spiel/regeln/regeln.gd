@@ -268,3 +268,29 @@ static func verstaerke_leitung(s: Dictionary, l: Dictionary) -> bool:
 
 static func sturm_bereitschaft(s: Dictionary, anzahl: int) -> bool:
 	return RegelnR2.sturm_bereitschaft(s, anzahl)
+
+
+# --- Eigene Ideen (ueber spiel/daten/ideen.json einzeln abschaltbar) ---
+
+static func idee_aktiv(name: String) -> bool:
+	return RegelnIdeen.aktiv(name)
+
+
+static func wetterbericht(s: Dictionary) -> Array:
+	return RegelnIdeen.wetterbericht(s)
+
+
+static func grosskunden_angebote(s: Dictionary) -> Array:
+	return RegelnIdeen.grosskunden_angebote(s)
+
+
+static func darf_grosskunden_vertrag(s: Dictionary, id: String) -> String:
+	return RegelnIdeen.darf_grosskunden_vertrag(s, id)
+
+
+static func schliesse_grosskunden_vertrag(s: Dictionary, id: String) -> bool:
+	return RegelnIdeen.schliesse_grosskunden_vertrag(s, id)
+
+
+static func buergermeister_wunsch(s: Dictionary) -> Dictionary:
+	return RegelnIdeen.buergermeister_wunsch(s)
