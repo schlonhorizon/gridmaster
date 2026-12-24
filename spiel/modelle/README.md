@@ -198,3 +198,21 @@ mast_20_2, mast_110_2 und mast_380_2 verwenden die Geometrie der jeweiligen
 mast_doppel-Variante. Indizes 0–2 links (gelb), 3–5 rechts (hell), jeweils von
 unten nach oben. kabelende_20 hat oben die drei Kontakte des mast_20.
 Die Schaltfelder der Stationen behalten ihre Maße.
+
+## Staumauern in Runde 6
+
+Den Mittelpunkt auf die Flussachse bei Land.SPIEGEL setzen (Buchtal −0,85).
+Kein zusätzlicher Sockel. Lokales +Z zeigt zum Auslauf, −Z zum Stausee,
+X quer zum Fluss. Das Krafthaus liegt bei negativem X. Die Angaben sind
+Spielkilometer relativ zum Unterwasser, für beide Ufer symmetrisch.
+
+| Schlüssel | Flussbreite empfohlen | Gesamtbreite | Uferhöhe am Widerlager | Stauhöhe | Tiefe oberhalb |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| wasser | 5,0–6,0 | 7,36 | 0,3–1,4 | 1,04 | 2,91 |
+| wasser_m | 5,5–7,5 | 9,26 | 0,3–1,8 | 1,43 | 4,18 |
+| wasser_g | 5,8–9,5 | 11,70 | 0,3–2,2 | 1,82 | 5,33 |
+
+Die Ufer sollen an beiden Enden in die Mauer laufen. Das Oberwasser ist
+ein kurzer optischer Übergang zum ebenen Fluss. Die Welt muss dafür keine
+Wasserhöhe ändern. Kartenprobe in Buchtal mit --reihe=wasser_g --x=27 --z=4
+--flusswinkel=20.56 --winkel=4 --weite=21 (nur die Probe verwendet Grad).
