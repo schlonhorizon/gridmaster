@@ -232,3 +232,10 @@ Mit bagger.call("wandere", ziel, 0.0) initialisieren, beim Wechsel zur Nachbarze
 bagger.call("wandere", ziel) aufrufen. Ziel ist die Zellmitte plus 0,08 in Y,
 lokal im Elternknoten. Das Schaufelrad dreht sich selbst. Der alte Schlüssel
 tagebau bleibt das vollständige Werk.
+
+## Zweite Betriebsformen
+
+Bei molkerei, baeckerei, papier, moebel und fahrrad wählt die Saat modulo 4
+die Form. 0 und 1 sind die bisherigen Hallen, 2 und 3 die zweite Form.
+Für eine feste Vorschau dienen molkerei_2, baeckerei_2, papier_2, moebel_2
+und fahrrad_2. Die Spielschlüssel und Platzradien bleiben gleich.

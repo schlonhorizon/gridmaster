@@ -2,24 +2,25 @@
 
 ## Runde 6
 
-**Bereit zum Einbauen** Ja, bis einschließlich Punkt 6 im Commit `modelle: Tagebauzellen und fahrbarer Schaufelradbagger` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 7 im Commit `modelle: Zweite Bauformen für fünf Betriebe` auf `agent/modelle`.
 
 ### Fertig
 
-- **1. Fünf Porträts für die Einführung** · `Begleiter` [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
-- **2. Einzelanlagen und gemeinsame Parkanschlüsse** · [Wind](../bilder/modelle/r6/wind.png), [Solar](../bilder/modelle/r6/solar.png), [See](../bilder/modelle/r6/see.png) mit kleinen Vorschaubildern. 186 Modelle fehlerfrei.
-- **3. Schlankere Masten, zwei Stromkreise und Kabelende** · [Masten](../bilder/modelle/r6/masten.png), [Portale](../bilder/modelle/r6/portale.png), [Reihe](../bilder/modelle/r6/trasse.png). 190 Modelle, 19 Seilsätze ohne Fehler.
-- **4. Drei Staumauern mit Uferanschluss und Auslauf** · [Klein](../bilder/modelle/r6/wasser.png), [mittel](../bilder/modelle/r6/wasser_m.png), [groß](../bilder/modelle/r6/wasser_g.png), [Oberwasser](../bilder/modelle/r6/oberwasser.png). Maße in README.md, Modellprüfung fehlerfrei.
-- **5. Stützmauern und Terrassen in zwei Höhen** · [Reihe](../bilder/modelle/r6/terrasse1.png) und [Einzelteile](../bilder/modelle/r6/terrasse2.png), 196 Modelle geprüft.
-- **6. Tagebauzellen und fahrbarer Schaufelradbagger** · [Zellen](../bilder/modelle/r6/abbau.png) und [Bagger](../bilder/modelle/r6/bagger.png). 201 Modelle geprüft, Höhe am Rand und Ziel einer Fahrt in Godot kontrolliert.
+- **1. Fünf Porträts für die Einführung** `731264c` · [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
+- **2. Einzelanlagen und gemeinsame Parkanschlüsse** `dd1c7bc` · [Wind](../bilder/modelle/r6/wind.png), [Solar](../bilder/modelle/r6/solar.png), [See](../bilder/modelle/r6/see.png) mit kleinen Vorschaubildern. 186 Modelle fehlerfrei.
+- **3. Schlankere Masten, zwei Stromkreise und Kabelende** `9476583` · [Masten](../bilder/modelle/r6/masten.png), [Portale](../bilder/modelle/r6/portale.png), [Reihe](../bilder/modelle/r6/trasse.png). 190 Modelle, 19 Seilsätze ohne Fehler.
+- **4. Drei Staumauern mit Uferanschluss und Auslauf** `fa76b34` · [Klein](../bilder/modelle/r6/wasser.png), [mittel](../bilder/modelle/r6/wasser_m.png), [groß](../bilder/modelle/r6/wasser_g.png), [Oberwasser](../bilder/modelle/r6/oberwasser.png). Maße in README.md, Modellprüfung fehlerfrei.
+- **5. Stützmauern und Terrassen in zwei Höhen** `1eaaf57` · [Reihe](../bilder/modelle/r6/terrasse1.png) und [Einzelteile](../bilder/modelle/r6/terrasse2.png), 196 Modelle geprüft.
+- **6. Tagebauzellen und fahrbarer Schaufelradbagger** `e84bb57` · [Zellen](../bilder/modelle/r6/abbau.png) und [Bagger](../bilder/modelle/r6/bagger.png). 201 Modelle geprüft, Höhe am Rand und Ziel einer Fahrt in Godot kontrolliert.
+- **7. Zweite Bauformen für fünf Betriebe** · [Neue Formen](../bilder/modelle/r6/betriebe.png) und [Bestand](../bilder/modelle/r6/bestand.png). Godot 4.8 Import, Start und Prüfung von 206 Modellen, 299 Varianten, 19 Seilsätzen und 52 Symbolen ohne Fehler.
 
-**Offen** 7.
+**Offen** Keine Modellaufträge aus Runde 6.
 
-**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5. Kurzer Übergang vom Stausee zum flachen Kartenfluss. Terrassenraster 2 × 2, Höhen 0,72 und 1,44. Separate Maschine mit `wandere(ziel, dauer)` über benachbarte Zellen.
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5. Kurzer Übergang vom Stausee zum flachen Kartenfluss. Terrassenraster 2 × 2, Höhen 0,72 und 1,44. Separate Maschine mit `wandere(ziel, dauer)` über benachbarte Zellen. Saat modulo 4 ab 2 wählt die zweite Betriebsform. Vorschau über `_2`.
 
-**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt. Wasser auf Flussmitte und Land.SPIEGEL setzen, +Z flussabwärts, ohne Sockel. Terrassen bei Bedarf in der Welt setzen. Ziel auf Zellmitte plus Y 0,08 setzen.
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt. Wasser auf Flussmitte und Land.SPIEGEL setzen, +Z flussabwärts, ohne Sockel. Terrassen bei Bedarf in der Welt setzen. Ziel auf Zellmitte plus Y 0,08 setzen. Bei der Hangplatzierung auf verdeckte Hallenfronten achten.
 
-**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz. Neue Karte buchtal2 fehlt im gemergten Stand. Kartenproben in Buchtal. Automatische Sockelablösung. Automatische Zellenwahl durch die Welt.
+**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz. Neue Karte buchtal2 fehlt im gemergten Stand. Kartenproben in Buchtal. Automatische Sockelablösung. Automatische Zellenwahl durch die Welt. Vollständige Partie mit allen neuen Modellen.
 
 ## Vorrat nach Runde 5
 
