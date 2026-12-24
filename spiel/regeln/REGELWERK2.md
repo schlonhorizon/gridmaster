@@ -475,6 +475,91 @@ Regeln.notfall_entscheide(s: Dictionary, wahl: String, orte: Array = []) -> bool
 - **`Regeln.ereignisinfo(s: Dictionary, id: String) -> Dictionary`:** Liefert für `"krise"`, `"hitze"`, `"kaelte"`, `"sturm"` und `"flaute"` die echte monatliche Auswirkung auf das Netz dieses Spielers (`{wirkung_monat, dauer, ursachen, massnahmen}`).
 - **P90-Projektkredit (`projektkredit_p90` in `spiel/daten/ideen.json`, abschaltbar):** Bemisst Wind- und Solar-Projektkredite über den P90-Ertrag (`ertrag_schwach`) und gibt zusätzlich `ertrag_normal`, `ertrag_schwach` und `p90_aktiv` zurück.
 
+---
+
+## 14. Runde 6: Größere Karte, Flächenparks, Vorsorge, Laufzeiten, Netzansichten, Planung & Gruppen
+
+### Größere Karte (`buchtal2.json`, `nordland.json`) & Wasserstellen
+- Neue Standardkarte für Regelwerk 2 ist `spiel/daten/karten/buchtal2.json` (im Spiel „Buchtal“, `R = 50`, Faktor `1,5625` auf Orte, Fluss und `spiel/regeln/vorkommen_buchtal2.json`). `nordland.json` ist analog auf `R = 50` angepasst; `buchtal.json` bleibt unverändert für Regelwerk 1.
+- R2-Spannungen (`Regeln.spannungen(s)`): Reichweiten **32 / 100 / 235 km**, Baukosten, Verluste und Leitungsunterhalt je km durch `1,5625` geteilt; Bauzeit-Nenner mit `1,5625` skaliert.
+- Spielstand-Version in `spiel/menue/spielstaende.gd` ist **`VERSION = 3`** (ältere Stände zeigen „Aus einer älteren Version“ und lassen sich nur löschen).
+- Feste Wasserstellen im Bergfluss (`"wasserstellen": [{id, x, z, winkel, groesse}]`):
+```gdscript
+Regeln.wasserstellen(s: Dictionary) -> Array
+# [{id, x, z, winkel, groesse, frei, hoechst_mw, kosten}]
+```
+  Wasserkraft ist nur an diesen Stellen baubar (sonst überall einheitlich `grund.nur_wasserstelle`), `baue(s, "wasser", x, z)` rastet ein und übernimmt die `groesse` der Stelle (`wasser` / `wasser_m` / `wasser_g`).
+
+### Flächenparks & Tagebau als Fläche (`parks.gd`)
+Ersetzen `wind`, `solar`, `off` (und ihre `_m`/`_g`-Stufen) im R2-Baumenü (`Regeln.bauarten(s)`). Park-Orte tragen `k = "windpark" | "solarpark" | "seepark" | "tagebau"` und `{zellen: [{id, x, z, st, alter, guete}], anschluss: {x, z}}` mit `st = "frei" | "bau" | "ok" | "leer"`.
+```gdscript
+Regeln.parkzellen(s: Dictionary, k: String, x: float, z: float, umkreis: float) -> Array
+# Sechseck-Raster (Radius 2,5 km): [{id, x, z, frei, grund, guete}]
+
+Regeln.park_vorschau(s: Dictionary, k: String, ids: Array) -> Dictionary
+# {grund, pacht_monat, hoechst_mw, anlagen_max, mwh_jahr, kosten_je_anlage}
+
+Regeln.lege_park_an(s: Dictionary, k: String, ids: Array) -> Dictionary
+Regeln.erweitere_park(s: Dictionary, ort_id: String, ids: Array) -> String
+Regeln.baue_anlagen(s: Dictionary, ort_id: String, anzahl: int) -> String
+```
+- Zellen müssen zusammenhängen; fremde Leitungen dürfen über Parkflächen laufen.
+- Entwicklungsstufen `_m`/`_g` steigern Anlagenleistung und maximale Zellenzahl; Modernisieren erneuert den Park als Ganzes inkl. Repowering auf aktuelle Anlagenleistung.
+- `tagebau` gräbt Zelle für Zelle ab; erschöpfte Zellen bleiben als `"leer"` (Loch) zurück und der Bagger rückt automatisch weiter.
+
+### Vorsorge, dauerhafter Mangel, Abschaltvertrag & seltenere Stürme (`notfall.gd`, `ablauf.gd`)
+```gdscript
+Regeln.setze_vorsorge(s: Dictionary, werte: Dictionary) -> Dictionary
+# s["vorsorge"] = {"notstrom": bool, "grenze": float, "reihenfolge": Array[String]}
+
+Regeln.mangel(s: Dictionary) -> Array
+# [{ort, seit, ursache, leitung, folge, naechste_folge, in_monaten}]
+
+Regeln.abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool   # Feld o["abschaltbar"]
+```
+- Nach hinterlegter Vorsorge (abschaltbar über `ideen.json` `vorsorge`) wird ohne Rückfrage gehandelt; das Notfallfenster erscheint nur beim ersten Mal, wenn die Grenze nicht reicht oder ein Kunde sonst kündigt, und für dieselbe Ursache höchstens einmal im Jahr.
+- Dauerhafter Mangel eskaliert nach zentralen Schwellen je Schwierigkeit (`MANGEL_SCHWELLEN`): Preisrabatt → keine neuen Anfragen → Vorwarnung (`mangel_warnung`) → Kündigung (`kunde_kuendigt`).
+- `abschaltvertrag` (abschaltbar über `abschaltvertrag`): Betriebe ≥ 4 MW zahlen 12 % weniger Strompreis und dürfen bis zu 4× im Jahr straffrei und ohne Ausfallzähler abgeschaltet werden.
+- Stürme in R2 frühestens ab Jahr 3, im Schnitt alle 2–3 Jahre, höchstens 3 Leitungen (2 mit `sturm`), gewichten Alter und chronische Überlast stark; höchstens 1 großes Ereignis je Quartal.
+
+### Laufzeiten & geplante Modernisierung (`daten.gd`, `r2.gd`, `ablauf.gd`)
+- Nennlaufzeiten: Speicher 15 Jahre (180 Mon.), Wind/Solar 20 Jahre (240 Mon.), Gas/Öl/Biogas/Kohle 25 Jahre (300 Mon.), Wasser/Geothermie/Kernkraft 30 Jahre (360 Mon.); nur `alt` bleibt bei 6 Jahren (72 Mon.).
+- Kein altersbedingter Ausfall vor der 24-Monats-Vorwarnung (`alter_hinweis`) und vor Ablauf der Nennlaufzeit.
+```gdscript
+Regeln.altern(s: Dictionary) -> Array                           # [{id, monate_rest, kosten, geplant}]
+Regeln.plane_modernisierung(s: Dictionary, ort_id: String, monat: int) -> String
+```
+
+### Doppel-Stromkreis, Erdkabel, Entlastung, 7 Netzansichten, Planungsmodus & `strom_jetzt.moeglich` (`netzwerk.gd`)
+```gdscript
+Regeln.plane_leitung(s, a, b, wunsch := -1, opt := {}) -> Dictionary  # opt: {"sys": 1|2, "kabel": 0|1}
+Regeln.baue_leitung(s, a, b, wunsch := -1, opt := {}) -> Dictionary
+Regeln.zweites_system(s: Dictionary, l: Dictionary) -> String
+Regeln.entlastung(s: Dictionary, l: Dictionary) -> Array              # max. 3: [{art, text, kosten, nachher, a, b}]
+Regeln.netzansicht(s: Dictionary, art: String) -> Dictionary          # {linien, orte, felder}
+Regeln.plan_vorschau(s: Dictionary) -> Dictionary                     # {kosten, monate, reserve: [v, n], grund}
+Regeln.plan_starte(s: Dictionary) -> String
+Regeln.plan_verwirf(s: Dictionary) -> void
+```
+- `l["sys"] = 2` (abschaltbar über `doppel_stromkreis`): 1,65× Baukosten, 1,55× Unterhalt, 2× Kapazität; bei Sturm fällt höchstens ein Stromkreis aus (der zweite läuft weiter).
+- `l["kabel"] = 1` (abschaltbar über `erdkabel`): nur 20 kV, bis 15 km, 3× Baukosten, 0,70× Unterhalt, sturmsicher.
+- `entlastung(s, l)` rechnet bis zu 3 reale Alternativen durch (u. a. `zweites_system`, `hochspannung_anbinden` für 110-kV-fähige Betriebe am überlasteten 20-kV-Ring neben 110 kV, `umspannwerk_bauen`, `parallel_leitung`, `speicher_vor_ort`).
+- `netzansicht(s, art)` unterstützt alle 7 Modi `auslastung`, `winter`, `ausfall`, `fluss` (mit Vorzeichen), `bilanz`, `risiko` und `spannung`.
+- Planungsmodus (`s["plan"] = {bau, abriss}`, abschaltbar über `planungsmodus`): baut mit vorhandenen Trupps; markierte alte Leitungen bleiben in Betrieb, bis alle Neubauten fertig sind, und verschwinden erst dann automatisch (`plan_abriss`).
+- `Regeln.strom_jetzt(s, h, netz_id)` enthält zusätzlich `moeglich` (maximal mögliche MW aller angeschlossenen Quellen samt Import in Stunde `h`).
+
+### Ökostrom-Grenzen, Punktetakt, Reserve-Gewinnbremse & Gruppen
+```gdscript
+Regeln.darf_tarif(s: Dictionary, ort_id: String, tarif: String) -> String
+Regeln.setze_gruppen(s: Dictionary, liste: Array) -> Array
+Regeln.gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dictionary  # {last, quellen, fehlt} (je 24 Werte)
+```
+- `Regeln.gruenstrom(s)` liefert zusätzlich die Jahresbilanz (`erzeugt_jahr`, `vergeben_jahr`, `frei_jahr`, `frei`, `ueberbucht_jahr`); `setze_tarif` blockt Ökostrom-Zuteilung oberhalb des freien Jahres-Ökostroms (`grund.oekostrom_nicht_genug`). Nachträgliche Unterdeckung kostet Vertrauen (`st.ansehen −4..−6`) und sendet `oekostrom_knapp`.
+- Entwicklungspunkte aus Meilensteinen werden in R2 über ein rollierendes 6-Monats-Fenster verteilt (**höchstens 3 Punkte in 6 Monaten**).
+- Dauerhaft negative Reserve (ab Monat 12, nach 2 Übergangsmonaten, Defizit > 2,5 MW) löst eine steigende Regelenergie-Umlage (`guv.reserve`, `reserve_knapp`) aus, halbiert während aktivem Neubau regelbarer Leistung/Speicher — chronischer Reservemangel wirft keine Rekordgewinne mehr ab.
+- `s["gruppen"] = [{id, name, orte: [ort_id]}]` und `gruppenbild(s, ids, tag)` rechnen einen 24-Stunden-Typtag (`soa..wic`) isoliert für die gewählte Auswahl aus Kunden, Kraftwerken, Speichern und Netzanschlüssen.
+
+
 
 
 
