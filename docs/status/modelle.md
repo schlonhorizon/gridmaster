@@ -2,20 +2,21 @@
 
 ## Runde 6
 
-**Bereit zum Einbauen** Ja, bis einschließlich Punkt 2 im Commit `modelle: Einzelanlagen und gemeinsame Parkanschlüsse` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 3 im Commit `modelle: Schlankere Masten, zwei Stromkreise und Kabelende` auf `agent/modelle`.
 
 ### Fertig
 
 - **1. Fünf Porträts für die Einführung** · `Begleiter` [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
 - **2. Einzelanlagen und gemeinsame Parkanschlüsse** · [Wind](../bilder/modelle/r6/wind.png), [Solar](../bilder/modelle/r6/solar.png), [See](../bilder/modelle/r6/see.png) mit kleinen Vorschaubildern. 186 Modelle fehlerfrei.
+- **3. Schlankere Masten, zwei Stromkreise und Kabelende** · [Masten](../bilder/modelle/r6/masten.png), [Portale](../bilder/modelle/r6/portale.png), [Reihe](../bilder/modelle/r6/trasse.png). 190 Modelle, 19 Seilsätze ohne Fehler.
 
-**Offen** 3–7.
+**Offen** 4–7.
 
-**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius.
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5.
 
-**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen.
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt.
 
-**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand.
+**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz.
 
 ## Vorrat nach Runde 5
 

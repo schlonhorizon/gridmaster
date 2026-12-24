@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
 	"windrad": 2.5, "windrad_m": 2.5, "windrad_g": 2.5, "parkanschluss": 2.5, "solarfeld_1": 2.5, "solarfeld_2": 2.5, "solarfeld_3": 2.5, "seerad": 2.5, "seerad_g": 2.5, "seeplattform": 2.5,
 	"acker": 4.7, "kornfeld": 4.7, "hecke": 3.3, "einzelhof": 3.3, "bootssteg": 3.5,
 	"strasse_gerade": 4.2, "strasse_kurve": 4.2, "strasse_abzweig": 4.2,
@@ -419,7 +420,7 @@ func _seile() -> void:
 			continue
 		var punkte: PackedVector3Array = Modelle.SEILPUNKTE[art]
 		var ecken: PackedVector3Array = netz.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var doppelt: bool = art.begins_with("mast_doppel") or art == "mast_misch"
+		var doppelt: bool = art in Modelle.DOPPEL or art.begins_with("mast_doppel") or art == "mast_misch"
 		_pruefe(punkte.size() == SEILE.get(art, 6 if doppelt else 3), art + " hat die falsche Seilzahl")
 		for p: Vector3 in punkte:
 			var abstand: float = INF

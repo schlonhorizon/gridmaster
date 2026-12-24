@@ -190,3 +190,11 @@ haben Radius 2,5, Spitzen in ±Z und einen X-Abstand von 2,5 × √3.
 Am Hang das Mesh von Koerper einmal beim Platzieren ersetzen wie in kartenprobe.gd.
 Modelle.solarfeld(art, boden) fragt boden(x, z) in lokalen Koordinaten ab.
 Die Rückgabe ist die Höhe relativ zum Mittelpunkt. Kein Sockel, keine zufällige Drehung.
+
+## Masten in Runde 6
+
+Masten, Anschlussmasten, Portale und ihre Seilpunkte enthalten bereits den Faktor 0,7.
+mast_20_2, mast_110_2 und mast_380_2 verwenden die Geometrie der jeweiligen
+mast_doppel-Variante. Indizes 0–2 links (gelb), 3–5 rechts (hell), jeweils von
+unten nach oben. kabelende_20 hat oben die drei Kontakte des mast_20.
+Die Schaltfelder der Stationen behalten ihre Maße.

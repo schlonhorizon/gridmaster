@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"stromkreise": [["mast_20_2", "mast_110_2", "mast_380_2", "kabelende_20"]],
 	"parks": [["windrad", "windrad_m", "windrad_g", "parkanschluss"],["solarfeld_1", "solarfeld_2", "solarfeld_3"],["seerad", "seerad_g", "seeplattform"]],
 	"flur": [["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]],
 	"strasse": [["strasse_gerade", "strasse_kurve", "strasse_abzweig"], ["strasse_kreuzung", "strasse_ende", "strasse_bruecke"]],
