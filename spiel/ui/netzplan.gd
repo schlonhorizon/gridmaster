@@ -213,7 +213,7 @@ func _karte() -> void:
 			p.append(_p(q.x, q.y))
 			uv.append((q - ab) / lang)
 		if not Geometry2D.triangulate_polygon(p).is_empty():
-			draw_polygon(p, PackedColorArray([Color(1, 1, 1, 0.85 if Spiel.gehoert(id) else 0.4)]), uv, bild)
+			draw_polygon(p, PackedColorArray([Color(Werte.PLAN_FELD, 0.85 if Spiel.gehoert(id) else 0.4)]), uv, bild)
 
 
 func _fluss(px: float) -> void:
