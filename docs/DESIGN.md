@@ -88,6 +88,9 @@ Anklickbar: `docs/entwuerfe/K-strom/index.html`. Ersetzt die Leiste aus Entwurf 
 - **Feste Größen:** Kein Element ändert seine Breite, wenn sich Zahlen ändern.
 - **Erklärungen** öffnen nach 0,3 s und bleiben stehen, wenn der Ring voll ist.
 
+## Netzplan und Aiden (Entwurf L von Claude, noch nicht von Leon abgenommen)
+Vorlage: `docs/entwuerfe/L-netz/`. Netzplan: Leiste rechts mit Ansicht und Legende, einklappbar, Mittelknopf „Fertig“. Klick auf einen Eintrag blendet ihn aus, Doppelklick zeigt nur ihn. Aiden: festes Fenster unten links, Bild, Name, Text, Seiten mit „Weiter“. Seine Texte sind persönlich und kommen nur aus `docs/texte/begleiter.json`. Alle anderen Texte im Spiel bleiben sachlich und knapp.
+
 ## Liste links (Entwurf J)
 Am Bildrand: nächster Schritt, Aufträge, Probleme. Höchstens sechs Zeilen, einklappbar. Einzelheiten öffnen sich direkt daneben. Bild: `docs/entwuerfe/J-uebersicht.jpg`.
 
