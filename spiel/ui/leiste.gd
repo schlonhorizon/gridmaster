@@ -63,9 +63,14 @@ func _ready() -> void:
 	for c: Control in [bauen, karten, baustellen]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_form.add_child(c)
-	_knopf.pressed.connect(func() -> void: oeffne("" if _fertig() else "bauen"))
+	_knopf.pressed.connect(func() -> void:
+		if bereich.is_empty() and bed.kamera.plan_an:
+			netzplan.emit()
+		else:
+			oeffne("" if _fertig() else "bauen"))
 	add_child(_knopf)
 	Spiel.stand_neu.connect(frische_auf)
+	bed.kamera.plan_neu.connect(frische_auf)
 	frische_auf()
 	_stelle()
 
@@ -137,9 +142,9 @@ func zurueck() -> bool:
 	return true
 
 
-## Der Knopf beendet nur das Bauen und die grossen Bereiche. Neben den kleinen Fluegeln heisst er weiter „Bauen“.
+## Der Knopf beendet das Bauen, die grossen Bereiche und den Netzplan. Neben den kleinen Fluegeln heisst er weiter „Bauen“.
 func _fertig() -> bool:
-	return bereich == "bauen" or gross_offen()
+	return bereich == "bauen" or gross_offen() or bed.kamera.plan_an
 
 
 ## Rechteck eines Symbols oder des Knopfs, fuer die Einfuehrung.
@@ -154,7 +159,7 @@ func gross_offen() -> bool:
 func frische_auf() -> void:
 	for n: String in _k:
 		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Einfuehrung.frei(n)
-	_knopf.gesperrt = not Einfuehrung.frei("bauen")
+	_knopf.gesperrt = not Einfuehrung.frei("bauen") and not _fertig()
 	_k.entwicklung.marke = "." if int(Spiel.s.pt) > 0 else ""
 	var n := (Spiel.s.proj as Array).size()
 	_k.baustellen.marke = str(n) if n > 0 and Einfuehrung.frei("baustellen") else ""

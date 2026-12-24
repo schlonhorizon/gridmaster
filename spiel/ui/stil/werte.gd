@@ -66,6 +66,12 @@ const PLAN_BAU := Color("#9aa1a7")
 const PLAN_KNAPP := Color("#e88a12")
 const PLAN_VOLL := Color("#d63a26")
 const PLAN_KUNDE := Color("#ffffff")
+## Ansichten: unauffaellig, Stromfluss, zu wenig und zu viel Strom, je Spannung eine Farbe
+const PLAN_RUHIG := Color("#a9b0b6")
+const PLAN_FLUSS := Color("#1f6fb2")
+const PLAN_BEDARF := Color("#e08a4a")
+const PLAN_UEBERSCHUSS := Color("#3fa796")
+const PLAN_SPANNUNG := [Color("#3a9d6e"), Color("#2f6fc4"), Color("#8a3fb5")]
 
 ## Dunkler Verlauf hinter dem Hauptmenue
 const SCHATTEN_MENUE := Color("#1c2024")

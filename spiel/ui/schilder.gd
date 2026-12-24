@@ -149,7 +149,7 @@ func _gefahr() -> void:
 ## Umgestuerzte Leitungen: rundes Zeichen, aus jeder Hoehe gleich gross. Klick repariert.
 func _liegende() -> void:
 	for l: Dictionary in Spiel.s.lines:
-		if not Spiel.liegt(l):
+		if not Spiel.liegt(l) or bed.kamera.plan > 0.5 and bed.plan_aus.has(Netzplan.sorte_linie(l)):
 			continue
 		var p := bed.zeichen_stelle(l)
 		if not Rect2(Vector2.ZERO, size).grow(30.0).has_point(p):

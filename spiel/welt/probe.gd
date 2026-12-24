@@ -36,12 +36,13 @@ func laufe(p: Dictionary) -> void:
 		await _tu(b.strip_edges())
 
 
-func _maus(p: Vector2, taste: int, unten: bool) -> void:
+func _maus(p: Vector2, taste: int, unten: bool, doppelt: bool = false) -> void:
 	var e := InputEventMouseButton.new()
 	e.position = p
 	e.global_position = p
 	e.button_index = taste as MouseButton
 	e.pressed = unten
+	e.double_click = doppelt
 	Input.parse_input_event(e)
 
 
@@ -116,6 +117,16 @@ func _tu(befehl: String) -> void:
 			_maus(p, t, true)
 			await _bilder(2)
 			_maus(p, t, false)
+			await _bilder(3)
+		"doppelklick":
+			var p := Vector2(z.call(1), z.call(2))
+			_zeige(p)
+			await _bilder(2)
+			for i in 2:
+				_maus(p, MOUSE_BUTTON_LEFT, true, i == 1)
+				await _bilder(1)
+				_maus(p, MOUSE_BUTTON_LEFT, false)
+				await _bilder(1)
 			await _bilder(3)
 		"zieh", "ziehe":
 			## zieh x y x y im Bild. ziehe a b mit Orten oder Leitungen (Nummer), Leitungen fasst es in der Mitte an.

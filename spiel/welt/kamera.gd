@@ -2,6 +2,8 @@ class_name Spielkamera
 extends Camera3D
 ## Schraege Sicht von oben. Zoomt zum Mauszeiger, folgt weich, kippt fuer den Netzplan in die Draufsicht.
 
+signal plan_neu
+
 const NAH := 24.0
 const OEFFNUNG := 32.0
 const PLAN_DAUER := 0.75
@@ -17,6 +19,7 @@ var plan_an := false:
 		if v != plan_an:
 			plan_an = v
 			_wechsle()
+			plan_neu.emit()
 ## Liefert den Umriss des Netzes im Plan
 var plan_umriss: Callable
 var _davor: Array = []

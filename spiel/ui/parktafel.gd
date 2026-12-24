@@ -98,6 +98,7 @@ func _los(anzahl: int) -> void:
 
 
 ## Gegenueber der Liste, unter der Leiste
-func stelle() -> void:
+## rechts: was dort schon belegt ist
+func stelle(rechts: float) -> void:
 	size = Vector2(BREIT, get_combined_minimum_size().y)
-	position = Vector2(get_viewport_rect().size.x - BREIT - Ortsfenster.RAND, Kopfleiste.HOCH + 14.0).round()
+	position = Vector2(get_viewport_rect().size.x - rechts - BREIT - Ortsfenster.RAND, Kopfleiste.HOCH + 14.0).round()

@@ -11,6 +11,8 @@ const RAND := 16.0
 var bed: Bedienung
 var inhalt := Stil.stapel(6)
 ## So weit reicht die Liste links
+## Was am rechten Rand schon belegt ist
+var rechts := 0.0
 var links := 0.0
 var _auf := 0.0
 var _alt := false
@@ -95,7 +97,7 @@ func folge(dt: float) -> void:
 	if s[0] in ["zug", "bau"] and get_rect().grow(30.0).has_point(bed.maus):
 		_rechts = not _rechts
 	var ganz := get_viewport_rect().size
-	position = Vector2(ganz.x - BREIT - RAND if _rechts else links + RAND, Kopfleiste.HOCH + 14.0 + (1.0 - _auf) * 10.0).round()
+	position = Vector2(ganz.x - rechts - BREIT - RAND if _rechts else links + RAND, Kopfleiste.HOCH + 14.0 + (1.0 - _auf) * 10.0).round()
 
 
 func baue() -> void:

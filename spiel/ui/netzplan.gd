@@ -12,8 +12,17 @@ const SEITEN := 8
 ## Farbe eines Rohstoffs: die seines Kraftwerks
 const ROHSTOFF := {braunkohle = "braun", steinkohle = "kohle", gas = "gas", oel = "oel", hafen = "kohle", gas_oel = "oel"}
 
+## Was die Farben zeigen, siehe Regeln.netzansicht und die Karten
+signal ansicht_neu
+
 var bed: Bedienung
 var land: Land
+var ansicht := "auslastung"
+## Ausgeblendete Sorten
+var aus: Dictionary = {}
+var _werte: Dictionary = {}
+var _werte_nr := 0
+var _werte_h := -1
 var gesperrt: Array[Rect2] = []
 var _zellen := PackedByteArray()
 var _breit := 0
@@ -23,12 +32,107 @@ var _hoch := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Spiel.stand_neu.connect(_rechne)
 
 
 func _process(_dt: float) -> void:
 	visible = bed.kamera.plan > 0.01
 	if visible:
+		if _werte.is_empty() or ansicht == "bilanz" and int(Spiel.zeit) != _werte_h:
+			_rechne()
 		queue_redraw()
+
+
+# ---------- Ansichten ----------
+func zeige(a: String) -> void:
+	ansicht = a
+	_werte = {}
+	ansicht_neu.emit()
+
+
+static func ist_karte(a: String) -> bool:
+	return LeisteKarten.ARTEN.any(func(e: Array) -> bool: return e[0] == a)
+
+
+## Auslastung und Fluss laufen mit der Uhr, das weiss die Tagesrechnung schon. Den Rest liefern die Regeln.
+func _rechne() -> void:
+	_werte_h = int(Spiel.zeit)
+	_werte_nr += 1
+	if ansicht in ["auslastung", "fluss"] or ist_karte(ansicht):
+		_werte = {linien = {}, orte = {}, felder = {}}
+		return
+	if not visible:
+		_werte = {}
+		return
+	if _werte.is_empty():
+		_werte = {linien = {}, orte = {}, felder = {}}
+	var a := ansicht
+	var h := _werte_h
+	Spiel.nebenher(func(k: Dictionary) -> Dictionary:
+		k.h = h
+		return Spiel.R.netzansicht(k, a), _fertig.bind(_werte_nr))
+
+
+func _fertig(e: Dictionary, nr: int) -> void:
+	if nr == _werte_nr:
+		_werte = e
+
+
+## Farbe zu einem Wert von 0 bis 1
+static func skala(a: String, t: float) -> Color:
+	match a:
+		"auslastung", "winter":
+			return farbe_last(t)
+		"ausfall", "risiko":
+			return Werte.PLAN_RUHIG.lerp(Werte.PLAN_KNAPP, clampf(t * 2.0, 0.0, 1.0)) if t < 0.5 else Werte.PLAN_KNAPP.lerp(Werte.PLAN_VOLL, t * 2.0 - 1.0)
+		"fluss":
+			return Werte.PLAN_RUHIG.lerp(Werte.PLAN_FLUSS, smoothstep(0.0, 0.6, t))
+		"bilanz":
+			return Werte.PLAN_BEDARF.lerp(Werte.PLAN_FELD, t * 2.0) if t < 0.5 else Werte.PLAN_FELD.lerp(Werte.PLAN_UEBERSCHUSS, t * 2.0 - 1.0)
+		"spannung":
+			return Werte.PLAN_SPANNUNG[clampi(int(t * 3.0), 0, 2)]
+	return Bauen.farbe_karte(a, t)
+
+
+# ---------- Sorten zum Ausblenden ----------
+static func sorte_linie(l: Dictionary) -> String:
+	return "kabel" if l.get("kabel", 0) else "v%d" % int(l.v)
+
+
+static func sorte(w: Dictionary) -> String:
+	var t := Spiel.art(w)
+	match str(t.t):
+		"c":
+			return "stadt" if Orte.STADT.has(w.k) else "industrie"
+		"k":
+			return "uw"
+		"n":
+			return "netz"
+		"r":
+			return "roh"
+	return str(t.get("src", "imp"))
+
+
+## Kleines Beispiel fuer die Leiste rechts
+static func muster(c: CanvasItem, s: String, p: Vector2) -> void:
+	match s:
+		"v0", "v1", "v2":
+			c.draw_line(p - Vector2(11, 0), p + Vector2(11, 0), Werte.PLAN_LINIE, DICK[int(s[1])], true)
+		"kabel":
+			c.draw_dashed_line(p - Vector2(11, 0), p + Vector2(11, 0), Werte.PLAN_LINIE, DICK[0], 5.0, true, true)
+		"stadt", "industrie":
+			zeichen(c, p, 7.0, {k = "dorf" if s == "stadt" else "fabrik", on = 1}, "", 1.0)
+		"uw":
+			zeichen(c, p, 7.0, {k = "uw"}, "", 1.0)
+		"netz":
+			zeichen(c, p, 8.0, {k = "grenz"}, "", 1.0)
+		"roh":
+			zeichen(c, p, 8.0, {k = "bergwerk"}, "", 1.0)
+		_:
+			for k: String in Spiel.arten:
+				if str(Spiel.arten[k].get("src", "")) == s:
+					zeichen(c, p, 8.0, {k = k}, "", 1.0)
+					return
 
 
 static func farbe_last(anteil: float) -> Color:
@@ -56,6 +160,8 @@ func _draw() -> void:
 	for id: String in Spiel.felder():
 		if Spiel.gehoert(id):
 			_feld(id)
+	if ist_karte(ansicht):
+		_karte()
 	_fluss(px)
 	var g := gross()
 	_vorschau_unten(px, g)
@@ -63,13 +169,14 @@ func _draw() -> void:
 	var linien: Array = (Spiel.s.lines as Array).duplicate()
 	linien.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.v) < int(b.v))
 	for l: Dictionary in linien:
-		_linie(l, g, zahlen)
+		if not aus.has(sorte_linie(l)):
+			_linie(l, g, zahlen)
 	_geplant(g)
 	_vorschau(g)
 	var orte: Array = []
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
-		if Spiel.meins(w):
+		if Spiel.meins(w) and not aus.has(sorte(w)):
 			orte.append(w)
 			_zeichen(w, g)
 	_beschrifte(orte, zahlen, g)
@@ -85,9 +192,28 @@ func _feld(id: String) -> void:
 		return
 	var eigen := Spiel.gehoert(id)
 	var hell: bool = _hervor("feld", id)
-	draw_colored_polygon(e, Werte.PLAN_FELD if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
+	var ton := Werte.PLAN_FELD
+	var wert := float((_werte.get("felder", {}) as Dictionary).get(id, 0.5 if ansicht == "bilanz" else 0.0))
+	if ansicht == "bilanz":
+		ton = Werte.PLAN_FELD.lerp(skala(ansicht, wert), 0.75)
+	draw_colored_polygon(e, ton if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
 	e.append(e[0])
 	draw_polyline(e, Werte.PLAN_KANTE, 1.5, true)
+
+
+## Wind, Sonne oder Vorkommen unter dem Netz, auf den eigenen und fremden Feldern
+func _karte() -> void:
+	var bild := bed.bauen.karte_als_bild(ansicht)
+	var ab := Vector2(land.x0, land.z0)
+	var lang := maxf(land.nx, land.nz) * Land.SCHRITT
+	for id: String in Spiel.felder():
+		var p := PackedVector2Array()
+		var uv := PackedVector2Array()
+		for q in land.ecken(id, 0.985):
+			p.append(_p(q.x, q.y))
+			uv.append((q - ab) / lang)
+		if not Geometry2D.triangulate_polygon(p).is_empty():
+			draw_polygon(p, PackedColorArray([Color(1, 1, 1, 0.85 if Spiel.gehoert(id) else 0.4)]), uv, bild)
 
 
 func _fluss(px: float) -> void:
@@ -128,9 +254,45 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 		return
 	var fluss := Spiel.fluss(l)
 	var anteil := absf(fluss) / Spiel.kapazitaet(l)
-	if anteil > KNAPP and v == 0:
+	var ton_ := farbe_last(anteil)
+	match ansicht:
+		"auslastung":
+			pass
+		"fluss":
+			var mw := sqrt(absf(fluss))
+			dick = clampf(1.5 + mw * 1.3, 1.5, 14.0) * g
+			ton_ = skala(ansicht, clampf(mw / 8.0, 0.0, 1.0))
+		"bilanz":
+			ton_ = Werte.PLAN_BAU
+		"spannung":
+			ton_ = Werte.PLAN_SPANNUNG[v]
+		_:
+			if ist_karte(ansicht):
+				ton_ = Werte.PLAN_LINIE
+			else:
+				anteil = absf(float((_werte.get("linien", {}) as Dictionary).get(int(l.id), 0.0)))
+				ton_ = skala(ansicht, anteil)
+	if v == 0 and anteil > KNAPP and ansicht in ["auslastung", "winter"]:
 		dick += 2.0 * g
-	draw_polyline(p, farbe_last(anteil), dick, true)
+	match Leitungsart.von(l):
+		Leitungsart.KABEL:
+			_gestrichelt(p, ton_, dick, 9.0 * g, 4.0 * g)
+		Leitungsart.DOPPELT:
+			## Zwei Stromkreise: ein heller Streifen teilt die Linie.
+			draw_polyline(p, ton_, dick + 3.0 * g, true)
+			draw_polyline(p, Werte.PLAN_FELD, 1.6 * g, true)
+		_:
+			draw_polyline(p, ton_, dick, true)
+	if ansicht == "fluss":
+		if absf(fluss) > 0.05:
+			_pfeile(p, signf(fluss), dick, ton_)
+		return
+	if ansicht == "winter":
+		if h or v > 0 or anteil > KNAPP:
+			zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP, h])
+		return
+	if ansicht != "auslastung":
+		return
 	## Punkte wandern in Flussrichtung.
 	if anteil > 0.01:
 		var r := 2.1 * g if v == 0 and anteil <= KNAPP else 1.5 * g
@@ -139,6 +301,21 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 		_punkte(p, schritt, fposmod(Time.get_ticks_msec() * 0.03 * signf(fluss), schritt) if Stil.bewegt else 0.0, r, ton)
 	if h or v > 0 or anteil > KNAPP:
 		zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP, h])
+
+
+## Pfeile wandern in Flussrichtung.
+func _pfeile(p: PackedVector2Array, sinn: float, dick: float, ton: Color) -> void:
+	var schritt := 64.0
+	var weg := fposmod(Time.get_ticks_msec() * 0.03 * sinn, schritt) if Stil.bewegt else schritt * 0.5
+	var r := dick * 0.5 + 5.0
+	for i in p.size() - 1:
+		var lang := p[i].distance_to(p[i + 1])
+		var u := (p[i + 1] - p[i]).normalized() * sinn
+		while weg < lang:
+			var q := p[i].lerp(p[i + 1], weg / lang)
+			draw_colored_polygon(PackedVector2Array([q + u * r * 1.3, q - u * r * 0.7 + u.orthogonal() * r, q - u * r * 0.7 - u.orthogonal() * r]), ton)
+			weg += schritt
+		weg -= lang
 
 
 func _kreuz(p: Vector2, g: float) -> void:
@@ -270,6 +447,9 @@ func _zeichen(w: Dictionary, g: float) -> void:
 	var ziel: bool = not bed.bauen.zug.is_empty() and (bed.bauen.zug.nach == w.id or bed.bauen.zug.von == w.id)
 	if _hervor("ort", w.id) or ziel:
 		draw_circle(p, r + 7.0 * g, Werte.STROM, true, -1.0, true)
+	var wert := float((_werte.get("orte", {}) as Dictionary).get(w.id, 0.0))
+	if ansicht in ["winter", "ausfall", "risiko"] and wert > 0.05:
+		draw_circle(p, r + 6.0 * g, skala("risiko", minf(wert, 0.5) if ansicht == "ausfall" else wert), true, -1.0, true)
 	var z := Schilder.zustand(w)
 	zeichen(self, p, r, w, z, g)
 

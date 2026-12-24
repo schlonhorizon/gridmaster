@@ -40,6 +40,8 @@ var _dreht := false
 
 ## Vorschlaege zum Entlasten: [von, nach], gezeichnet von den Schildern
 var vorschlaege: Array = []
+## Im Netzplan ausgeblendete Sorten, siehe Netzplan.sorte
+var plan_aus: Dictionary = {}
 var _druck := Vector2.INF
 var _druck_ort := ""
 var _druck_linie := -1
@@ -171,7 +173,7 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 		var r := maxf(float(Spiel.art(w).r) * kamera.massstab() * 0.95, 17.0)
 		if kamera.plan > 0.5:
 			r = 24.0
-			if not Spiel.meins(w):
+			if not Spiel.meins(w) or plan_aus.has(Netzplan.sorte(w)):
 				continue
 		var d := p - ort_im_bild(w)
 		if kamera.plan < 0.5:
@@ -196,6 +198,8 @@ func triff_leitung(p: Vector2) -> int:
 	## Auch zwischen den drei Seilen gilt als getroffen.
 	var nah := maxf(9.0, kamera.massstab() * 0.9) if kamera.plan < 0.5 else 11.0
 	for l: Dictionary in Spiel.s.lines:
+		if kamera.plan > 0.5 and plan_aus.has(Netzplan.sorte_linie(l)):
+			continue
 		## Umgestuerzte Masten liegen am Boden, dort klickt man auch hin.
 		if kamera.plan < 0.5 and Spiel.liegt(l):
 			var a := Spiel.ort(l.a)

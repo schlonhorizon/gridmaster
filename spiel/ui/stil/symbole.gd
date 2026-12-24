@@ -34,6 +34,7 @@ const PFADE := {
 	schloss = "M7 13 H21 V24 H7 Z M10 13 V9 a4 4 0 0 1 8 0 V13",
 	kreuz = "M8 8 L20 20 M20 8 L8 20",
 	zurueck = "M17 6 L9 14 L17 22",
+	vor = "M11 6 L19 14 L11 22",
 	weiter = "M11 6 L19 14 L11 22",
 	hoch = "M6 17 L14 9 L22 17",
 	runter = "M6 11 L14 19 L22 11",

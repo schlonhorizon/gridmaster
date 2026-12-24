@@ -55,6 +55,7 @@ var _raster_an := 0.0
 var ansicht := ""
 var _ansicht_an := 0.0
 var _werte: Dictionary = {}
+var _bilder: Dictionary = {}
 var _offen: Array[Vector2i] = []
 var _zellen: Dictionary = {}
 var _geist: Node3D
@@ -344,6 +345,20 @@ func _rechne_werte(art: String) -> ImageTexture:
 			var q: float = zeilen[j][i]
 			bild.set_pixel(i, j, Color((farbe_karte(art, q) if VORKOMMEN.has(art) else farbe_guete(q)).srgb_to_linear(), q))
 	return ImageTexture.create_from_image(bild)
+
+
+## Dieselbe Karte fuer den Netzplan
+func karte_als_bild(art: String) -> ImageTexture:
+	if not _bilder.has(art):
+		if not _werte.has(art):
+			_werte[art] = _rechne_werte(art)
+		var b := (_werte[art] as ImageTexture).get_image()
+		for j in b.get_height():
+			for i in b.get_width():
+				b.set_pixel(i, j, Color(b.get_pixel(i, j).linear_to_srgb(), 1.0))
+		b.convert(Image.FORMAT_RGB8)
+		_bilder[art] = ImageTexture.create_from_image(b)
+	return _bilder[art]
 
 
 static func guete_bei(art: String, p: Vector2) -> float:

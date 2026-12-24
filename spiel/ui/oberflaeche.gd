@@ -28,7 +28,7 @@ var anfrage := Anfragefenster.new()
 var fenster := Fenster.new()
 var tipp := Tipp.new()
 var netzplan := Netzplan.new()
-var legende := Legende.new()
+var netzleiste := Netzleiste.new()
 var bilder := Modellbilder.new()
 var zeitung := Zeitung.new()
 var notfall := Notfallfenster.new()
@@ -54,6 +54,7 @@ func _ready() -> void:
 	add_child(foto)
 	netzplan.bed = bed
 	netzplan.land = land
+	netzleiste.netzplan = netzplan
 	schilder.bed = bed
 	schilder.fahnen = fahnen
 	probleme.bed = bed
@@ -69,7 +70,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, park, plan, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, schilder, netzleiste, lehre, karte, ort, park, plan, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -78,7 +79,6 @@ func _ready() -> void:
 	entwicklung.leiste = leiste
 	leiste.melde_gross("leitwarte", leitstand)
 	leiste.melde_gross("entwicklung", entwicklung)
-	legende.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
 
 	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))
 	bed.anfrage_auf.connect(anfrage.zeige)
@@ -107,7 +107,10 @@ func _ready() -> void:
 	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
-	leiste.kartenart.connect(bed.bauen.zeige_karte)
+	leiste.kartenart.connect(func(a: String) -> void:
+		bed.bauen.zeige_karte(a)
+		if bed.kamera.plan_an and a:
+			netzplan.zeige(a))
 	rad.groesse = leiste.bauen.bauart
 	lehre.stelle_von = _stelle_von
 	anfrage.entschieden.connect(_entschieden)
@@ -265,13 +268,14 @@ func _process(dt: float) -> void:
 	belegt.append_array(fristen.flaechen())
 	belegt.append(meldungen.flaeche())
 	belegt.append(leiste.flaeche())
-	legende.visible = k.plan > 0.5 and not gross
-	legende.modulate.a = smoothstep(0.5, 1.0, k.plan)
-	if legende.visible:
-		## In kleinen Fenstern reicht der Platz neben der Leiste nicht, dann steht die Legende darueber.
-		var unten := flaeche.size.y - legende.size.y - 12.0
-		legende.position.y = unten - (Leiste.RUHE.hoch if legende.get_rect().end.x > leiste.flaeche().position.x - 8.0 else 0.0)
-		belegt.append(legende.get_global_rect())
+	netzleiste.visible = k.plan > 0.5 and not gross
+	netzleiste.modulate.a = smoothstep(0.5, 1.0, k.plan)
+	var rechts := 0.0
+	if netzleiste.visible:
+		netzleiste.stelle()
+		belegt.append(netzleiste.get_global_rect())
+		rechts = Netzleiste.BREIT + 12.0
+	ort.rechts = rechts
 	var liste := aufgaben.flaechen()
 	ort.links = liste[0].end.x if not liste.is_empty() else 0.0
 	ort.folge(dt)
@@ -281,11 +285,11 @@ func _process(dt: float) -> void:
 	if ort.visible and not gross:
 		belegt.append(ort.get_global_rect())
 	if park.visible:
-		park.stelle()
+		park.stelle(rechts)
 		belegt.append(park.get_global_rect())
 	plan.modulate.a = 0.0 if gross else 1.0
 	if plan.visible and not gross:
-		plan.stelle(0.0)
+		plan.stelle(rechts)
 		belegt.append(plan.get_global_rect())
 		## Zwei Tafeln passen nebeneinander, das Ortsfenster rueckt zur Seite.
 	karte.folge(dt, belegt)
