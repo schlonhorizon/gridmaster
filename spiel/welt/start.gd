@@ -8,6 +8,7 @@ var orte := Orte.new()
 var leitungen := Leitungen.new()
 var baeume := Baeume.new()
 var verkehr := Verkehr.new()
+var mauern := Mauern.new()
 var wetter := Wetter.new()
 var bauen := Bauen.new()
 var fahnen := Fahnen.new()
@@ -38,6 +39,9 @@ func _ready() -> void:
 	baeume.leitungen = leitungen
 	baeume.verkehr = verkehr
 	verkehr.orte = orte
+	mauern.land = land
+	mauern.verkehr = verkehr
+	mauern.orte = orte
 	leitungen.trassen.orte = orte
 	for k: Node in [bauen, bed]:
 		k.set("kamera", kamera)
@@ -47,7 +51,7 @@ func _ready() -> void:
 	bed.fahnen = fahnen
 	fahnen.orte = orte
 	fahnen.kamera = kamera
-	for k: Node in [orte, leitungen, verkehr, baeume, wetter, fahnen]:
+	for k: Node in [orte, leitungen, verkehr, mauern, baeume, wetter, fahnen]:
 		add_child(k)
 	_alles_neu()
 	add_child(kamera)
@@ -111,6 +115,7 @@ func _alles_neu() -> void:
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
 	land.zeichne()
+	mauern.gleiche_ab()
 	if baeume.get_child_count() == 0:
 		baeume.baue()
 	else:
@@ -123,6 +128,7 @@ func _gleiche_ab() -> void:
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
 	land.zeichne()
+	mauern.gleiche_ab()
 	baeume.pflanze()
 	bauen.erneuere()
 
