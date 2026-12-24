@@ -341,7 +341,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 					o_m["st"] = "ok"
 					o_m["alter"] = 0.0
 					o_m["mod"] = int(o_m.get("mod", 0)) + 1
+					if RegelnParks.ist_park(o_m):
+						RegelnParks.modernisiere_park_fertig(s, o_m)
 					st["modernisiert"] = int(st.get("modernisiert", 0)) + 1
+			elif pt == "park_bau":
+				RegelnParks.schliesse_park_bau_ab(s, p)
 			else:
 				var pid_i: int = int(p["id"])
 				for l: Dictionary in lines_arr:
@@ -463,6 +467,12 @@ static func monat_weiter(s: Dictionary) -> Array:
 					hat_k = true
 				elif src_a == "bat" or src_a == "psw":
 					hat_b = true
+				if RegelnParks.ist_park(o_a):
+					if RegelnParks.zaehle_zellen(o_a, "ok") <= 0:
+						continue
+					for zc: Dictionary in o_a["zellen"]:
+						if String(zc.get("st", "")) == "ok":
+							zc["alter"] = float(zc.get("alter", 0.0)) + alter_schritt
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
 				var ris: float = float(z_a["ausfall_risiko"])

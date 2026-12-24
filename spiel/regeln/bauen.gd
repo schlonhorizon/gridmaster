@@ -9,6 +9,9 @@ const KURZNAME: Dictionary = {
 	"abzw": "Abzweig",
 	"wind": "Windpark",
 	"solar": "Solarpark",
+	"windpark": "Windpark",
+	"solarpark": "Solarpark",
+	"seepark": "Seewindpark",
 	"pw": "Windpark (fremd)",
 	"ps": "Solarpark (fremd)",
 	"off": "Seewind",
@@ -160,6 +163,10 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	var trasse_grund: String = RegelnTrasse.darf_auf_trasse(s, x, z, r_neu * (0.70 if r2_kompakt else 1.0), ignorier_ort)
 	if not trasse_grund.is_empty():
 		return trasse_grund
+	if r2:
+		var park_grund: String = RegelnParks.kollidiert_mit_parkzelle(s, x, z, r_neu, ignorier_ort)
+		if not park_grund.is_empty():
+			return park_grund
 	return ""
 
 
@@ -532,6 +539,17 @@ static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
 		var sid: String = String(p["id"])
 		if (s["sites"] as Dictionary).has(sid):
 			s["sites"][sid]["st"] = "ok"
+	elif r2 and pt == "park_bau":
+		var sid: String = String(p["id"])
+		if (s["sites"] as Dictionary).has(sid):
+			var o_pb: Dictionary = s["sites"][sid]
+			if o_pb.has("zellen"):
+				var zset: Dictionary = {}
+				for zid: Variant in p.get("zellen", []):
+					zset[String(zid)] = true
+				for zc: Dictionary in o_pb["zellen"]:
+					if zset.has(String(zc["id"])) and String(zc.get("st", "")) == "bau":
+						zc["st"] = "frei"
 	return true
 
 
@@ -563,7 +581,7 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 	var proj_neu2: Array = []
 	for p: Dictionary in s["proj"]:
 		var pt: String = String(p["t"])
-		if (pt == "site" or pt == "ausbau" or pt == "mod") and String(p["id"]) == oid:
+		if (pt == "site" or pt == "ausbau" or pt == "mod" or pt == "park_bau") and String(p["id"]) == oid:
 			hat_proj = true
 			if r2:
 				s["cash"] = float(s["cash"]) + _erstattung_projekt(s, p)

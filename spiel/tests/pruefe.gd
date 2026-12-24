@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_pruefe_r5_ereignis_und_p90()
 	_pruefe_r5_notfall_feinschliff()
 	_pruefe_r6_abschnitt1()
+	_pruefe_r6_abschnitt2()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2945,3 +2946,168 @@ func _pruefe_r6_abschnitt1() -> void:
 	var nord_ok: bool = is_equal_approx(float(kn.get("R", 0.0)), 50.0) and wsn.size() >= 4 and bool(wsn[0]["frei"])
 	_bericht("R6.1 Nordland: R=50 & Wasserstellen im Hochgebirge", nord_ok, "R=%.0f wasserstellen=%d" % [float(kn.get("R", 0.0)), wsn.size()])
 	Regeln.lade_karte("buchtal2")
+
+
+func _pruefe_r6_abschnitt2() -> void:
+	Regeln.lade_karte("buchtal2")
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 120000.0
+	s["own"] = ["alt", "kueste", "revier", "bucht"]
+
+	# 1. bauarten(s) ersetzt wind/solar/off + _m/_g durch windpark/solarpark/seepark
+	var ba: Array[String] = Regeln.bauarten(s)
+	var ba_ok: bool = (
+		ba.has("windpark") and ba.has("solarpark") and ba.has("seepark") and ba.has("tagebau") and ba.has("wasser")
+		and not ba.has("wind") and not ba.has("wind_m") and not ba.has("solar") and not ba.has("off") and not ba.has("wasser_m")
+	)
+
+	# 2. parkzellen + Leitung darf ueber Flaeche laufen + Zusammenhangspruefung
+	var l_ueber: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l_ueber["st"] = "ok"
+	s["proj"] = []
+	var zellen: Array = Regeln.parkzellen(s, "windpark", 6.0, 20.0, 14.0)
+	var freie: Array = []
+	for z: Dictionary in zellen:
+		if bool(z["frei"]):
+			freie.append(z)
+	# Suche 3 zusammenhaengende freie Zellen + 1 getrennte Zelle
+	var z_map: Dictionary = {}
+	for z: Dictionary in freie:
+		z_map[String(z["id"])] = z
+	var gruppe: Array = []
+	var erweiterung: Array = []
+	var getrennt: String = ""
+	for z: Dictionary in freie:
+		var cid: String = String(z["id"])
+		var qr: Array[int] = RegelnParks._id_zu_qr(cid)
+		var nb_frei: Array = []
+		for nb: Array in RegelnParks.NACHBARN:
+			var nid: String = "%d,%d" % [qr[0] + int(nb[0]), qr[1] + int(nb[1])]
+			if z_map.has(nid):
+				nb_frei.append(nid)
+		if nb_frei.size() >= 3:
+			gruppe = [cid, nb_frei[0], nb_frei[1]]
+			erweiterung = [nb_frei[2]]
+			break
+	for z: Dictionary in freie:
+		var cid: String = String(z["id"])
+		if not gruppe.has(cid) and not erweiterung.has(cid):
+			var test_g: Array = gruppe.duplicate()
+			test_g.append_array(erweiterung)
+			test_g.append(cid)
+			if not RegelnParks._ist_zusammenhaengend(test_g):
+				getrennt = cid
+				break
+	var vor_ok: Dictionary = Regeln.park_vorschau(s, "windpark", gruppe)
+	var vor_getr: Dictionary = Regeln.park_vorschau(s, "windpark", [gruppe[0], getrennt])
+	var vor_felder: bool = (
+		vor_ok.has("grund") and vor_ok.has("pacht_monat") and vor_ok.has("hoechst_mw")
+		and vor_ok.has("anlagen_max") and vor_ok.has("mwh_jahr") and vor_ok.has("kosten_je_anlage")
+	)
+	var vor_test_ok: bool = (
+		ba_ok and vor_felder and String(vor_ok["grund"]).is_empty()
+		and int(vor_ok["anlagen_max"]) == 3 and is_equal_approx(float(vor_ok["hoechst_mw"]), 6.0)
+		and String(vor_getr["grund"]) == "grund.flaeche_nicht_zusammenhaengend"
+	)
+	_bericht(
+		"R6.2 Park-Vorschau & Bauarten: Sechsecke, Zusammenhang & Felder exakt",
+		vor_test_ok,
+		"frei=%d mw=%.1f pacht=%.1f getr=%s" % [freie.size(), float(vor_ok["hoechst_mw"]), float(vor_ok["pacht_monat"]), String(vor_getr["grund"])]
+	)
+
+	# 3. Park anlegen, erweitern, Anlagen nach Guete bauen, Strom & Ertrags-Invariante pruefen
+	var wp: Dictionary = Regeln.lege_park_an(s, "windpark", gruppe)
+	var erw_ok: String = Regeln.erweitere_park(s, String(wp["id"]), erweiterung)
+	var erw_getr: String = Regeln.erweitere_park(s, String(wp["id"]), [getrennt])
+	var bau_g: String = Regeln.baue_anlagen(s, String(wp["id"]), 2)
+	# Best-Guete-Pruefung: die 2 gebauten Zellen muessen die hoechste Guete haben
+	var bau_gueten: Array[float] = []
+	var frei_gueten: Array[float] = []
+	for zc: Dictionary in wp["zellen"]:
+		if String(zc["st"]) == "bau":
+			bau_gueten.append(float(zc["guete"]))
+		elif String(zc["st"]) == "frei":
+			frei_gueten.append(float(zc["guete"]))
+	var guete_sort_ok: bool = bau_gueten.size() == 2 and frei_gueten.size() == 2 and minf(bau_gueten[0], bau_gueten[1]) >= maxf(frei_gueten[0], frei_gueten[1]) - 1e-6
+	# Fertigbauen & ans Netz haengen
+	for _m: int in range(2):
+		Regeln.monat_weiter(s)
+	var l_wp: Dictionary = Regeln.baue_leitung(s, String(wp["id"]), "alt", 0)
+	l_wp["st"] = "ok"
+	s["proj"] = []
+	var d_wp: Dictionary = RegelnFinanzlage.monatsmix(s, Regeln.heute(s))
+	var ort_sum: float = 0.0
+	for sid: String in s["sites"]:
+		ort_sum += float(Regeln.ertrag(s, s["sites"][sid], d_wp)["netto"])
+	var firma_n: float = Regeln.firmenkosten_netto(s, d_wp)
+	var erg_m: float = Regeln.ergebnis(s, d_wp)
+	var diff_inv: float = absf(ort_sum + firma_n - erg_m)
+	# Entwicklung wind_m macht neue Anlagen staerker (3,2 MW statt 2,0 MW) & Modernisierung repowert ganzen Park
+	s["sk"]["rotor1"] = 1
+	s["sk"]["wind_m"] = 1
+	var bau_g2: String = Regeln.baue_anlagen(s, String(wp["id"]), 1)
+	for _m: int in range(2):
+		Regeln.monat_weiter(s)
+	var mw_nach_ausbau: float = float(wp["mw"]) # 2*2.0 + 1*3.2 = 7.2 MW
+	wp["alter"] = 180.0
+	var mod_ok: bool = Regeln.modernisiere(s, wp)
+	for _m: int in range(3):
+		Regeln.monat_weiter(s)
+	var mw_nach_mod: float = float(wp["mw"]) # 3*3.2 = 9.6 MW
+	var park_bau_ok: bool = (
+		not wp.is_empty() and wp.has("anschluss") and (wp["zellen"] as Array).size() == 4
+		and erw_ok.is_empty() and erw_getr == "grund.flaeche_nicht_zusammenhaengend"
+		and bau_g.is_empty() and bau_g2.is_empty() and guete_sort_ok
+		and diff_inv < 0.01
+		and is_equal_approx(mw_nach_ausbau, 7.2)
+		and mod_ok and is_equal_approx(mw_nach_mod, 9.6) and float(wp["alter"]) < 5.0
+	)
+	_bericht(
+		"R6.2 Park anlegen, erweitern, ausbauen & als Ganzes modernisieren",
+		park_bau_ok,
+		"mw=%.1f->%.1f diff=%.3f" % [mw_nach_ausbau, mw_nach_mod, diff_inv]
+	)
+
+	# 4. Tagebau als Flaeche graebt Zelle fuer Zelle weiter und hinterlaesst "leer"-Loch; Seepark auf Meer
+	s["sk"]["tagebau_sk"] = 1
+	s["sk"]["off"] = 1
+	var tb_zellen: Array = Regeln.parkzellen(s, "tagebau", 87.5, 9.375, 14.0)
+	var tb_ids: Array = []
+	var tb_map: Dictionary = {}
+	for z: Dictionary in tb_zellen:
+		if bool(z["frei"]):
+			tb_map[String(z["id"])] = z
+	for cid: String in tb_map:
+		var qr: Array[int] = RegelnParks._id_zu_qr(cid)
+		for nb: Array in RegelnParks.NACHBARN:
+			var nid: String = "%d,%d" % [qr[0] + int(nb[0]), qr[1] + int(nb[1])]
+			if tb_map.has(nid):
+				tb_ids = [cid, nid]
+				break
+		if not tb_ids.is_empty():
+			break
+	var tb: Dictionary = Regeln.lege_park_an(s, "tagebau", tb_ids)
+	var tb_bau: String = Regeln.baue_anlagen(s, String(tb["id"]), 1)
+	for _m: int in range(3):
+		Regeln.monat_weiter(s)
+	# Vorrat der ersten Zelle fast leeren -> nach 1 Monat wird sie "leer" und Bagger zieht zur 2. Zelle
+	for zc: Dictionary in tb["zellen"]:
+		if String(zc["st"]) == "ok":
+			zc["vorrat"] = 500.0
+	var foerd_vor: float = float(Regeln.rohstoffe(s)["braunkohle"]["foerderung"])
+	Regeln.monat_weiter(s)
+	var hat_leer: bool = RegelnParks.zaehle_zellen(tb, "leer") == 1
+	var hat_weiter: bool = RegelnParks.zaehle_zellen(tb, "ok") == 1
+	var see_zellen: Array = Regeln.parkzellen(s, "seepark", -43.0, -75.0, 14.0)
+	var see_frei: Array = []
+	for z: Dictionary in see_zellen:
+		if bool(z["frei"]):
+			see_frei.append(String(z["id"]))
+			break
+	var sp_ort: Dictionary = Regeln.lege_park_an(s, "seepark", see_frei) if not see_frei.is_empty() else {}
+	var tb_see_ok: bool = not tb.is_empty() and tb_bau.is_empty() and foerd_vor > 0.0 and hat_leer and hat_weiter and not sp_ort.is_empty()
+	_bericht(
+		"R6.2 Tagebau graebt Zelle fuer Zelle (leer) & Seepark im Meer",
+		tb_see_ok,
+		"foerd=%.0f leer=%s weiter=%s seepark=%s" % [foerd_vor, str(hat_leer), str(hat_weiter), String(sp_ort.get("id", ""))]
+	)

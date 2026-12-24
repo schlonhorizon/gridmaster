@@ -1,17 +1,22 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitt 1 (Größere Karte `buchtal2.json`) bereit: ja** (117 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–2 bereit: ja** (120 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 6 – Fertig
-- **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja:**
+- **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
   - `spiel/daten/karten/buchtal2.json`: neue Standardkarte (im Spiel „Buchtal“), `R = 50` (Faktor `1,5625` auf Orte, Fluss und `spiel/regeln/vorkommen_buchtal2.json`), plus 5 markierte `wasserstellen` am Bergfluss im Hochtal (3× `wasser`, 1× `wasser_m`, 1× `wasser_g`, `winkel = atan2(dx, dz)` stromabwärts). Alte `buchtal.json` bleibt unverändert für Regelwerk 1.
   - `spiel/daten/karten/nordland.json` analog auf `R = 50` mit 4 `wasserstellen` im Hochgebirge angepasst.
   - `spiel/regeln/daten.gd` (`SPANNUNGEN_R2`, `LEITUNG_UNTERHALT_R2`, `Regeln.spannungen(s)`): Reichweiten in R2 auf 32 / 100 / 235 km, Baukosten, Verluste und Unterhalt je km durch `1,5625` geteilt; Bauzeit-Nenner mit `1,5625` skaliert.
   - `Regeln.wasserstellen(s)` liefert `{id, x, z, winkel, groesse, frei, hoechst_mw, kosten}`; `darf_bauen` trennt Wasserkraft-Baugründe klar (`grund.nur_wasserstelle`: „Nur an den markierten Stellen im Bergfluss“ statt erst „Nur am Fluss“), `baue` übernimmt automatisch Position und `groesse` der Wasserstelle.
   - `spiel/menue/`: neue Spiele starten auf `buchtal2` („Buchtal“); `Spielstaende.VERSION = 3`, ältere Spielstände zeigen „Aus einer älteren Version“, lassen sich nicht laden und nur löschen.
+- **Abschnitt 2 (Flächenparks & Tagebau als Fläche) — bereit: ja:**
+  - `spiel/regeln/parks.gd` (`RegelnParks`): Sechseck-Raster mit 2,5 km Radius für `windpark`, `solarpark`, `seepark` und `tagebau` (`{zellen: [{id, x, z, st, alter, guete}], anschluss: {x, z}}`, `st = frei | bau | ok | leer`). Ersetzen `wind`, `solar`, `off` und ihre `_m`/`_g`-Stufen in `Regeln.bauarten(s)`.
+  - Exakte Schnittstelle: `Regeln.parkzellen(s, k, x, z, umkreis)`, `Regeln.park_vorschau(s, k, ids)`, `Regeln.lege_park_an(s, k, ids)`, `Regeln.erweitere_park(s, ort_id, ids)`, `Regeln.baue_anlagen(s, ort_id, anzahl)` (wählt automatisch die besten freien Zellen). Zusammenhangsprüfung; fremde Leitungen dürfen über Parkflächen laufen.
+  - Entwicklungsstufen `_m`/`_g` erhöhen Anlagenleistung und maximale Zellenzahl (`windpark` 2,0/3,2/4,8 MW & 8/16/28 Zellen; `solarpark` 1,6/2,6/3,8 MW & 8/16/28 Zellen; `seepark` 6,0/9,0 MW & 12/24 Zellen).
+  - Ein Park altert und wird als Ganzes modernisiert (inkl. Repowering auf aktuelle Anlagenleistung); Ertrags-Invariante `Summe(ertrag) + firmenkosten_netto == Monatsergebnis` mit `0,000` Abweichung geprüft.
+  - Tagebau gräbt Zelle für Zelle weiter; leere Zellen bleiben als `"leer"` (Loch), der Bagger rückt automatisch auf die nächste freie Zelle vor.
 
 ## Runde 6 – Offen
-- Abschnitt 2: Flächenparks (`windpark`, `solarpark`, `seepark`, `tagebau`) und Wasserkraft-Feinschliff
 - Abschnitt 3: Vorsorge, Mangel-Folgen, seltenere Stürme, max. 1 großes Ereignis je Quartal
 - Abschnitt 4: Laufzeiten (15/20/25/30 Jahre) & geplante Modernisierung
 - Abschnitt 5: Doppel-Stromkreis, Erdkabel, `entlastung`, `netzansicht`, Planungsmodus, `strom_jetzt.moeglich`
