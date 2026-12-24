@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"tagebau_frei": 2.5, "tagebau_abbau": 2.5, "tagebau_leer": 2.5, "tagebau_gruen": 2.5, "bagger": 2.5,
 	"terrasse_gerade_1": 1.5, "terrasse_ecke_1": 1.5, "terrasse_ende_1": 1.5, "terrasse_gerade_2": 1.5, "terrasse_ecke_2": 1.5, "terrasse_ende_2": 1.5,
 	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
 	"windrad": 2.5, "windrad_m": 2.5, "windrad_g": 2.5, "parkanschluss": 2.5, "solarfeld_1": 2.5, "solarfeld_2": 2.5, "solarfeld_3": 2.5, "seerad": 2.5, "seerad_g": 2.5, "seeplattform": 2.5,
@@ -68,7 +69,7 @@ const FENSTER := [
 	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
 	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
 	"uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8",
-] + ["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+] + ["bagger", "dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"windrad": 1, "windrad_m": 1, "windrad_g": 1, "seerad": 1, "seerad_g": 1, "wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
@@ -306,7 +307,7 @@ func _bewegung(ort: Node3D, art: String) -> void:
 
 func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) -> void:
 	var erwartet: Array[String] = ["Koerper"]
-	var antriebe := {"tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
+	var antriebe := {"bagger": ["Schaufelrad"], "tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
 			"bohrinsel": ["Flamme"], "kohlehafen": ["Ausleger"]}
 	for teil: String in antriebe.get(art, []):
 		erwartet.append(teil)

@@ -157,6 +157,10 @@ func _setze(art: String, i: int) -> float:
 	if art.begins_with("wasser"):
 		m.rotation.y = deg_to_rad(float(Probe.parameter().get("flusswinkel", 0)))
 	sockel.add_child(m)
+	if art == "tagebau_abbau" and Probe.parameter().has("bagger"):
+		var bagger: Node3D = Modelle.erzeuge("bagger")
+		sockel.add_child(bagger)
+		bagger.call("wandere", Vector3(0, 0.08, 0), 0.0)
 	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
 	m.scale = Vector3.ONE * faktor
 	var h: float = 0

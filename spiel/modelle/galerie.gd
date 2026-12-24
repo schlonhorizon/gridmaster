@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"abbau": [["tagebau_frei", "tagebau_abbau", "tagebau_leer", "tagebau_gruen", "bagger"]],
 	"terrassen": [["terrasse_gerade_1", "terrasse_ecke_1", "terrasse_ende_1"],["terrasse_gerade_2", "terrasse_ecke_2", "terrasse_ende_2"]],
 	"stromkreise": [["mast_20_2", "mast_110_2", "mast_380_2", "kabelende_20"]],
 	"parks": [["windrad", "windrad_m", "windrad_g", "parkanschluss"],["solarfeld_1", "solarfeld_2", "solarfeld_3"],["seerad", "seerad_g", "seeplattform"]],
