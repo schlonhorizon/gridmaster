@@ -232,7 +232,7 @@ func abschaltbar() -> String:
 func mangel() -> Dictionary:
 	return _einmal("mangel", func() -> Dictionary:
 		var best := {}
-		for x: Dictionary in Spiel.R.mangel(Spiel.s):
+		for x: Dictionary in Spiel.mangel:
 			if best.is_empty() or int(x.seit) < int(best.seit):
 				best = x
 		return best)

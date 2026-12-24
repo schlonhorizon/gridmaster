@@ -5,6 +5,7 @@ extends Node
 ## loesung = [Text, Tat, geht], kurz = Preis fuer den kleinen Knopf
 
 signal kraftwerk_bauen
+signal seite_auf(seite: String, auswahl: Variant)
 signal neu
 
 ## So viele Zeilen stehen hoechstens in den Einzelheiten.
@@ -128,9 +129,73 @@ func frische_auf() -> void:
 		l.append({schluessel = "voll", symbol = "mast", ton = Werte.WARN, kopf = Texte.t("problem.volle", [voll.size()]), text = Merkzettel.name_linie(Spiel.leitung(voll[0])), mehr = _kuerze(voll.map(func(i: int) -> Array: return [Merkzettel.name_linie(Spiel.leitung(i)), _last(i)])), hin = func() -> void:
 			var i := voll.find(bed.auswahl.get("id", -1) if bed.auswahl.get("art") == "linie" else -1)
 			bed.zeige("linie", voll[(i + 1) % voll.size()])})
+	_mangel(l)
 	_notfall(l)
+	_alter(l)
 	liste = l
 	neu.emit()
+
+
+static func mangel_seit(m: Dictionary) -> int:
+	return int(Spiel.s.m) - int(m.seit)
+
+
+## Was als Naechstes kommt, wenn es so weitergeht
+static func mangel_dann(m: Dictionary) -> String:
+	return Texte.t("mangel.dann_" + str(m.naechste_folge), [Texte.monaten(int(m.in_monaten))])
+
+
+## Wem schon laenger als einen Monat Strom fehlt, der zieht irgendwann Folgen daraus.
+func _mangel(l: Array) -> void:
+	var a: Array = Spiel.mangel.filter(func(m: Dictionary) -> bool: return mangel_seit(m) > 0 and not Spiel.ort(m.ort).is_empty())
+	if a.is_empty():
+		return
+	var m: Dictionary = a[0]
+	var mehr: Array = []
+	if a.size() == 1:
+		mehr = [[Texte.t("mangel.fehlt_seit"), Texte.monaten(mangel_seit(m))]]
+		if m.folge:
+			mehr.append([Texte.t("mangel.schon"), Texte.t("mangel.ist_" + str(m.folge)), Werte.WARN])
+		mehr.append([Texte.t("mangel.ursache"), Texte.t("notfall.kurz." + str(m.ursache))])
+	else:
+		mehr = _kuerze(a.map(func(x: Dictionary) -> Array: return [Spiel.ort(x.ort).n, Texte.t("mangel.kurz_" + str(x.naechste_folge), [Texte.monaten(int(x.in_monaten))]), Werte.ROT if str(x.naechste_folge) == "kuendigung" else Werte.WARN]))
+	var schlimm := str(m.naechste_folge) in ["warnung", "kuendigung"]
+	l.push_front({schluessel = "mangel", symbol = "kunden", ton = Werte.ROT if schlimm else Werte.WARN, kopf = Texte.t("mangel.kopf_1", [Spiel.ort(m.ort).n]) if a.size() == 1 else Texte.t("mangel.kopf_n", [a.size()]),
+		text = mangel_dann(m) if a.size() == 1 else "%s: %s" % [Spiel.ort(m.ort).n, Texte.t("mangel.kurz_" + str(m.naechste_folge), [Texte.monaten(int(m.in_monaten))])], mehr = mehr, hin = func() -> void: bed.zeige("ort", m.ort)})
+
+
+## Kraftwerke, deren Laufzeit in den naechsten zwei Jahren endet, mit Preis und Termin
+func _alter(l: Array) -> void:
+	var a: Array = Spiel.alter.filter(func(x: Dictionary) -> bool: return not Spiel.ort(x.id).is_empty() and Spiel.ort(x.id).st == "ok")
+	var offen := a.filter(func(x: Dictionary) -> bool: return int(x.geplant) < 0)
+	if a.is_empty():
+		return
+	if a.size() > 1:
+		var alle := 0.0
+		for x: Dictionary in offen:
+			alle += float(x.kosten)
+		l.append({schluessel = "alter", symbol = "werkzeug", ton = Werte.WARN if not offen.is_empty() else Werte.LEISE, kopf = Texte.t("alter.kopf_n", [a.size()]),
+			text = Texte.t("alter.kosten", [Texte.geld(alle)]) if not offen.is_empty() else Texte.t("alter.alle_geplant"),
+			mehr = _kuerze(a.map(func(x: Dictionary) -> Array: return [Spiel.ort(x.id).n, Texte.datum(int(x.geplant)) if int(x.geplant) >= 0 else "%s, %s" % [_rest(x), Texte.geld(x.kosten)], Werte.GUT if int(x.geplant) >= 0 else Werte.TEXT])),
+			hin = func() -> void: seite_auf.emit("werke", (offen if not offen.is_empty() else a)[0].id)})
+		return
+	var x: Dictionary = a[0]
+	var id: String = x.id
+	var geplant := int(x.geplant)
+	var e := {schluessel = "alter", symbol = "werkzeug", ton = Werte.WARN if geplant < 0 else Werte.LEISE, kopf = Texte.t("alter.kopf", [Spiel.ort(id).n]), text = "%s, %s" % [_rest(x), Texte.t("alter.kosten", [Texte.geld(x.kosten)])] if geplant < 0 else Texte.t("alter.geplant", [Texte.datum(geplant)]),
+		mehr = [[Texte.t("alter.laufzeit"), _rest(x)], [Texte.t("knopf.modernisieren"), Texte.geld(x.kosten)]], hin = func() -> void: seite_auf.emit("werke", id)}
+	if geplant < 0:
+		var wann := int(Spiel.s.m) + maxi(1, int(x.monate_rest))
+		if str(Spiel.R.darf_modernisieren(Spiel.s, Spiel.ort(id))).begins_with("grund.max_modernisiert"):
+			e.mehr[1] = [Texte.t("knopf.modernisieren"), Texte.t("alter.geht_nicht")]
+			e.text = _rest(x)
+		else:
+			e.loesung = [Texte.t("alter.planen_fuer", [Texte.datum(wann)]), func() -> void: Spiel.plane_modernisierung(id, wann), true]
+	l.append(e)
+
+
+static func _rest(x: Dictionary) -> String:
+	return Texte.t("alter.noch", [Texte.monate(int(x.monate_rest))]) if int(x.monate_rest) > 0 else Texte.t("alter.vorbei")
 
 
 ## Nach einem Notfall bleibt der Grund stehen, bis er behoben ist.

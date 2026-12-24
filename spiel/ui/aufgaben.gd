@@ -195,6 +195,10 @@ func schliesse() -> void:
 	_karte.visible = false
 
 
+func offen() -> bool:
+	return not _wahl.is_empty()
+
+
 func zurueck() -> bool:
 	if _wahl.is_empty():
 		return false

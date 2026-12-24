@@ -44,8 +44,16 @@
   - Prüfung: `godot --headless --path spiel -s res://ui/begleiter/pruefe_begleiter.gd`, 24 Schritte und 36 Hinweise, 0 Fehler.
   - Beweis: ein Schritt mit `tun` und ein Hinweis nur in der Datei ergänzt, beide erschienen, danach entfernt.
 
+- **7. Leitwarte**
+  - Gruppen in Übersicht, Kraftwerke, Netz, Kunden, Umwelt und Vergleich: nach Gebiet, nach Art oder eigene. Zugeklappt eine Zeile mit Summe. Mit 60 Orten angesehen.
+  - Eigene Gruppe: „Neue Gruppe“, dann in der Liste ankreuzen oder auf der Karte anklicken. Der Stift hinter dem Namen ändert und löscht sie.
+  - Strom, „Vergleichen“: Kraftwerke, Orte und ganze Gruppen ankreuzen. Oben steht, ob es reicht oder um wie viel Uhr wie viel fehlt, für alle sechs Tage.
+  - Strom, „Vorsorge“: Grenze für Notstrom, Reihenfolge zum Ziehen, Abschaltverträge.
+  - Liste links: Mangel mit Dauer und nächster Folge, alte Kraftwerke mit Restlaufzeit, Preis und Termin zum Einplanen.
+  - Ökotarif zeigt neben dem Schalter, wie viel Ökostrom im Jahr noch frei ist.
+
 ### Offen
-- Abschnitte 7 und 8.
+- Abschnitt 8.
 
 ### Selbst entschieden
 - Die möglichen MW kommen jetzt aus `strom_jetzt().moeglich`.
@@ -60,7 +68,13 @@
 - Nennt ein Hinweis kein Ziel, zeigt er trotzdem auf das Gemeinte: volle oder umgestürzte Leitung, Ort mit Mangel, altes Kraftwerk.
 - Die Miene richtet sich nach dem Anlass. Mit `"bild": "besorgt"` an einer Seite oder einem Eintrag lässt sie sich in der Datei festlegen.
 
+- Ab 18 Orten sind Gruppen anfangs zugeklappt. Jede Seite merkt sich ihre Einteilung. Ein Ort darf in mehreren eigenen Gruppen stehen.
+- Das Netz bleibt nach Problem voreingestellt. Eine Leitung zählt zu jeder eigenen Gruppe, in der einer ihrer Orte steht.
+- Ranglisten (Abregeln, Vorsorge, CO₂ nach Kraftwerk) und Geldposten sind nicht gruppiert, dort zählt die Reihenfolge.
+- Mangel steht links erst, wenn er schon einen Monat dauert.
+
 ### Wünsche an andere
+- **regeln:** eigene Auskunft `darf_abschaltvertrag`. Bis dahin frage ich an einer Kopie.
 - **regeln:** `entlastung` mit mehreren Betrieben soll die einzelnen Leitungen als Liste nennen, `a` und `b` reichen nur für eine.
 - **regeln (Menü):** Die beiden Zeilen für den Begleiter hängt die Oberfläche von außen in den Reiter „Spiel“. Schöner wäre ein fester Platz dort, dann gäbe es sie auch im Hauptmenü.
 - **Leon:** `bild` als freiwilliges Feld in `docs/texte/LIESMICH.md` aufnehmen, falls gewünscht.
@@ -72,6 +86,9 @@
 - Entlastung: Vorschläge angesehen, aber keinen per Klick ausgeführt. Der Vorschlag „Ring auf 110 kV“ kam nicht vor.
 - Doppelleitung mit nur einem ausgefallenen Stromkreis, und der Abriss am Ende eines Plans.
 - Von den 36 Hinweisen sind „feld“, „export“ und „voll“ im Spiel aufgetaucht, die übrigen nur durch die Prüfung gelaufen.
+- Begleiter in den Optionen aus- und einschalten und die Einführung dort neu starten: Schalter angesehen, nicht betätigt.
+- Mangel wurde in einem von Hand veränderten Spielstand angesehen. Neue Meldungen (Kündigung, Reserve, Ökostrom knapp, Modernisierung) nur kompiliert.
+- Eigene Gruppe löschen und umbenennen, Modernisierung einplanen und wieder absagen: Knöpfe angesehen, nicht gedrückt.
 
 ## Runde 5
 

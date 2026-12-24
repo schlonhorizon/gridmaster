@@ -3,8 +3,6 @@ extends Seite
 ## Reicht der Strom, heute und an sechs typischen Tagen? Daneben jeder Ort als kleine Kurve, darunter, was ansteht.
 
 const BREIT := 900.0
-## Ab so vielen Orten stehen sie in Gruppen, die sich zuklappen lassen.
-const VIELE := 18
 
 var _bilder: Dictionary = {}
 var _nr := -1
@@ -88,56 +86,75 @@ func _verlauf(in_: Control, b: Dictionary) -> void:
 	v.add_child(k)
 
 
-## [Gruppe, Name, Kennung, Reihe], in jeder Gruppe das Groesste zuerst
-static func _reihen(d: Dictionary) -> Dictionary:
-	var g := {staedte = [], betriebe = [], werke = [], netz = []}
+## [{ort, reihe}], das Groesste zuerst
+static func _reihen(d: Dictionary) -> Array:
+	var l: Array = []
 	for id: String in d.cust:
 		var w := Spiel.ort(id)
-		if w.is_empty():
-			continue
-		var wohnt: bool = Spiel.art(w).g == "Wohnen"
-		g["staedte" if wohnt else "betriebe"].append([w.n, id, {art = "", werte = d.cust[id].s, farbe = Werte.STAEDTE if wohnt else Werte.INDUSTRIE, verbraucht = true}])
+		if not w.is_empty():
+			l.append({ort = w, reihe = {art = "", werte = d.cust[id].s, farbe = Werte.STAEDTE if Spiel.art(w).g == "Wohnen" else Werte.INDUSTRIE, verbraucht = true}})
 	for id: String in d.gen:
 		var w := Spiel.ort(id)
-		if w.is_empty():
-			continue
-		var src := str(Spiel.art(w).get("src", "imp"))
-		g["netz" if Spiel.art(w).t == "n" or src in Strombild.SPEICHER else "werke"].append([w.n, id, {art = src, werte = (d.gen[id] as Array).map(func(x: float) -> float: return maxf(0.0, x)), farbe = Werte.QUELLE.get(src, Werte.LEISE)}])
-	for k: String in g:
-		(g[k] as Array).sort_custom(func(a: Array, b: Array) -> bool: return (a[2].werte as Array).max() > (b[2].werte as Array).max())
-	return g
+		if not w.is_empty():
+			var src := str(Spiel.art(w).get("src", "imp"))
+			l.append({ort = w, reihe = {art = src, werte = (d.gen[id] as Array).map(func(x: float) -> float: return maxf(0.0, x)), farbe = Werte.QUELLE.get(src, Werte.LEISE)}})
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.reihe.werte as Array).max() > (b.reihe.werte as Array).max())
+	return l
 
 
 func _orte(in_: Control, b: Dictionary) -> void:
+	var links := Stil.stapel(10)
+	links.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	in_.add_child(links)
+	var o := Stil.reihe(12)
+	einteilung(o, Gruppen.ARTEN)
+	links.add_child(o)
 	var r := ScrollContainer.new()
-	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	in_.add_child(r)
+	links.add_child(r)
 	var v := Stil.stapel(8)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(v)
-	var g := _reihen(b.d)
-	var viele: bool = g.values().reduce(func(n: int, l: Array) -> int: return n + l.size(), 0) > VIELE
+	var reihen := {}
+	var orte: Array = []
+	for e: Dictionary in _reihen(b.d):
+		reihen[e.ort.id] = e.reihe
+		orte.append(e.ort)
 	var zu: Dictionary = merk.get_or_add("zu", {})
-	var f: HFlowContainer = null
-	for k: String in g:
-		if (g[k] as Array).is_empty():
+	for g: Dictionary in Gruppen.teile(orte, merk.get("gruppe", "feld")):
+		var braucht := _leer()
+		var liefert := _leer()
+		for w: Dictionary in g.orte:
+			var e: Dictionary = reihen[w.id]
+			var ziel := braucht if e.has("verbraucht") else liefert
+			for h in 24:
+				ziel[h] += float(e.werte[h])
+		var k: String = g.k
+		var ist_zu: bool = zu.get(k, orte.size() > VIELE)
+		var rechts: Array = []
+		if braucht.max() > 0.02:
+			rechts.append(Texte.t("lw.braucht_mw", [Texte.mw_rund(braucht.max())]))
+		if liefert.max() > 0.02:
+			rechts.append(Texte.t("lw.liefert_mw", [Texte.mw_rund(liefert.max())]))
+		v.add_child(Klappkopf.neu(g.name, str(g.orte.size()), not ist_zu, func() -> void:
+			zu[k] = not ist_zu
+			lw.zeige_ruhig(), ", ".join(rechts)))
+		if ist_zu:
 			continue
-		if viele:
-			var kopf_ := Klappkopf.neu(Texte.t("lw.gruppe_" + k), str(g[k].size()), not zu.get(k, false), func() -> void:
-				zu[k] = not zu.get(k, false)
-				lw.zeige_ruhig())
-			v.add_child(kopf_)
-			f = null
-			if zu.get(k, false):
-				continue
-		if f == null:
-			f = HFlowContainer.new()
-			f.add_theme_constant_override("h_separation", 10)
-			f.add_theme_constant_override("v_separation", 10)
-			v.add_child(f)
-		for e: Array in g[k]:
-			f.add_child(Ortskurve.neu(e[0], e[2], lw.zur_karte.bind("ort", e[1])))
+		var f := HFlowContainer.new()
+		f.add_theme_constant_override("h_separation", 10)
+		f.add_theme_constant_override("v_separation", 10)
+		v.add_child(f)
+		for w: Dictionary in g.orte:
+			f.add_child(Ortskurve.neu(w.n, reihen[w.id], lw.zur_karte.bind("ort", w.id)))
+
+
+static func _leer() -> Array[float]:
+	var a: Array[float] = []
+	a.resize(24)
+	a.fill(0.0)
+	return a
 
 
 ## Probleme von jetzt, dann was absehbar ist.
@@ -165,20 +182,6 @@ func _naechstes() -> Array:
 			if int(w.get("due", 0)) > 0 and rest <= 6:
 				genannt += 1
 				l.append({symbol = "uhr", ton = Werte.ROT if rest < 3 else Werte.WARN, kopf = Texte.t("lw.frist", [w.n]), text = Texte.t("lw.frist_text", [Texte.monate(rest)]) if rest > 0 else Texte.t("lw.frist_jetzt"), hin = lw.zur_karte.bind("ort", id)})
-	if Spiel.r2():
-		var alt: Array = []
-		for id: String in Spiel.s.sites:
-			var w := Spiel.ort(id)
-			if Spiel.art(w).t == "g" and Spiel.meins(w) and w.st == "ok" and str(Spiel.ertrag(w).get("empfehlung", "ok")) != "ok":
-				alt.append(w)
-		if alt.size() > 2:
-			l.append({symbol = "werkzeug", ton = Werte.WARN, kopf = Texte.t("lw.alte", [alt.size()]), text = _namen(alt), hin = func() -> void:
-				lw.gehe("werke", alt[0].id)})
-		else:
-			for w: Dictionary in alt:
-				var id: String = w.id
-				var e: String = Spiel.ertrag(w).empfehlung
-				l.append({symbol = "werkzeug", ton = Werte.WARN, kopf = Texte.t("lw.alt", [w.n]), text = Texte.t("lw.alt_" + e), hin = func() -> void: lw.gehe("werke", id)})
 	if warten.size() > genannt:
 		l.append({symbol = "stecker", ton = Werte.LEISE, kopf = Texte.t("lw.warten_1" if warten.size() == 1 else "lw.warten_n", [warten.size()]), text = _namen(warten), hin = func() -> void: lw.gehe("kunden")})
 	return l

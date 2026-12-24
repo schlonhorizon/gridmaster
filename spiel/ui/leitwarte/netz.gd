@@ -33,7 +33,7 @@ func baue() -> void:
 		wahl = int(a[0].id)
 		merk.wahl = wahl
 	var sp := spalten()
-	liste(sp[0], ["problem", "feld", "spannung"], [[Texte.t("lw.von"), 2.5], [Texte.t("lw.nach"), 2.5], [Texte.t("brett.spannung"), 0.95, true], [Texte.t("lw.auslastung"), 1.6], [Texte.t("lw.dunkel"), 2.2]], _gruppen(linien), 3)
+	liste(sp[0], ["problem", "feld", "eigen", "spannung"], [[Texte.t("lw.von"), 2.5], [Texte.t("lw.nach"), 2.5], [Texte.t("brett.spannung"), 0.95, true], [Texte.t("lw.auslastung"), 1.6], [Texte.t("lw.dunkel"), 2.2]], _gruppen(linien), 3)
 	if wahl is String:
 		_umspannwerk(sp[1], Spiel.ort(wahl))
 	else:
@@ -95,6 +95,12 @@ func _gruppen(linien: Array) -> Array:
 				namen[x] = Spiel.felder()[x].n
 			g["quer"] = [[], []]
 			namen["quer"] = Texte.t("lw.netz_quer")
+		"eigen":
+			for x: Dictionary in Gruppen.eigene():
+				g[x.id] = [[], []]
+				namen[x.id] = x.name
+			g[Gruppen.OHNE] = [[], []]
+			namen[Gruppen.OHNE] = Texte.t("gruppen.ohne")
 		"spannung":
 			for x: String in ["2", "1", "0", "tr"]:
 				g[x] = [[], []]
@@ -102,10 +108,20 @@ func _gruppen(linien: Array) -> Array:
 	for l: Dictionary in linien:
 		var fa: String = Spiel.ort(l.a).f
 		var wohin: String = _problem(l) if art == "problem" else str(int(l.v)) if art == "spannung" else fa if fa == Spiel.ort(l.b).f else "quer"
+		if art == "eigen":
+			## Eine Leitung gehoert zu jeder Gruppe, aus der einer ihrer Orte kommt.
+			var in_ := _eigene_von([l.a, l.b])
+			for x: String in in_:
+				g[x][0].append(l)
+			continue
 		g[wohin][0].append(l)
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
 		if Spiel.art(w).has("tr") and Spiel.meins(w):
+			if art == "eigen":
+				for x: String in _eigene_von([w.id]):
+					g[x][1].append(w)
+				continue
 			var m := _werklast(w)
 			g["tr" if art == "spannung" else w.f if art == "feld" else "bau" if w.st == "bau" else "voll" if m > 0.97 else "knapp" if m > 0.8 else "gut"][1].append(w)
 	## Felder und Spannungen mit Problemen stehen oben.
@@ -138,6 +154,11 @@ func _gruppen(linien: Array) -> Array:
 		for w: Dictionary in g[x][1]:
 			hin.append(_zeile_werk(w))
 	return z + gut
+
+
+static func _eigene_von(ids: Array) -> Array:
+	var l := Gruppen.eigene().filter(func(e: Dictionary) -> bool: return ids.any(func(i: String) -> bool: return i in e.orte)).map(func(e: Dictionary) -> String: return e.id)
+	return l if not l.is_empty() else [Gruppen.OHNE]
 
 
 func _zeile_linie(l: Dictionary) -> Dictionary:

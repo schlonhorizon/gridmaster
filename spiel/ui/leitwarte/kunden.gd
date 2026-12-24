@@ -34,7 +34,7 @@ func baue() -> void:
 	if Spiel.ort(str(merk.get("wahl", ""))).is_empty():
 		merk.wahl = alle[0].id
 	var sp := spalten()
-	liste(sp[0], ["art", "feld", "stand"], [[Texte.t("brett.kunde_kopf"), 2.7], [Texte.t("brett.max"), 1.1, true], [Texte.t("lw.preis_kopf"), 1.0, true], [Texte.t("lw.im_monat"), 1.4, true], [Texte.t("brett.versorgt"), 1.9]], _gruppen(alle), 3)
+	liste(sp[0], ["feld", "art", "eigen", "stand"], [[Texte.t("brett.kunde_kopf"), 2.7], [Texte.t("brett.max"), 1.1, true], [Texte.t("lw.preis_kopf"), 1.0, true], [Texte.t("lw.im_monat"), 1.4, true], [Texte.t("brett.versorgt"), 1.9]], _gruppen(alle), 3)
 	_kunde(sp[1], Spiel.ort(merk.wahl))
 
 
@@ -45,25 +45,23 @@ static func _stand(w: Dictionary) -> String:
 
 
 func _gruppen(alle: Array) -> Array:
-	var art: String = merk.get("gruppe", "art")
-	var g := {}
-	for x: String in {art = ["Wohnen", "Gewerbe", "Industrie"], feld = Spiel.felder().keys(), stand = ["knapp", "wartet", "gut", "spaeter"]}[art]:
-		g[x] = []
-	for w: Dictionary in alle:
-		(g.get_or_add(Spiel.art(w).g if art == "art" else w.f if art == "feld" else _stand(w), []) as Array).append(w)
+	var art: String = merk.get("gruppe", "feld")
+	var teile: Array = Gruppen.teile(alle, art) if art in Gruppen.ARTEN else ["knapp", "wartet", "gut", "spaeter"].map(func(x: String) -> Dictionary:
+		return {k = x, name = Texte.t("lw.kunde_" + x), orte = alle.filter(func(w: Dictionary) -> bool: return _stand(w) == x), eigen = false})
 	var z: Array = []
-	for x: String in g:
-		if g[x].is_empty():
+	for g: Dictionary in teile:
+		if g.orte.is_empty():
 			continue
 		var geld := 0.0
+		var mw := 0.0
 		var knapp := 0
-		for w: Dictionary in g[x]:
+		for w: Dictionary in g.orte:
 			geld += float(Spiel.ertrag(w).get("netto", 0.0)) if w.get("on", 0) else 0.0
+			mw += Spiel.R.spitze(w)
 			knapp += 1 if _stand(w) == "knapp" else 0
-		z.append({kopf = Texte.t("gruppe." + x) if art == "art" else str(Spiel.felder()[x].n) if art == "feld" else Texte.t("lw.kunde_" + x), gruppe = x, zu = x == "spaeter",
-			dazu = Texte.t("lw.n_kunde_1" if g[x].size() == 1 else "lw.n_kunde_n", [g[x].size()]) + (", " + Texte.t("lw.sum_knapp", [knapp]) if knapp and x != "knapp" else ""),
-			rechts = Texte.t("ecke.geld_monat", [Texte.geld_vz(geld)]) if geld != 0.0 else "", ton = Werte.LEISE})
-		for w: Dictionary in g[x]:
+		z.append(gruppenkopf(g, Texte.t("lw.n_kunde_1" if g.orte.size() == 1 else "lw.n_kunde_n", [g.orte.size()]),
+			[null, Texte.mw_rund(mw), null, [Texte.geld_vz(geld), geldton(geld)], [Texte.t("lw.sum_knapp", [knapp]), Werte.ROT] if knapp else null], alle.size() > VIELE or g.k == "spaeter"))
+		for w: Dictionary in g.orte:
 			z.append(_zeile_kunde(w))
 	return z
 
@@ -77,7 +75,7 @@ func _zeile_kunde(w: Dictionary) -> Dictionary:
 	var stand: Variant = [Texte.t("brett.wartet"), Werte.WARN] if Spiel.wartet(w) else [Texte.t("brett.spaeter"), Werte.LEISE]
 	if an and Spiel.d.cust.has(w.id):
 		stand = {balken = a, text = Texte.t("brett.prozent", [100 if gut else mini(99, int(a * 100.0))]), ton = Werte.GUT if gut else Werte.ROT}
-	return {zellen = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw_rund(Spiel.R.spitze(w)), Texte.t("ort.euro", [int(w.get("pr", Spiel.art(w).pr))]), [Texte.geld_vz(n), geldton(n)] if an else ["–", Werte.LEISE], stand],
+	return {ort = w.id, zellen = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw_rund(Spiel.R.spitze(w)), Texte.t("ort.euro", [int(w.get("pr", Spiel.art(w).pr))]), [Texte.geld_vz(n), geldton(n)] if an else ["–", Werte.LEISE], stand],
 		sortier = [null, Spiel.R.spitze(w), float(w.get("pr", Spiel.art(w).pr)), n if an else -1e9, a], hell = merk.wahl == w.id, tat = func() -> void:
 			merk.wahl = w.id
 			lw.zeige_ruhig()}
@@ -90,6 +88,7 @@ func _vertrag(v: VBoxContainer, w: Dictionary) -> void:
 	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, w.id) as String).is_empty():
 		zeile(v, "ort.vertrag", Texte.t("ort.vertrag_tipp"))
 		knopf(v, Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(w.id))
+	abschaltvertrag(v, w)
 
 
 func _kunde(v: VBoxContainer, w: Dictionary) -> void:

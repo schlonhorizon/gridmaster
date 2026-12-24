@@ -4,14 +4,16 @@ extends BaseButton
 
 var _titel := ""
 var _dazu := ""
+var _rechts := ""
 var _auf := true
 var _hell := 0.0
 
 
-static func neu(titel: String, dazu: String, auf: bool, tat: Callable) -> Klappkopf:
+static func neu(titel: String, dazu: String, auf: bool, tat: Callable, rechts: String = "") -> Klappkopf:
 	var k := Klappkopf.new()
 	k._titel = titel
 	k._dazu = dazu
+	k._rechts = rechts
 	k._auf = auf
 	k.custom_minimum_size.y = 32
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -36,3 +38,4 @@ func _draw() -> void:
 	Symbole.zeichne(self, "runter" if _auf else "weiter", Vector2(12, y), 14, Werte.LEISE, 3.0)
 	var b := Stil.schreibe(self, _titel, Vector2(28, y + 6.0), Werte.NORMAL, Werte.FETT)
 	Stil.schreibe(self, _dazu, Vector2(38.0 + b, y + 6.0), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+	Stil.schreibe(self, _rechts, Vector2(size.x - 8.0, y + 6.0), Werte.NORMAL, Werte.FETT, Werte.LEISE, 1.0)

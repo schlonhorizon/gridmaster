@@ -6,6 +6,8 @@ extends ScrollContainer
 ## zeilen:  [{zellen: [...], tat: Callable, hell: bool, sortier: [...]}]
 ## Zwischenzeile: {kopf: Text, dazu: Text, rechts: Text, ton: Farbe}, sortiert wird nur innerhalb ihres Abschnitts.
 ##   Mit gruppe: Name laesst sie sich zuklappen, zu: true heisst anfangs zu.
+##   summe: [null, Zelle, ...] steht unter den Spalten statt rechts, stift: Callable ist ein Knopf hinter dem Namen.
+## haken: 0 aus, 1 an, 2 teils. Bei einer Zwischenzeile gehoert haken_tat dazu, bei einer Zeile reicht tat.
 ## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton} | {bild, text} | {symbol, text}
 
 const HOCH := 40.0
@@ -44,6 +46,8 @@ func _ready() -> void:
 
 
 func _rolle_hin(y: int) -> void:
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
@@ -128,6 +132,10 @@ class Reihe:
 	var t: Tabelle
 	var z: Dictionary
 	var _hell := 0.0
+	## Rechter Rand des Namens, dort sitzt der Stift
+	## Wo der Klick in der Zeile sitzt
+	var _maus := 0.0
+	var _stift := 0.0
 
 	static func neu(t_: Tabelle, z_: Dictionary) -> Reihe:
 		var r := Reihe.new()
@@ -145,14 +153,24 @@ class Reihe:
 			Tipp.an(r, z_.tipp)
 		return r
 
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouse:
+			_maus = (e as InputEventMouse).position.x
+
 	func _klick() -> void:
 		if z.has("tat"):
 			(z.tat as Callable).call()
 		elif z.has("gruppe"):
-			t.klappe(z)
+			var x := _maus
+			if z.has("haken") and x > 34.0 and x < 64.0:
+				(z.haken_tat as Callable).call()
+			elif z.has("stift") and absf(x - _stift) < 14.0:
+				(z.stift as Callable).call()
+			else:
+				t.klappe(z)
 		elif z.is_empty():
 			var g := t.grenzen(size.x)
-			var x := get_local_mouse_position().x
+			var x := _maus
 			for i in t._spalten.size():
 				if x >= g[i] and x < g[i + 1] and t._spalten[i][0]:
 					t._ab = not t._ab if t._nach == i else true
@@ -189,8 +207,22 @@ class Reihe:
 					draw_style_box(Stil.flaeche(Color(Werte.INNEN, _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))
 				Symbole.zeichne(self, "weiter" if t.zu(z) else "runter", Vector2(20, size.y * 0.5), 15, Werte.LEISE, 3.0)
 				x = 38.0
-			x += Stil.schreibe(self, z.kopf, Vector2(x, y), Werte.NORMAL, Werte.FETT) + 12.0
-			Stil.schreibe(self, z.get("dazu", ""), Vector2(x, y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+			if z.has("haken"):
+				_haken(x + 10.0, int(z.haken))
+				x += 32.0
+			var summe: Array = z.get("summe", [])
+			var bis := g[1] - 8.0 if not summe.is_empty() else size.x
+			x += Stil.schreibe(self, Stil.kuerze(z.kopf, bis - x - (26.0 if z.has("stift") else 0.0), Werte.NORMAL, Werte.FETT), Vector2(x, y), Werte.NORMAL, Werte.FETT) + 12.0
+			if z.has("stift"):
+				_stift = x + 6.0
+				Symbole.zeichne(self, "planen", Vector2(_stift, size.y * 0.5), 16, Werte.TEXT if _hell > 0.0 else Werte.LEISE)
+				x += 26.0
+			var dazu := Stil.kuerze(z.get("dazu", ""), bis - x, Werte.NORMAL)
+			if bis - x > 34.0:
+				Stil.schreibe(self, dazu, Vector2(x, y), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+			for i in range(1, mini(summe.size(), t._spalten.size())):
+				if summe[i] != null:
+					_zelle(summe[i], g[i] + 12.0, g[i + 1] - 12.0, y, t._spalten[i].size() > 2 and t._spalten[i][2], true)
 			Stil.schreibe(self, z.get("rechts", ""), Vector2(size.x - 12.0, y), Werte.NORMAL, Werte.FETT, z.get("ton", Werte.LEISE), 1.0)
 			draw_line(Vector2(12, size.y - 0.5), Vector2(size.x - 12.0, size.y - 0.5), Color(Werte.KONTUR, 0.6), 1.0)
 			return
@@ -198,8 +230,20 @@ class Reihe:
 			draw_style_box(Stil.flaeche(Color(Werte.INNEN, 1.0 if z.get("hell", false) else _hell), Werte.RUND_KNOPF), Rect2(Vector2.ZERO, size))
 		else:
 			draw_line(Vector2(12, size.y - 0.5), Vector2(size.x - 12.0, size.y - 0.5), Color(Werte.KONTUR, 0.22), 1.0)
+		var platz := 0.0
+		if z.has("haken"):
+			platz = 32.0
+			_haken(22.0, int(z.haken))
 		for i in mini(z.zellen.size(), t._spalten.size()):
-			_zelle(z.zellen[i], g[i] + 12.0, g[i + 1] - 12.0, y, t._spalten[i].size() > 2 and t._spalten[i][2], i == 0)
+			_zelle(z.zellen[i], g[i] + 12.0 + (platz if i == 0 else 0.0), g[i + 1] - 12.0, y, t._spalten[i].size() > 2 and t._spalten[i][2], i == 0)
+
+	func _haken(x: float, an: int) -> void:
+		var r := Rect2(x - 9.0, size.y * 0.5 - 9.0, 18, 18)
+		if an == 0:
+			draw_style_box(Stil.flaeche(Color.TRANSPARENT, 5.0, Vector2.ZERO, Werte.LEISE if _hell > 0.0 else Werte.KONTUR, 2), r)
+			return
+		draw_style_box(Stil.flaeche(Werte.STROM, 5.0, Vector2.ZERO), r)
+		Symbole.zeichne(self, "haken" if an == 1 else "minus", r.get_center(), 13, Werte.AUF_STROM, 4.0)
 
 	func _zelle(c: Variant, von: float, bis: float, y: float, rechts: bool, erst: bool) -> void:
 		var ton := Werte.TEXT

@@ -48,6 +48,13 @@ func _topf(v: VBoxContainer) -> void:
 	var t := Topf.new()
 	t.teile = [[Texte.t("oeko.fuer_gruen"), float(o.vergeben), Werte.GUT], [Texte.t("oeko.fuer_normal"), normal, Werte.QUELLE.wind], [Texte.t("oeko.uebrig"), maxf(0.0, float(o.uebrig) - normal), Werte.KONTUR]]
 	v.add_child(t)
+	var e := Stil.reihe(12)
+	einteilung(e, Gruppen.ARTEN)
+	e.add_child(Stil.luft())
+	var frei := Stil.text(frei_text(), "Fett", Werte.WARN if float(o.get("ueberbucht_jahr", 0.0)) > 0.5 else Werte.GUT)
+	frei.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	e.add_child(frei)
+	v.add_child(e)
 	var r := ScrollContainer.new()
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	r.size_flags_stretch_ratio = 1.5
@@ -56,20 +63,52 @@ func _topf(v: VBoxContainer) -> void:
 	var i := Stil.stapel(0)
 	i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(i)
-	var ids: Array = (o.orte as Dictionary).keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return (0 if o.orte[a].tarif == "gruen" else 1) * 1e9 - float(o.orte[a].braucht) < (0 if o.orte[b].tarif == "gruen" else 1) * 1e9 - float(o.orte[b].braucht))
-	for id: String in ids:
-		var h := Stil.reihe(20)
-		h.custom_minimum_size.y = 42
-		h.add_child(Oekozeile.neu(id, o.orte[id]))
-		var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(n: int) -> void: Spiel.setze_tarif(id, "gruen" if n == 1 else "normal"), false, 32.0)
-		w.wahl = 1 if o.orte[id].tarif == "gruen" else 0
-		w._wo = w.wahl
-		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(w)
-		var rand := Control.new()
-		h.add_child(rand)
-		i.add_child(h)
+	var orte: Array = (o.orte as Dictionary).keys().map(func(id: String) -> Dictionary: return Spiel.ort(id)).filter(func(w: Dictionary) -> bool: return not w.is_empty())
+	orte.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (0 if o.orte[a.id].tarif == "gruen" else 1) * 1e9 - float(o.orte[a.id].braucht) < (0 if o.orte[b.id].tarif == "gruen" else 1) * 1e9 - float(o.orte[b.id].braucht))
+	var zu: Dictionary = merk.get_or_add("zu", {})
+	for g: Dictionary in Gruppen.teile(orte, merk.get("gruppe", "feld")):
+		var k: String = g.k
+		var ist_zu: bool = zu.get(k, orte.size() > VIELE)
+		var braucht := 0.0
+		var bekommt := 0.0
+		var gruen := 0
+		for w: Dictionary in g.orte:
+			braucht += float(o.orte[w.id].braucht)
+			bekommt += float(o.orte[w.id].bekommt)
+			gruen += 1 if o.orte[w.id].tarif == "gruen" else 0
+		i.add_child(Klappkopf.neu(g.name, Texte.t("lw.n_kunde_1" if g.orte.size() == 1 else "lw.n_kunde_n", [g.orte.size()]) + (", " + Texte.t("oeko.n_gruen", [gruen]) if gruen else ""), not ist_zu, func() -> void:
+			zu[k] = not ist_zu
+			lw.zeige_ruhig(), "%s, %s" % [Texte.t("oeko.von", [Texte.punkte(bekommt), Texte.tausend(braucht)]), Texte.t("brett.prozent", [roundi(100.0 * bekommt / maxf(braucht, 0.01))])]))
+		if not ist_zu:
+			for w: Dictionary in g.orte:
+				i.add_child(_tarifzeile(w.id, o.orte[w.id]))
+
+
+func _tarifzeile(id: String, x: Dictionary) -> Control:
+	var h := Stil.reihe(20)
+	h.custom_minimum_size.y = 42
+	h.add_child(Oekozeile.neu(id, x))
+	var w := tarifwahl(id, x.tarif == "gruen", false)
+	w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(w)
+	h.add_child(Control.new())
+	return h
+
+
+## Normal oder Oekotarif. Reicht der freie Oekostrom nicht, ist der Oekotarif gesperrt.
+static func tarifwahl(id: String, gruen: bool, gleich: bool) -> Wahlschiene:
+	var g: String = "" if gruen else Spiel.R.darf_tarif(Spiel.s, id, "gruen")
+	var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", g.is_empty(), Texte.grund(g) if g else Texte.t("oeko.gruen_tipp")]], func(n: int) -> void: Spiel.setze_tarif(id, "gruen" if n == 1 else "normal"), gleich, 32.0)
+	w.wahl = 1 if gruen else 0
+	w._wo = w.wahl
+	return w
+
+
+## Was im Jahr noch zu vergeben ist, oder um wie viel zu viel vergeben wurde
+static func frei_text() -> String:
+	var o: Dictionary = Spiel.oeko
+	var zu_viel := float(o.get("ueberbucht_jahr", 0.0))
+	return Texte.t("oeko.zu_viel", [Texte.tausend(zu_viel)]) if zu_viel > 0.5 else Texte.t("oeko.frei", [Texte.tausend(float(o.get("frei_jahr", 0.0)))])
 
 
 ## Ein Balken fuer den ganzen Oekostrom, darunter wer ihn bekommt

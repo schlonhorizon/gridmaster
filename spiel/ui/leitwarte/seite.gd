@@ -4,6 +4,8 @@ extends VBoxContainer
 ## links das Ganze, rechts das Gewaehlte. Keine Kaesten, nur Abstand und Linien.
 
 const RECHTS := 560.0
+## Ab so vielen Orten sind die Gruppen anfangs zu.
+const VIELE := 18
 
 var bed: Bedienung
 var lw: Leitwarte
@@ -97,33 +99,100 @@ func block(in_: Control, titel: String, dazu: String = "") -> HBoxContainer:
 	return h
 
 
-## Gruppierung und Suche ueber einer Tabelle. Baut die Tabelle gleich mit.
-func liste(in_: Control, gruppen: Array, spalten_: Array, zeilen: Array, nach: int) -> void:
-	var h := Stil.reihe(12)
+## Umschalter fuer die Einteilung einer Liste. Das Erste gilt, solange nichts gewaehlt ist.
+func einteilung(in_: Control, arten: Array) -> void:
 	var l := Stil.text(Texte.t("lw.gruppiert"), "Leise")
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(l)
-	var w := Wahlschiene.neu(gruppen.map(func(g: String) -> Array: return [Texte.t("lw.nach_" + g), "", true]), func(i: int) -> void:
-		merk.gruppe = gruppen[i]
+	in_.add_child(l)
+	var w := Wahlschiene.neu(arten.map(func(g: String) -> Array: return [Texte.t("lw.nach_" + g), "", true]), func(i: int) -> void:
+		merk.gruppe = arten[i]
 		merk.rolle = 0
 		lw.zeige_ruhig(), false)
-	w.wahl = maxi(0, gruppen.find(merk.get("gruppe", gruppen[0])))
+	w.wahl = maxi(0, arten.find(merk.get("gruppe", arten[0])))
 	w._wo = w.wahl
-	h.add_child(w)
+	in_.add_child(w)
+
+
+## Zwischenzeile einer Gruppe mit ihren Summen unter den Spalten. Eigene Gruppen lassen sich hier aendern.
+func gruppenkopf(g: Dictionary, dazu: String, summe: Array, zu: bool) -> Dictionary:
+	var k := {kopf = g.name, gruppe = g.k, dazu = dazu, summe = summe, zu = zu, ids = g.orte.map(func(w: Dictionary) -> String: return w.id)}
+	if g.eigen and not bed.sammelt.an:
+		k.stift = bed.sammelt.beginne.bind(g.k)
+	return k
+
+
+## Gruppierung und Suche ueber einer Tabelle. Baut die Tabelle gleich mit.
+## Zeilen mit ort lassen sich fuer eine eigene Gruppe ankreuzen.
+func liste(in_: Control, arten: Array, spalten_: Array, zeilen: Array, nach: int) -> void:
+	var h := Stil.reihe(12)
+	einteilung(h, arten)
 	h.add_child(Stil.luft())
-	var t := Tabelle.neu(spalten_, zeilen, nach, merk)
+	var waehlbar := zeilen.any(func(z: Dictionary) -> bool: return z.has("ort"))
+	var g := bed.sammelt
+	if waehlbar and not g.an:
+		h.add_child(Stil.knopf(Texte.t("gruppen.neu"), g.beginne))
+	var t := Tabelle.neu(spalten_, ankreuzbar(zeilen, g.orte, g.schalte, g.schalte_alle) if g.an else zeilen, nach, merk)
 	var s := LineEdit.new()
+	s.name = "Suche"
 	s.placeholder_text = Texte.t("lw.suchen")
 	s.text = merk.get("such", "")
-	s.custom_minimum_size.x = 260
+	s.custom_minimum_size.x = 200
 	s.clear_button_enabled = true
 	s.text_changed.connect(t.suche)
 	h.add_child(s)
 	in_.add_child(h)
 	in_.add_child(t)
-	if merk.get("sucht", false):
-		s.grab_focus()
-		s.caret_column = s.text.length()
+	if waehlbar and g.an:
+		_gruppenzeile(in_)
+
+
+## Dieselben Zeilen mit Haken davor
+static func ankreuzbar(zeilen: Array, gewaehlt: Array, eins: Callable, alle: Callable) -> Array:
+	return zeilen.map(func(z: Dictionary) -> Dictionary:
+		var n := z.duplicate()
+		if z.has("ort"):
+			n.haken = 1 if z.ort in gewaehlt else 0
+			n.hell = false
+			n.tat = eins.bind(z.ort)
+		elif z.has("ids"):
+			var da := (z.ids as Array).filter(func(x: String) -> bool: return x in gewaehlt).size()
+			n.haken = 0 if da == 0 else 1 if da == z.ids.size() else 2
+			n.haken_tat = alle.bind(z.ids)
+		return n)
+
+
+## Unter der Liste: Name der Gruppe und speichern
+func _gruppenzeile(in_: Control) -> void:
+	var g := bed.sammelt
+	in_.add_child(Stil.strich())
+	var h := Stil.reihe(10)
+	var n := LineEdit.new()
+	n.name = "Gruppenname"
+	n.placeholder_text = Texte.t("gruppen.name")
+	n.text = g.name
+	n.max_length = 24
+	n.custom_minimum_size.x = 220
+	n.text_changed.connect(func(t: String) -> void: g.name = t)
+	n.text_submitted.connect(func(_t: String) -> void: speichere_gruppe())
+	h.add_child(n)
+	var z := Stil.text(Texte.t("gruppen.orte_1" if g.orte.size() == 1 else "gruppen.orte_n", [g.orte.size()]), "Leise")
+	z.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(z)
+	h.add_child(Stil.luft())
+	h.add_child(Stil.knopf(Texte.t("gruppen.karte"), func() -> void: lw.leiste.oeffne("")))
+	if g.id:
+		h.add_child(Stil.knopf(Texte.t("gruppen.loeschen"), g.loesche))
+	h.add_child(Stil.knopf(Texte.t("gruppen.abbrechen"), g.brich_ab))
+	var f := Stil.knopf(Texte.t("gruppen.speichern"), speichere_gruppe, "KnopfHaupt")
+	f.disabled = g.orte.is_empty()
+	h.add_child(f)
+	in_.add_child(h)
+
+
+func speichere_gruppe() -> void:
+	if not bed.sammelt.orte.is_empty():
+		merk.gruppe = "eigen"
+		bed.sammelt.fertig()
 
 
 func graph(in_: Control, reihen: Array, hoch: float = 0.0) -> Graph:
@@ -201,6 +270,14 @@ static func stunden(g: Graph) -> void:
 	g.x_text = func(i: int) -> String: return Texte.t("ort.uhr", [i]) if i % 6 == 0 else ""
 	g.x_lang = func(i: int) -> String: return Texte.t("ort.uhr", [i])
 	g.y_text = func(v: float) -> String: return Texte.mw_rund(v)
+
+
+## Zeile fuer grosse Betriebe, die gegen einen kleineren Preis vom Netz duerfen. Fuer alle anderen steht hier nichts.
+func abschaltvertrag(in_: Control, w: Dictionary) -> void:
+	var an: bool = w.get("abschaltbar", 0)
+	if not an and not Spiel.kann_abschaltvertrag(w):
+		return
+	in_.add_child(Schaltzeile.neu(Texte.t("vorsorge.abschalt"), Texte.t("vorsorge.genutzt", [int(w.get("abschalt_jahr", 0)), RegelnNotfall.ABSCHALT_FREI_JAHR]) if an else "", Texte.t("vorsorge.abschalt_text", [roundi(RegelnNotfall.ABSCHALT_RABATT * 100.0)]), Werte.LEISE, an, func() -> void: Spiel.abschaltvertrag(w.id, not an)))
 
 
 static func summe(a: Array) -> float:

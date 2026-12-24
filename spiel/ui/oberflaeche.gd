@@ -13,6 +13,7 @@ var karte := Ortskarte.new()
 var ort := Ortsfenster.new()
 var park := Parktafel.new()
 var plan := Plantafel.new()
+var gruppe := Gruppentafel.new()
 var begleiter := Begleiterfenster.new()
 var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
@@ -60,7 +61,7 @@ func _ready() -> void:
 	probleme.bed = bed
 	add_child(probleme)
 	aufgaben.probleme = probleme
-	for c: Control in [aufgaben, karte, ort, park, plan, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	for c: Control in [aufgaben, karte, ort, park, plan, gruppe, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	begleiter.ui = self
 	anfrage.fahnen = fahnen
@@ -68,8 +69,9 @@ func _ready() -> void:
 	leitstand.leiste = leiste
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
+	gruppe.zur_liste.connect(func() -> void: leiste.oeffne("leitwarte"))
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, netzleiste, karte, ort, park, plan, kopf, kompass, meldungen, fristen, leiste, aufgaben, begleiter.karte, begleiter.hervor, begleiter, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, schilder, gruppe.ringe, netzleiste, karte, ort, park, plan, gruppe, kopf, kompass, meldungen, fristen, leiste, aufgaben, begleiter.karte, begleiter.hervor, begleiter, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -101,6 +103,9 @@ func _ready() -> void:
 	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
+	probleme.seite_auf.connect(func(seite: String, auswahl: Variant) -> void:
+		leitwarte(seite)
+		leitstand.gehe(seite, auswahl))
 	kopf.geld_auf.connect(func() -> void: leitwarte("geld"))
 	kopf.strom_auf.connect(func() -> void: leitwarte("strom"))
 	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
@@ -222,6 +227,8 @@ func zurueck(mit_menue: bool = true) -> void:
 			fenster.schliesse()
 	elif bed.bauen.werkzeug or not bed.bauen.zug.is_empty():
 		bed.brich_ab()
+	elif bed.sammelt.an and not aufgaben.offen():
+		bed.sammelt.brich_ab()
 	elif aufgaben.zurueck() or fristen.zurueck() or leiste.zurueck():
 		pass
 	elif not bed.auswahl.is_empty():
@@ -291,6 +298,13 @@ func _process(dt: float) -> void:
 		plan.stelle(rechts)
 		belegt.append(plan.get_global_rect())
 		## Zwei Tafeln passen nebeneinander, das Ortsfenster rueckt zur Seite.
+	gruppe.visible = bed.sammelt.an and not gross
+	gruppe.ringe.visible = gruppe.visible
+	if gruppe.visible:
+		if not bed.auswahl.is_empty():
+			bed.waehle("", "")
+		gruppe.stelle(rechts)
+		belegt.append(gruppe.get_global_rect())
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
 		karte.modulate.a = 0.0
@@ -395,6 +409,26 @@ func _ereignisse(liste: Array) -> void:
 				if Optionen.hole().spiel.pause_bei_ereignis:
 					Spiel.tempo = 0
 				meldungen.melde(Texte.t("meldung.defekt", [Spiel.ort(e.id).n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.defekt_text", [Texte.geld(float(e.get("c", 0.0)))]), "werkzeug")
+			"mangel_warnung":
+				meldungen.melde(Texte.t("meldung.mangel", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.mangel_text", [Texte.monaten(int(e.in_monaten))]), "kunden")
+			"kunde_kuendigt":
+				meldungen.melde(Texte.t("meldung.gekuendigt", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.gekuendigt_text", [int(e.ausfaelle)]) if e.has("ausfaelle") else Texte.t("meldung.gekuendigt_mangel"), "stecker")
+			"alter_hinweis":
+				meldungen.melde(Texte.t("alter.kopf", [Spiel.ort(e.id).get("n", "")]), Werte.WARN, func() -> void: leitwarte("werke"); leitstand.gehe("werke", e.id), Texte.t("alter.noch", [Texte.monate(int(e.monate_rest))]), "werkzeug")
+			"mod_gestartet":
+				meldungen.melde(Texte.t("meldung.mod_los"), Werte.GUT, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
+			"mod_verschoben":
+				meldungen.melde(Texte.t("meldung.mod_spaeter"), Werte.WARN, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
+			"oekostrom_knapp":
+				meldungen.melde(Texte.t("meldung.oeko_knapp"), Werte.WARN, func() -> void: leitwarte("umwelt"), SeiteUmwelt.frei_text(), "blatt")
+			"reserve_knapp":
+				meldungen.melde(Texte.t("meldung.reserve"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("meldung.reserve_text", [Texte.geld(float(e.abgabe))]), "strom")
+			"notfall_notstrom":
+				if e.get("automatisch", false):
+					meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(e.kosten)), "notfall")
+			"notfall_abgeschaltet":
+				if not (e.orte as Array).is_empty():
+					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":

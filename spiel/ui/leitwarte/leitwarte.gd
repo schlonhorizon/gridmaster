@@ -26,6 +26,11 @@ func _ready() -> void:
 		s.visible = false
 		add_child(s)
 		_seiten.append(s)
+	bed.sammelt.neu.connect(func() -> void:
+		if is_visible_in_tree():
+			_baue.call_deferred(false)
+		else:
+			_alt = true)
 	Spiel.stand_neu.connect(_veraltet)
 	Spiel.rechnung_neu.connect(_veraltet)
 	Spiel.spiel_neu.connect(func() -> void:
@@ -52,12 +57,17 @@ func _baue(frisch: bool) -> void:
 	for i in _seiten.size():
 		_seiten[i].visible = i == _wahl
 	var s := _seiten[_wahl]
-	## Wer gerade in der Suche tippt, tippt nach dem Neubau weiter.
-	var f := get_viewport().gui_get_focus_owner()
-	s.merk.sucht = not frisch and f is LineEdit and s.is_ancestor_of(f)
+	## Wer gerade tippt, tippt nach dem Neubau weiter.
+	var f := get_viewport().gui_get_focus_owner() as LineEdit
+	var feld := str(f.name) if f and not frisch and s.is_ancestor_of(f) else ""
+	var strich := f.caret_column if feld else 0
 	Stil.leere(s)
 	s.frisch = frisch
 	s.baue()
+	var n: LineEdit = s.find_child(feld, true, false) if feld else null
+	if n:
+		n.grab_focus()
+		n.caret_column = strich
 
 
 func reiter() -> Array:
@@ -66,6 +76,13 @@ func reiter() -> Array:
 
 func gewaehlt() -> int:
 	return _wahl
+
+
+func seite(n: String) -> Seite:
+	for i in SEITEN.size():
+		if SEITEN[i][0] == n:
+			return _seiten[i]
+	return null
 
 
 func offen(seite: String) -> bool:

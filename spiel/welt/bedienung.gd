@@ -28,6 +28,8 @@ var fahnen: Fahnen
 ## Anordnung im Netzplan
 var lage := Planlage.new()
 var auswahl: Dictionary = {}
+## Solange eine eigene Gruppe entsteht, kommt jeder angeklickte Ort dazu oder faellt weg.
+var sammelt := Gruppenwahl.new()
 var unter: Dictionary = {}
 var maus := Vector2.INF
 var boden := Vector2.ZERO
@@ -505,6 +507,11 @@ func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Leitungsar
 
 
 func _klick(p: Vector2) -> void:
+	if sammelt.an:
+		var x := triff_ort(p)
+		if x:
+			sammelt.schalte(x)
+		return
 	var b := kamera.auf_boden(p, land)
 	if Bauen.ist_park(bauen.werkzeug):
 		var g := bauen.zellen.tippe(b)

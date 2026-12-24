@@ -3,6 +3,9 @@ extends Seite
 ## Links alle Kraftwerke, rechts das gewaehlte mit Kosten, Zustand und der Frage: weiter, modernisieren oder neu?
 
 
+const ZUSTAND: Array[Color] = [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT]
+
+
 func baue() -> void:
 	var alle: Array = []
 	var kann := 0.0
@@ -22,35 +25,34 @@ func baue() -> void:
 		merk.wahl = alle[0].id
 	var r2 := Spiel.r2()
 	var sp := spalten()
-	## Ab einem Dutzend in Gruppen mit Suche, darunter reicht die blosse Tabelle.
-	var viele := alle.size() > 12
 	var z: Array = []
-	for g: Array in _gruppen(alle) if viele else [["", alle]]:
-		if viele:
-			var mw := 0.0
-			for w: Dictionary in g[1]:
-				mw += _mw(w)
-			z.append({kopf = g[0], gruppe = g[0], dazu = Texte.t("lw.n_kraftwerk_1" if g[1].size() == 1 else "lw.n_kraftwerk_n", [g[1].size()]), rechts = Texte.mw_rund(mw), ton = Werte.LEISE})
-		for w: Dictionary in g[1]:
+	for g: Dictionary in _gruppen(alle):
+		var mw := 0.0
+		var geld := 0.0
+		var stufe := 3
+		for w: Dictionary in g.orte:
+			mw += _mw(w)
+			geld += float(Spiel.ertrag(w).get("ausgaben", 0.0))
+			if not Spiel.art(w).get("priv", 0):
+				stufe = mini(stufe, Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert))
+		z.append(gruppenkopf(g, Texte.t("lw.n_kraftwerk_1" if g.orte.size() == 1 else "lw.n_kraftwerk_n", [g.orte.size()]),
+			[null, Texte.mw_rund(mw), null, Texte.geld(geld), null, [Texte.t("ort.zustand_%d" % stufe), ZUSTAND[stufe]] if r2 and stufe < 2 else null], alle.size() > VIELE))
+		for w: Dictionary in g.orte:
 			z.append(_reihe(w, r2))
-	var kopfzeile: Array = [[Texte.t("brett.werk"), 2.7], [Texte.t("brett.leistung"), 1.0, true], [Texte.t("lw.genutzt"), 1.9], [Texte.t("lw.kosten_monat"), 1.35, true], [Texte.t("lw.je_mwh_kopf"), 1.0, true]]
+	var kopfzeile: Array = [[Texte.t("brett.werk"), 2.7], [Texte.t("brett.leistung"), 1.0, true], [Texte.t("lw.genutzt"), 1.7], [Texte.t("lw.kosten_monat"), 1.35, true], [Texte.t("lw.je_mwh_kopf"), 1.0, true]]
 	if r2:
 		kopfzeile.append([Texte.t("ort.zustand"), 1.2, true])
-	if viele:
-		liste(sp[0], ["art", "feld", "zustand"], kopfzeile, z, 1)
-	else:
-		sp[0].add_child(Tabelle.neu(kopfzeile, z, 1, merk))
+	liste(sp[0], ["feld", "art", "eigen", "zustand"], kopfzeile, z, 1)
 	_werk(sp[1], Spiel.ort(merk.wahl))
 
 
-## [[Name, Kraftwerke]] nach Quelle, Feld oder Zustand
 func _gruppen(alle: Array) -> Array:
-	var art: String = merk.get("gruppe", "art")
-	var g := {}
-	for w: Dictionary in alle:
-		var k: String = Spiel.felder()[w.f].n if art == "feld" and Spiel.felder().has(w.f) else Texte.t("ort.zustand_%d" % Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert)) if art == "zustand" else Texte.t("quelle." + str(Spiel.art(w).src))
-		(g.get_or_add(k, []) as Array).append(w)
-	return g.keys().map(func(k: String) -> Array: return [k, g[k]])
+	var art: String = merk.get("gruppe", "feld")
+	if art in Gruppen.ARTEN:
+		return Gruppen.teile(alle, art)
+	return range(4).map(func(st: int) -> Dictionary:
+		return {k = "z%d" % st, name = Texte.t("ort.zustand_%d" % st), eigen = false, orte = alle.filter(func(w: Dictionary) -> bool: return Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert) == st)}
+	).filter(func(g: Dictionary) -> bool: return not g.orte.is_empty())
 
 
 func _reihe(w: Dictionary, r2: bool) -> Dictionary:
@@ -75,7 +77,7 @@ func _reihe(w: Dictionary, r2: bool) -> Dictionary:
 		var fremd: bool = Spiel.art(w).get("priv", 0)
 		zellen.append("–" if fremd else [Texte.t("ort.zustand_%d" % st), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][st]])
 		sortier.append(9.0 if fremd else float(Spiel.R.zustand(Spiel.s, w).wert))
-	return {zellen = zellen, sortier = sortier, hell = merk.wahl == w.id, tat = func() -> void:
+	return {ort = w.id, zellen = zellen, sortier = sortier, hell = merk.wahl == w.id, tat = func() -> void:
 		merk.wahl = w.id
 		lw.zeige_ruhig()}
 
@@ -128,6 +130,7 @@ func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 	var g: String = Spiel.R.darf_modernisieren(Spiel.s, w)
 	var mod: float = Spiel.R.modernisierungskosten(Spiel.s, w)
 	_weg(v, Texte.t("knopf.modernisieren"), Texte.t("lw.spart", [Texte.geld(float(e.get("ersparnis_mod", 0.0)))]) if float(e.get("ersparnis_mod", 0.0)) > 0.5 else Texte.t("lw.fast_neu"), Texte.geld(mod), g, func() -> void: Spiel.modernisiere(w), rat == "modernisieren")
+	_termin(v, w, z)
 	if Spiel.kosten(w.k) > 0.0:
 		_weg(v, Texte.t("lw.neu_bauen"), Texte.t("lw.haelt", [int(float(z.leben) / 12.0)]), Texte.geld(Spiel.kosten(w.k)), "", func() -> void:
 			lw.leiste.oeffne("bauen")
@@ -135,6 +138,32 @@ func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 	var n := Ortsfenster.naechste_groesse(w.k)
 	if n:
 		_weg(v, Texte.t("lw.ausbauen"), Texte.t("lw.auf_mw", [Texte.mw_rund(Spiel.arten[n].get("mw", 0.0))]), Texte.geld(Spiel.R.ausbaukosten(Spiel.s, w)), Spiel.R.darf_ausbauen(Spiel.s, w), func() -> void: Spiel.baue_aus(w), false)
+
+
+## Modernisierung auf einen spaeteren Monat legen. Vorgeschlagen ist das Ende der Laufzeit.
+func _termin(v: VBoxContainer, w: Dictionary, z: Dictionary) -> void:
+	if str(Spiel.R.darf_modernisieren(Spiel.s, w)).begins_with("grund.max_modernisiert"):
+		return
+	var jetzt := int(Spiel.s.m)
+	var h := Stil.reihe(12)
+	if w.has("mod_geplant"):
+		var a := Stil.text(Texte.t("alter.geplant", [Texte.datum(int(w.mod_geplant))]), "Fett", Werte.GUT)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(a)
+		knopf(h, Texte.t("alter.absagen"), "", func() -> void: Spiel.plane_modernisierung(w.id, -1)).custom_minimum_size.x = 120
+		v.add_child(h)
+		return
+	if merk.get("termin_fuer") != w.id:
+		merk.termin_fuer = w.id
+		merk.termin = clampi(int(z.monate_rest), 1, 60)
+	var n := Zaehler.neu(Texte.t("alter.spaeter"), 1, 120, int(merk.termin), func(x: int) -> void: merk.termin = x, func(x: int) -> String: return Texte.datum(jetzt + x), 150.0)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(n)
+	knopf(h, Texte.t("alter.einplanen"), "", func() -> void:
+		var g := Spiel.plane_modernisierung(w.id, int(Spiel.s.m) + int(merk.termin))
+		if g:
+			bed.meldung.emit(Texte.grund(g), Werte.ROT)).custom_minimum_size.x = 120
+	v.add_child(h)
 
 
 ## Eine Moeglichkeit: was, was es bringt, und der Preis als Knopf.

@@ -48,6 +48,9 @@ var wetter: Array = []
 var geld: Dictionary = {}
 ## Oekostrom: was da ist und wer ihn bekommt, siehe Regeln.gruenstrom
 var oeko: Dictionary = {}
+## Orte, denen schon laenger Strom fehlt, siehe Regeln.mangel, und Kraftwerke am Ende ihrer Laufzeit, siehe Regeln.altern
+var mangel: Array = []
+var alter: Array = []
 ## Die sechs Tage, Reserve, Netzanschluss und Preise, siehe Strombild.berechne
 var strom: Dictionary = {}
 var arten: Dictionary = {}
@@ -177,7 +180,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	if not notfall_entschieden(kopie):
 		kopie.notfall = null
 		RegelnNotfall.pruefe(kopie, tag)
-	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie)}
+	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -249,6 +252,8 @@ func _uebernimm(e: Dictionary) -> void:
 	wetter = e.wetter
 	geld = e.geld
 	oeko = e.oeko
+	mangel = e.mangel
+	alter = e.alter
 	strom = e.strom
 	netz_bilanz = e.netz
 	stromhandel = e.handel
@@ -578,6 +583,36 @@ func modernisiere(w: Dictionary) -> bool:
 		return false
 	_geaendert()
 	return true
+
+
+## monat: ab wann gebaut wird, -1 loescht den Termin. Gibt den Grund zurueck, wenn es nicht geht.
+func plane_modernisierung(id: String, monat: int) -> String:
+	var g: String = R.plane_modernisierung(s, id, monat)
+	if g.is_empty():
+		_geaendert()
+	return g
+
+
+func setze_vorsorge(werte: Dictionary) -> void:
+	R.setze_vorsorge(s, werte)
+	_geaendert()
+
+
+func abschaltvertrag(id: String, an: bool) -> void:
+	if R.abschaltvertrag(s, id, an):
+		_geaendert()
+
+
+## Darf dieser Betrieb einen Abschaltvertrag haben? An einer Kopie gefragt, die Regeln haben dafuer keine eigene Auskunft.
+func kann_abschaltvertrag(w: Dictionary) -> bool:
+	var k := s.duplicate()
+	k.sites = {w.id: w.duplicate()}
+	return w.get("on", 0) and R.abschaltvertrag(k, w.id, true)
+
+
+func setze_gruppen(liste: Array) -> void:
+	R.setze_gruppen(s, liste)
+	stand_neu.emit()
 
 
 func verstaerke(id: int) -> bool:

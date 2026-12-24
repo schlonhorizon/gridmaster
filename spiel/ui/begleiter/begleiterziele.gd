@@ -107,6 +107,7 @@ func bereite_vor(z: String, frei: Rect2) -> void:
 				_fliege(enden(z), frei)
 		"ui":
 			if t[1] == "vorsorge":
+				ui.leitstand.seite("strom").merk.ansicht = "vorsorge"
 				ui.leitwarte("strom")
 			elif t[1] == "netzansichten" and ui.bed.kamera.plan_an:
 				ui.netzplan.zeige("winter")

@@ -433,6 +433,9 @@ func _kunde(w: Dictionary) -> void:
 	var e := Spiel.ertrag(w)
 	if knapp:
 		_satz(Texte.t("ort.knapp", [int(float(e.get("auslastung", 1.0)) * 100.0)]), "Fett", Werte.ROT)
+	for m: Dictionary in Spiel.mangel:
+		if m.ort == id and Problemliste.mangel_seit(m) > 0:
+			_satz(Texte.t("mangel.seit", [Texte.monaten(Problemliste.mangel_seit(m))]) + ", " + Problemliste.mangel_dann(m), "Klein", Werte.ROT)
 	if Spiel.leitungen_von(id).size() == 1 and int(Spiel.s.m) >= 5:
 		_zeile("ort.z_leitungen", Texte.t("ort.eine_leitung"), Werte.WARN)
 	_oekostrom(id)
@@ -448,10 +451,9 @@ func _oekostrom(id: String) -> void:
 	var reicht := float(o.anteil) >= 0.95
 	_strich()
 	_zeile("oeko.titel", Texte.t("brett.prozent", [roundi(float(o.anteil) * 100.0)]), Werte.WARN if gruen and not reicht else Werte.GUT if float(o.anteil) >= 0.5 else Werte.TEXT)
-	var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(i: int) -> void: Spiel.setze_tarif(id, "gruen" if i == 1 else "normal"), true, 32.0)
-	w.wahl = 1 if gruen else 0
-	w._wo = w.wahl
+	var w := SeiteUmwelt.tarifwahl(id, gruen, true)
 	inhalt.add_child(w)
+	_satz(SeiteUmwelt.frei_text(), "Klein", Werte.WARN if float(Spiel.oeko.ueberbucht_jahr) > 0.5 else Werte.LEISE)
 	if gruen:
 		_satz(Texte.t("oeko.reicht" if reicht else "oeko.reicht_nicht"), "Klein", Werte.GUT if reicht else Werte.WARN)
 
@@ -463,6 +465,10 @@ func _vertrag(id: String) -> void:
 		_zeile("ort.vertrag", Texte.t("ort.vertrag_bis", [Texte.monate(rest)]), Werte.GUT, Texte.t("ort.vertrag_tipp"))
 	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, id) as String).is_empty():
 		Tipp.an(_knopf(Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(id)), Texte.t("ort.vertrag_tipp"))
+	var w := Spiel.ort(id)
+	var an: bool = w.get("abschaltbar", 0)
+	if an or Spiel.kann_abschaltvertrag(w):
+		inhalt.add_child(Schaltzeile.neu(Texte.t("vorsorge.abschalt"), Texte.t("vorsorge.genutzt", [int(w.get("abschalt_jahr", 0)), RegelnNotfall.ABSCHALT_FREI_JAHR]) if an else "", Texte.t("vorsorge.abschalt_kurz", [roundi(RegelnNotfall.ABSCHALT_RABATT * 100.0)]), Werte.LEISE, an, func() -> void: Spiel.abschaltvertrag(id, not an)))
 
 
 # ---------- Kraftwerke und Speicher ----------
@@ -524,6 +530,8 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		var z: Dictionary = Spiel.R.zustand(Spiel.s, w)
 		_zeile("ort.zustand", Texte.t("ort.zustand_%d" % zustand_stufe(z.wert)), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][zustand_stufe(z.wert)], Texte.t("ort.alter", [int(float(z.alter) / 12.0), int(float(z.leben) / 12.0)]))
 		var e := Spiel.ertrag(w)
+		if w.has("mod_geplant"):
+			_satz(Texte.t("alter.geplant", [Texte.datum(int(w.mod_geplant))]), "Klein", Werte.GUT)
 		if str(e.get("empfehlung", "ok")) != "ok" and (Spiel.R.darf_modernisieren(Spiel.s, w) as String).get_slice("|", 0) in ["", "grund.kein_geld"]:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.modernisieren"), Texte.geld(Spiel.R.modernisierungskosten(Spiel.s, w))]), Spiel.R.darf_modernisieren(Spiel.s, w), func() -> void: Spiel.modernisiere(w), true)
 
