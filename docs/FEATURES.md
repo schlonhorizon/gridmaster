@@ -22,7 +22,8 @@ Aufträge: `docs/auftraege/runde6-*.md`, Entwurf von Claude: `docs/entwuerfe/L-n
 | 🔵 | Kraftwerke halten 15 bis 30 Jahre, Warnung zwei Jahre vorher | Regeln, Welt |
 | 🔵 | Entwicklungspunkte gleichmäßiger | Regeln |
 | 🔵 | Orte gruppieren, eigene Gruppen, Kurven zusammenstellen und vergleichen | Regeln, Welt |
-| 🔵 | Einführung mit Jonas: mehrere Seiten, erst ansehen und verstehen, dann bauen; meldet sich auch später bei Neuem, abschaltbar | Welt, Modelle, Texte von Claude |
+| 🔵 | Einführung mit Aiden: mehrere Seiten, erst ansehen und verstehen, dann bauen; meldet sich auch später bei Neuem, abschaltbar | Welt, Modelle, Texte von Claude |
+| 🔵 | Einführung und Hinweise beliebig erweiterbar, neue Einträge ohne Programmieren | Welt |
 | 🔵 | 💡 Planungsmodus für den Umbau des Netzes | Regeln, Welt |
 | 🔵 | 💡 Zwei Stromkreise auf einem Mast, Erdkabel in Orten. Leon ist unsicher, ob es ihm gefällt | Regeln, Welt, Modelle |
 | 🔵 | 💡 Vorsorge: einmal festlegen, wer zuerst vom Netz geht. Abschaltverträge für Großbetriebe | Regeln, Welt |

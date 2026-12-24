@@ -55,5 +55,11 @@ Feste Stellen in der Karte: `"wasserstellen": [{id, x, z, winkel, groesse}]`, `g
 ## Gruppen
 `s.gruppen = [{id, name, orte: [ort_id]}]`, `Regeln.setze_gruppen(s, liste)`. `Regeln.gruppenbild(s, ids, tag) -> Dictionary` `{last, quellen, fehlt}` mit je 24 Werten: Was können diese Kraftwerke für diese Orte leisten? `tag` wie bei `typtage`.
 
-## Jonas
-Texte stehen fertig in `docs/texte/begleiter.json`, geschrieben von Claude, Leon überarbeitet sie später. **Nicht umschreiben, nichts dazuerfinden.** Fehlt ein Text, unter „Wünsche an andere“ eintragen. Bilder kommen aus `spiel/modelle/jonas/`: `neutral`, `freut_sich`, `besorgt`, `erklaert`, `ueberrascht` als PNG, 512 × 576, durchsichtiger Hintergrund.
+## Der Begleiter (Aiden)
+Er heißt Aiden. **Der Name steht nur in `begleiter.json` unter `name`**, sonst heißt er in Code, Dateien und Schlüsseln `begleiter`.
+
+Texte stehen fertig in `docs/texte/begleiter.json`, geschrieben von Claude, Leon überarbeitet sie später. **Nicht umschreiben, nichts dazuerfinden.** Fehlt ein Text, unter „Wünsche an andere“ eintragen.
+
+**Es werden viele Schritte und Hinweise dazukommen.** Ablauf, Bedingungen, Seiten und Ziele kommen darum vollständig aus der Datei, wie in `docs/texte/LIESMICH.md` beschrieben. Ein neuer Eintrag darf keine Änderung am Code brauchen.
+
+Bilder kommen aus `spiel/modelle/begleiter/`: `neutral`, `freut_sich`, `besorgt`, `erklaert`, `ueberrascht` als PNG, 512 × 576, durchsichtiger Hintergrund.

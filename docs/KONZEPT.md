@@ -19,7 +19,7 @@ Du übernimmst eine winzige Stromfirma mit einem alten Kraftwerk und baust darau
 - **Flächen statt Einzelklötze:** Wind, Solar, Wind auf See und Tagebau sind markierte Flächen mit einem gemeinsamen Anschluss, die nach und nach gefüllt werden.
 - **Leerer Raum ist erwünscht.** Die Karte soll nicht vollgebaut werden müssen.
 - **Alte Spielstände sind bis zu einer Veröffentlichung egal.** Alles darf umgeworfen werden.
-- **Jonas**, ein Assistent, führt durch die Einführung und meldet sich später bei allem Neuen. Jederzeit abschaltbar.
+- **Aiden**, ein Assistent, führt durch die Einführung und meldet sich später bei allem Neuen. Jederzeit abschaltbar.
 - **Karten wachsen:** zuerst `buchtal` mit 5 Feldern als Tutorial und Testkarte, dann etwa 15, später bis zu 50.
 
 ## Erste Godot-Version

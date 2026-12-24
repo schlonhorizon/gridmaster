@@ -2,7 +2,7 @@
 
 Branch `agent/modelle`. Lies zuerst `runde6-absprache.md`. Bilder in `docs/bilder/feedback/runde6/`. Die Punkte 1 bis 4 werden in dieser Runde gebraucht, 5 bis 7 sind Vorrat. Jeden Punkt einzeln pushen und als bereit melden, Claude Code baut sofort ein.
 
-1. **Jonas.** Dein Assistent, der durch die Einführung führt. Anfang 30, freundlich, etwas übernächtigt, aufgekrempeltes Hemd, Warnweste, Tablet unter dem Arm. Büste im Stil der Spielwelt: klare Flächen, wenige Farben, weiches Licht. Fünf Bilder nach Absprache in `spiel/modelle/jonas/`, gleicher Ausschnitt, nur Gesicht und Haltung ändern sich. Leon ist hier skeptisch: Er muss sympathisch aussehen und nicht wie eine Schachfigur. Mach zwei bis drei Entwürfe, sieh sie dir bei 150 × 168 Pixeln an und nimm den besten. Keine Ähnlichkeit mit echten Personen oder bekannten Figuren.
+1. **Aiden**, der Begleiter. Der Assistent, der durch die Einführung führt. Anfang 30, freundlich, etwas übernächtigt, aufgekrempeltes Hemd, Warnweste, Tablet unter dem Arm. Büste im Stil der Spielwelt: klare Flächen, wenige Farben, weiches Licht. Fünf Bilder nach Absprache in `spiel/modelle/begleiter/`, gleicher Ausschnitt, nur Gesicht und Haltung ändern sich. Leon ist hier skeptisch: Er muss sympathisch aussehen und nicht wie eine Schachfigur. Mach zwei bis drei Entwürfe, sieh sie dir bei 150 × 168 Pixeln an und nimm den besten. Keine Ähnlichkeit mit echten Personen oder bekannten Figuren.
 2. **Parks.** Einzelne Bausteine ohne große Bodenplatte, passend zu Zellen mit 2,5 km Radius:
    - `windrad`, `windrad_m`, `windrad_g` (`Rotor*` wie bisher), kleines Fundament und Stichweg
    - `solarfeld_1` bis `_3`, dem Hang angepasst, dicht aneinander ohne Lücke

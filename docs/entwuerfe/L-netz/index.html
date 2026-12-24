@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><title>Entwurf L: Netzplan und Jonas</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Entwurf L: Netzplan und Aiden</title>
 <style>
 @font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-Medium.ttf);font-weight:500}
 @font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-Bold.ttf);font-weight:700}
@@ -27,12 +27,12 @@ button.a{background:#FFC72E;color:#23272B;font-weight:700}
 <button style="width:100%;text-align:center" id="alle">Alles einblenden</button></div>
 <div class="fertig">Fertig</div></div>
 <div class="s" style="background-image:url(bg-welt.jpg)"><div style="position:absolute;left:125px;top:190px;width:275px;height:115px;background:#7d9a58;filter:blur(6px)"></div>
-<div class="p" style="left:24px;bottom:24px;width:640px;padding:16px;display:flex;gap:18px"><div class="kopf">Bild von Jonas<br>(Codex)</div>
-<div style="display:flex;flex-direction:column;flex:1;min-height:168px"><b style="font-size:19px">Jonas</b><div style="color:#A9B0B7;font-size:14px;margin-bottom:8px">Dein Assistent</div><div id="j" style="font-size:18px;line-height:1.4"></div>
+<div class="p" style="left:24px;bottom:24px;width:640px;padding:16px;display:flex;gap:18px"><div class="kopf">Bild von Aiden<br>(Codex)</div>
+<div style="display:flex;flex-direction:column;flex:1;min-height:168px"><b style="font-size:19px">Aiden</b><div style="color:#A9B0B7;font-size:14px;margin-bottom:8px">Dein Assistent</div><div id="j" style="font-size:18px;line-height:1.4"></div>
 <div style="display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px"><span id="n" style="color:#A9B0B7;margin-right:auto"></span><button id="z">Zurück</button><button class="a" id="w">Weiter</button></div></div></div></div>
 <script>
 const T=[["So voll sind die Leitungen gerade.","frei","voll"],["So voll werden sie an einem Winterabend ohne Wind.","frei","voll"],["Wie viele Kunden ohne Strom sind, wenn diese Leitung ausfällt.","keiner","viele"],["Wohin der Strom übers Jahr fließt. Pfeile werden dicker, je mehr es ist.","wenig","viel"],["Wo mehr Strom entsteht, als gebraucht wird, und wo er fehlt.","Überschuss","Bedarf"],["Welche Leitungen der nächste Sturm am ehesten trifft.","neu","anfällig"],["Jede Spannung in einer eigenen Farbe.","20 kV","380 kV"]];
 const V=[...document.querySelectorAll('#v button')];const set=i=>{V.forEach((b,k)=>b.classList.toggle('a',k==i));t.textContent=T[i][0];l.textContent=T[i][1];h.textContent=T[i][2]};V.forEach((b,i)=>b.onclick=()=>set(i));set(0);
 const R=[...document.querySelectorAll('.r')];R.forEach(r=>{r.onclick=()=>r.classList.toggle('x');r.ondblclick=()=>R.forEach(q=>q.classList.toggle('x',q!==r))});alle.onclick=()=>R.forEach(q=>q.classList.remove('x'));
-const J=["Hallo, ich bin Jonas. Ich habe hier in letzter Zeit so ziemlich alles gemacht. Ab heute bist du der Boss, und ich bin ehrlich gesagt erleichtert.","Das ist unser Kraftwerk. Alt, laut, läuft mit Gas. Aber es läuft.","Und das ist Altdorf. 740 Leute, und keiner davon bekommt bisher Strom von uns. Das ändern wir jetzt."];let p=0;const m=()=>{j.textContent=J[p];n.textContent=(p+1)+" von 3";z.style.visibility=p?'visible':'hidden'};w.onclick=()=>{p=Math.min(2,p+1);m()};z.onclick=()=>{p--;m()};m();
+const J=["Hallo, ich bin Aiden. Ich habe hier in letzter Zeit so ziemlich alles gemacht. Ab heute bist du der Boss, und ich bin ehrlich gesagt erleichtert.","Das ist unser Kraftwerk. Alt, laut, läuft mit Gas. Aber es läuft.","Und das ist Altdorf. 740 Leute, und keiner davon bekommt bisher Strom von uns. Das ändern wir jetzt."];let p=0;const m=()=>{j.textContent=J[p];n.textContent=(p+1)+" von 3";z.style.visibility=p?'visible':'hidden'};w.onclick=()=>{p=Math.min(2,p+1);m()};z.onclick=()=>{p--;m()};m();
 </script></html>
