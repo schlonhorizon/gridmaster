@@ -1,5 +1,7 @@
 # Schnittstellen
 
+Neuere Absprachen stehen je Runde in `docs/auftraege/runde*-absprache.md`, die höchste Runde gilt. Spielstände älterer Runden müssen nicht laden.
+
 So greifen die drei Bereiche ineinander. Wer sich daran hält, kann bauen, ohne auf die anderen zu warten.
 
 ## Grundsatz

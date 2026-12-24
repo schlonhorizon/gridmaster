@@ -1,36 +1,61 @@
 # Feature-Liste
 
-Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-23, 22 Uhr, nach Leons Probespiel der Runde 4.
+Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-24, 5 Uhr, nach Leons Probespiel der Runde 5 bis Jahr 13.
 
-**Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 Runde 3 · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
+**Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 in Arbeit (Runde 6) · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
 
 **Pflege:** Jeder Agent meldet erledigte Punkte in seiner Statusdatei. Eigene Ideen kommen dort unter „💡 Eigene Ideen“: was, warum, wie man es abschaltet. In diese Liste trägt sie ein, wer zusammenführt.
+
+## Neu aus Leons Probespiel (Runde 6): Platz, Netz, Ruhe
+Aufträge: `docs/auftraege/runde6-*.md`, Entwurf von Claude: `docs/entwuerfe/L-netz/`
+
+| | Wunsch | Wer |
+|---|---|---|
+| 🔵 | Karte mit rund 2,4-facher Fläche je Gebiet, kleinere Masten | Regeln, Welt, Modelle |
+| 🔵 | Wind, Solar, Wind auf See und Tagebau als Fläche mit einem Anschluss, nach und nach ausbauen | Regeln, Welt, Modelle |
+| 🔵 | Wasserkraft nur an passenden Stellen, Größe gibt der Fluss vor, Staumauer im Fluss | Regeln, Welt, Modelle |
+| 🔵 | Bauwerke und Häuser passen sich dem Hang an, keine Klötze, nichts schwebt | Welt, Modelle |
+| 🔵 | Leitungen umschaltbar zwischen genau und vereinfacht | Welt |
+| 🔵 | Netzplan: Legende rechts, Klick blendet aus, Doppelklick zeigt nur dieses, „Fertig“-Knopf, ruhige Namen | Welt |
+| 🔵 | Netzplan: mehrere Ansichten wie Auslastung, Engpässe, Stromfluss | Regeln, Welt |
+| 🔵 | Weniger Ausfälle, Stürme und Fenster, dafür Folgen bei dauerhaftem Mangel | Regeln, Welt |
+| 🔵 | Kraftwerke halten 15 bis 30 Jahre, Warnung zwei Jahre vorher | Regeln, Welt |
+| 🔵 | Entwicklungspunkte gleichmäßiger | Regeln |
+| 🔵 | Orte gruppieren, eigene Gruppen, Kurven zusammenstellen und vergleichen | Regeln, Welt |
+| 🔵 | Einführung mit Jonas: mehrere Seiten, erst ansehen und verstehen, dann bauen; meldet sich auch später bei Neuem, abschaltbar | Welt, Modelle, Texte von Claude |
+| 🔵 | 💡 Planungsmodus für den Umbau des Netzes | Regeln, Welt |
+| 🔵 | 💡 Zwei Stromkreise auf einem Mast, Erdkabel in Orten. Leon ist unsicher, ob es ihm gefällt | Regeln, Welt, Modelle |
+| 🔵 | 💡 Vorsorge: einmal festlegen, wer zuerst vom Netz geht. Abschaltverträge für Großbetriebe | Regeln, Welt |
+| 🔵 | 💡 Volle Leitungen schlagen selbst vor, was sie entlastet | Regeln, Welt |
+| ⬜ | Rohstoffe sichtbar per Schiff, Zug und Lastwagen (Runde 7, braucht die neue Karte) | Regeln, Welt |
+| ⬜ | Kleine Details, die nur schön sind | Welt, Modelle |
+| ⬜ | Durchgang durch alle Texte zusammen mit Leon | Leon, Claude |
 
 ## Neu aus Leons Probespiel (Runde 5): Strom verstehen
 Vorlage: `docs/entwuerfe/K-strom/`
 
 | | Wunsch | Wer |
 |---|---|---|
-| 🔵 | Durchgehende Leiste oben mit Quellen, Abnehmern, Import oder Export, Reserve, Speicher, feste Größen | Welt, Regeln |
-| 🔵 | Tafel mit sechs Tagen und Tageskurve für neue Kunden, Kraftwerke und die Übersicht | Welt, Regeln |
-| 🔵 | Eigener Strom bei jedem Wetter und der Wert mit Import getrennt | Welt, Regeln |
-| 🔵 | Import ab Spielbeginn über einen Netzanschluss, auf mehreren Wegen erweiterbar | Regeln, Modelle, Welt |
-| 🔵 | Außenhandel über alle Jahre mit Mengen, Kosten und Erlös | Regeln, Welt |
-| 🔵 | Abregeln, vom Spieler steuerbar | Regeln, Welt |
-| 🔵 | Stromausfall als seltener Notfall mit Entscheidung | Regeln, Welt, Modelle |
-| 🔵 | Ortsfenster größer, mit Einwohnern, Kurve und Achsen | Welt, Regeln |
-| 🔵 | Gebäude zeigen Zahlen, die zusammen das Monatsergebnis ergeben | Regeln, Welt |
-| 🔵 | Erklärungen beim Überfahren, die stehen bleiben | Welt |
-| 🔵 | Geführter Anfang, in dem jeder Schritt den nächsten begründet, alles in € je MWh | Regeln, Welt |
-| 🔵 | Umspannwerke früh einführen | Regeln, Welt |
-| 🔵 | Nur eine Anfrage im ersten Jahr, keine doppelten Firmennamen | Regeln |
-| 🔵 | Auftrag „Leitungen verstärken“ zeigt die Leitungen und führt hin | Welt |
-| 🔵 | Entwicklung wieder auf einer Ansicht, Namen nur im Fenster | Welt |
-| 🔵 | Übersicht ohne Karte, erledigte Aufträge eingeklappt | Welt |
-| 🔵 | Gaskrise und andere Ereignisse erklären: Kosten, Dauer, Möglichkeiten | Regeln, Welt |
-| 🔵 | Weicher Übergang um 0 Uhr | Welt |
-| 🔵 | Eigene Gebäude für Molkerei, Bäckerei, Tischlerei und andere | Modelle, Regeln |
-| 🔵 | Fahrzeuge, Schiffe und Züge fahren | Welt |
+| ✅ | Durchgehende Leiste oben mit Quellen, Abnehmern, Import oder Export, Reserve, Speicher, feste Größen | Welt, Regeln |
+| ✅ | Tafel mit sechs Tagen und Tageskurve für neue Kunden, Kraftwerke und die Übersicht | Welt, Regeln |
+| ✅ | Eigener Strom bei jedem Wetter und der Wert mit Import getrennt | Welt, Regeln |
+| ✅ | Import ab Spielbeginn über einen Netzanschluss, auf mehreren Wegen erweiterbar | Regeln, Modelle, Welt |
+| ✅ | Außenhandel über alle Jahre mit Mengen, Kosten und Erlös | Regeln, Welt |
+| ✅ | Abregeln, vom Spieler steuerbar | Regeln, Welt |
+| 🔧 | Stromausfall als seltener Notfall mit Entscheidung – kam viel zu oft | Regeln, Welt, Modelle |
+| ✅ | Ortsfenster größer, mit Einwohnern, Kurve und Achsen | Welt, Regeln |
+| ✅ | Gebäude zeigen Zahlen, die zusammen das Monatsergebnis ergeben | Regeln, Welt |
+| ✅ | Erklärungen beim Überfahren, die stehen bleiben | Welt |
+| 🔧 | Geführter Anfang, in dem jeder Schritt den nächsten begründet, alles in € je MWh – muss tiefer erklären | Regeln, Welt |
+| ✅ | Umspannwerke früh einführen | Regeln, Welt |
+| ✅ | Nur eine Anfrage im ersten Jahr, keine doppelten Firmennamen | Regeln |
+| ✅ | Auftrag „Leitungen verstärken“ zeigt die Leitungen und führt hin | Welt |
+| ✅ | Entwicklung wieder auf einer Ansicht, Namen nur im Fenster | Welt |
+| ✅ | Übersicht ohne Karte, erledigte Aufträge eingeklappt | Welt |
+| ✅ | Gaskrise und andere Ereignisse erklären: Kosten, Dauer, Möglichkeiten | Regeln, Welt |
+| ✅ | Weicher Übergang um 0 Uhr | Welt |
+| 🔧 | Eigene Gebäude für Molkerei, Bäckerei, Tischlerei und andere – gebaut, aber noch nicht zu sehen | Modelle, Regeln |
+| 🔧 | Fahrzeuge, Schiffe und Züge fahren – fahren durch Berge, enden abrupt | Welt |
 | ⬜ | Mehrere getrennte Stromnetze bequem verwalten, sobald die Karten größer sind (Grundlage in Runde 5) | Regeln, Welt |
 
 ## Neu aus Leons Probespiel (Runde 4): Übersicht
