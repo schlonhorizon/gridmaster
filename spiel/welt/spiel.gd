@@ -401,6 +401,34 @@ func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
 	return n.id
 
 
+## Flaeche pachten und gleich die ersten Anlagen bauen. Gibt den Ort, leer wenn es nicht geht.
+func lege_park_an(k: String, ids: Array, anzahl: int) -> String:
+	var n: Dictionary = R.lege_park_an(s, k, ids)
+	if n.is_empty():
+		return ""
+	if anzahl > 0:
+		R.baue_anlagen(s, n.id, anzahl)
+	_geaendert()
+	return n.id
+
+
+## Leer, wenn es geklappt hat, sonst der Grund
+func erweitere_park(id: String, ids: Array, anzahl: int) -> String:
+	var g: String = R.erweitere_park(s, id, ids)
+	if g.is_empty():
+		if anzahl > 0:
+			g = R.baue_anlagen(s, id, anzahl)
+		_geaendert()
+	return g
+
+
+func baue_anlagen(id: String, anzahl: int) -> String:
+	var g: String = R.baue_anlagen(s, id, anzahl)
+	if g.is_empty():
+		_geaendert()
+	return g
+
+
 func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
 	var l: Dictionary = R.baue_leitung(s, a, b, wunsch)
 	if l.is_empty():
@@ -450,7 +478,7 @@ func reisse_ab(was: Dictionary) -> void:
 	var vorher := (s.proj as Array).duplicate()
 	R.reisse_ab(s, was)
 	s.proj = vorher.filter(func(p: Dictionary) -> bool:
-		if str(p.t) in ["mod", "ausbau"]:
+		if str(p.t) in ["mod", "ausbau", "park_bau"]:
 			return (s.sites as Dictionary).has(str(p.id))
 		return p in (s.proj as Array))
 	_geaendert()

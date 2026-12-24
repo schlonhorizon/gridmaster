@@ -18,6 +18,12 @@ var werkzeug := ""
 var platz := Vector2.INF
 var grund := ""
 var guete := 0.0
+## Was dort wirklich entsteht: Bei Staumauern gibt die Stelle die Groesse vor.
+var gezeigt := ""
+## Flaeche eines Parks, solange einer geplant wird
+var zellen := Zellenwahl.new()
+## Freie Stellen fuer Staumauern
+var _stellen: Array = []
 ## "kasse" oder "projekt"
 var zahlen := "kasse"
 ## Angebot der Bank fuer die Stelle unter der Maus, leer ohne Projektkredit
@@ -77,6 +83,10 @@ func _ready() -> void:
 		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		k.visible = false
 		add_child(k)
+	zellen.land = land
+	zellen.orte = orte
+	zellen.kamera = kamera
+	add_child(zellen)
 
 
 # ---------- Bauwerk setzen ----------
@@ -84,11 +94,41 @@ func nimm(k: String) -> void:
 	lege_weg()
 	lass_leitung()
 	werkzeug = k
+	gezeigt = k
 	platz = Vector2.INF
+	if ist_park(k):
+		_lade_karte(_soll_karte())
+		zellen.oeffne(k)
+		return
 	_baue_geist(k)
 	_geist.visible = false
 	_lade_karte(_soll_karte())
 	erneuere()
+
+
+static func ist_park(k: String) -> bool:
+	return bool(Spiel.arten.get(k, {}).get("flaeche", 0))
+
+
+## Einem Park weitere Zellen geben
+func erweitere(id: String) -> void:
+	lege_weg()
+	lass_leitung()
+	werkzeug = Spiel.ort(id).k
+	gezeigt = werkzeug
+	platz = Vector2.INF
+	zellen.oeffne(werkzeug, id)
+
+
+## Freie Stelle fuer eine Staumauer in der Naehe, sonst leer
+static func wasserstelle(p: Vector2, weit: float) -> Dictionary:
+	var best: Dictionary = {}
+	for w: Dictionary in Spiel.R.wasserstellen(Spiel.s):
+		var d := p.distance_to(Vector2(w.x, w.z))
+		if w.frei and d < weit:
+			weit = d
+			best = w
+	return best
 
 
 func _baue_geist(k: String) -> void:
@@ -119,14 +159,23 @@ func probe(k: String, p: Vector2) -> void:
 	if k.is_empty():
 		return
 	_baue_geist(k)
-	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
-	_geist.rotation.y = orte.drehung(k, p.x, p.y)
+	_stelle_geist(k, p)
 	_faerbe_geist(Color(FARBE_JA, 0.28))
+
+
+func _stelle_geist(k: String, p: Vector2) -> void:
+	_geist.position = Vector3(p.x, Land.SPIEGEL if Groessen.ist_staumauer(k) else orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
+	_geist.rotation.y = orte.drehung(k, p.x, p.y)
 
 
 func lege_weg() -> void:
 	angebot = {}
+	if _stellen.size() > 0:
+		_stellen = []
+		lass_leitung()
 	werkzeug = ""
+	gezeigt = ""
+	zellen.schliesse()
 	_lade_karte(ansicht)
 	wunsch = -1
 	grund = ""
@@ -144,6 +193,12 @@ func erneuere() -> void:
 	platz = Vector2.INF
 	_offen.clear()
 	_zellen.clear()
+	if ist_park(werkzeug):
+		zellen.erneuere()
+		return
+	_zeige_stellen()
+	if nur_stellen():
+		return
 	var r: float = float(Spiel.R.karte().R)
 	for f: String in Spiel.s.own:
 		var m := Vector2(Spiel.felder()[f].x, Spiel.felder()[f].z)
@@ -177,6 +232,21 @@ func erneuere() -> void:
 	_raster.fill(Color.TRANSPARENT)
 	_raster_bild.update(_raster)
 	RenderingServer.global_shader_parameter_set("raster_rahmen", Vector4(von.x, von.y, gr.x, gr.y))
+
+
+## Staumauern gehen nur an festen Stellen. Alte Karten haben keine, dort gilt das Raster.
+func nur_stellen() -> bool:
+	return Groessen.ist_staumauer(werkzeug) and not (Spiel.R.wasserstellen(Spiel.s) as Array).is_empty()
+
+
+func _zeige_stellen() -> void:
+	if not nur_stellen():
+		return
+	_stellen = (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei)
+	for i in _stellen.size():
+		_ring(i, _ring_ja, {x = _stellen[i].x, z = _stellen[i].z, k = _stellen[i].groesse}, 0.4)
+	for i in range(_stellen.size(), _ringe.size()):
+		_ringe[i].visible = false
 
 
 static func _ort(z: Vector2i) -> Vector2:
@@ -293,22 +363,34 @@ func ziele(boden: Vector2) -> void:
 		return
 	var e: Array = Spiel.R.einrasten(boden.x, boden.y)
 	var p := Vector2(e[0], e[1])
+	if nur_stellen():
+		var w := wasserstelle(boden, 16.0)
+		if w.is_empty():
+			platz = boden
+			grund = "grund.nur_wasserstelle"
+			_geist.visible = false
+			return
+		p = Vector2(w.x, w.z)
+		if gezeigt != str(w.groesse):
+			gezeigt = w.groesse
+			_geist.free()
+			_baue_geist(gezeigt)
+			platz = Vector2.INF
 	RenderingServer.global_shader_parameter_set("raster_maus", boden)
 	if p == platz:
 		return
 	platz = p
-	grund = Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y)
-	angebot = Spiel.R.projektangebot(Spiel.s, werkzeug, p.x, p.y) if als_projekt(werkzeug) else {}
+	grund = Spiel.R.darf_bauen(Spiel.s, gezeigt, p.x, p.y)
+	angebot = Spiel.R.projektangebot(Spiel.s, gezeigt, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
 		if angebot.is_empty():
-			grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
+			grund = Spiel.zahlbar(Spiel.kosten(gezeigt))
 		else:
 			grund = Spiel.zahlbar(angebot.eigenanteil) if angebot.moeglich else angebot.grund
 	guete = _guete(p)
-	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
+	anschluss = Spiel.naechster_anschluss(gezeigt, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true
-	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
-	_geist.rotation.y = orte.drehung(werkzeug, p.x, p.y)
+	_stelle_geist(gezeigt, p)
 	_faerbe_geist(Color(FARBE_JA, 0.28) if grund.is_empty() else Color(FARBE_NEIN, 0.6))
 
 
@@ -490,6 +572,7 @@ func zeige_wahl(id: String) -> void:
 	_wahl.visible = not id.is_empty()
 	if id:
 		var w := Spiel.ort(id)
+		_wahl.visible = not w.has("zellen")
 		_wahl.mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.9), 0.16, 0.5)
 
 
@@ -514,7 +597,7 @@ func band(punkte: PackedVector2Array, halb: float, hoch: float) -> Mesh:
 func _process(dt: float) -> void:
 	if not werkzeug.is_empty() and not _offen.is_empty():
 		_fuelle_raster()
-	var an := move_toward(_raster_an, 0.0 if werkzeug.is_empty() else 1.0, dt / 0.18)
+	var an := move_toward(_raster_an, 0.0 if werkzeug.is_empty() or ist_park(werkzeug) or not _stellen.is_empty() else 1.0, dt / 0.18)
 	if an != _raster_an:
 		_raster_an = an
 		RenderingServer.global_shader_parameter_set("raster_an", an)

@@ -16,6 +16,8 @@ var hervor := "":
 			_zeichne_rand()
 ## Ort -> {Zelle -> {k, stand, rotoren, t}}
 var _da: Dictionary = {}
+## Tagebau -> {k, ziel}
+var _bagger: Dictionary = {}
 var _rand := MeshInstance3D.new()
 var _rand_stoff := ShaderMaterial.new()
 
@@ -96,17 +98,56 @@ func gleiche_ab(sofort: bool) -> void:
 			_da[id] = {}
 		for z: Dictionary in o.zellen:
 			_setze(o, z, sofort)
+		if o.k == "tagebau":
+			_stelle_bagger(o, sofort)
+	for id: String in _bagger.keys():
+		if not Spiel.s.sites.has(id):
+			_bagger[id].k.queue_free()
+			_bagger.erase(id)
 	_zeichne_rand()
+
+
+## So tief liegt der ganze Tagebau: ein wenig unter dem mittleren Boden seiner Flaeche
+static func sohle(o: Dictionary) -> float:
+	var summe := 0.0
+	for z: Dictionary in o.zellen:
+		summe += maxf(Spiel.R.hoehe(float(z.x), float(z.z)), 0.6)
+	return summe / maxf(1.0, (o.zellen as Array).size()) - 0.5
+
+
+## Der Bagger arbeitet dort, wo am wenigsten uebrig ist, und zieht dann zur naechsten Zelle.
+func _stelle_bagger(o: Dictionary, sofort: bool) -> void:
+	var wo: Dictionary = {}
+	for z: Dictionary in o.zellen:
+		if z.st == "ok" and (wo.is_empty() or float(z.get("vorrat", 1e12)) < float(wo.get("vorrat", 1e12)) - 1.0):
+			wo = z
+	if wo.is_empty():
+		if _bagger.has(o.id):
+			_bagger[o.id].k.queue_free()
+			_bagger.erase(o.id)
+		return
+	var ziel := Vector3(wo.x, sohle(o) + 0.08, wo.z)
+	var erst := not _bagger.has(o.id)
+	if erst:
+		var k := Modelle.erzeuge("bagger")
+		for c in k.get_children():
+			if c is MeshInstance3D:
+				(c as MeshInstance3D).material_override = orte.stoff()
+		add_child(k)
+		_bagger[o.id] = {k = k, ziel = Vector3.INF}
+	if _bagger[o.id].ziel != ziel:
+		_bagger[o.id].ziel = ziel
+		_bagger[o.id].k.call("wandere", ziel, 0.0 if erst or sofort else 4.0)
 
 
 func _setze(o: Dictionary, z: Dictionary, sofort: bool) -> void:
 	var da: Dictionary = _da[o.id]
 	var p := stelle(o, z)
 	var land := orte.land
-	var y := Land.SPIEGEL if o.k == "seepark" else land.hoehe(p.x, p.y)
+	var y := Land.SPIEGEL if o.k == "seepark" else sohle(o) if o.k == "tagebau" and z.st != "bau" else land.hoehe(p.x, p.y)
 	var form := modell(o.k, float(z.get("mw", 0.0)))
-	if o.k == "tagebau":
-		form = "bagger" if z.st == "ok" else ""
+	if o.k == "tagebau" and z.st != "bau":
+		form = {ok = "tagebau_abbau", leer = "tagebau_leer"}.get(str(z.st), "")
 	elif z.st == "bau":
 		form = "bau"
 	elif z.st != "ok":
@@ -125,9 +166,6 @@ func _setze(o: Dictionary, z: Dictionary, sofort: bool) -> void:
 		"bau":
 			k = Modelle.erzeuge("baustelle_%d" % (2 if o.k == "seepark" else 1))
 			k.scale = Vector3.ONE * 0.42
-		"bagger":
-			k = Uebergang.erzeuge("bagger")
-			k.rotation.y = TAU * Orte.zufall(p.x, p.y)
 		_:
 			k = Modelle.erzeuge(form)
 	if form.begins_with("solarfeld"):

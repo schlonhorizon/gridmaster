@@ -43,6 +43,8 @@ var _druck_ort := ""
 var _druck_linie := -1
 var _stelle := Vector2.ZERO
 var _schiebt := false
+## Gerade wird die Flaeche eines Parks aufgezogen.
+var _zieht := false
 
 
 func waehle(art: String, id: Variant) -> void:
@@ -156,6 +158,7 @@ func linie_im_plan(l: Dictionary, px: float) -> PackedVector2Array:
 func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 	var best := ""
 	var nah := 1e9
+	var b := kamera.auf_boden(p, land) if kamera.plan < 0.5 else Vector2.INF
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
 		if nur_eigene and not Spiel.meins(w):
@@ -169,6 +172,9 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 		if kamera.plan < 0.5:
 			d.y *= 1.25 if d.y > 0.0 else 0.85
 		var a := d.length() / r
+		if w.has("zellen") and kamera.plan < 0.5:
+			for z: Dictionary in w.zellen:
+				a = minf(a, Vector2(z.x, z.z).distance_to(b) / (Parkbild.R * 1.05))
 		if a < 1.0 and a < nah:
 			nah = a
 			best = id
@@ -275,6 +281,8 @@ func brich_ab() -> void:
 	_druck = Vector2.INF
 	_druck_ort = ""
 	_schiebt = false
+	_zieht = false
+	bauen.zellen.ende()
 	_dreht = false
 	kamera.lass_los()
 
@@ -286,7 +294,9 @@ func _process(_dt: float) -> void:
 	boden = kamera.auf_boden(maus, land)
 	unter = {}
 	if frei or not bauen.zug.is_empty():
-		if bauen.werkzeug:
+		if Bauen.ist_park(bauen.werkzeug):
+			bauen.zellen.ziele(boden)
+		elif bauen.werkzeug:
 			bauen.ziele(boden)
 		elif not bauen.zug.is_empty():
 			if not rad_offen:
@@ -320,6 +330,7 @@ func _process(_dt: float) -> void:
 			leitungen.hervor = Leitungen.strang(int(h.id))
 		elif h.get("art") == "ort":
 			leitungen.hervor = Leitungen.straenge_von(h.id)
+	orte.parks.hervor = str(h.id) if h.get("art") == "ort" and bauen.werkzeug.is_empty() else ""
 	bauen.zeige_wahl(auswahl.id if auswahl.get("art") == "ort" and Spiel.s.sites.has(auswahl.id) else "")
 	var form := Control.CURSOR_ARROW
 	if not unter.is_empty():
@@ -379,10 +390,16 @@ func _unhandled_input(e: InputEvent) -> void:
 					_rechts(b.position)
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
-		if _schiebt:
+		if _zieht:
+			bauen.zellen.ziehe(kamera.auf_boden(p, land))
+		elif _schiebt:
 			kamera.ziehe(p)
 		elif bauen.zug.is_empty() and p.distance_to(_druck) > SCHWELLE:
-			if _druck_ort:
+			if Bauen.ist_park(bauen.werkzeug):
+				_zieht = true
+				bauen.zellen.beginne(kamera.auf_boden(_druck, land))
+				bauen.zellen.ziehe(kamera.auf_boden(p, land))
+			elif _druck_ort:
 				bauen.fass_an(_druck_ort)
 			elif _druck_linie >= 0:
 				bauen.fass_linie(_druck_linie, stelle_auf(_druck_linie, _druck))
@@ -398,6 +415,10 @@ func _unhandled_input(e: InputEvent) -> void:
 func _los(p: Vector2, frei: bool) -> void:
 	var start := _druck
 	_druck = Vector2.INF
+	if _zieht:
+		_zieht = false
+		bauen.zellen.ende()
+		return
 	if _schiebt:
 		_schiebt = false
 		kamera.lass_los()
@@ -459,14 +480,19 @@ func verbinde(von: String, nach: String, wunsch: int = -1) -> bool:
 
 func _klick(p: Vector2) -> void:
 	var b := kamera.auf_boden(p, land)
+	if Bauen.ist_park(bauen.werkzeug):
+		var g := bauen.zellen.tippe(b)
+		if g:
+			meldung.emit(Texte.grund(g), Werte.ROT)
+		return
 	if bauen.werkzeug:
 		bauen.ziele(b)
 		if bauen.grund:
 			meldung.emit(Texte.grund(bauen.grund), Werte.ROT)
 			return
-		var k := bauen.werkzeug
+		var k := bauen.gezeigt
 		var w := bauen.platz
-		var wie := "projekt" if bauen.als_projekt(k) else "kasse"
+		var wie := "projekt" if bauen.als_projekt(bauen.werkzeug) else "kasse"
 		bauen.lege_weg()
 		var id := Spiel.baue(k, w.x, w.y, wie)
 		if id:

@@ -9,7 +9,7 @@ const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
 const INHALT := {
 	leitungen = [0, 1, 2],
 	umspannwerke = ["sp", "uw", "uw3"],
-	erneuerbar = [null, "wind", "solar", "wasser", "off", "bio", "geo"],
+	erneuerbar = [null, "windpark", "solarpark", "wasser", "seepark", "bio", "geo"],
 	klassisch = [null, "gas", "kohle", "braun", "oel", "atom"],
 	speicher = [null, null, null, null, "bat", "psw"],
 	rohstoffe = ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g"],
@@ -23,7 +23,7 @@ var kategorie := "erneuerbar"
 ## Gewaehlter Eintrag, null = keiner
 var wahl: Variant = null
 ## Zuletzt gezeigter Eintrag, bleibt beim Zuklappen stehen
-var _letzt: Variant = "wind"
+var _letzt: Variant = "windpark"
 var _seite := -1
 ## Gemerkte Groesse je Bauwerk
 var _groesse: Dictionary = {}
@@ -242,13 +242,21 @@ func _beschreibe() -> void:
 		fehlt = faehigkeit(k)
 		var c := Spiel.kosten(k)
 		_preis = Texte.geld(c)
+		if Bauen.ist_park(k):
+			c = RegelnParks.kosten_je_anlage(Spiel.s, k)
+			_preis = Texte.t("park.preis_" + k, [Texte.geld(c)])
+		elif Groessen.ist_staumauer(k):
+			var st: Array = (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei)
+			if not st.is_empty():
+				c = st.map(func(w: Dictionary) -> float: return float(w.kosten)).min()
+				_preis = Texte.t("leiste.ab", [Texte.geld(c)])
 		if fehlt.is_empty() and Spiel.zahlbar(c):
 			_preis_ton = Werte.ROT
 		_zeile = kennzahlen(k)
 	if fehlt:
 		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
 	_hin.visible = not fehlt.is_empty()
-	_zahlung.visible = e is String and fehlt.is_empty() and Bauen.projektfaehig(bauart(e))
+	_zahlung.visible = e is String and fehlt.is_empty() and not Bauen.ist_park(e) and Bauen.projektfaehig(bauart(e))
 	_zahlung.wahl = 1 if bed.bauen.zahlen == "projekt" else 0
 	_schiene.visible = g.size() > 1
 	if g.size() > 1:
@@ -271,8 +279,15 @@ static func kennzahlen(k: String) -> String:
 		return Texte.t("leiste.trafo", [Texte.t("spannung.%d" % int(t.lv[0])).trim_suffix(" kV"), Texte.t("spannung.%d" % int(t.lv[1])), Texte.mw_rund(Spiel.trafo_kapazitaet({k = k}))])
 	if k == "sp":
 		return Texte.t("leiste.schaltpunkt")
-	if t.t == "r":
+	if t.t == "r" and not Bauen.ist_park(k):
 		return rohstoffzeile(k)
+	if Bauen.ist_park(k):
+		var w := RegelnParks.park_werte(Spiel.s, k)
+		return Texte.t("park.kennzahl_tagebau", [int(w.max_zellen)]) if k == "tagebau" else Texte.t("park.kennzahl", [Texte.mw(w.mw), int(w.max_zellen)])
+	if Groessen.ist_staumauer(k):
+		var frei := (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei).size()
+		if not (Spiel.R.wasserstellen(Spiel.s) as Array).is_empty():
+			return Texte.t("leiste.stellen_1" if frei == 1 else "leiste.stellen", [frei])
 	if t.get("src", "") in ["bat", "psw"]:
 		return Texte.t("leiste.speicher_abend", [Texte.mw_rund(t.mw)])
 	var vorher := Spiel.bilanz()

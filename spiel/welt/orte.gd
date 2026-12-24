@@ -159,9 +159,10 @@ func gleiche_ab(sofort: bool = false) -> void:
 		if Groessen.ist_staumauer(o.k):
 			daemme.append({x = float(o.x), z = float(o.z), w = drehung(o.k, o.x, o.z), stufe = clampi(int(Spiel.arten[o.k].get("stufe", 1)) - 1, 0, 2)})
 		elif o.k == "tagebau" and o.has("zellen"):
+			var tief := Parkbild.sohle(o)
 			for z: Dictionary in o.zellen:
 				if z.st in ["ok", "leer"]:
-					gruben.append({x = float(z.x), z = float(z.z)})
+					gruben.append({x = float(z.x), z = float(z.z), y = tief})
 	land.setze_wasserbau(daemme, gruben)
 	land.setze_plaetze(_plaetze())
 	for id: String in Spiel.s.sites:

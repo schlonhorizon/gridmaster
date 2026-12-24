@@ -37,7 +37,7 @@ var _fest := PackedByteArray()
 ## Ort -> {m, r, y, g, k}: Mitte, Radius der ebenen Flaeche, Hoehe, Neigung
 var plaetze: Dictionary = {}
 var _strassen: Array[PackedVector3Array] = []
-## Staumauern [{x, z, w, stufe}] und Tagebauzellen [{x, z}]
+## Staumauern [{x, z, w, stufe}] und Tagebauzellen [{x, z, y}]
 var _daemme: Array = []
 var _gruben: Array = []
 var _grube := PackedByteArray()
@@ -235,7 +235,7 @@ func _farbe(a: int, b: int, c: int) -> Color:
 	var fein := _zufall(x * 1.7, z * 2.3)
 	var f: Color
 	if _grube[a] + _grube[b] + _grube[c] > 1 and steil < 9.0:
-		f = Color(["#6d5a49", "#5d4d40", "#7a6550"][int(h * 3.0)])
+		f = Color(["#7d6853", "#735f4c", "#877159"][int(h * 3.0)])
 	elif y < -0.3:
 		f = Color("#dccb9d")
 	elif y < 0.32 and (w.r > 0.2 or _fluss[a] < 5.0):
@@ -381,20 +381,21 @@ func setze_wasserbau(daemme: Array, gruben: Array) -> void:
 	_ebne()
 
 
-## Tagebau: zwei Stufen tief, mit steilem Rand
+## Die Zellen eines Tagebaus liegen alle gleich tief, ihr Rand schliesst mit dem Boden ab.
 func _grabe() -> void:
 	for g: Dictionary in _gruben:
 		var m := Vector2(g.x, g.z)
-		var unten := _hoch(_roh, m.x, m.y) - 2.3
-		for k in _im_kreis(m, 5.0):
+		for k in _im_kreis(m, 7.0):
 			if _fest[k]:
 				continue
 			var d := Vector2(_px[k], _pz[k]).distance_to(m)
-			var soll := unten + 1.5 * maxf(0.0, d - 2.2)
-			if _eben[k] > soll:
-				_eben[k] = maxf(soll, SPIEGEL + 0.15)
-				if d < 3.2:
-					_grube[k] = 1
+			var luft := maxf(0.0, d - 3.1)
+			var hoch := float(g.y)
+			if luft <= 0.0:
+				_eben[k] = hoch
+				_grube[k] = 1
+			elif not _grube[k]:
+				_eben[k] = clampf(_eben[k], hoch - 0.9 * luft, hoch + 1.3 * luft)
 
 
 ## Halbe Breite des Wassers, halbe Breite der Mauer, Stauhoehe, Laenge des Oberwassers. Aus modelle/README.md

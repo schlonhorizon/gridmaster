@@ -11,6 +11,7 @@ var flaeche := Control.new()
 var schilder := Schilder.new()
 var karte := Ortskarte.new()
 var ort := Ortsfenster.new()
+var park := Parktafel.new()
 var lehre := Einfuehrung.new()
 var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
@@ -59,7 +60,7 @@ func _ready() -> void:
 	aufgaben.probleme = probleme
 	aufgaben.schritt = lehre.eintrag
 	lehre.schritt_neu.connect(aufgaben._bald)
-	for c: Control in [aufgaben, karte, ort, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	for c: Control in [aufgaben, karte, ort, park, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
@@ -67,7 +68,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, park, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -86,6 +87,9 @@ func _ready() -> void:
 	bed.zurueck.connect(zurueck.bind(false))
 	bed.taten_auf.connect(rad.taten)
 	rad.abreissen.connect(_frage_abriss)
+	rad.park_an.connect(func(k: String, p: Vector2) -> void:
+		nimm(k)
+		bed.bauen.zellen.nimm_stelle(p))
 	bed.offen = func() -> bool: return not leiste.bereich.is_empty() or fristen.sturm_offen()
 	bed.daneben = func() -> bool:
 		if not leiste.gross_offen():
@@ -273,6 +277,9 @@ func _process(dt: float) -> void:
 	ort.mouse_filter = Control.MOUSE_FILTER_IGNORE if gross else Control.MOUSE_FILTER_STOP
 	if ort.visible and not gross:
 		belegt.append(ort.get_global_rect())
+	if park.visible:
+		park.stelle()
+		belegt.append(park.get_global_rect())
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
 		karte.modulate.a = 0.0

@@ -171,7 +171,7 @@ static func abreissbar(w: Dictionary) -> bool:
 
 ## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer
 static func auftrag_an(id: String) -> Dictionary:
-	for was: String in ["site", "mod", "ausbau"]:
+	for was: String in ["site", "mod", "ausbau", "park_bau"]:
 		var p := Spiel.auftrag(was, id)
 		if not p.is_empty():
 			return p

@@ -89,7 +89,7 @@ func _gewicht(e: Dictionary) -> float:
 			g += minf(3.0, float(Spiel.R.spitze(Spiel.ort(e.id))) * 0.15) if not Spiel.ort(e.id).is_empty() else 0.0
 		"werk":
 			var k := str(Spiel.ort(e.id).get("k", ""))
-			g += 8.0 if k.begins_with("atom") else 5.0 if k.begins_with("off") else 0.0
+			g += 8.0 if k.begins_with("atom") else 5.0 if k.begins_with("off") or k == "seepark" else 0.0
 	return g
 
 
