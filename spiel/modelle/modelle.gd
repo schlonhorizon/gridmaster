@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"terrasse_gerade_1", "terrasse_ecke_1", "terrasse_ende_1", "terrasse_gerade_2", "terrasse_ecke_2", "terrasse_ende_2",
 	"mast_20_2", "mast_110_2", "mast_380_2", "kabelende_20",
 	"windrad", "windrad_m", "windrad_g", "parkanschluss", "solarfeld_1", "solarfeld_2", "solarfeld_3", "seerad", "seerad_g", "seeplattform",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
@@ -290,6 +291,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		else:
 			Netzbau.mast(teil, typ, _vorlage[art])
 		b.einsetzen(teil, Vector3.ZERO, 0, MASTMASS)
+	elif art.begins_with("terrasse_"):
+		Landschaft.terrasse(b, art)
 	elif art == "bauplatz":
 		Markierungen.bauplatz(b)
 	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
