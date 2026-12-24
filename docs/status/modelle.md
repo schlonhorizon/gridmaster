@@ -1,5 +1,21 @@
 # Status der Modelle
 
+## Runde 6
+
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 1 im Commit `modelle: Fünf Porträts für die Einführung` auf `agent/modelle`.
+
+### Fertig
+
+- **1. Fünf Porträts für die Einführung** · `Begleiter` [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
+
+**Offen** 2–7.
+
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben.
+
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein.
+
+**Nicht getestet** Fertiges Einführungsfenster.
+
 ## Vorrat nach Runde 5
 
 **Bereit zum Einbauen:** ja, einzeln ab den genannten Commits auf `agent/modelle`.
