@@ -10,12 +10,12 @@ var _tageszeit: float = 0.35
 
 
 func _ready() -> void:
-	Regeln.lade_karte("buchtal")
+	Regeln.lade_karte("buchtal2")
 	_baue_licht()
 	_baue_gelaende()
 	_kamera = Camera3D.new()
 	_kamera.fov = 42.0
-	_kamera.far = 500.0
+	_kamera.far = 700.0
 	add_child(_kamera)
 	_aktualisiere_kamera()
 
@@ -41,10 +41,11 @@ func _baue_gelaende() -> void:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var schritte: int = 44
-	var min_x: float = -70.0
-	var max_x: float = 95.0
-	var min_z: float = -85.0
-	var max_z: float = 85.0
+	var kf: float = RegelnLand.karten_faktor()
+	var min_x: float = -70.0 * kf
+	var max_x: float = 95.0 * kf
+	var min_z: float = -85.0 * kf
+	var max_z: float = 85.0 * kf
 	var dx: float = (max_x - min_x) / float(schritte)
 	var dz: float = (max_z - min_z) / float(schritte)
 
@@ -94,12 +95,13 @@ func _process(delta: float) -> void:
 
 
 func _aktualisiere_kamera() -> void:
+	var kf: float = RegelnLand.karten_faktor()
 	var winkel: float = _zeit * 0.055
-	var radius: float = 78.0
-	var ziel: Vector3 = Vector3(14.0, 2.0, 0.0)
+	var radius: float = 78.0 * kf
+	var ziel: Vector3 = Vector3(14.0 * kf, 2.0, 0.0)
 	var pos: Vector3 = Vector3(
 		ziel.x + cos(winkel) * radius,
-		42.0 + sin(_zeit * 0.08) * 5.0,
+		42.0 * kf + sin(_zeit * 0.08) * 5.0,
 		ziel.z + sin(winkel) * radius
 	)
 	_kamera.position = pos

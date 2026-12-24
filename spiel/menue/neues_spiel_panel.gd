@@ -7,11 +7,12 @@ signal starten_gewaehlt(karte: String, firmenname: String, schwierigkeit: String
 signal zurueck_gewaehlt
 
 const KARTEN_BILDER: Dictionary = {
+	"buchtal2": "res://modelle/menue/karte_buchtal.png",
 	"buchtal": "res://modelle/menue/karte_buchtal.png",
 	"nordland": "res://modelle/menue/karte_nordland.png",
 }
 
-var _karte: String = "buchtal"
+var _karte: String = "buchtal2"
 var _schwierigkeit: String = "normal"
 var _firma_edit: LineEdit
 var _schw_desc: Label
@@ -52,7 +53,7 @@ func _baue_ui() -> void:
 	b_buchtal.button_pressed = true
 	b_buchtal.theme_type_variation = &"KnopfWahl"
 	b_buchtal.text = MenueTexte.t("menue.karte_buchtal")
-	b_buchtal.pressed.connect(func() -> void: _waehle_karte("buchtal"))
+	b_buchtal.pressed.connect(func() -> void: _waehle_karte("buchtal2"))
 	k_row.add_child(b_buchtal)
 
 	var b_nord: Button = Button.new()
@@ -71,7 +72,7 @@ func _baue_ui() -> void:
 	_karte_bild.custom_minimum_size = Vector2(420, 176)
 	_karte_bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_karte_bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_karte_bild.texture = _lade_oder_erzeuge_kartenbild("buchtal")
+	_karte_bild.texture = _lade_oder_erzeuge_kartenbild("buchtal2")
 	bild_rahmen.add_child(_karte_bild)
 
 	_karte_desc = Label.new()
@@ -176,11 +177,12 @@ func _erzeuge_karten_vorschau(id: String) -> ImageTexture:
 	var c_ebene: Color = Werte.INNEN.lightened(0.10)
 	var c_hoch: Color = Werte.KONTUR.lightened(0.18)
 	var c_fremd: Color = Werte.FLAECHE.lightened(0.06)
+	var kf: float = RegelnLand.karten_faktor()
 	var start_id: String = String(Regeln.karte().get("start", "alt"))
 	for py: int in range(h):
-		var z: float = lerpf(-78.0, 78.0, float(py) / float(h - 1))
+		var z: float = lerpf(-78.0 * kf, 78.0 * kf, float(py) / float(h - 1))
 		for px: int in range(w):
-			var x: float = lerpf(-62.0, 96.0, float(px) / float(w - 1))
+			var x: float = lerpf(-62.0 * kf, 96.0 * kf, float(px) / float(w - 1))
 			var y_val: float = Regeln.hoehe(x, z)
 			var col: Color
 			if y_val < -0.5:

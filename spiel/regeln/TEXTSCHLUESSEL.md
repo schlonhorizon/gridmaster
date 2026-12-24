@@ -10,6 +10,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_meer` | – | Nur im Meer |
 | `grund.nur_fluss` | – | Nur direkt am Fluss |
 | `grund.nur_fluss_berg` | – | Nur am Fluss in den Bergen oder im Kessel |
+| `grund.nur_wasserstelle` | – | Nur an den markierten Stellen im Bergfluss |
 | `grund.nicht_wasser` | – | Nicht im Wasser |
 | `grund.zu_nah_fluss` | – | Zu nah am Fluss |
 | `grund.nur_kohle` | – | Nur im Kohlerevier |

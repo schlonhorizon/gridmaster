@@ -107,7 +107,7 @@ static func plane_abzweig(s: Dictionary, leitung_id: int, x: float, z: float, na
 	s_tmp["sites"] = sites_tmp
 	var weg: Array = RegelnTrasse.berechne_weg(s_tmp, tmp_id, nach)
 	var d_zweig: float = RegelnTrasse.laenge_weg(px, pz, float(b_ort["x"]), float(b_ort["z"]), weg)
-	var lv_info: Dictionary = RegelnDaten.SPANNUNGEN[v]
+	var lv_info: Dictionary = RegelnDaten.spannungen_fuer(s)[v]
 	if d_zweig > float(lv_info["max"]):
 		return {
 			"e": "grund.zu_weit|%s|%d|%d" % [

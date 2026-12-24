@@ -809,7 +809,7 @@ static func _schaetze_anschlusskosten(s: Dictionary, ort_id: String) -> float:
 		if float(plan.get("c", 0.0)) > 0.0:
 			return float(plan["c"])
 	var d_km: float = float(hub["d"])
-	var lv_c: float = float(RegelnDaten.SPANNUNGEN[lv_use]["c"])
+	var lv_c: float = float(RegelnDaten.spannungen_fuer(s)[lv_use]["c"])
 	var bau_fak: float = RegelnR2.baukosten_faktor(s) if RegelnR2.ist_r2(s) else 1.0
 	var k_est: float = d_km * lv_c * bau_fak
 	if bool(hub["braucht_uw"]):

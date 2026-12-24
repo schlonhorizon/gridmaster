@@ -35,7 +35,8 @@ func _initialize() -> void:
 				if not t.is_empty():
 					ohne.append(t)
 
-	Regeln.lade_karte("buchtal")
+	var karten_id: String = "buchtal2" if regelwerk >= 2 else "buchtal"
+	Regeln.lade_karte(karten_id)
 	if rohstoff_test:
 		_pruefe_reiner_rohstoffverkauf(schwierigkeit, monate)
 		quit(0)
@@ -208,8 +209,9 @@ static func _verbinde(s: Dictionary, o: Dictionary, stats: Dictionary = {}) -> b
 	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 	var lv: Array = t["lv"]
 	var mw_wert: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else float(t.get("mw", 0.0))
-	var sp: Array = RegelnDaten.SPANNUNGEN
+	var sp: Array = RegelnDaten.spannungen_fuer(s)
 	var r2: bool = RegelnR2.ist_r2(s)
+	var kf: float = RegelnLand.karten_faktor() if r2 else 1.0
 
 	# R4: Bei echtem Zug (nicht bei Kandidaten-Simulation) gezielt von naechster passender Leitung abzweigen
 	if r2 and not stats.is_empty() and int(stats.get("abzweige", 0)) < 5 and String(t["t"]) != "k" and not (s["lines"] as Array).is_empty():
@@ -218,7 +220,7 @@ static func _verbinde(s: Dictionary, o: Dictionary, stats: Dictionary = {}) -> b
 			var best_lid: int = -1
 			var best_mx: float = 0.0
 			var best_mz: float = 0.0
-			var best_d: float = 15.0 if ziel_v == 0 else 34.0
+			var best_d: float = (15.0 if ziel_v == 0 else 34.0) * kf
 			var sites: Dictionary = s["sites"]
 			for l: Dictionary in s["lines"]:
 				if String(l["st"]) != "ok" or int(l["v"]) != ziel_v:
@@ -439,7 +441,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 	var letzter_knapp_2000: int = -1
 	var felder: Dictionary = RegelnLand.karte()["felder"]
 	var fids: Array[String] = RegelnLand.feld_ids()
-	var sp: Array = RegelnDaten.SPANNUNGEN
+	var sp: Array = RegelnDaten.spannungen_fuer(s)
 
 	var bau_typen: Array[String]
 	if r2:
@@ -1122,7 +1124,7 @@ static func _median_float(werte: Array[float]) -> float:
 static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, stil: String, dauer_s: float) -> void:
 	var n: int = ergs.size()
 	var n_jahre: int = int(monate / 12)
-	print("=== Spieler R%d (%s, %s): %d Spiele x %d Monate auf buchtal (%.1f s) ===" % [rw, schw, stil, n, monate, dauer_s])
+	print("=== Spieler R%d (%s, %s): %d Spiele x %d Monate auf %s (%.1f s) ===" % [rw, schw, stil, n, monate, String(RegelnLand.karte().get("id", "buchtal2")), dauer_s])
 	var pleiten: int = 0
 	var meer_cnt: int = 0
 	var ausb_sum: int = 0

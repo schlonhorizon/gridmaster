@@ -282,8 +282,12 @@ static func arten() -> Dictionary:
 	return RegelnDaten.ARTEN
 
 
-static func spannungen() -> Array:
-	return RegelnDaten.SPANNUNGEN
+static func spannungen(s: Dictionary = {}) -> Array:
+	return RegelnDaten.spannungen_fuer(s)
+
+
+static func wasserstellen(s: Dictionary) -> Array:
+	return RegelnBauen.wasserstellen(s)
 
 
 static func firma(s: Dictionary = {}) -> Dictionary:
