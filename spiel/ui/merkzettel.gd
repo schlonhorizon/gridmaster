@@ -186,8 +186,8 @@ func _zug(b: Bauen) -> Array:
 	if (p.opts as Array).size() > 1:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
-	var arten := Regeln6.leitungsarten(int(p.v))
-	if b.zug.wie != Regeln6.EINFACH:
+	var arten := Leitungsart.moeglich(int(p.v))
+	if b.zug.wie != Leitungsart.EINFACH:
 		z.insert(1, [Texte.t("leitungsart.%d" % b.zug.wie)])
 	if arten.size() > 1:
 		z.append([Texte.t("leitung.wechsel_art", [Texte.t("leitungsart.%d" % arten[(arten.find(b.zug.wie) + 1) % arten.size()])])])

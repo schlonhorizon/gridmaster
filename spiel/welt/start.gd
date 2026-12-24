@@ -47,6 +47,7 @@ func _ready() -> void:
 	planbild.land = land
 	planbild.orte = orte
 	planbild.leitungen = leitungen
+	planbild.baeume = baeume
 	leitungen.einfach = Ansicht.hole("leitungen_einfach", false)
 	for k: Node in [bauen, bed]:
 		k.set("kamera", kamera)

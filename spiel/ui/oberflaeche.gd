@@ -342,10 +342,10 @@ func _ereignisse(liste: Array) -> void:
 		match str(e.t):
 			"done":
 				var p: Dictionary = e.p
-				if p.t in ["line", "fix"]:
+				if p.t in ["line", "fix", "line_sys2"]:
 					var l := Spiel.leitung(int(p.id))
 					if not l.is_empty():
-						meldungen.melde(Texte.t("meldung.fertig" if p.t == "line" else "meldung.repariert"), Werte.GUT, func() -> void:
+						meldungen.melde(Texte.t("meldung.repariert" if p.t == "fix" else "meldung.fertig"), Werte.GUT, func() -> void:
 							if not Spiel.leitung(int(p.id)).is_empty():
 								bed.zeige("linie", int(p.id)), Merkzettel.name_linie(l), "mast")
 				else:
@@ -357,6 +357,8 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker", _mehr_ort(e.id))
 			"feed":
 				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom", _mehr_ort(e.id))
+			"plan_fertig":
+				meldungen.melde(Texte.t("planen.fertig"), Werte.GUT, Callable(), Texte.t("planen.abgerissen"), "planen")
 			"ask":
 				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
 			"anfrage":

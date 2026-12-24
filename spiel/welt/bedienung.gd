@@ -38,6 +38,8 @@ var offen: Callable = func() -> bool: return false
 var daneben: Callable = func() -> bool: return false
 var _dreht := false
 
+## Vorschlaege zum Entlasten: [von, nach], gezeichnet von den Schildern
+var vorschlaege: Array = []
 var _druck := Vector2.INF
 var _druck_ort := ""
 var _druck_linie := -1
@@ -485,7 +487,7 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		bauen.lass_leitung()
 
 
-func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> bool:
+func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> bool:
 	if Spiel.planung.an:
 		var g := Spiel.planung.leitung(von, nach, wunsch, wie)
 		if g:

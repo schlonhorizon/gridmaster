@@ -436,8 +436,8 @@ func baue_anlagen(id: String, anzahl: int) -> String:
 	return g
 
 
-func baue_leitung(a: String, b: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> int:
-	var l: Dictionary = Regeln6.baue_leitung(s, a, b, wunsch, wie)
+func baue_leitung(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> int:
+	var l: Dictionary = R.baue_leitung(s, a, b, wunsch, Leitungsart.werte(wie))
 	if l.is_empty():
 		return -1
 	_geaendert()
@@ -664,7 +664,7 @@ func leitungen_von(id: String) -> Array:
 
 func auftrag(was: String, id: Variant) -> Dictionary:
 	for p: Dictionary in s.proj:
-		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix"] and p.t == was and int(p.id) == int(id)):
+		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix", "line_sys2"] and p.t == was and int(p.id) == int(id)):
 			return p
 	return {}
 
@@ -697,7 +697,7 @@ func am_kraftwerk(id: String) -> bool:
 
 
 func kapazitaet(l: Dictionary) -> float:
-	return float(spannungen[int(l.v)].cap) * (2.0 if int(l.get("sys", 1)) == 2 else 1.0)
+	return RegelnNetzwerk.leitungs_kapazitaet(s, l, false) * (0.5 if halb(l) else 1.0)
 
 
 func trafo_kapazitaet(w: Dictionary) -> float:
@@ -984,7 +984,7 @@ func reihe_linie(id: int) -> Array:
 
 
 func fluss(l: Dictionary) -> float:
-	return 0.0 if l.st != "ok" or liegt(l) else jetzt("linie", int(l.id))
+	return 0.0 if l.st == "bau" or unten(l) else jetzt("linie", int(l.id))
 
 
 func spitze_linie(l: Dictionary) -> float:
@@ -995,6 +995,16 @@ func spitze_linie(l: Dictionary) -> float:
 
 
 ## Umgestuerzt, auch wenn der Sturm gerade erst zugeschlagen hat.
+## Zwei Stromkreise auf einem Mast: Einer ist ausgefallen, der andere traegt weiter.
+func halb(l: Dictionary) -> bool:
+	return int(l.get("sys", 1)) == 2 and liegt(l)
+
+
+## Steht gar nicht mehr und leitet nichts
+func unten(l: Dictionary) -> bool:
+	return liegt(l) and not halb(l)
+
+
 func liegt(l: Dictionary) -> bool:
 	if l.st == "aus":
 		return true
@@ -1105,8 +1115,8 @@ func baufortschritt_i(i: int) -> float:
 
 
 # ---------- Planen, ohne etwas zu aendern ----------
-func plane(a: String, b: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> Dictionary:
-	return Regeln6.plane_leitung(planung.stand(), a, b, wunsch, wie)
+func plane(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> Dictionary:
+	return R.plane_leitung(planung.stand(), a, b, wunsch, Leitungsart.werte(wie))
 
 
 func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
@@ -1170,6 +1180,17 @@ func frage_kritisch(nur: Array, danach: Callable) -> void:
 func rechne_tagesbild(wann: String, netz: int, danach: Callable) -> void:
 	var kopie := s.duplicate(true)
 	_auftraege.append(WorkerThreadPool.add_task(func() -> void: danach.call_deferred(Strombild.tagesbild(kopie, wann, netz))))
+
+
+## Etwas im Hintergrund auf einer Kopie des Stands rechnen, danach mit dem Ergebnis weiter
+func nebenher(rechne: Callable, danach: Callable) -> void:
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void: danach.call_deferred(rechne.call(kopie))))
+
+
+func ruste_nach(l: Dictionary) -> void:
+	R.zweites_system(s, l)
+	_geaendert()
 
 
 func rechne_monat(m: int, danach: Callable) -> void:

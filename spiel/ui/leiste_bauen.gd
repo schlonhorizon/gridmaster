@@ -72,7 +72,7 @@ func _ready() -> void:
 	_fluegel.add_child(_zahlung)
 	_zahlung.size = Vector2(BREIT - 20.0, 34)
 	_art = Wahlschiene.neu([], func(i: int) -> void:
-		bed.bauen.wie = Regeln6.leitungsarten(int(_letzt))[i]
+		bed.bauen.wie = Leitungsart.moeglich(int(_letzt))[i]
 		_beschreibe(), false, 34.0)
 	_fluegel.add_child(_art)
 	_art.position = Vector2(12, 74)
@@ -188,8 +188,8 @@ func _nimm() -> void:
 	if wahl is int:
 		if not gesperrt(wahl):
 			bed.bauen.wunsch = wahl
-			if not Regeln6.leitungsarten(wahl).has(bed.bauen.wie):
-				bed.bauen.wie = Regeln6.EINFACH
+			if not Leitungsart.moeglich(wahl).has(bed.bauen.wie):
+				bed.bauen.wie = Leitungsart.EINFACH
 	elif Spiel.planung.an and Bauen.ist_park(bauart(wahl)):
 		bed.meldung.emit(Texte.t("planen.kein_park"), Werte.WARN)
 		wahl = null
@@ -202,7 +202,7 @@ func _nimm() -> void:
 
 func lege_weg() -> void:
 	wahl = null
-	bed.bauen.wie = Regeln6.EINFACH
+	bed.bauen.wie = Leitungsart.EINFACH
 	bed.brich_ab()
 	frische_auf()
 
@@ -254,11 +254,16 @@ func _beschreibe() -> void:
 	_preis_ton = Werte.TEXT
 	var fehlt := ""
 	var g: Array[String] = []
+	var arten: Array[int] = []
 	if e is int:
 		var sp: Dictionary = Spiel.spannungen[e]
 		fehlt = faehigkeit(e)
-		_preis = Texte.t("leiste.je_km", [Texte.geld((RegelnBauen.leitungskosten(101.0, e, Spiel.s) - RegelnBauen.leitungskosten(1.0, e, Spiel.s)) / 100.0)])
-		_zeile = Texte.t("leiste.leitung", [Texte.mw_rund(sp.cap), int(sp.max)]) if float(sp.max) < 100.0 else Texte.t("leiste.leitung_weit", [Texte.mw_rund(sp.cap)])
+		arten = Leitungsart.moeglich(e)
+		if not arten.has(bed.bauen.wie):
+			bed.bauen.wie = Leitungsart.EINFACH
+		var wie := Leitungsart.werte(bed.bauen.wie)
+		_preis = Texte.t("leiste.je_km", [Texte.geld((RegelnBauen.leitungskosten(101.0, e, Spiel.s, wie) - RegelnBauen.leitungskosten(1.0, e, Spiel.s, wie)) / 100.0)])
+		_zeile = Texte.t("leiste.kabel" if wie.kabel else "leiste.leitung", [Texte.mw_rund(float(sp.cap) * wie.sys), int(sp.max)])
 	else:
 		g = _groessen(e)
 		var k := bauart(e)
@@ -279,13 +284,8 @@ func _beschreibe() -> void:
 	if fehlt:
 		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
 	_hin.visible = not fehlt.is_empty()
-	var arten: Array[int] = []
-	if e is int:
-		arten = Regeln6.leitungsarten(e)
 	_art.visible = arten.size() > 1 and fehlt.is_empty()
 	if _art.visible:
-		if not arten.has(bed.bauen.wie):
-			bed.bauen.wie = Regeln6.EINFACH
 		_art.eintraege = arten.map(func(i: int) -> Array: return [Texte.t("leitungsart.%d" % i), "", true, Texte.t("leitungsart.%d_tipp" % i)])
 		_art.wahl = arten.find(bed.bauen.wie)
 		_art.size = Vector2(BREIT - 20.0, 34)

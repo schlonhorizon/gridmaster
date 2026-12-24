@@ -64,6 +64,7 @@ func _draw() -> void:
 			if p.size() > 1:
 				draw_circle(p[p.size() >> 1], 14.0, Werte.PLAN_VOLL, true, -1.0, true)
 				Symbole.zeichne(self, "kreuz", p[p.size() >> 1], 13, Werte.PLAN_FELD, 3.4)
+	_vorschlaege()
 	if plan > 0.4:
 		return
 	var deckt := 1.0 - smoothstep(0.0, 0.4, plan)
@@ -166,6 +167,27 @@ func _liegende() -> void:
 		draw_circle(p, r, ton, true, -1.0, true)
 		draw_arc(p, r, 0, TAU, 48, Werte.FLAECHE, 2.5, true)
 		Symbole.zeichne(self, "hammer" if laeuft or h else "umgestuerzt", p, 26, Werte.AUF_STROM, 2.8)
+
+
+## Wo die Vorschlaege der gewaehlten Leitung langgehen, mit der Nummer aus dem Fenster
+func _vorschlaege() -> void:
+	var mitten := {}
+	for i in bed.vorschlaege.size():
+		var e: Array = bed.vorschlaege[i]
+		if e.is_empty():
+			continue
+		if Spiel.ort(e[0]).is_empty() or Spiel.ort(e[1]).is_empty():
+			continue
+		var a := bed.ort_im_bild(Spiel.ort(e[0]))
+		var b := bed.ort_im_bild(Spiel.ort(e[1]))
+		var k := "%s %s" % [e[0], e[1]]
+		var m := a.lerp(b, 0.5) + (b - a).normalized() * 34.0 * int(mitten.get(k, 0))
+		if not mitten.has(k):
+			draw_dashed_line(a, b, Color(Werte.FLAECHE, 0.6), 8.0, 12.0, true, true)
+			draw_dashed_line(a, b, Werte.STROM, 4.0, 12.0, true, true)
+		mitten[k] = int(mitten.get(k, 0)) + 1
+		draw_circle(m, 14.0, Werte.STROM, true, -1.0, true)
+		Stil.schreibe(self, str(i + 1), m + Vector2(0, 6), Werte.NORMAL, Werte.FETT, Werte.AUF_STROM, 0.5)
 
 
 func _marke(p: Vector2, t: String, ton: Color) -> void:

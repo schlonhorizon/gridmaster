@@ -7,6 +7,7 @@ const DECKT := 0.55
 var land: Land
 var orte: Orte
 var leitungen: Leitungen
+var baeume: Baeume
 var _stoff := StandardMaterial3D.new()
 var _seil := StandardMaterial3D.new()
 var _stand := ""
@@ -33,6 +34,7 @@ func baue() -> void:
 	_stand = stand
 	for c in get_children():
 		c.queue_free()
+	baeume.pflanze()
 	if not p.an:
 		return
 	for e: Dictionary in p.plan().bau:
@@ -58,7 +60,7 @@ func _bauwerk(e: Dictionary) -> void:
 ## Masten im ueblichen Abstand auf dem geplanten Weg, dazwischen die Seile
 func _leitung(e: Dictionary) -> void:
 	var v := int(e.v)
-	var wie := Regeln6.wie_von(e)
+	var wie := Leitungsart.von(e)
 	var a := Spiel.ort(e.a)
 	var b := Spiel.ort(e.b)
 	var weg := PackedVector2Array([Vector2(a.x, a.z)])
@@ -72,7 +74,7 @@ func _leitung(e: Dictionary) -> void:
 	weg[-1] = weg[-1].move_toward(weg[-2], minf(rb, weg[-1].distance_to(weg[-2]) * 0.4))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if wie == Regeln6.KABEL:
+	if wie == Leitungsart.KABEL:
 		var alt := Vector3.INF
 		for i in weg.size() - 1:
 			var n := maxi(1, ceili(weg[i].distance_to(weg[i + 1]) / 2.0))
@@ -83,7 +85,7 @@ func _leitung(e: Dictionary) -> void:
 					_balken(st, alt, o, 0.3)
 				alt = o
 	else:
-		var art := "mast_%s_2" % Leitungen.EBENE[v] if wie == Regeln6.DOPPELT else Stuetzen.mast([v])
+		var art := "mast_%s_2" % Leitungen.EBENE[v] if wie == Leitungsart.DOPPELT else Stuetzen.mast([v])
 		var stellen: Array[Transform3D] = []
 		for i in weg.size() - 1:
 			var u := (weg[i + 1] - weg[i]).normalized()

@@ -41,9 +41,9 @@ func _baue() -> void:
 		if e.has("k"):
 			liste.add_child(_zeile("ausbau", Texte.t("art." + e.k), p.streiche.bind(e), func() -> void: bed.kamera.fliege(Vector2(e.x, e.z))))
 		else:
-			var wie := Regeln6.wie_von(e)
+			var wie := Leitungsart.von(e)
 			var name_ := Merkzettel.name_linie(e)
-			liste.add_child(_zeile("mast", name_ if wie == Regeln6.EINFACH else Texte.t("leitung.plan2", [name_, Texte.t("leitungsart.%d" % wie)]), p.streiche.bind(e), func() -> void: _hin(e)))
+			liste.add_child(_zeile("mast", name_, p.streiche.bind(e), func() -> void: _hin(e), "" if wie == Leitungsart.EINFACH else Texte.t("leitungsart.%d_kurz" % wie)))
 	for i: Variant in p.plan().abriss:
 		var l := Spiel.leitung(int(i))
 		if not l.is_empty():
@@ -67,9 +67,9 @@ func _baue() -> void:
 			_v.add_child(Zeile.neu(Texte.t("planen.dauer"), Texte.monate(int(x.monate))))
 		var vor := float(x.reserve[0])
 		var nach := float(x.reserve[1])
-		_v.add_child(Zeile.neu(Texte.t("planen.reserve"), Texte.mw(nach) if absf(nach - vor) < 0.05 else Texte.t("planen.von_auf", [Texte.mw(vor), Texte.mw(nach)]), Werte.ROT if nach < -0.05 else Werte.GUT if nach > vor + 0.05 else Werte.TEXT))
+		_v.add_child(Zeile.wechsel(Texte.t("planen.reserve"), "" if absf(nach - vor) < 0.05 else Texte.mw(vor), Texte.mw(nach), Werte.ROT if nach < -0.05 else Werte.GUT if nach > vor + 0.05 else Werte.TEXT))
 		grund = str(x.grund)
-	var b := Stil.knopf(Texte.t("planen.bauen", [Texte.geld(x.kosten)]) if not x.is_empty() else Texte.t("leiste.bauen"), _los, "KnopfHaupt")
+	var b := Stil.knopf(Texte.t("planen.bauen", [Texte.geld(x.kosten)]) if not x.is_empty() and float(x.kosten) > 0.0 else Texte.t("leiste.bauen" if not (p.plan().bau as Array).is_empty() else "knopf.abreissen"), _los, "KnopfHaupt")
 	b.disabled = x.is_empty() or not grund.is_empty()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var unten := Stil.reihe(8)
@@ -80,9 +80,9 @@ func _baue() -> void:
 		_v.add_child(Stil.text(Texte.grund(grund), "Klein", Werte.ROT, INNEN))
 
 
-func _zeile(symbol: String, name_: String, weg: Callable, hin: Callable) -> Control:
+func _zeile(symbol: String, name_: String, weg: Callable, hin: Callable, dazu: String = "") -> Control:
 	var h := Stil.reihe(4)
-	var k := Klickzeile.neu(name_, "", hin, Werte.TEXT, symbol)
+	var k := Klickzeile.neu(name_, dazu, hin, Werte.TEXT, symbol)
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(k)
 	h.add_child(Symbolknopf.neu("kreuz", Texte.t("planen.streichen"), weg, Vector2(30, 32), 14.0))

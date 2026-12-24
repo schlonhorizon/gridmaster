@@ -183,9 +183,9 @@ func _tu(befehl: String) -> void:
 
 func _punkt(was: String) -> Vector2:
 	if not was.is_valid_int():
-		return start.bed.ort_im_bild(Spiel.ort(was))
+		return get_viewport().get_final_transform() * start.bed.ort_im_bild(Spiel.ort(was))
 	var p: PackedVector2Array = start.bed.linie_im_bild(Spiel.leitung(int(was)))
-	return p[p.size() >> 1]
+	return get_viewport().get_final_transform() * p[p.size() >> 1]
 
 
 func _fuelle(n: int) -> void:

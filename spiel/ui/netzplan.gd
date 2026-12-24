@@ -116,7 +116,7 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 	var h := _hervor("linie", int(l.id))
 	if h:
 		draw_polyline(p, Werte.STROM, dick + 8.0, true)
-	if Spiel.liegt(l):
+	if Spiel.unten(l):
 		_gestrichelt(p, Werte.PLAN_VOLL, maxf(3.0, dick * 0.8), 0.1, dick + 5.0)
 		return
 	if Spiel.planung.an and Spiel.planung.abriss().has(int(l.id)):
@@ -158,13 +158,15 @@ func _geplant(g: float) -> void:
 			if a.is_empty() or b.is_empty():
 				continue
 			var zug_ := Planlage.zug(knick(bed.ort_im_bild(a), bed.ort_im_bild(b)), 0.0, 10.0)
-			if Regeln6.wie_von(e) == Regeln6.KABEL:
+			if Leitungsart.von(e) == Leitungsart.KABEL:
 				_gestrichelt(zug_, Color(Werte.PLAN_LINIE, 0.5), DICK[0] * g, 7.0, 4.0)
 			else:
 				draw_polyline(zug_, Color(Werte.STROM_KANTE, 0.6), (DICK[int(e.v)] + 2.0) * g, true)
 	for id: String in Spiel.planung.orte():
 		var w := Spiel.ort(id)
-		zeichen(self, bed.ort_im_bild(w), radius(w, g), w, "bau", g)
+		var p := bed.ort_im_bild(w)
+		draw_arc(p, radius(w, g) + 6.0 * g, 0, TAU, 32, Werte.STROM_KANTE, 3.0 * g, true)
+		zeichen(self, p, radius(w, g), w, "bau", g)
 
 
 func _punkte(p: PackedVector2Array, schritt: float, ab: float, r: float, ton: Color) -> void:

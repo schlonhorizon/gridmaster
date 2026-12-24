@@ -13,9 +13,8 @@ var an := false:
 		if v != an:
 			an = v
 			_geaendert()
-## Siehe Regeln6.plan_vorschau, leer solange gerechnet wird
+## Siehe Regeln.plan_vorschau, leer solange gerechnet wird
 var vorschau: Dictionary = {}
-## Kosten und Dauer je Eintrag, in der Reihenfolge von bau
 var _nr := 0
 var _orte: Dictionary = {}
 
@@ -81,7 +80,7 @@ func leitung(a: String, b: String, wunsch: int, wie: int) -> String:
 	for e: Dictionary in plan().bau:
 		if e.has("a") and (e.a == a and e.b == b or e.a == b and e.b == a) and int(e.v) == int(p.v):
 			return "grund.max_leitungen"
-	plan().bau.append({a = a, b = b, v = int(p.v)}.merged(Regeln6.als_werte(wie)))
+	plan().bau.append({a = a, b = b, v = int(p.v)}.merged(Leitungsart.werte(wie)))
 	_geaendert()
 	return ""
 
@@ -121,14 +120,15 @@ func eintrag_von(id: String) -> Dictionary:
 
 
 func verwirf() -> void:
-	Regeln6.plan_verwirf(Spiel.s)
+	Spiel.R.plan_verwirf(Spiel.s)
 	_geaendert()
 
 
 ## Alles bauen. Leer, wenn es geklappt hat
 func starte() -> String:
-	var g := Regeln6.plan_starte(Spiel.s)
-	an = false
+	var g := Spiel.R.plan_starte(Spiel.s)
+	if g.is_empty():
+		an = false
 	Spiel._geaendert()
 	return g
 
@@ -153,10 +153,7 @@ func _geaendert() -> void:
 	vorschau = {}
 	neu.emit()
 	if an and not leer():
-		var kopie := Spiel.s.duplicate(true)
-		var nr := _nr
-		Spiel._auftraege.append(WorkerThreadPool.add_task(func() -> void:
-			_fertig.call_deferred(Regeln6.plan_vorschau(kopie), nr)))
+		Spiel.nebenher(func(k: Dictionary) -> Dictionary: return Spiel.R.plan_vorschau(k), _fertig.bind(_nr))
 
 
 func _fertig(e: Dictionary, nr: int) -> void:

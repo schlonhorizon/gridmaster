@@ -219,7 +219,7 @@ func _process(dt: float) -> void:
 		if e.is_empty():
 			continue
 		var bau: bool = l.st == "bau"
-		var liegt := Spiel.liegt(l)
+		var liegt := Spiel.unten(l)
 		stand = hash([stand, id, liegt, roundi(trassen.masten_von(id).size() * Spiel.baufortschritt(id)) if bau else -1])
 		var f := 0.0 if bau or liegt else Spiel.fluss(l)
 		if liegt and e.lose == null:
@@ -302,7 +302,7 @@ func _stelle_masten() -> void:
 		if l.st == "bau":
 			fertig = roundi(m.size() * Spiel.baufortschritt(id))
 		for i in fertig:
-			if not Spiel.liegt(l):
+			if not Spiel.unten(l):
 				steht[m[i]] = "ja"
 			elif not steht.has(m[i]):
 				steht[m[i]] = "nein"

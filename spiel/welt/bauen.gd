@@ -32,8 +32,8 @@ var anschluss: Dictionary = {}
 
 ## In der Leiste gewaehlte Spannung, -1 = was passt
 var wunsch := -1
-## In der Leiste gewaehlte Leitungsart, siehe Regeln6
-var wie := Regeln6.EINFACH
+## In der Leiste gewaehlte Leitungsart, siehe Leitungsart
+var wie := Leitungsart.EINFACH
 
 ## Leitung, die gerade gezogen wird: von, nach, wunsch, plan, linie, stelle.
 ## linie ist eine bestehende Leitung, von der abgezweigt wird, oder -1. Zieht man aus ihr heraus, ist von leer.
@@ -431,7 +431,7 @@ func fass_linie(id: int, stelle: Vector2) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = "", nach = "", wunsch = w0, wie = Regeln6.EINFACH, plan = {}, punkt = stelle, linie = id, stelle = stelle}
+	zug = {von = "", nach = "", wunsch = w0, wie = Leitungsart.EINFACH, plan = {}, punkt = stelle, linie = id, stelle = stelle}
 	reichweite = Spiel.spannungen[int(Spiel.leitung(id).v)].max
 	moeglich.clear()
 	var n := 0
@@ -561,7 +561,7 @@ func wechsle_spannung() -> void:
 func wechsle_art() -> void:
 	if zug.is_empty() or zug.linie >= 0:
 		return
-	var l := Regeln6.leitungsarten(int(zug.plan.get("v", -1)))
+	var l := Leitungsart.moeglich(int(zug.plan.get("v", -1)))
 	zug.wie = l[(l.find(zug.wie) + 1) % l.size()]
 	plane_neu()
 

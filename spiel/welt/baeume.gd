@@ -81,8 +81,9 @@ func _streue() -> void:
 ## Kommt nur etwas dazu, muessen die stehenden Baeume nur gegen das Neue geprueft werden.
 func pflanze() -> void:
 	var frei: Dictionary = {}
-	for id: String in Spiel.s.sites:
-		var o: Dictionary = Spiel.s.sites[id]
+	var alle := (Spiel.s.sites as Dictionary).merged(Spiel.planung.orte() if Spiel.planung.an else {})
+	for id: String in alle:
+		var o: Dictionary = alle[id]
 		var r: float = Spiel.arten[o.k].r
 		if Orte.STADT.has(o.k):
 			r = Orte.STADT[o.k][0]
