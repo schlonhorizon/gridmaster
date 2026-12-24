@@ -180,3 +180,13 @@ Die Aufnahmeszene schreibt die sechs Ereignisbilder neu und erzeugt eine
 godot --path spiel --windowed --resolution 960x540 res://modelle/aufnahme.tscn
 godot --headless --path spiel --import
 ```
+
+## Parkzellen
+
+Je ein windrad, windrad_m, windrad_g, seerad oder seerad_g pro Zelle.
+Rotor1 dreht wie bisher. parkanschluss und seeplattform jeweils einmal pro Park.
+Der Ursprung auf See liegt am Wasserspiegel. Solarzellen solarfeld_1 bis solarfeld_3
+haben Radius 2,5, Spitzen in ±Z und einen X-Abstand von 2,5 × √3.
+Am Hang das Mesh von Koerper einmal beim Platzieren ersetzen wie in kartenprobe.gd.
+Modelle.solarfeld(art, boden) fragt boden(x, z) in lokalen Koordinaten ab.
+Die Rückgabe ist die Höhe relativ zum Mittelpunkt. Kein Sockel, keine zufällige Drehung.

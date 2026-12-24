@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"windrad", "windrad_m", "windrad_g", "parkanschluss", "solarfeld_1", "solarfeld_2", "solarfeld_3", "seerad", "seerad_g", "seeplattform",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
 	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
 	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
@@ -229,6 +230,15 @@ static func netz(art: String) -> Mesh:
 	return plan.rumpf if plan != null else null
 
 
+## Lokale X/Z und relative Höhe. Der gemeinsame Bauplan bleibt unverändert.
+static func solarfeld(art: String, boden: Callable) -> ArrayMesh:
+	if not art.begins_with("solarfeld_") or art not in ORTE:
+		return null
+	var b := B.new()
+	preload("res://modelle/windpark.gd").solar(b, art, boden)
+	return b.netz()
+
+
 static func _plan(art: String, saat: int) -> Bauplan:
 	if art == "pw":
 		art = "wind"
@@ -246,7 +256,11 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		return null
 	var plan := Bauplan.new()
 	var b := B.new()
-	if art.begins_with("anschluss_"):
+	if art.begins_with("solarfeld_"):
+		preload("res://modelle/windpark.gd").solar(b, art, Callable())
+	elif art.begins_with("windrad") or art.begins_with("seerad") or art in ["seeplattform", "parkanschluss"]:
+		preload("res://modelle/windpark.gd").zelle(b, plan, art)
+	elif art.begins_with("anschluss_"):
 		Netzbau.anschluss(b, SEILPUNKTE[art])
 	elif art.begins_with("mast_") and SEILPUNKTE.has(art) and not art.get_slice("_", 1).is_valid_int():
 		Netzbau.gemeinsam(b, art, SEILPUNKTE[art])

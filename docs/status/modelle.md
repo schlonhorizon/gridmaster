@@ -2,19 +2,20 @@
 
 ## Runde 6
 
-**Bereit zum Einbauen** Ja, bis einschließlich Punkt 1 im Commit `modelle: Fünf Porträts für die Einführung` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 2 im Commit `modelle: Einzelanlagen und gemeinsame Parkanschlüsse` auf `agent/modelle`.
 
 ### Fertig
 
 - **1. Fünf Porträts für die Einführung** · `Begleiter` [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
+- **2. Einzelanlagen und gemeinsame Parkanschlüsse** · [Wind](../bilder/modelle/r6/wind.png), [Solar](../bilder/modelle/r6/solar.png), [See](../bilder/modelle/r6/see.png) mit kleinen Vorschaubildern. 186 Modelle fehlerfrei.
 
-**Offen** 2–7.
+**Offen** 3–7.
 
-**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben.
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius.
 
-**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein.
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen.
 
-**Nicht getestet** Fertiges Einführungsfenster.
+**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand.
 
 ## Vorrat nach Runde 5
 
