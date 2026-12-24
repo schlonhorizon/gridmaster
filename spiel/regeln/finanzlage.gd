@@ -251,7 +251,14 @@ static func _gleichverteilt_24(tagessumme: float) -> Array[float]:
 static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 	var basis: String = RegelnBilanz._zustand_signatur(s)
 	var px: Dictionary = s.get("px", {})
-	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s" % [
+	var abs_cnt: int = 0
+	var mang_sum: int = 0
+	for sid_s: String in s.get("sites", {}):
+		var os_s: Dictionary = s["sites"][sid_s]
+		if bool(os_s.get("abschaltbar", 0)):
+			abs_cnt += 1
+		mang_sum += int(os_s.get("mangel_monate", 0))
+	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d" % [
 		int(s.get("kris", 0)),
 		int(px.get("gas", 98)),
 		int(px.get("kohle", 68)),
@@ -259,6 +266,8 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 		(s.get("vt", {}) as Dictionary).size(),
 		(s.get("loans", []) as Array).size(),
 		str(s.get("roh_regel", {})),
+		abs_cnt,
+		mang_sum,
 	]
 	if mit_wetter:
 		var wx: Dictionary = s.get("wx", {})

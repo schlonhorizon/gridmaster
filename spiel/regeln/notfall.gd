@@ -12,6 +12,97 @@ const NOTSTROM_PREIS_MWH: float = 480.0
 const ENTSCHAEDIGUNG_FAKTOR: float = 2.5
 const LIZENZ_WARNUNG_HART: int = 3
 const LIZENZ_VERLUST_HART: int = 5
+const ABSCHALT_RABATT: float = 0.12
+const ABSCHALT_FREI_JAHR: int = 4
+
+# Zentrale Schwellen fuer dauerhaften Mangel je Schwierigkeit (Monate am Stueck).
+const MANGEL_SCHWELLEN: Dictionary = {
+	"entspannt": {"rabatt": 3, "keine_anfragen": 6, "warnung": 9, "kuendigung": 12, "rabatt_faktor": 0.15},
+	"normal": {"rabatt": 2, "keine_anfragen": 4, "warnung": 6, "kuendigung": 8, "rabatt_faktor": 0.25},
+	"hart": {"rabatt": 1, "keine_anfragen": 3, "warnung": 4, "kuendigung": 6, "rabatt_faktor": 0.35},
+}
+
+
+static func mangel_schwellen(s: Dictionary) -> Dictionary:
+	var schw: String = String(s.get("schwierigkeit", "normal"))
+	if MANGEL_SCHWELLEN.has(schw):
+		return MANGEL_SCHWELLEN[schw]
+	return MANGEL_SCHWELLEN["normal"]
+
+
+static func standard_vorsorge() -> Dictionary:
+	return {"notstrom": true, "grenze": 200.0, "reihenfolge": []}
+
+
+static func vorsorge_holen(s: Dictionary) -> Dictionary:
+	var v: Variant = s.get("vorsorge", null)
+	if v is Dictionary:
+		return v
+	return standard_vorsorge()
+
+
+static func setze_vorsorge(s: Dictionary, werte: Dictionary) -> Dictionary:
+	var akt: Dictionary = vorsorge_holen(s).duplicate(true)
+	if werte.has("notstrom"):
+		akt["notstrom"] = bool(werte["notstrom"])
+	if werte.has("grenze"):
+		akt["grenze"] = maxf(0.0, float(werte["grenze"]))
+	if werte.has("reihenfolge") and werte["reihenfolge"] is Array:
+		var neu_r: Array[String] = []
+		for item: Variant in werte["reihenfolge"]:
+			var id_s: String = String(item)
+			if not id_s.is_empty() and not neu_r.has(id_s):
+				neu_r.append(id_s)
+		akt["reihenfolge"] = neu_r
+	s["vorsorge"] = akt
+	return akt
+
+
+static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
+	if not RegelnR2.ist_r2(s):
+		return false
+	if an and not RegelnIdeen.aktiv("abschaltvertrag"):
+		return false
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(ort_id):
+		return false
+	var o: Dictionary = sites[ort_id]
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	if String(t["t"]) != "c" or String(t.get("g", "")) == "Wohnen":
+		return false
+	if an and float(o.get("mw", 0.0)) < 4.0:
+		return false
+	o["abschaltbar"] = 1 if an else 0
+	if an and not o.has("abschalt_jahr"):
+		o["abschalt_jahr"] = 0
+	return true
+
+
+static func _ist_abschalt_frei(o: Dictionary) -> bool:
+	return RegelnIdeen.aktiv("abschaltvertrag") and bool(o.get("abschaltbar", 0)) and int(o.get("abschalt_jahr", 0)) < ABSCHALT_FREI_JAHR
+
+
+static func kunde_preis_faktor(s: Dictionary, o: Dictionary) -> float:
+	if not RegelnR2.ist_r2(s):
+		return 1.0
+	var fak: float = 1.0
+	if RegelnIdeen.aktiv("abschaltvertrag") and bool(o.get("abschaltbar", 0)):
+		fak *= (1.0 - ABSCHALT_RABATT)
+	var mm: int = int(o.get("mangel_monate", 0))
+	var ms: Dictionary = mangel_schwellen(s)
+	if mm >= int(ms["rabatt"]):
+		fak *= (1.0 - float(ms["rabatt_faktor"]))
+	return fak
+
+
+static func hat_anfragen_stopp(s: Dictionary) -> bool:
+	if not RegelnR2.ist_r2(s):
+		return false
+	var grenze: int = int(mangel_schwellen(s)["keine_anfragen"])
+	for o: Dictionary in RegelnDaten.kunden(s):
+		if int(o.get("mangel_monate", 0)) >= grenze:
+			return true
+	return false
 
 
 static func kuendigungsgrenze(s: Dictionary) -> int:
@@ -272,6 +363,8 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 		"peak_mw": RegelnLand.runde_stellen(peak_mw, 2),
 		"monat": sm,
 		"entschieden": false,
+		"automatisch": false,
+		"gebucht": false,
 		"wahl": "",
 		"notstrom_kosten": 0.0,
 		"entschaedigung": 0.0,
@@ -280,7 +373,133 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 	if ursache == "sturm":
 		nf["sturm_ids"] = _sturm_offene_ids(s)
 	s["notfall"] = nf
+	_pruefe_vorsorge_automatik(s, nf)
 	return nf
+
+
+static func _waehle_abschalt_orte_vorsorge(s: Dictionary, nf: Dictionary, abs_d: Dictionary) -> Array[String]:
+	var benoetigt: float = float(abs_d["benoetigt_mw"])
+	var opt_map: Dictionary = {}
+	for oe: Dictionary in abs_d["orte"]:
+		opt_map[String(oe["id"])] = oe
+	var sites: Dictionary = s.get("sites", {})
+	var vors: Dictionary = vorsorge_holen(s)
+	var gewaehlt: Array[String] = []
+	var ges_mw: float = 0.0
+
+	# 1. Zuerst Grossbetriebe mit freiem Abschaltvertrag
+	for oe: Dictionary in abs_d["orte"]:
+		var oid: String = String(oe["id"])
+		if sites.has(oid) and _ist_abschalt_frei(sites[oid]):
+			gewaehlt.append(oid)
+			ges_mw += float(oe["mw"])
+			if ges_mw >= benoetigt - 0.05:
+				return gewaehlt
+
+	# 2. Danach die vom Spieler festgelegte Reihenfolge in s.vorsorge.reihenfolge
+	for r_v: Variant in vors.get("reihenfolge", []):
+		var oid: String = String(r_v)
+		if opt_map.has(oid) and not gewaehlt.has(oid):
+			gewaehlt.append(oid)
+			ges_mw += float((opt_map[oid] as Dictionary)["mw"])
+			if ges_mw >= benoetigt - 0.05:
+				return gewaehlt
+
+	# 3. Danach betroffene Orte, zuletzt restliche Kunden nach Last
+	for cid: Variant in nf.get("orte", []):
+		var cstr: String = String(cid)
+		if opt_map.has(cstr) and not gewaehlt.has(cstr):
+			gewaehlt.append(cstr)
+			ges_mw += float((opt_map[cstr] as Dictionary)["mw"])
+			if ges_mw >= benoetigt - 0.05:
+				return gewaehlt
+	for oe: Dictionary in abs_d["orte"]:
+		var oid: String = String(oe["id"])
+		if not gewaehlt.has(oid):
+			gewaehlt.append(oid)
+			ges_mw += float(oe["mw"])
+			if ges_mw >= benoetigt - 0.05:
+				break
+	return gewaehlt
+
+
+static func _pruefe_vorsorge_automatik(s: Dictionary, nf: Dictionary) -> void:
+	# Das Notfallfenster kommt nur beim ersten Mal, wenn die Grenze nicht reicht
+	# oder ein Kunde sonst kuendigt. Fuer dieselbe Ursache hoechstens einmal im Jahr.
+	if not RegelnIdeen.aktiv("vorsorge"):
+		return
+	var st: Dictionary = s.get("st", {})
+	var sm: int = int(s.get("m", 0))
+	var ursache: String = String(nf.get("ursache", "ueberlast"))
+	var gesehen: bool = int(st.get("notfall_fenster_gesehen", 0)) > 0
+	if not gesehen:
+		# Allererstes Mal: Fenster zeigen
+		return
+
+	var u_map: Dictionary = st.get("notfall_ursache_monat", {}) if st.get("notfall_ursache_monat", null) is Dictionary else {}
+	var ursache_gesperrt: bool = u_map.has(ursache) and (sm - int(u_map[ursache])) < 12
+
+	var opt: Dictionary = optionen(s)
+	var ns: Dictionary = opt["notstrom"]
+	var abs_d: Dictionary = opt["abschalten"]
+	var vors: Dictionary = vorsorge_holen(s)
+	var will_ns: bool = bool(vors.get("notstrom", true))
+	var grenze: float = float(vors.get("grenze", 200.0))
+	var ns_moeglich: bool = bool(ns["moeglich"])
+	var ns_kosten: float = float(ns["kosten"])
+
+	# 1. Reicht Notstrom innerhalb der Grenze? -> automatisch Notstrom ohne Fenster!
+	if will_ns and ns_moeglich and ns_kosten <= grenze + 0.01:
+		nf["entschieden"] = true
+		nf["automatisch"] = true
+		nf["wahl"] = "notstrom"
+		nf["notstrom_kosten"] = ns_kosten
+		return
+
+	# 2. Pruefen, wen Abschalten treffen wuerde und ob jemand sonst kuendigt
+	var gewaehlt: Array[String] = _waehle_abschalt_orte_vorsorge(s, nf, abs_d)
+	var kg: int = kuendigungsgrenze(s)
+	var sites: Dictionary = s.get("sites", {})
+	var kuendigt_jemand: bool = false
+	for cid: String in gewaehlt:
+		if sites.has(cid):
+			var o: Dictionary = sites[cid]
+			if not _ist_abschalt_frei(o) and int(o.get("ausfaelle", 0)) + 1 >= kg:
+				kuendigt_jemand = true
+				break
+
+	# Wenn die Grenze nicht reicht oder ein Kunde sonst kuendigt (und Ursache nicht im selben Jahr schon kam): Fenster zeigen!
+	if not ursache_gesperrt and (kuendigt_jemand or (will_ns and (not ns_moeglich or ns_kosten > grenze + 0.01))):
+		return
+
+	# Sonst automatisch nach Vorsorge handeln (Notstrom falls moeglich & gewuenscht, sonst Abschalten nach Reihenfolge)
+	if will_ns and ns_moeglich and kuendigt_jemand:
+		nf["entschieden"] = true
+		nf["automatisch"] = true
+		nf["wahl"] = "notstrom"
+		nf["notstrom_kosten"] = ns_kosten
+		return
+
+	nf["entschieden"] = true
+	nf["automatisch"] = true
+	nf["wahl"] = "abschalten"
+	nf["abgeschaltet"] = gewaehlt
+
+
+static func buche_automatisch(s: Dictionary, nf: Dictionary, ev_aus: Array = []) -> void:
+	if bool(nf.get("gebucht", false)):
+		return
+	var wahl: String = String(nf.get("wahl", ""))
+	if wahl == "notstrom":
+		var kosten: float = float(nf.get("notstrom_kosten", 0.0))
+		s["cash"] = float(s["cash"]) - kosten
+		nf["gebucht"] = true
+		ev_aus.append({"t": "notfall_notstrom", "kosten": kosten, "mw": float(nf.get("fehlt_mw", 0.0)), "automatisch": true})
+	elif wahl == "abschalten":
+		var orte: Array = nf.get("abgeschaltet", [])
+		nf["entschieden"] = false
+		entscheide(s, "abschalten", orte, ev_aus, true)
+		nf["automatisch"] = true
 
 
 static func _entschaedigung_fuer_ort(s: Dictionary, o: Dictionary, von: int, bis: int, ist_sturm: bool) -> float:
@@ -335,9 +554,10 @@ static func optionen(s: Dictionary) -> Dictionary:
 			"id": oid,
 			"name": String(o.get("n", oid)),
 			"mw": RegelnLand.runde_stellen(last_mw, 2),
-			"entschaedigung": _entschaedigung_fuer_ort(s, o, von, bis, ist_sturm),
+			"entschaedigung": 0.0 if _ist_abschalt_frei(o) else _entschaedigung_fuer_ort(s, o, von, bis, ist_sturm),
 			"ausfaelle_bisher": int(o.get("ausfaelle", 0)),
 			"kuendigt_bei": kg,
+			"abschaltbar": _ist_abschalt_frei(o),
 		})
 	orte_liste.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["mw"]) > float(b["mw"])
@@ -360,17 +580,27 @@ static func optionen(s: Dictionary) -> Dictionary:
 	}
 
 
-static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Array = []) -> bool:
+static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Array = [], ist_automatisch: bool = false) -> bool:
 	if not RegelnR2.ist_r2(s):
 		return false
 	var nf_v: Variant = s.get("notfall", null)
 	if not (nf_v is Dictionary):
 		return false
 	var nf: Dictionary = nf_v
-	if bool(nf.get("entschieden", false)):
+	if bool(nf.get("gebucht", false)):
+		return false
+	if bool(nf.get("entschieden", false)) and not bool(nf.get("automatisch", false)):
 		return false
 
 	var opt: Dictionary = optionen(s)
+	var st_merke: Dictionary = s["st"]
+	if not ist_automatisch:
+		st_merke["notfall_fenster_gesehen"] = 1
+		st_merke["notfall_fenster_anzahl"] = int(st_merke.get("notfall_fenster_anzahl", 0)) + 1
+		if not st_merke.has("notfall_ursache_monat") or not (st_merke["notfall_ursache_monat"] is Dictionary):
+			st_merke["notfall_ursache_monat"] = {}
+		(st_merke["notfall_ursache_monat"] as Dictionary)[String(nf.get("ursache", "ueberlast"))] = int(s.get("m", 0))
+
 	if wahl == "notstrom":
 		var ns: Dictionary = opt["notstrom"]
 		if not bool(ns["moeglich"]):
@@ -378,6 +608,8 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 		var kosten: float = float(ns["kosten"])
 		s["cash"] = float(s["cash"]) - kosten
 		nf["entschieden"] = true
+		nf["automatisch"] = ist_automatisch
+		nf["gebucht"] = true
 		nf["wahl"] = "notstrom"
 		nf["notstrom_kosten"] = kosten
 		ev_aus.append({"t": "notfall_notstrom", "kosten": kosten, "mw": float(nf["fehlt_mw"])})
@@ -392,23 +624,7 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 
 		var gewaehlt: Array[String] = []
 		if orte.is_empty():
-			# Automatische Auswahl (z. B. wenn Spieler nicht manuell waehlt): erst betroffene Orte, dann nach Last
-			var ges_mw: float = 0.0
-			for cid: Variant in nf.get("orte", []):
-				var cstr: String = String(cid)
-				if opt_map.has(cstr) and not gewaehlt.has(cstr):
-					gewaehlt.append(cstr)
-					ges_mw += float((opt_map[cstr] as Dictionary)["mw"])
-					if ges_mw >= benoetigt - 0.05:
-						break
-			if ges_mw < benoetigt - 0.05:
-				for oe: Dictionary in abs_d["orte"]:
-					var oid: String = String(oe["id"])
-					if not gewaehlt.has(oid):
-						gewaehlt.append(oid)
-						ges_mw += float(oe["mw"])
-						if ges_mw >= benoetigt - 0.05:
-							break
+			gewaehlt = _waehle_abschalt_orte_vorsorge(s, nf, abs_d)
 		else:
 			var ges_mw: float = 0.0
 			var alle_mw: float = 0.0
@@ -428,10 +644,16 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 		var st: Dictionary = s["st"]
 		var kg: int = kuendigungsgrenze(s)
 		var ges_entsch: float = 0.0
+		var straf_anzahl: int = 0
 		for cid: String in gewaehlt:
 			if not sites.has(cid):
 				continue
 			var o: Dictionary = sites[cid]
+			if _ist_abschalt_frei(o):
+				# Abschaltvertrag: ohne Strafe, ohne Ausfallzaehler, bis 4x pro Jahr
+				o["abschalt_jahr"] = int(o.get("abschalt_jahr", 0)) + 1
+				continue
+			straf_anzahl += 1
 			var entsch: float = float((opt_map[cid] as Dictionary)["entschaedigung"])
 			ges_entsch += entsch
 			var neu_ausf: int = int(o.get("ausfaelle", 0)) + 1
@@ -443,28 +665,173 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 				ev_aus.append({"t": "kunde_kuendigt", "id": cid, "n": String(o.get("n", cid)), "ausfaelle": neu_ausf})
 
 		s["cash"] = float(s["cash"]) - ges_entsch
-		var ansehen_abzug: float = minf(24.0, float(gewaehlt.size()) * 8.0)
-		st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - ansehen_abzug, 0.0, 100.0), 1)
-		var nf_anz: int = int(st.get("notfaelle_ausfall", 0)) + 1
-		st["notfaelle_ausfall"] = nf_anz
+		if straf_anzahl > 0:
+			var ansehen_abzug: float = minf(24.0, float(straf_anzahl) * 8.0)
+			st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - ansehen_abzug, 0.0, 100.0), 1)
+			var nf_anz: int = int(st.get("notfaelle_ausfall", 0)) + 1
+			st["notfaelle_ausfall"] = nf_anz
+			if String(s.get("schwierigkeit", "normal")) == "hart":
+				if nf_anz >= LIZENZ_VERLUST_HART:
+					s["over"] = 1
+					s["over_grund"] = "lizenz_verlust"
+					ev_aus.append({"t": "lizenz_verlust", "anzahl": nf_anz})
+				elif nf_anz >= LIZENZ_WARNUNG_HART:
+					st["lizenz_warnung"] = 1
+					ev_aus.append({"t": "lizenz_warnung", "anzahl": nf_anz, "grenze": LIZENZ_VERLUST_HART})
 		ev_aus.append({"t": "notfall_abgeschaltet", "orte": gewaehlt, "entschaedigung": ges_entsch})
 
-		if String(s.get("schwierigkeit", "normal")) == "hart":
-			if nf_anz >= LIZENZ_VERLUST_HART:
-				s["over"] = 1
-				s["over_grund"] = "lizenz_verlust"
-				ev_aus.append({"t": "lizenz_verlust", "anzahl": nf_anz})
-			elif nf_anz >= LIZENZ_WARNUNG_HART:
-				st["lizenz_warnung"] = 1
-				ev_aus.append({"t": "lizenz_warnung", "anzahl": nf_anz, "grenze": LIZENZ_VERLUST_HART})
-
 		nf["entschieden"] = true
+		nf["automatisch"] = ist_automatisch
+		nf["gebucht"] = true
 		nf["wahl"] = "abschalten"
 		nf["abgeschaltet"] = gewaehlt
 		nf["entschaedigung"] = ges_entsch
 		return true
 
 	return false
+
+
+# --- Runde 6 Abschnitt 3: Dauerhafter Mangel & Folgen ---
+
+static func _engpass_leitung_fuer_ort(s: Dictionary, ort_id: String, d: Dictionary) -> int:
+	var lines: Array = s.get("lines", [])
+	var d_line: Array = d.get("line", [])
+	var sp: Array = RegelnDaten.spannungen_fuer(s)
+	var best_lid: int = -1
+	var best_ausl: float = 0.0
+	for li: int in range(lines.size()):
+		var l: Dictionary = lines[li]
+		if String(l["a"]) != ort_id and String(l["b"]) != ort_id:
+			continue
+		if String(l["st"]) == "aus":
+			return int(l["id"])
+		if String(l["st"]) != "ok" or li >= d_line.size():
+			continue
+		var cap: float = float(sp[int(l["v"])]["cap"])
+		var max_f: float = 0.0
+		for fv: float in d_line[li]:
+			max_f = maxf(max_f, absf(fv))
+		var ausl: float = max_f / cap if cap > 0.0 else 0.0
+		if ausl > best_ausl:
+			best_ausl = ausl
+			best_lid = int(l["id"])
+	return best_lid if best_ausl >= 0.85 else -1
+
+
+static func _mangel_stufen(s: Dictionary, monate: int) -> Dictionary:
+	var ms: Dictionary = mangel_schwellen(s)
+	var r_s: int = int(ms["rabatt"])
+	var k_s: int = int(ms["keine_anfragen"])
+	var w_s: int = int(ms["warnung"])
+	var q_s: int = int(ms["kuendigung"])
+	var folge: String = ""
+	var naechste: String = "rabatt"
+	var in_m: int = maxi(1, r_s - monate)
+	if monate >= w_s:
+		folge = "warnung"
+		naechste = "kuendigung"
+		in_m = maxi(1, q_s - monate)
+	elif monate >= k_s:
+		folge = "keine_anfragen"
+		naechste = "warnung"
+		in_m = maxi(1, w_s - monate)
+	elif monate >= r_s:
+		folge = "rabatt"
+		naechste = "keine_anfragen"
+		in_m = maxi(1, k_s - monate)
+	return {"folge": folge, "naechste_folge": naechste, "in_monaten": in_m}
+
+
+static func mangel(s: Dictionary, d_vorgabe: Dictionary = {}) -> Array:
+	var erg: Array = []
+	if not RegelnR2.ist_r2(s):
+		return erg
+	var sm: int = int(s.get("m", 0))
+	var d: Dictionary = d_vorgabe if not d_vorgabe.is_empty() else RegelnNetz.heute(s)
+	var cust: Dictionary = d.get("cust", {})
+	var nf_v: Variant = s.get("notfall", null)
+	var nf_u: String = String((nf_v as Dictionary).get("ursache", "engpass")) if nf_v is Dictionary else "engpass"
+	for o: Dictionary in RegelnDaten.kunden(s):
+		var oid: String = String(o["id"])
+		var mm: int = int(o.get("mangel_monate", 0))
+		var jetzt_fehlt: bool = false
+		if cust.has(oid):
+			var la: Array = cust[oid]["l"]
+			var sa: Array = cust[oid]["s"]
+			for h: int in range(24):
+				if float(la[h]) - float(sa[h]) >= 0.15:
+					jetzt_fehlt = true
+					break
+		if mm <= 0 and not jetzt_fehlt:
+			continue
+		var seit: int = int(o.get("mangel_seit", sm))
+		var ursache: String = String(o.get("mangel_ursache", nf_u))
+		var lid: int = int(o.get("mangel_leitung", _engpass_leitung_fuer_ort(s, oid, d)))
+		if lid < 0 and jetzt_fehlt:
+			lid = _engpass_leitung_fuer_ort(s, oid, d)
+		var stufen: Dictionary = _mangel_stufen(s, mm)
+		erg.append({
+			"ort": oid,
+			"seit": seit,
+			"ursache": ursache,
+			"leitung": lid,
+			"folge": String(stufen["folge"]),
+			"naechste_folge": String(stufen["naechste_folge"]),
+			"in_monaten": int(stufen["in_monaten"]),
+		})
+	erg.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["in_monaten"]) < int(b["in_monaten"])
+	)
+	return erg
+
+
+static func buche_mangel_monat(s: Dictionary, d: Dictionary, nf_v: Variant, ev_aus: Array) -> void:
+	if not RegelnR2.ist_r2(s):
+		return
+	var sm: int = int(s.get("m", 0))
+	var ms: Dictionary = mangel_schwellen(s)
+	var w_s: int = int(ms["warnung"])
+	var q_s: int = int(ms["kuendigung"])
+	var cust: Dictionary = d.get("cust", {})
+	var notstrom_deckt: bool = (nf_v is Dictionary) and String((nf_v as Dictionary).get("wahl", "")) == "notstrom"
+	var abgeschaltet: Array = (nf_v as Dictionary).get("abgeschaltet", []) if nf_v is Dictionary else []
+	var nf_u: String = String((nf_v as Dictionary).get("ursache", "engpass")) if nf_v is Dictionary else "engpass"
+	for o: Dictionary in RegelnDaten.kunden(s):
+		var oid: String = String(o["id"])
+		var fehlt_ort: bool = false
+		if cust.has(oid):
+			var la: Array = cust[oid]["l"]
+			var sa: Array = cust[oid]["s"]
+			for h: int in range(24):
+				if float(la[h]) - float(sa[h]) >= 0.15:
+					fehlt_ort = true
+					break
+		if abgeschaltet.has(oid) and not _ist_abschalt_frei(o):
+			fehlt_ort = true
+		if notstrom_deckt and not abgeschaltet.has(oid):
+			fehlt_ort = false
+		if fehlt_ort:
+			var mm_neu: int = int(o.get("mangel_monate", 0)) + 1
+			if mm_neu == 1:
+				o["mangel_seit"] = sm
+			o["mangel_monate"] = mm_neu
+			o["mangel_ursache"] = nf_u
+			o["mangel_leitung"] = _engpass_leitung_fuer_ort(s, oid, d)
+			if mm_neu == w_s:
+				ev_aus.append({"t": "mangel_warnung", "id": oid, "n": String(o.get("n", oid)), "in_monaten": q_s - mm_neu})
+			elif mm_neu >= q_s:
+				o["on"] = 0
+				o["gekuendigt"] = 1
+				ev_aus.append({"t": "kunde_kuendigt", "id": oid, "n": String(o.get("n", oid)), "grund": "mangel"})
+		else:
+			var mm_alt: int = int(o.get("mangel_monate", 0))
+			if mm_alt > 0:
+				var mm_neu: int = maxi(0, mm_alt - 1)
+				o["mangel_monate"] = mm_neu
+				if mm_neu == 0:
+					o.erase("mangel_seit")
+					o.erase("mangel_ursache")
+					o.erase("mangel_leitung")
 
 
 # --- Runde 5 Abschnitt 6: Ereignisse fuer diesen Spieler erklaeren ---

@@ -202,6 +202,18 @@ static func ereignisinfo(s: Dictionary, id: String) -> Dictionary:
 	return RegelnNotfall.ereignisinfo(s, id)
 
 
+static func setze_vorsorge(s: Dictionary, werte: Dictionary) -> Dictionary:
+	return RegelnNotfall.setze_vorsorge(s, werte)
+
+
+static func mangel(s: Dictionary) -> Array:
+	return RegelnNotfall.mangel(s)
+
+
+static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
+	return RegelnNotfall.abschaltvertrag(s, ort_id, an)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 

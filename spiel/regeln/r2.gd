@@ -495,7 +495,8 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		var basis_pr: float = float(o["pr"]) if (o.has("pr") and float(o["pr"]) != 0.0) else float(t["pr"])
 		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, id) if r2 else {}
 		var zuf_fak: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s, o) if r2 else 1.0
-		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0))) * zuf_fak
+		var nf_preis_fak: float = RegelnNotfall.kunde_preis_faktor(s, o) if r2 else 1.0
+		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0))) * zuf_fak * nf_preis_fak
 		var strafe: float = (float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0) * float(gv.get("strafe_fak", 1.0))
 		var ein: float = s_sum * pr_eff * 0.03
 		if r2 and bool(o.get("on", 0)) and RegelnOekostrom.tarif_von(o) == "gruen":
@@ -680,8 +681,14 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 # --- Sturmvorsorge (B7) ---
 
 static func sturm_vorlauf(s: Dictionary) -> Dictionary:
-	var m_mod: int = int(s["m"]) % 12
-	var rest: int = (7 - m_mod + 12) % 12
+	var sm: int = int(s["m"])
+	var rest: int
+	if ist_r2(s):
+		var naechster: int = int(s.get("naechster_sturm", 31))
+		rest = maxi(0, naechster - sm)
+	else:
+		var m_mod: int = sm % 12
+		rest = (7 - m_mod + 12) % 12
 	var aktiv: bool = rest <= 2 and (s["lines"] as Array).size() >= 2
 	return {
 		"aktiv": aktiv,
@@ -693,6 +700,8 @@ static func sturm_vorlauf(s: Dictionary) -> Dictionary:
 
 
 static func sturm_gewicht_leitung(s: Dictionary, l: Dictionary) -> float:
+	if bool(l.get("kabel", 0)):
+		return 0.0
 	var base: float = float(l["d"]) * RegelnDaten.STURM_GEWICHT[int(l["v"])]
 	if not ist_r2(s):
 		return base
@@ -703,7 +712,12 @@ static func sturm_gewicht_leitung(s: Dictionary, l: Dictionary) -> float:
 	var mz: float = (float(a["z"]) + float(b["z"])) * 0.5
 	var wind_fak: float = RegelnLand.wind(mx, mz)
 	var verst_fak: float = 0.25 if bool(l.get("verstaerkt", 0)) else 1.0
-	return base * wind_fak * verst_fak
+	# Runde 6: Alte und lange ueberlastete Leitungen sind deutlich sturmgefaehrdeter.
+	var alter_m: float = float(l.get("alter", 0.0))
+	var alter_fak: float = 1.0 + RegelnLand.clamp64((alter_m - 36.0) / 84.0, 0.0, 1.6)
+	var ueber_m: float = float(l.get("ueberlast_monate", 0.0))
+	var ueber_fak: float = 1.0 + RegelnLand.clamp64(ueber_m * 0.35, 0.0, 2.2)
+	return base * wind_fak * verst_fak * alter_fak * ueber_fak
 
 
 static func verstaerken_kosten(s: Dictionary, l: Dictionary) -> float:
@@ -746,6 +760,8 @@ static func gefaehrdet(s: Dictionary) -> Array:
 		return []
 	var fak: float = 0.5 if RegelnDaten.hat_faehigkeit(s, "sturm") else 1.0
 	var treffer_erw: int = maxi(1, RegelnLand.js_round((1.0 + float(aktive.size()) / 14.0) * fak))
+	if ist_r2(s):
+		treffer_erw = mini(2 if RegelnDaten.hat_faehigkeit(s, "sturm") else 3, treffer_erw)
 	var gewichte: PackedFloat64Array = PackedFloat64Array()
 	gewichte.resize(aktive.size())
 	var summe: float = 0.0
