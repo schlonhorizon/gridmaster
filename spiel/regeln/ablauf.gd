@@ -176,7 +176,10 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var d: Dictionary = RegelnNetz.heute(s)
 	var d_monat: Dictionary = RegelnFinanzlage.monatsmix(s, d) if RegelnR2.ist_r2(s) else d
 	if RegelnR2.ist_r2(s):
-		var nf_v: Variant = RegelnNotfall.pruefe(s, d)
+		var hatte_sturm_jetzt: bool = s.get("hit", null) is Dictionary and not ((s["hit"] as Dictionary).get("ids", []) as Array).is_empty()
+		var nf_v: Variant = s.get("notfall", null)
+		if nf_v == null and not hatte_sturm_jetzt:
+			nf_v = RegelnNotfall.pruefe(s, d)
 		if nf_v is Dictionary:
 			var nf_d: Dictionary = nf_v
 			if not bool(nf_d.get("entschieden", false)):
@@ -483,6 +486,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if hat_b:
 			st["bat_monate"] = int(st.get("bat_monate", 0)) + 1
 
+	if RegelnR2.ist_r2(s):
+		for o_r: Dictionary in RegelnDaten.kunden(s):
+			var af_r: int = int(o_r.get("ausfaelle", 0))
+			if af_r > 0:
+				var rm: int = int(o_r.get("ruhe_monate", 0)) + 1
+				if rm >= 12:
+					o_r["ausfaelle"] = af_r - 1
+					o_r["ruhe_monate"] = 0
+				else:
+					o_r["ruhe_monate"] = rm
 	verbinde_kunden(s, ev)
 	st["orte"] = RegelnDaten.kunden(s).size()
 	ziele_pruefen(s, ev)
@@ -490,9 +503,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 		RegelnIdeen.bereinige_vertraege(s)
 		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
 
-	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
+	if sm % 12 == 5 and (s["lines"] as Array).size() > 1 and (not RegelnR2.ist_r2(s) or sm >= 12):
 		ev.append({"t": "warn"})
-	elif RegelnR2.ist_r2(s) and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
+	elif RegelnR2.ist_r2(s) and sm >= 12 and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn_nah"})
 	if float(s["cash"]) < -1500.0:
 		s["over"] = 1
@@ -501,9 +514,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if bool((s["wx"] as Dictionary).get("hitze", 0)):
 		ev.append({"t": "hitze"})
 	if RegelnR2.ist_r2(s):
-		s["notfall"] = null
-		if not bool(s.get("over", 0)):
-			RegelnNotfall.pruefe(s)
+		var nf_vor: Variant = s.get("notfall", null)
+		if not RegelnNotfall.sturm_notfall_fortsetzen(s, nf_vor, sm):
+			s["notfall"] = null
+			if not bool(s.get("over", 0)):
+				RegelnNotfall.pruefe(s)
 	return ev
 
 

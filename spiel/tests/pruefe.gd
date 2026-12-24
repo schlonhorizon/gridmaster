@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_pruefe_r5_einfuehrung()
 	_pruefe_r5_weniger_auf_einmal()
 	_pruefe_r5_ereignis_und_p90()
+	_pruefe_r5_notfall_feinschliff()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -2313,14 +2314,14 @@ func _pruefe_r5_notfall() -> void:
 	var ns1: Dictionary = opt1["notstrom"]
 	var kasse_vor: float = float(s_kl["cash"])
 	var ans_vor: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
-	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 120.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
+	var ns_ok: bool = bool(ns1["moeglich"]) and float(ns1["kosten"]) >= 65.0 and Regeln.notfall_entscheide(s_kl, "notstrom")
 	var doppelt_block: bool = not Regeln.notfall_entscheide(s_kl, "notstrom")
 	var kasse_nach: float = float(s_kl["cash"])
 	var ans_nach: float = float((s_kl["st"] as Dictionary).get("ansehen", 100.0))
 	var kein_neu_selber_monat: Variant = Regeln.notfall_pruefen(s_kl)
 	var notstrom_ok: bool = (
 		ns_ok and doppelt_block
-		and kasse_nach < kasse_vor - 100.0
+		and kasse_nach < kasse_vor - 60.0
 		and absf(ans_nach - ans_vor) < 0.01
 		and kein_neu_selber_monat is Dictionary and bool((kein_neu_selber_monat as Dictionary)["entschieden"])
 	)
@@ -2680,4 +2681,159 @@ func _pruefe_r5_ereignis_und_p90() -> void:
 		"R5 Idee Projektkredit P90: Betrag nach P90, normal/schwach & abschaltbar",
 		p90_ok,
 		"p90=%.0f(ertr=%.1f) p50=%.0f(ertr=%.1f)" % [float(ang_p90["betrag"]), float(ang_p90["ertrag_schwach"]), float(ang_p50["betrag"]), float(ang_p90["ertrag_normal"])]
+	)
+
+
+func _pruefe_r5_notfall_feinschliff() -> void:
+	Regeln.lade_karte("buchtal")
+
+	# 1. Notfall-Ursache: "flaute" NUR bei echtem Windmangel als Ursache, nie bei voller Leitung oder Sturm
+	var s_eng: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_eng["cash"] = 60000.0
+	s_eng["m"] = 22
+	var g_eng: Dictionary = RegelnBauen.ort_setzen(s_eng, "gas", -12.0, -8.0)
+	var l_g: Dictionary = Regeln.baue_leitung(s_eng, String(g_eng["id"]), "akw", 0)
+	var l_a: Dictionary = Regeln.baue_leitung(s_eng, "akw", "alt", 0)
+	l_g["st"] = "ok"
+	l_a["st"] = "ok"
+	s_eng["sites"]["alt"]["on"] = 1
+	s_eng["sites"]["alt"]["mw"] = 10.5
+	s_eng["proj"] = []
+	var w_flau: Array[float] = []
+	w_flau.resize(24)
+	w_flau.fill(0.02)
+	s_eng["wx"] = {"wind": w_flau, "sun": 0.5, "cold": 1.0, "calm": 1}
+	# Genug Leistung (gas 12 + akw 3 + netz 4 = 19 MW > 10,5 MW), aber 20-kV-Leitung akw->alt fasst nur 8 MW -> engpass!
+	var nf_eng: Variant = Regeln.notfall_pruefen(s_eng)
+	var u_eng: String = String((nf_eng as Dictionary).get("ursache", "")) if nf_eng is Dictionary else ""
+
+	# Sturm mit gleichzeitig wenig Wind -> sturm (nicht flaute!)
+	var s_st_w: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_st_w["m"] = 19
+	var l_st: Dictionary = Regeln.baue_leitung(s_st_w, "akw", "alt", 0)
+	l_st["st"] = "ok"
+	s_st_w["sites"]["alt"]["on"] = 1
+	s_st_w["sites"]["alt"]["mw"] = 2.0
+	s_st_w["proj"] = []
+	s_st_w["wx"] = {"wind": w_flau, "sun": 0.6, "cold": 1.0, "calm": 1, "storm": 16}
+	s_st_w["hit"] = {"ids": [int(l_st["id"])], "sofort": [], "h": 16}
+	var nf_stw: Variant = Regeln.notfall_pruefen(s_st_w)
+	var u_stw: String = String((nf_stw as Dictionary).get("ursache", "")) if nf_stw is Dictionary else ""
+
+	# Echte Flaute: Windparks fehlen als Grund fuer fehlende MW (genug Leitungskapazitaet via UW/110 kV)
+	var s_fl: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_fl["cash"] = 60000.0
+	s_fl["m"] = 22
+	var wp1: Dictionary = RegelnBauen.ort_setzen(s_fl, "wind", -14.0, -8.0)
+	var wp2: Dictionary = RegelnBauen.ort_setzen(s_fl, "wind", -10.0, -14.0)
+	var uw_fl: Dictionary = RegelnBauen.ort_setzen(s_fl, "uw", -2.0, -2.0)
+	var k_fl: Dictionary = RegelnBauen.ort_setzen(s_fl, "fabrik", 4.0, 10.0)
+	k_fl["mw"] = 9.5
+	k_fl["on"] = 1
+	for paar_fl: Array in [
+		[String(wp1["id"]), String(uw_fl["id"]), 0],
+		[String(wp2["id"]), String(uw_fl["id"]), 0],
+		["akw", String(uw_fl["id"]), 0],
+		[String(uw_fl["id"]), String(k_fl["id"]), 1],
+	]:
+		s_fl["proj"] = []
+		var lf: Dictionary = Regeln.baue_leitung(s_fl, String(paar_fl[0]), String(paar_fl[1]), int(paar_fl[2]))
+		if not lf.is_empty():
+			lf["st"] = "ok"
+	s_fl["proj"] = []
+	s_fl["wx"] = {"wind": w_flau, "sun": 0.4, "cold": 1.1, "calm": 1}
+	var nf_fl: Variant = Regeln.notfall_pruefen(s_fl)
+	var u_fl: String = String((nf_fl as Dictionary).get("ursache", "")) if nf_fl is Dictionary else ""
+
+	_bericht(
+		"R5 Notfall-Ursache: flaute nur bei echtem Windmangel, nicht bei voller Leitung oder Sturm",
+		u_eng == "engpass" and u_stw == "sturm" and u_fl == "flaute",
+		"engpass=%s sturm=%s flaute=%s" % [u_eng, u_stw, u_fl]
+	)
+
+	# 2. Nach Sturm um Mitternacht kein zweiter Notfall ("engpass"), solange dieselbe Leitung repariert wird
+	var s_st2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_st2["cash"] = 20000.0
+	s_st2["m"] = 19
+	var l_einz: Dictionary = Regeln.baue_leitung(s_st2, "akw", "alt", 0)
+	l_einz["st"] = "ok"
+	s_st2["sites"]["alt"]["on"] = 1
+	s_st2["sites"]["alt"]["mw"] = 2.5
+	s_st2["proj"] = []
+	s_st2["hit"] = {"ids": [int(l_einz["id"])], "sofort": [], "h": 16}
+	var nf_st_1: Variant = Regeln.notfall_pruefen(s_st2)
+	var st1_ok: bool = nf_st_1 is Dictionary and String((nf_st_1 as Dictionary).get("ursache", "")) == "sturm"
+	var entsch_ok: bool = Regeln.notfall_entscheide(s_st2, "notstrom")
+	# Mitternacht ohne abgeschlossene Reparatur -> Leitung liegt noch ("aus"), erste Entscheidung gilt weiter!
+	Regeln.monat_weiter(s_st2)
+	var l_aus_noch: bool = String(l_einz["st"]) == "aus"
+	var nf_mitternacht: Variant = s_st2.get("notfall", null)
+	var nf_erneut: Variant = Regeln.notfall_pruefen(s_st2)
+	var weiter_ok: bool = (
+		l_aus_noch
+		and nf_mitternacht is Dictionary
+		and String((nf_mitternacht as Dictionary).get("ursache", "")) == "sturm"
+		and bool((nf_mitternacht as Dictionary).get("entschieden", false))
+		and String((nf_mitternacht as Dictionary).get("wahl", "")) == "notstrom"
+		and nf_erneut is Dictionary
+		and String((nf_erneut as Dictionary).get("ursache", "")) == "sturm"
+		and bool((nf_erneut as Dictionary).get("entschieden", false))
+	)
+	# Jetzt reparieren -> nach Monatswechsel steht die Leitung wieder und der Notfall ist vorbei
+	var rep_ok: bool = Regeln.repariere(s_st2, l_einz)
+	Regeln.monat_weiter(s_st2)
+	var danach_frei: bool = String(l_einz["st"]) == "ok" and s_st2.get("notfall", null) == null
+	_bericht(
+		"R5 Notfall nach Sturm: Ursache bleibt sturm und erste Entscheidung gilt bis Leitung steht",
+		st1_ok and entsch_ok and weiter_ok and rep_ok and danach_frei,
+		"u_mitternacht=%s ents=%s danach_ok=%s" % [
+			String((nf_mitternacht as Dictionary).get("ursache", "")) if nf_mitternacht is Dictionary else "null",
+			str(bool((nf_mitternacht as Dictionary).get("entschieden", false))) if nf_mitternacht is Dictionary else "false",
+			str(danach_frei),
+		]
+	)
+
+	# 3. warn_nah (und warn) kommen in R2 im ersten Jahr nicht, erst ab Jahr 2; netz_start-Radius passt
+	var s_w: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_w["cash"] = 30000.0
+	var lw1: Dictionary = Regeln.baue_leitung(s_w, "akw", "alt", 0)
+	var lw2: Dictionary = Regeln.baue_leitung(s_w, "alt", "muehl", 0)
+	lw1["st"] = "ok"
+	lw2["st"] = "ok"
+	s_w["proj"] = []
+	var warn_j1: int = 0
+	var warn_nah_j1: int = 0
+	var warn_j2: int = 0
+	var warn_nah_j2: int = 0
+	for _i: int in range(20):
+		var ev_w: Array = Regeln.monat_weiter(s_w)
+		var m_jetzt: int = int(s_w["m"])
+		for ew: Dictionary in ev_w:
+			var tw: String = String(ew.get("t", ""))
+			if m_jetzt < 12:
+				if tw == "warn":
+					warn_j1 += 1
+				elif tw == "warn_nah":
+					warn_nah_j1 += 1
+			else:
+				if tw == "warn":
+					warn_j2 += 1
+				elif tw == "warn_nah":
+					warn_nah_j2 += 1
+	var netz_r_ok: bool = (
+		is_equal_approx(float(RegelnDaten.ARTEN["netz"]["r"]), 2.5)
+		and is_equal_approx(float(RegelnDaten.ARTEN["netz_m"]["r"]), 3.5)
+		and is_equal_approx(float(RegelnDaten.ARTEN["netz_g"]["r"]), 4.6)
+		and s_w["sites"].has("netz_start")
+		and not RegelnDaten.leitungen_von(s_w, "netz_start").is_empty()
+	)
+	_bericht(
+		"R5 Warnungen & Netzradius: Kein warn/warn_nah in Jahr 1, erst ab Jahr 2; netz_start gesetzt",
+		warn_j1 == 0 and warn_nah_j1 == 0 and warn_j2 >= 1 and warn_nah_j2 >= 1 and netz_r_ok,
+		"j1=(%d,%d) j2=(%d,%d) r=(%.1f,%.1f,%.1f)" % [
+			warn_j1, warn_nah_j1, warn_j2, warn_nah_j2,
+			float(RegelnDaten.ARTEN["netz"]["r"]),
+			float(RegelnDaten.ARTEN["netz_m"]["r"]),
+			float(RegelnDaten.ARTEN["netz_g"]["r"]),
+		]
 	)

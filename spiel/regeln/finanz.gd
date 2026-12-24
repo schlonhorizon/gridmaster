@@ -502,7 +502,15 @@ static func buche_monat(s: Dictionary, d_monat: Dictionary = {}, ev: Array = [])
 			var o: Dictionary = sites[ziel_id]
 			if String(o.get("st", "")) == "ok":
 				var ert: Dictionary = RegelnR2.ertrag(s, o, d_monat)
-				var proj_netto: float = float(ert.get("netto", 0.0))
+				# R5: ertrag() weist Kraftwerken 0 EUR Einnahmen zu (keine Doppelzaehlung);
+				# fuer die Projektkredit-Tragfaehigkeit zaehlt der reale Stromwert der erzeugten MWh minus Kosten.
+				var mwh_m: float = float(ert.get("mwh_monat", 0.0))
+				var wert_mwh: float = 115.0 * RegelnR2.kundenpreis_faktor(s)
+				var e_tag: float = float(d_monat.get("E", 0.0)) + float(d_monat.get("expm", 0.0))
+				if e_tag > 0.1:
+					var erloes_tag: float = (float(d_monat.get("rev", 0.0)) + float(d_monat.get("expr", 0.0))) * 1000.0 / 30.0
+					wert_mwh = clampf(erloes_tag / e_tag, 55.0, 210.0)
+				var proj_netto: float = mwh_m * wert_mwh * 0.001 - float(ert.get("ausgaben", 0.0))
 				if proj_netto < gesamt_rate * 0.85:
 					x["rueckstand"] = int(x.get("rueckstand", 0)) + 1
 				else:

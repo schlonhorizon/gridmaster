@@ -77,10 +77,11 @@ static func _finde_startplatz(s: Dictionary) -> Array[float]:
 			if d_akw < 8.5 or d_akw > 18.5:
 				continue
 			var zu_nah: bool = false
+			var r_netz: float = float(RegelnDaten.ARTEN["netz"]["r"])
 			for sid: String in sites:
 				var o: Dictionary = sites[sid]
 				var r_o: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
-				if RegelnLand.hypot(float(o["x"]) - rx, float(o["z"]) - rz) < (3.8 + r_o) * 1.05:
+				if RegelnLand.hypot(float(o["x"]) - rx, float(o["z"]) - rz) < (r_netz + r_o) * 1.05:
 					zu_nah = true
 					break
 			if zu_nah:
@@ -237,7 +238,8 @@ static func netzanschluss(s: Dictionary) -> Dictionary:
 			continue
 		if (k == "netz" or k == "netz_m" or k == "netz_g") and start_netz.is_empty():
 			start_netz = o
-		if String(o.get("st", "")) != "ok" or not own.has(o["f"]):
+		var ost_n: String = String(o.get("st", ""))
+		if (ost_n != "ok" and ost_n != "umbau") or not own.has(o["f"]):
 			continue
 		var angeschlossen: bool = false
 		for l: Dictionary in RegelnDaten.leitungen_von(s, id):

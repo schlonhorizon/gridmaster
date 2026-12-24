@@ -7,9 +7,9 @@ class_name RegelnNotfall
 extends RefCounted
 
 const SCHWELLE_MW: float = 0.2
-const NOTSTROM_GRUNDKOSTEN: float = 120.0
-const NOTSTROM_PREIS_MWH: float = 520.0
-const ENTSCHAEDIGUNG_FAKTOR: float = 3.0
+const NOTSTROM_GRUNDKOSTEN: float = 65.0
+const NOTSTROM_PREIS_MWH: float = 480.0
+const ENTSCHAEDIGUNG_FAKTOR: float = 2.5
 const LIZENZ_WARNUNG_HART: int = 3
 const LIZENZ_VERLUST_HART: int = 5
 
@@ -25,34 +25,166 @@ static func kuendigungsgrenze(s: Dictionary) -> int:
 
 
 static func notstrom_max_mw(s: Dictionary, peak_mw: float) -> float:
-	var grenze: float = clampf(maxf(4.0, peak_mw * 0.25), 4.0, 20.0)
+	var grenze: float = clampf(maxf(5.0, peak_mw * 0.35), 5.0, 28.0)
 	if String(s.get("schwierigkeit", "normal")) == "hart":
-		grenze = maxf(3.0, grenze * 0.8)
+		grenze = maxf(3.5, grenze * 0.8)
 	return RegelnLand.runde_stellen(grenze, 1)
 
 
-static func _ermittle_ursache(s: Dictionary, peak_mw: float) -> String:
+static func _sturm_offene_ids(s: Dictionary) -> Array[int]:
+	var erg: Array[int] = []
+	var gesehen: Dictionary = {}
 	var hit: Variant = s.get("hit", null)
-	if hit is Dictionary and not ((hit as Dictionary).get("ids", []) as Array).is_empty():
-		return "sturm"
+	if hit is Dictionary:
+		for hid: Variant in (hit as Dictionary).get("ids", []):
+			var hi: int = int(hid)
+			if not gesehen.has(hi):
+				gesehen[hi] = true
+				erg.append(hi)
+	for l: Dictionary in s.get("lines", []):
+		if String(l.get("st", "")) == "aus":
+			var li: int = int(l["id"])
+			if not gesehen.has(li):
+				gesehen[li] = true
+				erg.append(li)
+	erg.sort()
+	return erg
+
+
+static func sturm_notfall_fortsetzen(s: Dictionary, nf_v: Variant, sm: int) -> bool:
+	# Nach einem Sturm gilt die erste Entscheidung mit Ursache "sturm" weiter,
+	# solange mindestens eine derselben umgestuerzten Leitungen noch repariert wird.
+	if not (nf_v is Dictionary):
+		return false
+	var nf: Dictionary = nf_v
+	if String(nf.get("ursache", "")) != "sturm":
+		return false
+	var gemerkt: Array = nf.get("sturm_ids", [])
+	if gemerkt.is_empty():
+		return false
+	var offen: Array[int] = _sturm_offene_ids(s)
+	if offen.is_empty():
+		return false
+	var noch_da: Array[int] = []
+	for lid: Variant in gemerkt:
+		var li: int = int(lid)
+		if offen.has(li):
+			noch_da.append(li)
+	if noch_da.is_empty():
+		return false
+	nf["monat"] = sm
+	nf["sturm_ids"] = noch_da
+	nf["ursache"] = "sturm"
+	s["notfall"] = nf
+	return true
+
+
+static func _ermittle_ursache(s: Dictionary, peak_mw: float, d: Dictionary, von: int, bis: int) -> String:
+	var load_arr: Array = d.get("load", [])
+	var srv_arr: Array = d.get("srv", [])
+	var h_max: int = clampi(von, 0, 23)
+	var fehlt_max: float = 0.0
+	var load_max: float = peak_mw
+	for h: int in range(maxi(0, von), mini(24, bis)):
+		if h < load_arr.size() and h < srv_arr.size():
+			var fh: float = float(load_arr[h]) - float(srv_arr[h])
+			if fh > fehlt_max:
+				fehlt_max = fh
+				h_max = h
+				load_max = float(load_arr[h])
+
+	# 1. Sturm / umgestuerzte Leitung zuerst kausal pruefen (gilt auch nach Mitternacht bei l.st == "aus")
+	var sturm_ids: Array[int] = _sturm_offene_ids(s)
+	if not sturm_ids.is_empty():
+		var s_probe: Dictionary = s.duplicate(false)
+		s_probe["hit"] = null
+		var lines_probe: Array = []
+		for l: Dictionary in s.get("lines", []):
+			if String(l.get("st", "")) == "aus":
+				var lk: Dictionary = l.duplicate(false)
+				lk["st"] = "ok"
+				lines_probe.append(lk)
+			else:
+				lines_probe.append(l)
+		s_probe["lines"] = lines_probe
+		var d_ohne_sturm: Dictionary = RegelnNetz.rechne_tag(s_probe, int(s.get("m", 0)), s.get("wx", {}), {"hours": [h_max]})
+		var fehlt_ohne: float = float((d_ohne_sturm["load"] as Array)[h_max]) - float((d_ohne_sturm["srv"] as Array)[h_max])
+		if fehlt_max - fehlt_ohne >= 0.1:
+			return "sturm"
+
+	# 2. Netzengpass VOR Wetter pruefen: waere trotz aktuellem Wetter genug Leistung + Import da, bremst das Netz
 	var wx: Dictionary = s.get("wx", {})
-	if bool(wx.get("calm", 0)):
-		return "flaute"
-	if bool(wx.get("hitze", 0)):
-		return "hitze"
-	# Pruefen, ob rechnerisch genug Leistung + Import da waere -> dann Netzengpass
-	var kap_roh: float = float(RegelnHandel.netzanschluss(s)["import_max"])
+	var flaute_wx: bool = bool(wx.get("calm", 0))
+	var kap_roh: float = 0.0
 	var sites: Dictionary = s.get("sites", {})
+	var own: Array = s.get("own", [])
 	var m: int = int(s.get("m", 0))
+	var hat_netz_bonus: bool = false
+	var hat_netz_ok: bool = false
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o.get("st", "")) != "ok":
-			continue
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
-		if String(t["t"]) == "g":
-			kap_roh += RegelnDaten.leistung(s, o, 19, m, wx)
-	if kap_roh >= peak_mw - 0.1:
+		var tt: String = String(t["t"])
+		var ost: String = String(o.get("st", ""))
+		if tt == "n" and (ost == "ok" or ost == "umbau") and own.has(o["f"]):
+			var ang: bool = false
+			for l: Dictionary in RegelnDaten.leitungen_von(s, id):
+				if String(l.get("st", "")) == "ok":
+					ang = true
+					break
+			if ang:
+				hat_netz_ok = true
+				kap_roh += float(RegelnHandel.kapazitaet_knoten(s, o, flaute_wx, not hat_netz_bonus)["import"])
+				hat_netz_bonus = true
+		elif tt == "g" and ost == "ok":
+			var src_g: String = String(t.get("src", ""))
+			if src_g == "bat" or src_g == "psw":
+				continue
+			kap_roh += RegelnDaten.leistung(s, o, h_max, m, wx)
+	if hat_netz_ok:
+		kap_roh += RegelnHandel.vertrag_bonus_mw(s)
+
+	if kap_roh >= load_max - 0.1:
 		return "engpass"
+
+	# 3. Flaute NUR, wenn kein Sturm herrscht, wirklich wenig Wind weht UND Windkraftwerke fuer die Luecke fehlen
+	var wind_arr: Array = wx.get("wind", [])
+	var w_h: float = float(wind_arr[h_max]) if h_max < wind_arr.size() else 0.45
+	var ist_sturm_wx: bool = int(wx.get("storm", 0)) > 0
+	var wirklich_wenig_wind: bool = not ist_sturm_wx and (w_h <= 0.18 or (flaute_wx and w_h <= 0.25))
+	if wirklich_wenig_wind:
+		var wind_norm_arr: Array[float] = []
+		wind_norm_arr.resize(24)
+		wind_norm_arr.fill(0.45)
+		var wx_norm: Dictionary = {"wind": wind_norm_arr, "sun": float(wx.get("sun", 0.75)), "cold": float(wx.get("cold", 1.0))}
+		var wind_verlust: float = 0.0
+		for id: String in sites:
+			var o: Dictionary = sites[id]
+			if String(o.get("st", "")) != "ok":
+				continue
+			var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			if String(t["t"]) == "g" and String(t.get("src", "")) == "wind":
+				var l_jetzt: float = RegelnDaten.leistung(s, o, h_max, m, wx)
+				var l_norm: float = RegelnDaten.leistung(s, o, h_max, m, wx_norm)
+				wind_verlust += maxf(0.0, l_norm - l_jetzt)
+		if wind_verlust >= 0.2 and (kap_roh + wind_verlust >= load_max - 0.1 or wind_verlust >= fehlt_max * 0.4):
+			return "flaute"
+
+	# 4. Hitze NUR, wenn Hitze herrscht und Kuehlwasser-/Wasserkraftwerke dadurch Leistung verlieren
+	if bool(wx.get("hitze", 0)):
+		var wx_kuehl: Dictionary = wx.duplicate(false)
+		wx_kuehl.erase("hitze")
+		var hitze_verlust: float = 0.0
+		for id: String in sites:
+			var o: Dictionary = sites[id]
+			if String(o.get("st", "")) != "ok":
+				continue
+			var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			if String(t["t"]) == "g" and (String(t.get("src", "")) == "wasser" or bool(t.get("ww", 0))):
+				hitze_verlust += maxf(0.0, RegelnDaten.leistung(s, o, h_max, m, wx_kuehl) - RegelnDaten.leistung(s, o, h_max, m, wx))
+		if hitze_verlust >= 0.2:
+			return "hitze"
+
 	return "ueberlast"
 
 
@@ -68,9 +200,14 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 
 	var sm: int = int(s.get("m", 0))
 	var akt: Variant = s.get("notfall", null)
-	if akt is Dictionary and int((akt as Dictionary).get("monat", -1)) == sm:
-		# Einmal entscheiden je Notfall, nicht jede Stunde neu ausloesen
-		return akt
+	if akt is Dictionary:
+		var akt_d: Dictionary = akt
+		if String(akt_d.get("ursache", "")) == "sturm" and not (akt_d.get("sturm_ids", []) as Array).is_empty():
+			if sturm_notfall_fortsetzen(s, akt_d, sm):
+				return akt_d
+		elif int(akt_d.get("monat", -1)) == sm:
+			# Einmal entscheiden je Notfall, nicht jede Stunde neu ausloesen
+			return akt_d
 
 	var d: Dictionary = d_vorgabe if not d_vorgabe.is_empty() else RegelnNetz.heute(s)
 	var load_arr: Array = d.get("load", [])
@@ -88,11 +225,15 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 
 	for h: int in range(24):
 		var lv: float = float(load_arr[h])
-		var sv: float = float(srv_arr[h])
 		if lv > peak_mw:
 			peak_mw = lv
+	# Mindestens 0,2 MW und mindestens 3 % der Netzspitze fuer mindestens 1 volle Stunde (selten, aber ernst)
+	var schwelle_eff: float = maxf(SCHWELLE_MW, peak_mw * 0.03)
+	for h: int in range(24):
+		var lv: float = float(load_arr[h])
+		var sv: float = float(srv_arr[h])
 		var fh: float = lv - sv
-		if fh >= SCHWELLE_MW:
+		if fh >= schwelle_eff:
 			betr_stunden += 1
 			fehlt_mwh += fh
 			if von < 0:
@@ -102,7 +243,7 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 				max_fehlt = fh
 
 	# Kurze Schwankungen unter 0,2 MW oder unter einer vollen Stunde loesen nichts aus
-	if betr_stunden < 1 or max_fehlt < SCHWELLE_MW:
+	if betr_stunden < 1 or max_fehlt < schwelle_eff:
 		s["notfall"] = null
 		return null
 
@@ -120,8 +261,9 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 			orte.append(cid)
 	orte.sort()
 
+	var ursache: String = _ermittle_ursache(s, peak_mw, d, von, bis)
 	var nf: Dictionary = {
-		"ursache": _ermittle_ursache(s, peak_mw),
+		"ursache": ursache,
 		"fehlt_mw": RegelnLand.runde_stellen(max_fehlt, 2),
 		"fehlt_mwh": RegelnLand.runde_stellen(fehlt_mwh, 2),
 		"von": von,
@@ -135,6 +277,8 @@ static func pruefe(s: Dictionary, d_vorgabe: Dictionary = {}) -> Variant:
 		"entschaedigung": 0.0,
 		"abgeschaltet": [],
 	}
+	if ursache == "sturm":
+		nf["sturm_ids"] = _sturm_offene_ids(s)
 	s["notfall"] = nf
 	return nf
 
@@ -148,7 +292,7 @@ static func _entschaedigung_fuer_ort(s: Dictionary, o: Dictionary, von: int, bis
 	var mwh_fenster: float = 0.0
 	for h: int in range(maxi(0, von), mini(24, bis)):
 		mwh_fenster += RegelnDaten.bedarf(s, o, m, h, kaelte)
-	var tage_fak: float = 1.5 if ist_sturm else 6.0
+	var tage_fak: float = 1.5 if ist_sturm else 3.0
 	var betrag: float = mwh_fenster * tage_fak * pr_eff * ENTSCHAEDIGUNG_FAKTOR * 0.001
 	return float(RegelnLand.js_round(maxf(25.0, betrag) / 5.0) * 5)
 
@@ -169,8 +313,9 @@ static func optionen(s: Dictionary) -> Dictionary:
 	var ist_sturm: bool = String(nf.get("ursache", "")) == "sturm"
 
 	var max_mw: float = notstrom_max_mw(s, peak_mw)
-	var tage_fak: float = 1.5 if ist_sturm else 6.0
-	var kosten_ns: float = float(RegelnLand.js_round((NOTSTROM_GRUNDKOSTEN + fehlt_mwh * tage_fak * NOTSTROM_PREIS_MWH * 0.001) / 10.0) * 10)
+	var tage_fak: float = 1.5 if ist_sturm else 3.0
+	var diff_fak: float = 0.75 if String(s.get("schwierigkeit", "normal")) == "entspannt" else 1.0
+	var kosten_ns: float = float(RegelnLand.js_round((NOTSTROM_GRUNDKOSTEN * diff_fak + fehlt_mwh * tage_fak * NOTSTROM_PREIS_MWH * 0.001 * diff_fak) / 10.0) * 10)
 	var ns_moeglich: bool = fehlt_mw <= max_mw + 0.01
 	var ns_grund: String = "" if ns_moeglich else "grund.notstrom_zu_klein"
 
@@ -291,6 +436,7 @@ static func entscheide(s: Dictionary, wahl: String, orte: Array = [], ev_aus: Ar
 			ges_entsch += entsch
 			var neu_ausf: int = int(o.get("ausfaelle", 0)) + 1
 			o["ausfaelle"] = neu_ausf
+			o["ruhe_monate"] = 0
 			if neu_ausf >= kg:
 				o["on"] = 0
 				o["gekuendigt"] = 1
