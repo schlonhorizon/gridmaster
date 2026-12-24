@@ -1,0 +1,38 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Entwurf L: Netzplan und Aiden</title>
+<style>
+@font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-Medium.ttf);font-weight:500}
+@font-face{font-family:B;src:url(../../../spiel/ui/stil/schrift/Barlow-Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0}body{background:#222;font:500 16px/1.35 B,sans-serif;color:#E9ECEF}
+.s{position:relative;width:1920px;height:1080px;margin:0 auto 30px;background-size:cover;overflow:hidden}
+.p{position:absolute;background:#393E43;border:1px solid #6b7278;border-radius:8px;box-shadow:0 6px 20px #0007}
+h3{font-size:14px;font-weight:500;color:#A9B0B7;margin:0 0 8px}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:18px}
+button{font:inherit;color:inherit;background:#4A5057;border:0;border-radius:5px;padding:9px 10px;text-align:left;cursor:pointer}
+button.a{background:#FFC72E;color:#23272B;font-weight:700}
+.r{display:flex;align-items:center;gap:10px;padding:5px 6px;border-radius:4px;cursor:pointer;user-select:none}.r:hover{background:#4A5057}
+.r.x{opacity:.35;text-decoration:line-through}.r i{width:26px;height:12px;flex:none;border-radius:2px}.r b{margin-left:auto;font-weight:500;color:#A9B0B7}
+.z{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin-bottom:16px}
+.f{height:12px;border-radius:3px;background:linear-gradient(90deg,#4b9c6b,#e9c94a 60%,#e3862f 80%,#d8372c);margin:4px 0 4px}
+.cover{position:absolute;left:0;top:955px;width:610px;height:125px;background:#D9DADC}
+.fertig{position:absolute;left:908px;top:996px;width:108px;height:76px;background:#FFC72E;color:#23272B;font-weight:700;display:grid;place-items:center;clip-path:polygon(20% 0,80% 0,100% 50%,80% 100%,20% 100%,0 50%)}
+.kopf{width:150px;height:168px;flex:none;background:#4A5057;border-radius:6px;display:grid;place-items:center;color:#A9B0B7;font-size:14px;text-align:center}
+</style>
+<div class="s" style="background-image:url(bg-netzplan.jpg)"><div class="cover"></div>
+<div class="p" style="right:0;top:80px;width:384px;border-radius:8px 0 0 8px;padding:16px">
+<h3>Ansicht</h3><div class="v" id="v"><button class="a">Auslastung</button><button>Engpässe im Winter</button><button>Ausfallfolgen</button><button>Stromfluss</button><button>Überschuss und Bedarf</button><button>Alter und Sturm</button><button style="grid-column:1/3">Spannungsebenen</button></div>
+<div id="t" style="color:#C9CED3;margin-bottom:6px"></div><div class="f"></div><div style="display:flex;justify-content:space-between;color:#A9B0B7;font-size:14px;margin-bottom:18px"><span id="l">frei</span><span id="h">voll</span></div>
+<h3>Leitungen</h3><div class="z"><div class="r"><i style="background:#23272B;height:3px"></i>20 kV<b>31</b></div><div class="r"><i style="background:#23272B;height:6px"></i>110 kV<b>35</b></div><div class="r"><i style="background:#23272B;height:10px"></i>380 kV<b>0</b></div><div class="r"><i style="background:#8d959c;height:3px"></i>Erdkabel<b>0</b></div></div>
+<h3>Orte</h3><div class="z"><div class="r"><i style="background:#E9ECEF"></i>Städte<b>8</b></div><div class="r"><i style="background:#B9C1C9"></i>Industrie<b>10</b></div><div class="r"><i style="background:#23272B"></i>Umspannwerke<b>6</b></div><div class="r"><i style="background:#B9A2FF"></i>Import, Export<b>2</b></div></div>
+<h3>Kraftwerke</h3><div class="z"><div class="r"><i style="background:#7FE0D0"></i>Wind<b>6</b></div><div class="r"><i style="background:#FFD257"></i>Sonne<b>1</b></div><div class="r"><i style="background:#4FA3E8"></i>Wasser<b>1</b></div><div class="r"><i style="background:#C3E05A"></i>Biogas<b>1</b></div><div class="r"><i style="background:#F2954B"></i>Gas<b>2</b></div><div class="r"><i style="background:#858B93"></i>Steinkohle<b>1</b></div><div class="r"><i style="background:#8F8B3E"></i>Öl<b>1</b></div><div class="r"><i style="background:#7CCB77"></i>Speicher<b>2</b></div></div>
+<button style="width:100%;text-align:center" id="alle">Alles einblenden</button></div>
+<div class="fertig">Fertig</div></div>
+<div class="s" style="background-image:url(bg-welt.jpg)"><div style="position:absolute;left:125px;top:190px;width:275px;height:115px;background:#7d9a58;filter:blur(6px)"></div>
+<div class="p" style="left:24px;bottom:24px;width:640px;padding:16px;display:flex;gap:18px"><div class="kopf">Bild von Aiden<br>(Codex)</div>
+<div style="display:flex;flex-direction:column;flex:1;min-height:168px"><b style="font-size:19px">Aiden</b><div style="color:#A9B0B7;font-size:14px;margin-bottom:8px">Dein Assistent</div><div id="j" style="font-size:18px;line-height:1.4"></div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px"><span id="n" style="color:#A9B0B7;margin-right:auto"></span><button id="z">Zurück</button><button class="a" id="w">Weiter</button></div></div></div></div>
+<script>
+const T=[["So voll sind die Leitungen gerade.","frei","voll"],["So voll werden sie an einem Winterabend ohne Wind.","frei","voll"],["Wie viele Kunden ohne Strom sind, wenn diese Leitung ausfällt.","keiner","viele"],["Wohin der Strom übers Jahr fließt. Pfeile werden dicker, je mehr es ist.","wenig","viel"],["Wo mehr Strom entsteht, als gebraucht wird, und wo er fehlt.","Überschuss","Bedarf"],["Welche Leitungen der nächste Sturm am ehesten trifft.","neu","anfällig"],["Jede Spannung in einer eigenen Farbe.","20 kV","380 kV"]];
+const V=[...document.querySelectorAll('#v button')];const set=i=>{V.forEach((b,k)=>b.classList.toggle('a',k==i));t.textContent=T[i][0];l.textContent=T[i][1];h.textContent=T[i][2]};V.forEach((b,i)=>b.onclick=()=>set(i));set(0);
+const R=[...document.querySelectorAll('.r')];R.forEach(r=>{r.onclick=()=>r.classList.toggle('x');r.ondblclick=()=>R.forEach(q=>q.classList.toggle('x',q!==r))});alle.onclick=()=>R.forEach(q=>q.classList.remove('x'));
+const J=["Hallo, ich bin Aiden. Ich habe hier in letzter Zeit so ziemlich alles gemacht. Ab heute bist du der Boss, und ich bin ehrlich gesagt erleichtert.","Das ist unser Kraftwerk. Alt, laut, läuft mit Gas. Aber es läuft.","Und das ist Altdorf. 740 Leute, und keiner davon bekommt bisher Strom von uns. Das ändern wir jetzt."];let p=0;const m=()=>{j.textContent=J[p];n.textContent=(p+1)+" von 3";z.style.visibility=p?'visible':'hidden'};w.onclick=()=>{p=Math.min(2,p+1);m()};z.onclick=()=>{p--;m()};m();
+</script></html>
