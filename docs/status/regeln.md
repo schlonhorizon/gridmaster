@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–4 bereit: ja** (125 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–5 bereit: ja** (129 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 6 – Fertig
 - **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
@@ -20,13 +20,21 @@
   - `Regeln.abschaltvertrag(s, ort_id, an)` (`o.abschaltbar`, abschaltbar über `ideen.json` `abschaltvertrag`): Großbetriebe ≥ 4 MW zahlen 12 % weniger Strompreis und dürfen bis zu 4× im Jahr ohne Entschädigung und ohne Ausfallzähler abgeschaltet werden.
   - `Regeln.mangel(s) -> Array` (`{ort, seit, ursache, leitung, folge, naechste_folge, in_monaten}`) mit zentralen Schwellen je Schwierigkeit (`MANGEL_SCHWELLEN`): eskaliert von Preisrabatt (−15 % / −25 % / −35 %) über Anfragen-Stopp und Vorwarnung (`mangel_warnung`) bis zur Kündigung (`kunde_kuendigt`).
   - Stürme in R2 frühestens ab Jahr 3, im Schnitt alle 2–3 Jahre, höchstens 3 Leitungen (2 mit `sturm`), gewichten alte und chronisch überlastete Leitungen deutlich stärker; höchstens 1 großes Ereignis je Quartal.
-- **Abschnitt 4 (Laufzeiten 15–30 Jahre & geplante Modernisierung) — bereit: ja:**
+- **Abschnitt 4 (Laufzeiten 15–30 Jahre & geplante Modernisierung) — bereit: ja (`e668cdb`):**
   - Realistische Laufzeiten in `spiel/regeln/daten.gd`: Speicher 15 Jahre (180 Mon.), Wind & Solar 20 Jahre (240 Mon.), Gas/Öl/Biogas/Kohle 25 Jahre (300 Mon.), Wasser/Erdwärme/Kernkraft 30 Jahre (360 Mon.); nur das alte Dorfkraftwerk (`alt`, 72 Mon.) bleibt kurzlebig.
   - `Regeln.altern(s) -> Array` (`{id, monate_rest, kosten, geplant}`) ab 24 Monate vor Laufzeitende samt Ereignis `alter_hinweis`; kein altersbedingter Ausfall mehr vor dieser Warnung und vor Ablauf der Laufzeit.
   - `Regeln.plane_modernisierung(s, ort_id, monat) -> String` plant Modernisierungen auf einen Wunschmonat (`-1` löscht den Termin) und startet sie in `monat_weiter` automatisch (`mod_gestartet` / `mod_verschoben`).
+- **Abschnitt 5 (Doppel-Stromkreis, Erdkabel, Entlastung, 7 Ansichten, Planungsmodus & `strom_jetzt.moeglich`) — bereit: ja:**
+  - `spiel/regeln/netzwerk.gd` (`RegelnNetzwerk`) + `bauen.gd` + `netz.gd` + `ablauf.gd`:
+    - Doppel-Stromkreis (`l.sys = 2`, abschaltbar über `doppel_stromkreis`): 1,65× Baukosten, 1,55× Unterhalt, 2× Kapazität; `Regeln.zweites_system(s, l)` rüstet bestehende Trassen nach; bei einem Sturm fällt höchstens ein Stromkreis aus (der zweite trägt weiter).
+    - Erdkabel (`l.kabel = 1`, abschaltbar über `erdkabel`): nur 20 kV, bis 15 km, 3× Baukosten, 0,70× Unterhalt, vollständig sturmsicher (`sturm_gewicht_leitung == 0`).
+    - `Regeln.plane_leitung(s, a, b, wunsch, {sys, kabel})` und `baue_leitung` nehmen das Optionen-Dictionary entgegen; Ertrags-Invariante mit `sys = 2` und `kabel = 1` auf `0,000` geprüft.
+    - `Regeln.entlastung(s, l) -> Array`: bis zu 3 wirklich durchgerechnete Vorschläge (`{art, text, kosten, nachher, a, b}`), inkl. Erkennung von 110-kV-fähigen Großbetrieben am überlasteten 20-kV-Ring neben 110 kV (Altdorf-Fall mit 3 Fabriken als Prüfung abgedeckt).
+    - `Regeln.netzansicht(s, art) -> Dictionary` (`{linien, orte, felder}`) für alle 7 Ansichten `auslastung`, `winter`, `ausfall`, `fluss` (mit Vorzeichen), `bilanz`, `risiko` und `spannung`.
+    - Planungsmodus (`s.plan`, `Regeln.plan_vorschau(s)`, `Regeln.plan_starte(s)`, `Regeln.plan_verwirf(s)`, abschaltbar über `planungsmodus`): baut mit vorhandenen Trupps, **alte Leitungen bleiben aktiv, bis alles Neue läuft**, und werden erst danach automatisch entfernt.
+    - `Regeln.strom_jetzt(s, h, netz_id)` ergänzt `moeglich` (maximal mögliche MW aller angeschlossenen Quellen samt Import in Stunde `h`).
 
 ## Runde 6 – Offen
-- Abschnitt 5: Doppel-Stromkreis, Erdkabel, `entlastung`, `netzansicht`, Planungsmodus, `strom_jetzt.moeglich`
 - Abschnitt 6: Ökostrom-Grenzen, gleichmäßigere Entwicklungspunkte, Reserve-Gewinnbremse, Gruppen
 - Abschnitt 7: Balancing bis Jahr 13 (inkl. `planlos`), Doku & CI
 

@@ -258,7 +258,10 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 		if bool(os_s.get("abschaltbar", 0)):
 			abs_cnt += 1
 		mang_sum += int(os_s.get("mangel_monate", 0))
-	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d" % [
+	var sys_sum: int = 0
+	for lx_s: Dictionary in s.get("lines", []):
+		sys_sum += int(lx_s.get("sys", 1)) + (10 if bool(lx_s.get("kabel", 0)) else 0)
+	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d|s%d" % [
 		int(s.get("kris", 0)),
 		int(px.get("gas", 98)),
 		int(px.get("kohle", 68)),
@@ -268,6 +271,7 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 		str(s.get("roh_regel", {})),
 		abs_cnt,
 		mang_sum,
+		sys_sum,
 	]
 	if mit_wetter:
 		var wx: Dictionary = s.get("wx", {})

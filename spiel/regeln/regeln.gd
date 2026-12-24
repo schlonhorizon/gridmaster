@@ -230,16 +230,40 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 	return RegelnBauen.baue(s, k, x, z, opt)
 
 
-static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:
-	return RegelnBauen.plane_leitung(s, a, b, wunsch)
+static func plane_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1, opt: Dictionary = {}) -> Dictionary:
+	return RegelnBauen.plane_leitung(s, a, b, wunsch, opt)
 
 
-static func darf_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> String:
-	return RegelnBauen.darf_leitung(s, a, b, wunsch)
+static func darf_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1, opt: Dictionary = {}) -> String:
+	return RegelnBauen.darf_leitung(s, a, b, wunsch, opt)
 
 
-static func baue_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1) -> Dictionary:
-	return RegelnBauen.baue_leitung(s, a, b, wunsch)
+static func baue_leitung(s: Dictionary, a: String, b: String, wunsch: int = -1, opt: Dictionary = {}) -> Dictionary:
+	return RegelnBauen.baue_leitung(s, a, b, wunsch, opt)
+
+
+static func zweites_system(s: Dictionary, l: Dictionary) -> String:
+	return RegelnNetzwerk.zweites_system(s, l)
+
+
+static func entlastung(s: Dictionary, l: Dictionary) -> Array:
+	return RegelnNetzwerk.entlastung(s, l)
+
+
+static func netzansicht(s: Dictionary, art: String) -> Dictionary:
+	return RegelnNetzwerk.netzansicht(s, art)
+
+
+static func plan_vorschau(s: Dictionary) -> Dictionary:
+	return RegelnNetzwerk.plan_vorschau(s)
+
+
+static func plan_starte(s: Dictionary) -> String:
+	return RegelnNetzwerk.plan_starte(s)
+
+
+static func plan_verwirf(s: Dictionary) -> void:
+	RegelnNetzwerk.plan_verwirf(s)
 
 
 static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:

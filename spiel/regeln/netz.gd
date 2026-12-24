@@ -169,6 +169,8 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 
 	var le_base: PackedInt32Array = PackedInt32Array()
 	le_base.resize(lines.size())
+	var le_sys2: PackedByteArray = PackedByteArray()
+	le_sys2.resize(lines.size())
 	var lid_zu_idx: Dictionary = {}
 	var r2_netz: bool = RegelnR2.ist_r2(s)
 	var hat_leit: bool = r2_netz and RegelnDaten.hat_faehigkeit(s, "leittechnik")
@@ -176,14 +178,19 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 	for li: int in range(lines.size()):
 		var l: Dictionary = lines[li]
 		lid_zu_idx[int(l["id"])] = li
-		if String(l["st"]) != "ok":
+		var lst: String = String(l["st"])
+		var sys_anz: int = clampi(int(l.get("sys", 1)), 1, 2)
+		if lst != "ok" and not (lst == "aus" and sys_anz >= 2):
 			le_base[li] = -1
+			le_sys2[li] = 0
 			continue
+		var eff_sys: int = 1 if lst == "aus" else sys_anz
+		le_sys2[li] = 1 if (lst == "ok" and sys_anz >= 2) else 0
 		var lv_idx: int = int(l["v"])
 		var a_node: int = (ix[l["a"]] as Array[int])[lv_idx]
 		var b_node: int = (ix[l["b"]] as Array[int])[lv_idx]
 		var lv_daten: Dictionary = RegelnDaten.spannungen_fuer(s)[lv_idx]
-		var c_l: float = float(lv_daten["cap"])
+		var c_l: float = float(lv_daten["cap"]) * float(eff_sys)
 		if hat_leit and lv_idx >= 1:
 			c_l *= 1.15
 		if hat_verst and bool(l.get("verstaerkt", 0)):
@@ -239,6 +246,7 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 		"tr_e0": tr_e0,
 		"tr_e1": tr_e1,
 		"le_base": le_base,
+		"le_sys2": le_sys2,
 		"lid_zu_idx": lid_zu_idx,
 		"dist": dist_arr,
 		"pot": pot_arr,
@@ -557,29 +565,36 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var tr_e0: PackedInt32Array = graph["tr_e0"]
 	var tr_e1: PackedInt32Array = graph["tr_e1"]
 	var le_base: PackedInt32Array = graph["le_base"]
+	var le_sys2: PackedByteArray = graph["le_sys2"]
 	var lid_zu_idx: Dictionary = graph["lid_zu_idx"]
 
-	# Ausfall-Indizes vorab aufloesen
+	# Ausfall-Indizes vorab aufloesen (bei 2 Stromkreisen faellt nur ein Kreis aus)
 	var aus_eb: PackedInt32Array = PackedInt32Array()
+	var aus_sys2: PackedByteArray = PackedByteArray()
 	var opt_aus: Variant = opt.get("out", null)
 	if opt_aus is Array:
 		for aid: Variant in opt_aus:
 			var aid_i: int = int(aid)
 			if lid_zu_idx.has(aid_i):
-				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				var li_a: int = int(lid_zu_idx[aid_i])
+				var eb: int = le_base[li_a]
 				if eb >= 0:
 					aus_eb.append(eb)
+					aus_sys2.append(le_sys2[li_a])
 	var hat_aus: bool = not aus_eb.is_empty()
 	var opt_ab: int = int(opt.get("from", 0))
 	var sofort_eb: PackedInt32Array = PackedInt32Array()
+	var sofort_sys2: PackedByteArray = PackedByteArray()
 	var opt_sofort: Variant = opt.get("sofort", null)
 	if opt_sofort is Array:
 		for aid: Variant in opt_sofort:
 			var aid_i: int = int(aid)
 			if lid_zu_idx.has(aid_i):
-				var eb: int = le_base[int(lid_zu_idx[aid_i])]
+				var li_s: int = int(lid_zu_idx[aid_i])
+				var eb: int = le_base[li_s]
 				if eb >= 0:
 					sofort_eb.append(eb)
+					sofort_sys2.append(le_sys2[li_s])
 	var hat_sofort: bool = not sofort_eb.is_empty()
 
 	# Vorberechnete Metadaten fuer schnelle Stunden-Schleife
@@ -823,17 +838,29 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 		if hat_aus and h >= opt_ab:
 			for ai: int in range(aus_eb.size()):
 				var eb: int = aus_eb[ai]
-				cp_arr[eb] = 0.0
-				cp_arr[eb + 2] = 0.0
-				cp_arr[eb + 4] = 0.0
-				cp_arr[eb + 6] = 0.0
+				if aus_sys2[ai] != 0:
+					cp_arr[eb] *= 0.5
+					cp_arr[eb + 2] *= 0.5
+					cp_arr[eb + 4] *= 0.5
+					cp_arr[eb + 6] *= 0.5
+				else:
+					cp_arr[eb] = 0.0
+					cp_arr[eb + 2] = 0.0
+					cp_arr[eb + 4] = 0.0
+					cp_arr[eb + 6] = 0.0
 		if hat_sofort and h == opt_ab:
 			for ai: int in range(sofort_eb.size()):
 				var eb: int = sofort_eb[ai]
-				cp_arr[eb] = 0.0
-				cp_arr[eb + 2] = 0.0
-				cp_arr[eb + 4] = 0.0
-				cp_arr[eb + 6] = 0.0
+				if sofort_sys2[ai] != 0:
+					cp_arr[eb] *= 0.5
+					cp_arr[eb + 2] *= 0.5
+					cp_arr[eb + 4] *= 0.5
+					cp_arr[eb + 6] *= 0.5
+				else:
+					cp_arr[eb] = 0.0
+					cp_arr[eb + 2] = 0.0
+					cp_arr[eb + 4] = 0.0
+					cp_arr[eb + 6] = 0.0
 
 		_spfa_loesen(graph, cp_arr)
 
@@ -1270,7 +1297,9 @@ static func erreichbar(s: Dictionary) -> Dictionary:
 					seen[nk] = 1
 					st.append(nk)
 		for l: Dictionary in lines:
-			if String(l["st"]) == "ok" and int(l["v"]) == v:
+			var l_st: String = String(l["st"])
+			var l_leitet: bool = l_st == "ok" or (l_st == "aus" and int(l.get("sys", 1)) >= 2)
+			if l_leitet and int(l["v"]) == v:
 				if String(l["a"]) == id:
 					var nk: String = "%s%d" % [String(l["b"]), v]
 					if not seen.has(nk):

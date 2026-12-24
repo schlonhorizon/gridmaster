@@ -328,10 +328,14 @@ static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
 	return erg
 
 
-static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
+static func leitungskosten(d: float, v: int, s: Dictionary = {}, opt: Dictionary = {}) -> float:
 	var lv: Dictionary = RegelnDaten.spannungen_fuer(s)[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
+		if bool(opt.get("kabel", 0)):
+			roh *= 3.0
+		elif int(opt.get("sys", 1)) >= 2:
+			roh *= 1.65
 		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s, "", true)
 	return float(RegelnLand.js_round(roh / 5.0) * 5)
 
@@ -354,7 +358,7 @@ static func ist_leitung_umgestuerzt(s: Dictionary, l: Dictionary) -> bool:
 	return false
 
 
-static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
+static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1, opt: Dictionary = {}) -> Dictionary:
 	var sites: Dictionary = s["sites"]
 	if not sites.has(a_id) or not sites.has(b_id) or a_id == b_id:
 		return {"e": "grund.anderer_ort"}
@@ -365,6 +369,20 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 		return {"e": "grund.feld_fremd"}
 	var v: Array[int] = gleiche_spannungen(a, b)
 	var r2: bool = RegelnR2.ist_r2(s)
+	var sys: int = clampi(int(opt.get("sys", 1)), 1, 2)
+	var kabel: int = 1 if bool(opt.get("kabel", 0)) else 0
+	if sys >= 2:
+		if not r2:
+			return {"e": "grund.nur_regelwerk2"}
+		if not RegelnIdeen.aktiv("doppel_stromkreis"):
+			return {"e": "grund.idee_aus"}
+	if kabel == 1:
+		if not r2:
+			return {"e": "grund.nur_regelwerk2"}
+		if not RegelnIdeen.aktiv("erdkabel"):
+			return {"e": "grund.idee_aus"}
+		if sys >= 2:
+			return {"e": "grund.kabel_ein_system"}
 	var weg: Array = RegelnTrasse.berechne_weg(s, a_id, b_id) if r2 else []
 	var d: float = RegelnTrasse.laenge_weg(float(a["x"]), float(a["z"]), float(b["x"]), float(b["z"]), weg) if (r2 and not weg.is_empty()) else RegelnLand.abstand(a, b)
 	if v.is_empty():
@@ -392,6 +410,14 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 			]
 		}
 	var k: int = wunsch if reach.has(wunsch) else reach[reach.size() - 1]
+	if kabel == 1:
+		if k != 0:
+			if reach.has(0) and wunsch < 0:
+				k = 0
+			else:
+				return {"e": "grund.kabel_nur_20kv"}
+		if d > 15.0:
+			return {"e": "grund.kabel_zu_weit|15|%d" % RegelnLand.js_round(d)}
 	var n: int = 0
 	var umgestuerzt_id: int = -1
 	for l: Dictionary in s["lines"]:
@@ -403,7 +429,7 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 				umgestuerzt_id = int(l["id"])
 			if int(l["v"]) == k:
 				n += 1
-	var c: float = leitungskosten(d, k, s)
+	var c: float = leitungskosten(d, k, s, {"sys": sys, "kabel": kabel})
 	var erg: Dictionary = {
 		"v": k,
 		"d": d,
@@ -414,6 +440,8 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 	}
 	if r2:
 		erg["weg"] = weg
+		erg["sys"] = sys
+		erg["kabel"] = kabel
 	if r2 and umgestuerzt_id >= 0:
 		erg["umgestuerzt_id"] = umgestuerzt_id
 		erg["e"] = "grund.leitung_umgestuerzt"
@@ -422,12 +450,12 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 	return erg
 
 
-static func darf_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> String:
-	return String(plane_leitung(s, a_id, b_id, wunsch).get("e", ""))
+static func darf_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1, opt: Dictionary = {}) -> String:
+	return String(plane_leitung(s, a_id, b_id, wunsch, opt).get("e", ""))
 
 
-static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1) -> Dictionary:
-	var p: Dictionary = plane_leitung(s, a_id, b_id, wunsch)
+static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int = -1, opt: Dictionary = {}) -> Dictionary:
+	var p: Dictionary = plane_leitung(s, a_id, b_id, wunsch, opt)
 	if not String(p.get("e", "")).is_empty():
 		return {}
 	var nl: int = int(s["nl"])
@@ -441,6 +469,12 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 		"st": "bau",
 		"n": int(p["n"]),
 	}
+	if RegelnR2.ist_r2(s):
+		l["sys"] = int(p.get("sys", 1))
+		if int(p.get("kabel", 0)) == 1:
+			l["kabel"] = 1
+		l["alter"] = 0.0
+		l["ueberlast_monate"] = 0.0
 	if p.has("weg") and not (p["weg"] as Array).is_empty():
 		l["weg"] = (p["weg"] as Array).duplicate(true)
 	s["cash"] = float(s["cash"]) - float(p["c"])

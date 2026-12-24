@@ -257,6 +257,16 @@ static func leitung_unterhalt_fuer(s: Dictionary, v: int) -> float:
 	return LEITUNG_UNTERHALT_R2[v] if RegelnR2.ist_r2(s) else LEITUNG_UNTERHALT[v]
 
 
+static func leitung_unterhalt_wert(s: Dictionary, l: Dictionary, up_fak: float) -> float:
+	var w: float = float(l["d"]) * leitung_unterhalt_fuer(s, int(l["v"])) * up_fak
+	if RegelnR2.ist_r2(s):
+		if bool(l.get("kabel", 0)):
+			w *= 0.70
+		elif int(l.get("sys", 1)) >= 2:
+			w *= 1.55
+	return w
+
+
 static func jahreszeit(m: int) -> int:
 	return int((m % 12) / 3)
 
@@ -514,7 +524,7 @@ static func fixkosten(s: Dictionary) -> float:
 			f += up_val
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
-			f += float(l["d"]) * leitung_unterhalt_fuer(s, int(l["v"])) * up_fak
+			f += leitung_unterhalt_wert(s, l, up_fak)
 	if r2:
 		f += RegelnHandel.vertrag_grundgebuehr(s)
 	return f
