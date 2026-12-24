@@ -51,7 +51,15 @@ func baue() -> void:
 			var luft := Control.new()
 			luft.custom_minimum_size.y = 12
 			v.add_child(luft)
-		block(v, Texte.t("auftrag.gruppe_" + g[0]), str(teil.size()))
+		if g[0] == "fertig":
+			var auf: bool = merk.get("fertig", false)
+			v.add_child(Klappkopf.neu(Texte.t("auftrag.gruppe_fertig"), str(teil.size()), auf, func() -> void:
+				merk.fertig = not auf
+				lw.zeige_ruhig()))
+			if not auf:
+				continue
+		else:
+			block(v, Texte.t("auftrag.gruppe_" + g[0]), str(teil.size()))
 		for a: Dictionary in teil:
 			var m := _marke(a)
 			v.add_child(Auftragszeile.neu(a, m == merk.wahl, func() -> void:

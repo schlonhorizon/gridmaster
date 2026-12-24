@@ -408,6 +408,74 @@ Regeln.baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) 
 - Alle 58 Fähigkeiten in `Regeln.entwicklung()` enthalten ein zusätzliches Feld `wirkung` (zweiter einfacher Erklärsatz, auch in `TEXTSCHLUESSEL.md`).
 - `Regeln.meilensteine(s)` filtert Meilensteine nach `min_felder <= feld_anzahl` (unerreichbare `f7`/`f12` erscheinen auf 5-Felder-Karten wie `buchtal` nicht).
 
+---
+
+## 13. Runde 5: Import von Anfang an, Stromdaten, Notfälle, Einführung & Ereignisinfo
+
+### Netzanschluss, Importverträge & Abregelung (`handel.gd`)
+```gdscript
+Regeln.netzanschluss(s: Dictionary) -> Dictionary
+# {"import_max", "export_max", "wege": [{"id", "name", "import", "export"}],
+#  "ausbau": {"moeglich", "grund", "kosten", "import", "export", "ort_id", "ziel"}}
+
+Regeln.importvertraege(s: Dictionary) -> Array[Dictionary]
+# je Angebot: {"id", "name", "mw", "preis", "grundgebuehr", "laufzeit", "text", "aktiv", "rest_monate", "freigeschaltet"}
+
+Regeln.schliesse_importvertrag(s: Dictionary, id: String) -> bool
+Regeln.setze_abregelung(s: Dictionary, ort_id: String, rang: String) -> bool  # "zuerst" | "normal" | "zuletzt", Feld o["abregeln"]
+```
+- Jedes neue R2-Spiel und jeder geladene alte R2-Spielstand erhält automatisch am Rand des Startfelds einen kleinen Netzanschluss `netz_start` (`k: "netz"`, 4 MW Import / 5 MW Export, 20 kV) am Startkraftwerk (`spiel/daten/karten/` bleibt unverändert). Ausbaustufen: `netz` (4/5 MW) → `netz_m` (8/10 MW, 20/110 kV) → `netz_g` (14/18 MW, 20/110 kV); während eines Umbaus bleibt der bestehende Netzanschluss weiter betriebsbereit.
+- R2-Handelspreise: Import (~190–280 €/MWh) liegt stets über eigenen Kraftwerken, Export (~38–70 €/MWh) stets deutlich unter dem Import- und Kundenpreis (kein Arbitrage). Drei zwölfmonatige Importverträge (`verbund_klein` 3 MW @ 165 €/MWh, `landesnetz_mittel` 6 MW @ 155 €/MWh ab `boerse`, `winter_reserve` 10 MW @ 175 €/MWh ab `vertrag`) mit monatlicher Grundgebühr in `fixkosten` und Ereignis `importvertrag_ende`.
+- Merit-Order in R2: Wind/Solar → günstigstes eigenes Kraftwerk → Speicher → Import; Überschuss: Speicher laden → Export → Abregeln (steuerbar je Kraftwerk über `setze_abregelung`).
+
+### Zahlen für die Anzeige & Ertrags-Doppelzählung (`stromdaten.gd`, `r2.gd`, `finanzlage.gd`)
+```gdscript
+Regeln.netze(s: Dictionary) -> Array[Dictionary]
+# [{"id": int, "orte": Array[String], "kunden": int, "spitze_mw": float}]
+
+Regeln.strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionary
+# {"quellen": [{"art", "mw", "orte": [{"id", "mw", "hoechst"}]}], "abnehmer": [{"gruppe", "mw", "orte"}],
+#  "import", "export", "laden", "fehlt", "abgeregelt", "preis_import", "preis_export"}
+
+Regeln.typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary
+# {"soa"|"sow"|"soh"|"wia"|"wiw"|"wic": {"status", "last", "quellen", "import", "export", "laden", "abgeregelt", "fehlt"}}
+
+Regeln.reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary
+# {"eigen", "import_max", "import_ankommend", "export_max", "verbrauch_max", "reserve"}
+
+Regeln.anschlussvorschau(s: Dictionary, ort_id: String, netz_id: int = -1) -> Dictionary
+# {"reserve": [vorher, nachher], "import_mwh": [v, n], "ohne_strom": [stunden], "ergebnis": [v, n], "kosten"}
+
+Regeln.aussenhandel(s: Dictionary, netz_id: int = -1) -> Array[Dictionary]
+# je Jahr: {"jahr", "import_mwh", "export_mwh", "kosten", "erloes"}
+
+Regeln.ortsdaten(s: Dictionary, ort_id: String, h: float = 12.0) -> Dictionary
+# einheitlich {"groesse", "groesse_art", "kurve", "jetzt", "spitze", "spitze_stunde", "mwh_monat"},
+# Kunden zusaetzlich {"preis", "zahlt"}, Kraftwerke {"hoechst", "kosten_mwh": {"brennstoff", "co2", "betrieb", "summe"}}
+```
+- Alle Anzeige-Funktionen rechnen getrennte Stromnetze auf Wunsch einzeln (`netz_id`), berücksichtigen echte Leitungs- und Trafo-Engpässe und werten Speicher bei „bei jedem Wetter“ (`reserve`) nur mit der über den 5-stündigen Winterabend haltbaren Leistung.
+- `Regeln.strom_jetzt` hält zu jeder Stunde exakt `Summe(quellen) + fehlt == Summe(abnehmer)`.
+- **Keine Doppelzählung in `Regeln.ertrag(s, o)`:** Kraftwerke weisen 0 € Einnahmen aus (`netto = -ausgaben`), Kunden tragen ihre echten Einnahmen, Grenzpunkte teilen den Außenhandel. Über das gesamte Netz gilt `Summe(ertrag aller Orte) + firmenkosten_netto == Monatsergebnis`.
+
+### Stromausfall ist ein Notfall (`notfall.gd`)
+```gdscript
+Regeln.notfall_pruefen(s: Dictionary) -> Variant   # null oder s["notfall"] = {ursache, fehlt_mw, fehlt_mwh, von, bis, orte, ...}
+Regeln.notfall_optionen(s: Dictionary) -> Dictionary
+# {"aktiv", "notfall", "notstrom": {"moeglich", "grund", "max_mw", "kosten", "preis_mwh"},
+#  "abschalten": {"benoetigt_mw", "orte": [{"id", "name", "mw", "entschaedigung", "ausfaelle_bisher", "kuendigt_bei"}]}}
+
+Regeln.notfall_entscheide(s: Dictionary, wahl: String, orte: Array = []) -> bool  # wahl: "notstrom" | "abschalten"
+```
+- Löst in R2 erst bei `≥ max(0,2 MW, 3 % Netzspitze)` für mindestens 1 volle Stunde aus (nie während aktiver Einführung `tut > 0`), einmal je Notfall/Monat.
+- `"notstrom"` ist sofort verfügbar, sehr teuer und auf `5–28 MW` (Hart `0,8×`) begrenzt. `"abschalten"` verlangt Kundenauswahl in Höhe von `benoetigt_mw`, kostet 2,5× Strompreis Entschädigung und Ansehen; wiederholte Ausfälle führen zur Kündigung (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; nach 12 ausfallfreien Monaten erholt sich `ausfaelle` um 1). Auf **Hart** warnt der 3. Ausfall-Notfall (`lizenz_warnung`) und der 5. führt zum **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`).
+
+### Geskripteter Anfang, ruhigeres Tempo, Ereignisinfo & P90-Projektkredit
+- **Anfang in Jahr 1:** Altdorf → Mühlbach + Sägewerk (Import springt ein) → erster Windpark (Import sinkt) → einmalige Einführungs-Flaute in Monat 8–10 (Import steigt wieder; kleiner Speicher `bat` in R2 ohne Skill sofort baubar als echte Wahl neben `gas`) → frühes Umspannwerk (`uw`) gegen 20-kV-Engpass → erster Winter & genau 1 Anfrage (`nq = 11`). Keine zufälligen Defekte, Stürme oder Hitzewellen in Jahr 1.
+- **Weniger auf einmal:** Höchstens 1 offene Bauplatz-Anfrage gleichzeitig, mindestens 8–9 Monate Abstand; `ANFRAGEN_VORLAGEN_R2` liefert ≥ 12 erfundene Namen je Art ohne „Name 2“-Kopien sowie ein eigenes `modell`-Feld (`molkerei`, `baeckerei`, `tischlerei`, `papier`, `moebel`, `fahrrad` …); höchstens 1 Altersdefekt je Monat und keiner im Sturmschadensmonat.
+- **`Regeln.ereignisinfo(s: Dictionary, id: String) -> Dictionary`:** Liefert für `"krise"`, `"hitze"`, `"kaelte"`, `"sturm"` und `"flaute"` die echte monatliche Auswirkung auf das Netz dieses Spielers (`{wirkung_monat, dauer, ursachen, massnahmen}`).
+- **P90-Projektkredit (`projektkredit_p90` in `spiel/daten/ideen.json`, abschaltbar):** Bemisst Wind- und Solar-Projektkredite über den P90-Ertrag (`ertrag_schwach`) und gibt zusätzlich `ertrag_normal`, `ertrag_schwach` und `p90_aktiv` zurück.
+
+
 
 
 

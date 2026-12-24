@@ -58,7 +58,10 @@ const ARTEN: Dictionary = {
 	"chemie": {"g": "Industrie", "t": "c", "art": "Chemiepark", "modell": "chemie", "stufe": 1, "rw": 1, "p": "band", "w": 1.0, "pr": 116.0, "lv": [1, 2], "r": 10.0},
 	# Sonderorte & Netz
 	"alt": {"t": "g", "src": "gas", "art": "altes Gaskraftwerk", "modell": "alt", "stufe": 1, "rw": 1, "mw": 3.0, "mc": 112.0, "up": 10.0, "lv": [0], "r": 4.0, "co2": 0.55, "leben": 72},
-	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "lv": [1], "r": 5.0},
+	"grenz": {"t": "n", "art": "Grenzkuppelstelle", "modell": "grenz", "stufe": 1, "rw": 1, "mw": 25.0, "exp_mw": 25.0, "lv": [1], "r": 5.0},
+	"netz": {"t": "n", "art": "Netzanschluss", "modell": "netz", "stufe": 1, "naechste": "netz_m", "rw": 2, "mw": 4.0, "exp_mw": 5.0, "c": 900.0, "mon": 2, "up": 4.0, "lv": [0], "r": 2.5, "d": "Kleine Leitung ins Landesnetz: 4 MW Import, 5 MW Export."},
+	"netz_m": {"t": "n", "art": "Mittlerer Netzanschluss", "modell": "netz_m", "stufe": 2, "naechste": "netz_g", "rw": 2, "mw": 8.0, "exp_mw": 10.0, "c": 2200.0, "mon": 3, "up": 14.0, "lv": [0, 1], "r": 3.5, "skill": "boerse", "d": "Verstärkte Verbindung ins Landesnetz: 8 MW Import, 10 MW Export."},
+	"netz_g": {"t": "n", "art": "Großer Netzanschluss", "modell": "netz_g", "stufe": 3, "rw": 2, "mw": 14.0, "exp_mw": 18.0, "c": 4400.0, "mon": 4, "up": 28.0, "lv": [0, 1], "r": 4.6, "skill": "vertrag", "d": "Große Anbindung ans Landesnetz: 14 MW Import, 18 MW Export."},
 	"sp": {"b": "Netz", "t": "k", "art": "Schaltpunkt", "modell": "sp", "stufe": 1, "rw": 1, "c": 70.0, "mon": 1, "up": 1.0, "lv": [0], "r": 2.2, "d": "Verzweigt oder verlängert 20-kV-Leitungen."},
 	"abzw": {"t": "k", "art": "Abzweig", "modell": "abzw", "stufe": 1, "rw": 2, "c": 50.0, "mon": 1, "up": 0.5, "lv": [0, 1, 2], "r": 1.2, "d": "Leitungsabzweig gleicher Spannung."},
 	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "modell": "uw", "stufe": 1, "rw": 1, "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
@@ -162,6 +165,70 @@ const ANFRAGEN_VORLAGEN: Array = [
 	{"k": "rz", "n": ["Serverfarm", "Rechenzentrum Nordlicht"], "mw": [8.0, 14.0], "ab": 24.0},
 	{"k": "pw", "n": ["Bürgerwindpark", "Windpark Investor AG"], "ab": 6.0},
 	{"k": "ps", "n": ["Solarpark Genossenschaft", "Solarpark Investor AG"], "ab": 6.0},
+]
+
+# Runde 5 Abschnitt 5: Regelwerk-2-Vorlagen mit mindestens 12 erfundenen Namen je Art und eigenem modell-Feld
+const ANFRAGEN_VORLAGEN_R2: Array = [
+	{"k": "saege", "modell": "saege", "n": [
+		"Sägewerk Holzer", "Holzwerk Kieferntal", "Sägewerk Tannengrund", "Brettmühle Steinhagen",
+		"Sägewerk Wiesenbach", "Holzhandlung Birkfeld", "Sägewerk Fichtenhorst", "Holzwerk Gründorf",
+		"Sägewerk Waldeck", "Sägewerk Ahornweg", "Sägewerk Erlenbach", "Sägewerk Köhler",
+	], "mw": [1.5, 3.0], "ab": 0.0},
+	{"k": "saege", "modell": "tischlerei", "n": [
+		"Tischlerei Hobelspan", "Schreinerei Lindenhof", "Tischlerei Eichenast", "Tischlerei Weidenbach",
+		"Schreinerei Bergmann", "Tischlerei Kronfeld", "Tischlerei Meisterhand", "Schreinerei Rotbuche",
+		"Tischlerei Klamm", "Tischlerei Buchenhain", "Schreinerei Altmühl", "Tischlerei Talblick",
+	], "mw": [1.4, 2.8], "ab": 0.0},
+	{"k": "kuehl", "modell": "molkerei", "n": [
+		"Molkerei Wiesengold", "Käserei Almblick", "Molkerei Kleetal", "Hofmolkerei Buchenau",
+		"Molkerei Grünland", "Sennerei Bergwiese", "Molkerei Nordfeld", "Milchhof Bachgrund",
+		"Molkerei Lindenau", "Molkerei Sonnenhang", "Käserei Waldwiese", "Molkerei Tannenbach",
+	], "mw": [1.8, 3.6], "ab": 0.0},
+	{"k": "kuehl", "modell": "kuehl", "n": [
+		"Kühlhaus Nordpol", "Kühllager Eisbach", "Frischlager Kältewerk", "Kühlhaus Frosttal",
+		"Lagerhaus Winterau", "Kühlhaus Reifberg", "Kühllager Schneewind", "Frischhalle Quellbach",
+		"Kühlhaus Kaltgrund", "Kühllager Nordhang", "Kühlhaus Klarbach", "Kühllager Eiswind",
+	], "mw": [1.8, 3.8], "ab": 0.0},
+	{"k": "kuehl", "modell": "baeckerei", "n": [
+		"Großbäckerei Kornfeld", "Backhaus Mehlstaub", "Bäckerei Goldkruste", "Brotwerk Ährenland",
+		"Backhaus Mühlrad", "Großbäckerei Sauerteig", "Bäckerei Sonnenkorn", "Brotwerk Roggenau",
+		"Backhaus Ofenglanz", "Großbäckerei Weizenbach", "Bäckerei Krumenwerk", "Brotwerk Talmühle",
+	], "mw": [1.6, 3.2], "ab": 0.0},
+	{"k": "dorf", "modell": "dorf", "n": [
+		"Neubaugebiet Sonnenhang", "Siedlung Am Waldrand", "Wohnpark Wiesengrund", "Neubaugebiet Birkenweg",
+		"Siedlung Lindenhöhe", "Wohnpark Bachschleife", "Neubaugebiet Obstgarten", "Siedlung Ahornblick",
+		"Wohnpark Feldflur", "Neubaugebiet Kleeberg", "Siedlung Tannenhof", "Wohnpark Mühlfeld",
+	], "mw": [2.2, 4.5], "ab": 3.0},
+	{"k": "fabrik", "modell": "moebel", "n": [
+		"Möbelwerk Eichenruh", "Möbelfabrik Holzform", "Wohnwerk Birkenhain", "Möbelbau Raumklang",
+		"Möbelwerk Waldkante", "Möbelfabrik Stubenwerk", "Möbelwerk Tischkante", "Möbelbau Lindenform",
+		"Möbelwerk Kernholz", "Möbelfabrik Ahornhof", "Möbelwerk Buchenform", "Möbelbau Talwerk",
+	], "mw": [4.0, 8.0], "ab": 8.0},
+	{"k": "fabrik", "modell": "papier", "n": [
+		"Papierfabrik Weißblatt", "Papiermühle Fließbach", "Zellstoffwerk Faserfeld", "Papierwerk Mühlwasser",
+		"Papierfabrik Bogenhain", "Papiermühle Klingenau", "Papierwerk Rollenbach", "Papierfabrik Glattfeld",
+		"Papiermühle Steinwehr", "Papierwerk Schilfgrund", "Papierfabrik Uferhang", "Papiermühle Klarwasser",
+	], "mw": [4.5, 9.0], "ab": 10.0},
+	{"k": "fabrik", "modell": "fahrrad", "n": [
+		"Fahrradwerk Speiche", "Radbau Kettenlauf", "Fahrradfabrik Gegenwind", "Zweiradwerk Bergauf",
+		"Radbau Felgenkraft", "Fahrradwerk Rückenwind", "Radfabrik Pedalwerk", "Zweiradbau Talfahrt",
+		"Fahrradwerk Lenkerhof", "Radbau Stahlrahmen", "Fahrradwerk Rundlauf", "Zweiradwerk Allee",
+	], "mw": [3.5, 7.5], "ab": 8.0},
+	{"k": "rz", "modell": "rz", "n": [
+		"Rechenzentrum Nordlicht", "Serverfarm Bitstrom", "Datenwerk Kältekern", "Rechenzentrum Glasfaser",
+		"Serverpark Wolkenbau", "Datenwerk Knotenpunkt", "Rechenzentrum Lichtwelle", "Serverfarm Taktgeber",
+		"Datenwerk Bergkühle", "Rechenzentrum Stromfluss", "Serverpark Nordkern", "Datenwerk Netzmitte",
+	], "mw": [8.0, 14.0], "ab": 24.0},
+	{"k": "pw", "modell": "pw", "n": [
+		"Bürgerwindpark Westwind", "Windpark Höhenkamm", "Bürgerwind Klingenberg", "Windpark Steife Brise",
+		"Windgenossenschaft Flur", "Windpark Nordkamm", "Bürgerwind Wiesenrücken", "Windpark Böenfeld",
+		"Windgenossenschaft Kuppe", "Windpark Talwind", "Bürgerwind Heidekamm", "Windpark Windmühle",
+	], "ab": 6.0},
+	{"k": "ps", "modell": "ps", "n": [
+		"Solarpark Sonnenflur", "Bürgersolar Südhang", "Solarpark Glanzwiese", "Solargenossenschaft Feld",
+		"Solarpark Lichtacker", "Bürgersolar Mittagsberg", "Solarpark Sommerau", "Solargenossenschaft Heide",
+		"Solarpark Strahlfeld", "Bürgersolar Südkuppe", "Solarpark Klarhimmel", "Solargenossenschaft Tal",
+	], "ab": 6.0},
 ]
 
 const WASSER_FAKTOR: Array[float] = [1.0, 0.72, 0.8, 0.9]
@@ -426,4 +493,6 @@ static func fixkosten(s: Dictionary) -> float:
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
 			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+	if r2:
+		f += RegelnHandel.vertrag_grundgebuehr(s)
 	return f

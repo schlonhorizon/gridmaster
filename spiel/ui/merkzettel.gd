@@ -7,8 +7,6 @@ var bed: Bedienung
 var still := false
 var _v := Stil.stapel(0)
 var _alt: Array = []
-var _folge_fuer := ""
-var _folge_zeile: Array = []
 
 
 func _ready() -> void:
@@ -114,26 +112,15 @@ static func vorkommen_in(feld: String) -> Array:
 	return _roh[k]
 
 
-## Was von der Stromreserve bleibt, wenn man das tut. Leer, wenn sich nichts aendert.
-func folge(aktion: Dictionary) -> Array:
-	var k := "%s|%d" % [aktion, Spiel.stand_nummer()]
-	if k == _folge_fuer:
-		return _folge_zeile
-	_folge_fuer = k
-	_folge_zeile = zeile_folge(aktion)
-	return _folge_zeile
-
-
-static func zeile_folge(aktion: Dictionary) -> Array:
-	var vorher := Spiel.bilanz()
-	## Solange kein Kraftwerk am Netz ist, sagt die Zahl nichts.
-	if aktion.art == "ort" and float(vorher.sicher) <= 0.0:
+## Reserve nach einem Anschluss oder Bau, mit wie in Spiel.auskunft. Leer, solange gerechnet wird, danach kommt Spiel.auskunft_neu.
+static func zeile_folge(mit: Dictionary) -> Array:
+	var a := Spiel.auskunft(mit)
+	if a.is_empty():
 		return []
-	var nachher := Spiel.vorschau(aktion)
-	var r := Spiel.reserve(nachher)
-	if float(nachher.bedarf_max) <= 0.0 or absf(r - Spiel.reserve(vorher)) < 0.05:
+	var r := float(a.reserve.reserve)
+	if absf(r - float(Spiel.strom.reserve.reserve)) < 0.05:
 		return []
-	return [Texte.t("folge.fehlen", [Texte.mw(-r)]), Werte.ROT] if r < -0.05 else [Texte.t("folge.reserve", [Texte.mw_vz(r)]), Werte.GUT]
+	return [Texte.t("folge.fehlen", [Texte.mw(-r)]), Werte.ROT] if r < -0.05 else [Texte.t("folge.reserve", [Texte.mw(r)]), Werte.GUT]
 
 
 func _bau(b: Bauen) -> Array:
@@ -156,9 +143,6 @@ func _bau(b: Bauen) -> Array:
 			o = {q = b.guete, roh = t.roh if t.roh != "gas_oel" else "oel" if float(v.oel) > float(v.gas) else "gas"}
 		z.append([LeisteBauen.rohstoffzeile(b.werkzeug, o)])
 		return z
-	var f := folge({art = "bauen", k = b.werkzeug, x = b.platz.x, z = b.platz.y})
-	if not f.is_empty():
-		z.append(f)
 	if b.anschluss.is_empty():
 		z.append([Texte.t("leitung.keine"), Werte.WARN])
 	else:
@@ -183,14 +167,6 @@ func _zug(b: Bauen) -> Array:
 		return [[Texte.grund(p.e), Werte.ROT]]
 	var z: Array = [[Texte.t("leitung.plan2", [Spiel.ort(b.zug.nach).n, Texte.geld(p.c)])],
 		[Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])]]
-	## Beim Ziehen zaehlt, wer am anderen Ende noch wartet.
-	var neu_dran := [b.zug.nach, b.zug.von].filter(func(i: String) -> bool: return Spiel.leitungen_von(i).is_empty())
-	for id: String in neu_dran if neu_dran.size() < 2 else []:
-		if Spiel.leitungen_von(id).is_empty():
-			var f := folge({art = "ort", id = id})
-			if not f.is_empty():
-				z.append(f)
-			break
 	if (p.opts as Array).size() > 1:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
@@ -223,9 +199,9 @@ static func zeile_ort(w: Dictionary) -> Array:
 		var q: Dictionary = Spiel.d.cust.get(w.id, {})
 		if q.is_empty():
 			return [Texte.t("tipp.kunde", [Texte.mw(w.mw)])]
-		var l := Spiel.zur_zeit(q.l)
+		var l := Spiel.jetzt("last", w.id)
 		if Spiel.fehlt_strom(w.id):
-			return [Texte.t("tipp.kunde_fehlt", [Texte.mw(Spiel.zur_zeit(q.s)), Texte.mw(l)]), Werte.ROT]
+			return [Texte.t("tipp.kunde_fehlt", [Texte.mw(Spiel.jetzt("kommt", w.id)), Texte.mw(l)]), Werte.ROT]
 		return [Texte.t("tipp.kunde", [Texte.mw(l)])]
 	if t.t == "g":
 		if not Spiel.d.gen.has(w.id):
@@ -239,19 +215,14 @@ static func zeile_ort(w: Dictionary) -> Array:
 		var v := Spiel.leistung(w.id)
 		return [Texte.t("tafel.grenze_ruhe") if absf(v) < 0.03 else Texte.t("tafel.grenze_kauf" if v > 0.0 else "tafel.grenze_verkauf", [Texte.mw(absf(v))])]
 	if t.has("tr") and Spiel.d.tr.has(w.id):
-		return [Texte.t("tipp.trafo", [Texte.mw(Spiel.zur_zeit(Spiel.d.tr[w.id])), Texte.mw(Spiel.trafo_kapazitaet(w))])]
+		return [Texte.t("tipp.trafo", [Texte.mw(Spiel.jetzt("tr", w.id)), Texte.mw(Spiel.trafo_kapazitaet(w))])]
 	return [Texte.t("tipp.leitungen", [Spiel.leitungen_von(w.id).size()])]
 
 
 func _ort(w: Dictionary) -> Array:
 	if w.is_empty():
 		return []
-	var z: Array = [[w.n], zeile_ort(w)]
-	if Spiel.wartet(w):
-		var f := folge({art = "ort", id = w.id})
-		if not f.is_empty():
-			z.append(f)
-	return z
+	return [[w.n], zeile_ort(w)]
 
 
 static func name_linie(l: Dictionary) -> String:

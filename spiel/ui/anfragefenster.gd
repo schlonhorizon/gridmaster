@@ -15,6 +15,7 @@ var _ja: Button
 
 func _ready() -> void:
 	super()
+	Spiel.auskunft_neu.connect(_zeig_folge)
 	frei_unten = 172.0
 	zu_gemacht.connect(func() -> void:
 		offen = ""
@@ -121,7 +122,15 @@ func _zeig_platz(i: int) -> void:
 	fahnen.hervor = "%s:%d" % [offen, i] if i >= 0 else ""
 	for j in _spalten.size():
 		_spalten[j].add_theme_stylebox_override("panel", Stil.flaeche(Werte.INNEN if i == j and _spalten.size() > 1 else Color(Werte.INNEN, 0.0), Werte.RUND_INNEN, Vector2(12, 8) if _spalten.size() > 1 else Vector2.ZERO, Werte.STROM if i == j and _spalten.size() > 1 else Color.TRANSPARENT, 2))
-	var f := Merkzettel.zeile_folge({art = "anfrage", id = offen, platz = maxi(0, i)})
+	_zeig_folge()
+
+
+func _zeig_folge() -> void:
+	var q := frage(offen)
+	if not visible or q.is_empty():
+		return
+	var p: Dictionary = q.spots[maxi(0, _platz)]
+	var f := Merkzettel.zeile_folge({bau = q.k, x = p.x, z = p.z, q = p.get("q", 1.0), mw = q.mw})
 	_folge.text = f[0] if not f.is_empty() else ""
 	_folge.visible = not f.is_empty()
 	if not f.is_empty():

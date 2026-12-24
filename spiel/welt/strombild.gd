@@ -1,0 +1,209 @@
+class_name Strombild
+extends RefCounted
+## Buendelt, was Leiste, Fenster und Leitwarte ueber Strom wissen wollen. Gerechnet wird in den Regeln
+## (docs/auftraege/runde5-absprache.md). Laeuft auch im Hintergrund, darum ohne Zugriff auf Spiel.
+
+const R := preload("res://regeln/regeln.gd")
+const TAGE := ["soa", "sob", "soc", "wia", "wib", "wic"]
+const JAHRESZEIT := {so = 4, wi = 10}
+const SPEICHER := ["bat", "psw"]
+## Stunden mit weniger Luecke zaehlen nicht als Ausfall.
+const NICHTS := 0.05
+
+
+## Alles zum jetzigen Stand
+static func berechne(s: Dictionary) -> Dictionary:
+	return {tage = R.typtage(s), reserve = reserve(s), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s)}
+
+
+## Ein Tag im Einzelnen, auch fuer ein einzelnes Netz: {d, tag, tage, reserve}. wann ist leer fuer heute oder einer aus TAGE.
+static func tagesbild(s: Dictionary, wann: String, netz: int) -> Dictionary:
+	var k := RegelnStromdaten._teilzustand_fuer_netz(s, netz)
+	var d: Dictionary
+	if wann.is_empty():
+		d = RegelnNetz.heute(k)
+	else:
+		var w := RegelnStromdaten._typtag_wetter(wann)
+		d = RegelnNetz.rechne_tag(k, int(w.m), w.wx, {soc = 0.45})
+	return {d = d, tag = form(d), tage = R.typtage(k), reserve = reserve(k)}
+
+
+## Eine Tagesrechnung in der Form von typtage
+static func form(d: Dictionary) -> Dictionary:
+	return RegelnStromdaten._baue_typtag_ergebnis(d)
+
+
+## import_max ist hier, was davon bei den Kunden ankommt.
+static func reserve(s: Dictionary, netz: int = -1) -> Dictionary:
+	var r: Dictionary = R.reserve(s, {}, netz).duplicate()
+	r.import_max = r.get("import_ankommend", r.import_max)
+	return r
+
+
+## Preise des Tages je Stunde: {import, export}
+static func preise(s: Dictionary) -> Dictionary:
+	var imp: Array[float] = []
+	var ex: Array[float] = []
+	var q := RegelnDaten.jahreszeit(int(s.m))
+	for h in 24:
+		imp.append(RegelnNetz._import_preis(s, h, q, s.wx))
+		ex.append(RegelnNetz._export_preis(s, h, q, s.wx))
+	return {import = imp, export = ex}
+
+
+## Wer bei zu viel Strom zuerst heruntergefahren wird: erst nach Wunsch, dann die teuersten zuerst
+static func abregelfolge(s: Dictionary) -> Array:
+	var netz := {}
+	for x: Dictionary in s.lines:
+		if x.st == "ok":
+			netz[x.a] = true
+			netz[x.b] = true
+	var l: Array = []
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		var t: Dictionary = RegelnDaten.ARTEN[o.k]
+		if t.t == "g" and o.st == "ok" and netz.has(id) and not str(t.src) in SPEICHER:
+			var k := RegelnDaten.brennstoff_kosten_je_mwh(s, o) + (RegelnR2.co2_kosten_je_mwh(s, o) if RegelnR2.ist_r2(s) else 0.0)
+			l.append([["zuerst", "normal", "zuletzt"].find(o.get("abregeln", "normal")), -k, id])
+	l.sort()
+	return l.map(func(e: Array) -> String: return e[2])
+
+
+# ---------- Spielstand mit einem gedachten Anschluss ----------
+## mit: {ort, von} fuer einen Kunden, {bau, x, z} fuer ein Kraftwerk
+static func _mit(s: Dictionary, mit: Dictionary) -> Dictionary:
+	if mit.is_empty():
+		return s
+	var k := s.duplicate()
+	k.sites = (s.sites as Dictionary).duplicate()
+	k.lines = (s.lines as Array).duplicate()
+	var id := ""
+	if mit.has("ort"):
+		id = mit.ort
+		var o: Dictionary = (k.sites[id] as Dictionary).duplicate()
+		o.on = 1
+		o.st = "ok"
+		k.sites[id] = o
+	else:
+		id = "?"
+		var t: Dictionary = RegelnDaten.ARTEN[mit.bau]
+		k.sites[id] = {id = id, k = mit.bau, n = "", st = "ok", f = "", x = float(mit.get("x", 0.0)), z = float(mit.get("z", 0.0)), mw = float(t.get("mw", 0.0)), q = float(mit.get("q", 1.0)), m0 = int(s.m), bau = int(s.m)}
+		if t.t == "c":
+			k.sites[id].on = 1
+			k.sites[id].mw = float(mit.get("mw", t.get("mw", 1.0)))
+	for l: Dictionary in k.lines:
+		if (l.a == id or l.b == id) and l.st == "ok":
+			return k
+	var von: String = mit.get("von", "")
+	var v := 0
+	if von.is_empty():
+		var a := _naechster(s, k.sites[id])
+		von = a[0]
+		v = a[1]
+	else:
+		v = int(mit.get("v", _gemeinsam(k.sites[id], k.sites[von])))
+	if von:
+		k.lines.append({id = -7, a = von, b = id, v = maxi(0, v), st = "ok", d = 5.0, age = 0})
+	return k
+
+
+static func _gemeinsam(a: Dictionary, b: Dictionary) -> int:
+	var hoch := -1
+	for v: int in RegelnDaten.ARTEN[a.k].lv:
+		if v in (RegelnDaten.ARTEN[b.k].lv as Array):
+			hoch = maxi(hoch, v)
+	return hoch
+
+
+## Der naechste Ort im Netz, an den sich etwas anschliessen laesst: [Ort, Spannung]
+static func _naechster(s: Dictionary, o: Dictionary) -> Array:
+	var netz: Dictionary = RegelnNetz.erreichbar(s)
+	var best := INF
+	var wahl := ["", 0]
+	for id: String in s.sites:
+		var w: Dictionary = s.sites[id]
+		if id == str(o.id):
+			continue
+		var v := _gemeinsam(o, w)
+		if v < 0 or not netz.has("%s%d" % [id, v]):
+			continue
+		var weit := Vector2(float(w.x) - float(o.x), float(w.z) - float(o.z)).length()
+		if weit < best:
+			best = weit
+			wahl = [id, v]
+	return wahl
+
+
+# ---------- Was ein neuer Anschluss oder Bau ausloest ----------
+## Alles auf einmal fuer das Fenster: {tage, reserve, ergebnis, einzel, kosten_mwh}
+static func auskunft(s: Dictionary, mit: Dictionary) -> Dictionary:
+	var k := _mit(s, mit)
+	var aus := {tage = R.typtage(k), reserve = reserve(k), ergebnis = float(R.geld_lage(k).erwartet), einzel = _einzel(k, mit)}
+	if mit.has("bau") and RegelnDaten.ARTEN[mit.bau].t == "g" and not str(RegelnDaten.ARTEN[mit.bau].src) in SPEICHER:
+		var w := RegelnStromdaten._typtag_wetter("wib")
+		aus.kosten_mwh = float(R.ertrag(k, k.sites["?"], RegelnNetz.rechne_tag(k, int(w.m), w.wx, {})).get("kosten_je_mwh", 0.0))
+	return aus
+
+
+## Derselbe Wintertag ohne und mit diesen Kraftwerken: {vorher, nachher} mit {import, kosten, preis} in MWh am Tag und Euro je MWh
+static func vergleich(s: Dictionary, werke: Array) -> Dictionary:
+	var ohne := s.duplicate()
+	ohne.sites = (s.sites as Dictionary).duplicate()
+	for id: String in werke:
+		var o: Dictionary = (s.sites[id] as Dictionary).duplicate()
+		o.st = "aus"
+		ohne.sites[id] = o
+	return {vorher = _mischpreis(ohne), nachher = _mischpreis(s)}
+
+
+## Was eine MWh im Durchschnitt kostet, eigene Kraftwerke und Import zusammen
+static func _mischpreis(s: Dictionary) -> Dictionary:
+	var w := RegelnStromdaten._typtag_wetter("wib")
+	var d := RegelnNetz.rechne_tag(s, int(w.m), w.wx, {soc = 0.45})
+	var geld := 0.0
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		if o.st == "ok" and RegelnDaten.ARTEN[o.k].t in ["g", "n"]:
+			geld += float(R.ertrag(s, o, d).get("ausgaben", 0.0))
+	return {import = summe(d.imp), kosten = geld * 1000.0 / maxf(1.0, summe(d.srv) * 30.0), preis = kundenpreis(s)}
+
+
+## Was die Kunden am Netz im Durchschnitt je MWh zahlen
+static func kundenpreis(s: Dictionary) -> float:
+	var geld := 0.0
+	var mw := 0.0
+	for id: String in s.sites:
+		var o: Dictionary = s.sites[id]
+		if RegelnDaten.ARTEN[o.k].t == "c" and o.get("on", 0):
+			geld += float(R.ortsdaten(s, id).preis) * float(o.mw)
+			mw += float(o.mw)
+	return geld / maxf(0.01, mw)
+
+
+static func monat(s: Dictionary, tag: String) -> int:
+	@warning_ignore("integer_division")
+	return int(s.m) / 12 * 12 + int(JAHRESZEIT[tag.left(2)])
+
+
+## Der Verbrauch des neuen Kunden je Tag
+static func _einzel(k: Dictionary, mit: Dictionary) -> Dictionary:
+	var aus := {}
+	if mit.has("ort"):
+		for t: String in TAGE:
+			aus[t] = verbrauch(k, k.sites[mit.ort], monat(k, t))
+	return aus
+
+
+static func stunden(fehlt: Array) -> Array:
+	return range(24).filter(func(h: int) -> bool: return float(fehlt[h]) > NICHTS)
+
+
+static func summe(a: Array) -> float:
+	var x := 0.0
+	for v: float in a:
+		x += v
+	return x
+
+
+static func verbrauch(s: Dictionary, o: Dictionary, m: int) -> Array:
+	return range(24).map(func(h: int) -> float: return RegelnDaten.bedarf(s, o, m, h))

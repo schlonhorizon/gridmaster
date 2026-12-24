@@ -292,7 +292,7 @@ static func monatsrate_summe(s: Dictionary) -> float:
 	return summe
 
 
-static func _projekt_leer(grund: String, zins: float = 0.095, ertrag: float = 0.0) -> Dictionary:
+static func _projekt_leer(grund: String, zins: float = 0.095, ertrag: float = 0.0, ertrag_normal: float = 0.0, ertrag_schwach: float = 0.0) -> Dictionary:
 	return {
 		"moeglich": false,
 		"grund": grund,
@@ -302,6 +302,9 @@ static func _projekt_leer(grund: String, zins: float = 0.095, ertrag: float = 0.
 		"laufzeit": PROJEKT_LAUFZEIT,
 		"rate": 0.0,
 		"ertrag": RegelnLand.runde_stellen(ertrag, 1),
+		"ertrag_normal": RegelnLand.runde_stellen(ertrag_normal if ertrag_normal > 0.0 else ertrag, 1),
+		"ertrag_schwach": RegelnLand.runde_stellen(ertrag_schwach if ertrag_schwach > 0.0 else ertrag, 1),
+		"p90_aktiv": RegelnIdeen.aktiv("projektkredit_p90"),
 		"deckung": 0.0,
 		"gebuehr": 0.0,
 	}
@@ -391,18 +394,31 @@ static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dict
 		erloes_mwh = 162.0 * k_preis_fak
 		cf_bank = 0.28
 		var_mc_bank = brenn_mc * 1.12 + co2_mc
-	elif src == "wind":
+	var p90_aktiv: bool = RegelnIdeen.aktiv("projektkredit_p90")
+	var cf_normal: float = cf_bank
+	var cf_schwach: float = cf_bank * 0.94
+	if src == "wind":
 		max_ltv = 0.65
 		erloes_mwh = 84.0 * k_preis_fak
 		var w_mit: float = 0.52 if String(t.get("modell", "")) == "off" else 0.42
-		cf_bank = RegelnDaten.wind_faktor(w_mit, q_standort) * 0.68
+		cf_normal = RegelnDaten.wind_faktor(w_mit, q_standort) * 0.84
+		# P90 (90 % Ueberschreitungswahrscheinlichkeit / schwaches Windjahr): ca. 16 % weniger Windgeschwindigkeit
+		cf_schwach = RegelnDaten.wind_faktor(w_mit * 0.84, q_standort) * 0.84
+		cf_bank = cf_schwach if p90_aktiv else cf_normal
 	elif src == "solar":
 		max_ltv = 0.65
 		erloes_mwh = 88.0 * k_preis_fak
-		cf_bank = 0.22 * q_standort * 0.78
+		cf_normal = 0.22 * q_standort * 0.90
+		cf_schwach = 0.22 * q_standort * 0.78
+		cf_bank = cf_schwach if p90_aktiv else cf_normal
+	elif src == "wasser":
+		cf_normal = cf_bank
+		cf_schwach = cf_bank * 0.88
 
-	var mwh_monat: float = mw * 720.0 * cf_bank
 	var deckungsbeitrag: float = maxf(0.0, erloes_mwh - var_mc_bank)
+	var ertrag_normal: float = maxf(0.0, (mw * 720.0 * cf_normal * deckungsbeitrag) / 1000.0 - up_monat)
+	var ertrag_schwach: float = maxf(0.0, (mw * 720.0 * cf_schwach * deckungsbeitrag) / 1000.0 - up_monat)
+	var mwh_monat: float = mw * 720.0 * cf_bank
 	var ertrag: float = maxf(0.0, (mwh_monat * deckungsbeitrag) / 1000.0 - up_monat)
 
 	var max_betrag_ltv: float = float(RegelnLand.js_round(baukosten * max_ltv / 10.0) * 10)
@@ -412,12 +428,12 @@ static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dict
 	var betrag: float = minf(max_betrag_ltv, maxf(0.0, max_betrag_dscr))
 
 	if betrag < baukosten * 0.30 or betrag < 250.0:
-		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag)
+		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag, ertrag_normal, ertrag_schwach)
 
 	var rate: float = _annuitaet(betrag, zins, PROJEKT_LAUFZEIT)
 	var deckung: float = ertrag / rate if rate > 1e-9 else 0.0
 	if deckung < PROJEKT_MIN_DECKUNG - 0.001:
-		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag)
+		return _projekt_leer("grund.deckung_zu_niedrig", zins, ertrag, ertrag_normal, ertrag_schwach)
 
 	var gebuehr: float = maxf(10.0, float(RegelnLand.js_round(betrag * PROJEKT_GEBUEHR_SATZ / 10.0) * 10))
 	var eigenanteil: float = maxf(0.0, baukosten - betrag) + gebuehr
@@ -430,6 +446,9 @@ static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dict
 		"laufzeit": PROJEKT_LAUFZEIT,
 		"rate": RegelnLand.runde_stellen(rate, 2),
 		"ertrag": RegelnLand.runde_stellen(ertrag, 1),
+		"ertrag_normal": RegelnLand.runde_stellen(ertrag_normal, 1),
+		"ertrag_schwach": RegelnLand.runde_stellen(ertrag_schwach, 1),
+		"p90_aktiv": p90_aktiv,
 		"deckung": RegelnLand.runde_stellen(deckung, 2),
 		"gebuehr": gebuehr,
 	}
@@ -483,7 +502,15 @@ static func buche_monat(s: Dictionary, d_monat: Dictionary = {}, ev: Array = [])
 			var o: Dictionary = sites[ziel_id]
 			if String(o.get("st", "")) == "ok":
 				var ert: Dictionary = RegelnR2.ertrag(s, o, d_monat)
-				var proj_netto: float = float(ert.get("netto", 0.0))
+				# R5: ertrag() weist Kraftwerken 0 EUR Einnahmen zu (keine Doppelzaehlung);
+				# fuer die Projektkredit-Tragfaehigkeit zaehlt der reale Stromwert der erzeugten MWh minus Kosten.
+				var mwh_m: float = float(ert.get("mwh_monat", 0.0))
+				var wert_mwh: float = 115.0 * RegelnR2.kundenpreis_faktor(s)
+				var e_tag: float = float(d_monat.get("E", 0.0)) + float(d_monat.get("expm", 0.0))
+				if e_tag > 0.1:
+					var erloes_tag: float = (float(d_monat.get("rev", 0.0)) + float(d_monat.get("expr", 0.0))) * 1000.0 / 30.0
+					wert_mwh = clampf(erloes_tag / e_tag, 55.0, 210.0)
+				var proj_netto: float = mwh_m * wert_mwh * 0.001 - float(ert.get("ausgaben", 0.0))
 				if proj_netto < gesamt_rate * 0.85:
 					x["rueckstand"] = int(x.get("rueckstand", 0)) + 1
 				else:

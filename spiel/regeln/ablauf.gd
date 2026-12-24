@@ -20,7 +20,9 @@ static func wetter(s: Dictionary, m: int) -> Dictionary:
 		"sun": sonne_val,
 		"cold": 1.0,
 	}
-	if m % 12 == 7:
+	var r2: bool = RegelnR2.ist_r2(s)
+	var in_jahr1_r2: bool = r2 and m < 12
+	if m % 12 == 7 and not in_jahr1_r2:
 		o["storm"] = 16
 		for i: int in range(24):
 			var v: float = wind_arr[i]
@@ -32,9 +34,23 @@ static func wetter(s: Dictionary, m: int) -> Dictionary:
 			o["cold"] = 1.1
 			for i: int in range(24):
 				wind_arr[i] = RegelnLand.runde_stellen(0.05 + 0.04 * sin(float(i) / 4.0), 3)
-	if m % 12 == 5 and RegelnLand.zufall(s) < 0.45:
+	if m % 12 == 5 and RegelnLand.zufall(s) < 0.45 and not in_jahr1_r2:
 		o["hitze"] = 1
 		o["sun"] = 1.0
+	# Runde 5 Abschnitt 4: Geplante Einfuehrungs-Flaute in Jahr 1 sobald ein Windpark steht (mit und ohne Tutorial)
+	if r2 and m >= 8 and m <= 10 and not bool(s.get("einfuehrung_flaute", 0)):
+		var hat_wind_ok: bool = false
+		for sid: String in s.get("sites", {}):
+			var so: Dictionary = s["sites"][sid]
+			if String(so.get("st", "")) == "ok" and String(RegelnDaten.ARTEN[so["k"]].get("src", "")) == "wind":
+				hat_wind_ok = true
+				break
+		if hat_wind_ok:
+			o["calm"] = 1
+			o["cold"] = 1.12
+			s["einfuehrung_flaute"] = 1
+			for i: int in range(24):
+				wind_arr[i] = RegelnLand.runde_stellen(0.02 + 0.02 * sin(float(i) / 4.0), 3)
 	return o
 
 
@@ -95,7 +111,7 @@ static func verbinde_kunden(s: Dictionary, ev: Array) -> void:
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
-		if String(t["t"]) == "c" and not bool(o.get("on", 0)) and own.has(o["f"]) and int(o.get("m", 0)) <= sm:
+		if String(t["t"]) == "c" and not bool(o.get("on", 0)) and not bool(o.get("gekuendigt", 0)) and own.has(o["f"]) and int(o.get("m", 0)) <= sm:
 			var erreichbar_flag: bool = false
 			for v: int in t["lv"]:
 				if c.has("%s%d" % [id, v]):
@@ -159,6 +175,19 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var d: Dictionary = RegelnNetz.heute(s)
 	var d_monat: Dictionary = RegelnFinanzlage.monatsmix(s, d) if RegelnR2.ist_r2(s) else d
+	if RegelnR2.ist_r2(s):
+		var hatte_sturm_jetzt: bool = s.get("hit", null) is Dictionary and not ((s["hit"] as Dictionary).get("ids", []) as Array).is_empty()
+		var nf_v: Variant = s.get("notfall", null)
+		if nf_v == null and not hatte_sturm_jetzt:
+			nf_v = RegelnNotfall.pruefe(s, d)
+		if nf_v is Dictionary:
+			var nf_d: Dictionary = nf_v
+			if not bool(nf_d.get("entschieden", false)):
+				RegelnNotfall.entscheide(s, "abschalten", [], ev)
+			if bool(nf_d.get("entschieden", false)):
+				# Notstrom oder Notfall-Entschaedigung decken den Ausfall ab (keine Doppelbelastung ueber d.comp)
+				d_monat = d_monat.duplicate(false)
+				d_monat["comp"] = 0.0
 	var pf: float = RegelnNetz.ergebnis(s, d_monat)
 	var roh_monat: Dictionary = {}
 	var umw_monat: Dictionary = {}
@@ -271,6 +300,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 
 	var proj: Array = s["proj"]
 	if RegelnR2.ist_r2(s):
+		RegelnHandel.buche_monat(s, ev)
 		RegelnBaufirmen.pruefe_monat(s, ev)
 		var freie_trupps: int = RegelnDaten.bautrupps(s)
 		for p_akt: Dictionary in proj:
@@ -389,7 +419,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if int(q["until"]) > sm:
 			ask_neu.append(q)
 	s["ask"] = ask_neu
-	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 2) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
+	var max_ask: bool = (RegelnAuftraege.offene_anzahl(s) < 3 and ask_neu.size() < 1) if RegelnR2.ist_r2(s) else (ask_neu.size() < 2)
 	if sm >= int(s["nq"]) and max_ask:
 		var q_neu: Dictionary = RegelnBauen.anfrage_erzeugen(s)
 		if not q_neu.is_empty():
@@ -411,6 +441,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 		var hat_b: bool = false
 		var alter_schritt: float = 0.7 if RegelnDaten.hat_faehigkeit(s, "wartung") else 1.0
 		var up_fak: float = RegelnR2.unterhalt_faktor(s)
+		# Runde 5 Abschnitt 5: Hoechstens 1 Schaden im selben Monat (ausser bei schwerem Sturm)
+		var hatte_sturm_schaden: bool = hit is Dictionary and not ((hit as Dictionary).get("ids", []) as Array).is_empty()
+		var defekt_diesen_monat: bool = false
 		for id_s: String in sites:
 			var o_a: Dictionary = sites[id_s]
 			var t_a: Dictionary = RegelnDaten.ARTEN[o_a["k"]]
@@ -433,8 +466,11 @@ static func monat_weiter(s: Dictionary) -> Array:
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
 				var ris: float = float(z_a["ausfall_risiko"])
-				if ris > 0.0 and RegelnLand.zufall(s) < ris:
+				# Keine zufaelligen Defekte im ersten Jahr, waehrend der Einfuehrung, bei Sturmschaden oder nach bereits 1 Defekt
+				var schutz_anfang: bool = sm < 12 or int(s.get("tut", 0)) > 0
+				if not schutz_anfang and not hatte_sturm_schaden and not defekt_diesen_monat and ris > 0.0 and RegelnLand.zufall(s) < ris:
 					o_a["st"] = "defekt"
+					defekt_diesen_monat = true
 					var not_kosten: float = float(t_a.get("up", 10.0)) * 3.0 * up_fak
 					s["cash"] = float(s["cash"]) - not_kosten
 					st["ausfaelle"] = int(st.get("ausfaelle", 0)) + 1
@@ -450,6 +486,16 @@ static func monat_weiter(s: Dictionary) -> Array:
 		if hat_b:
 			st["bat_monate"] = int(st.get("bat_monate", 0)) + 1
 
+	if RegelnR2.ist_r2(s):
+		for o_r: Dictionary in RegelnDaten.kunden(s):
+			var af_r: int = int(o_r.get("ausfaelle", 0))
+			if af_r > 0:
+				var rm: int = int(o_r.get("ruhe_monate", 0)) + 1
+				if rm >= 12:
+					o_r["ausfaelle"] = af_r - 1
+					o_r["ruhe_monate"] = 0
+				else:
+					o_r["ruhe_monate"] = rm
 	verbinde_kunden(s, ev)
 	st["orte"] = RegelnDaten.kunden(s).size()
 	ziele_pruefen(s, ev)
@@ -457,9 +503,9 @@ static func monat_weiter(s: Dictionary) -> Array:
 		RegelnIdeen.bereinige_vertraege(s)
 		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
 
-	if sm % 12 == 5 and (s["lines"] as Array).size() > 1:
+	if sm % 12 == 5 and (s["lines"] as Array).size() > 1 and (not RegelnR2.ist_r2(s) or sm >= 12):
 		ev.append({"t": "warn"})
-	elif RegelnR2.ist_r2(s) and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
+	elif RegelnR2.ist_r2(s) and sm >= 12 and sm % 12 == 6 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn_nah"})
 	if float(s["cash"]) < -1500.0:
 		s["over"] = 1
@@ -467,6 +513,12 @@ static func monat_weiter(s: Dictionary) -> Array:
 	s["wx"] = wetter(s, sm)
 	if bool((s["wx"] as Dictionary).get("hitze", 0)):
 		ev.append({"t": "hitze"})
+	if RegelnR2.ist_r2(s):
+		var nf_vor: Variant = s.get("notfall", null)
+		if not RegelnNotfall.sturm_notfall_fortsetzen(s, nf_vor, sm):
+			s["notfall"] = null
+			if not bool(s.get("over", 0)):
+				RegelnNotfall.pruefe(s)
 	return ev
 
 
@@ -509,11 +561,15 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["px"]["oel"] = 132
 		s["schwierigkeit"] = schwierigkeit if RegelnR2.SCHWIERIGKEITEN.has(schwierigkeit) else "normal"
 		s["bereitschaft"] = 0
+		s["notfall"] = null
+		s["nq"] = 11
 		s["st"]["stuerme"] = 0
 		s["st"]["modernisiert"] = 0
 		s["st"]["ausgebaut"] = 0
 		s["st"]["krisen"] = 0
 		s["st"]["ausfaelle"] = 0
+		s["st"]["ansehen"] = 100.0
+		s["st"]["notfaelle_ausfall"] = 0
 	var sites: Dictionary = s["sites"]
 	for o: Dictionary in k["orte"]:
 		var kopie: Dictionary = o.duplicate(true)
@@ -525,5 +581,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 				kopie["alter"] = 58.0 if String(kopie["k"]) == "alt" else 0.0
 				kopie["mod"] = 0
 		sites[String(kopie["id"])] = kopie
+	if regelwerk >= 2:
+		RegelnHandel.stelle_netzanschluss_sicher(s)
 	s["wx"] = wetter(s, 0)
 	return s

@@ -1,6 +1,71 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 4 komplett bereit: ja** (alle Abschnitte 1–8 + Abschluss-Balancing mit beiden Spielern, 97 Prüfungen, 0 Stil-Verstöße) · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 5 komplett bereit: ja** (alle Abschnitte 1–7, Abschluss-Balancing & Nachbesserungen nach Merge von `origin/agent/welt` fertig & geprüft; **113 Prüfungen, 0 Fehler**; Stilprüfung 61 Dateien, 0 Verstöße; Modellprüfung 176 Modelle, 0 Fehler; 6 × 20 Partien × 96 Monate in `docs/status/balancing.md`) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+
+## Runde 5 – Fertig
+- **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
+  - `spiel/regeln/handel.gd`:
+    - Start-Netzanschluss `netz_start` (`k: "netz"`, 4 MW Import / 5 MW Export, 20 kV) wird in Regelwerk 2 beim Spielstart (`neues_spiel`) und bei der Migration alter R2-Spielstände (`Spielstaende.lade`) automatisch am Rand des Startfelds in 20-kV-Reichweite des Startkraftwerks platziert und angeschlossen (ohne Änderung an `spiel/daten/karten/`).
+    - Ausbau-Reihe in `RegelnDaten.ARTEN`: `netz` (4/5 MW) → `netz_m` (8/10 MW, 20/110 kV) → `netz_g` (14/18 MW, 20/110 kV). `Regeln.netzanschluss(s)` liefert exakt `{import_max, export_max, wege: [{id, name, import, export}], ausbau: {moeglich, grund, kosten, import, export, ort_id, ziel}}`.
+    - `Regeln.importvertraege(s)` & `Regeln.schliesse_importvertrag(s, id)`: 3 zwölfmonatige Importverträge (`verbund_klein` 3 MW @ 165 €/MWh, `landesnetz_mittel` 6 MW @ 155 €/MWh ab `boerse`, `winter_reserve` 10 MW @ 175 €/MWh ab `vertrag`) mit monatlicher Grundgebühr in `fixkosten` und Auslauf-Meldung (`importvertrag_ende`).
+    - `Regeln.setze_abregelung(s, ort_id, rang)` (`"zuerst"` / `"normal"` / `"zuletzt"`, Feld `o.abregeln`): wirkt über nicht-negative Solver-Offsets im Min-Cost-Flow (geprüft: `zuerst` wird auf 0 MW abgeregelt, während `zuletzt` voll einspeist).
+    - R2-Importpreis (~190–280 €/MWh, immer teurer als eigene Kraftwerke) und R2-Exportpreis (~38–70 €/MWh, strikt unter Importpreis, kein Arbitrage); R2-Reihenfolge: Wind/Solar → günstigstes eigenes Kraftwerk → Speicher → Import; Überschuss: Speicher laden → Export → Abregeln.
+    - Neue Textschlüssel (`grund.kein_ausbau`, `grund.vertrag_aktiv`, `ereignis.importvertrag_ende`, `abregeln.*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+- **Abschnitt 2 (Zahlen für die Anzeige & Ertrags-Doppelzählung) — bereit: ja:**
+  - `spiel/regeln/stromdaten.gd`:
+    - `Regeln.netze(s)`: findet getrennte Stromnetze (Zusammenhangskomponenten fertiger Leitungen); `strom_jetzt`, `typtage`, `reserve`, `anschlussvorschau`, `aussenhandel` nehmen optional `netz_id: int = -1` entgegen.
+    - `Regeln.strom_jetzt(s, h, netz_id = -1)`: `{quellen: [{art, mw, orte: [{id, mw, hoechst}]}], abnehmer: [{gruppe, mw, orte}], import, export, laden, fehlt, abgeregelt, preis_import, preis_export}` mit strenger Bilanz-Invariante `Summe(quellen) + fehlt == Summe(abnehmer)` zu jeder (auch gebrochenen) Stunde.
+    - `Regeln.typtage(s, mit = {}, netz_id = -1)`: alle 6 Typ-Tage `soa..wic` (`{status, last, quellen, import, export, laden, abgeregelt, fehlt}`), simuliert `mit = {"ort": id}` und `mit = {"bau": k}` ohne Zustandsänderung.
+    - `Regeln.reserve(s, mit = {}, netz_id = -1)`: `{eigen, import_max, export_max, verbrauch_max, reserve}` prüft echte Netzengpässe per Flussrechnung (was nicht ankommt, zählt nicht) und rechnet Speicher nur mit dem über den 5-stündigen Winterabend haltbaren Anteil ein.
+    - `Regeln.anschlussvorschau(s, ort_id, netz_id = -1)`: `{reserve: [v, n], import_mwh: [v, n], ohne_strom: [stunden], ergebnis: [v, n], kosten}`.
+    - `Regeln.aussenhandel(s, netz_id = -1)`: je Jahr `{jahr, import_mwh, export_mwh, kosten, erloes}`.
+    - `Regeln.ortsdaten(s, ort_id, h = 12.0)`: einheitlich `{groesse, groesse_art, kurve, jetzt, spitze, spitze_stunde, mwh_monat}`, Kunden zusätzlich `{preis, zahlt}`, Kraftwerke `{hoechst, kosten_mwh: {brennstoff, co2, betrieb, summe}}` (keine Einnahmen bei Kraftwerken).
+    - Hauptthread-Caches + Schnell-Raster bei großen Netzen: geprüft mit **20 Feldern & 59 Orten** (`typtage` kalt 228,8 ms, warm + `reserve` + `strom_jetzt` 0,70 ms).
+  - **Doppelzählung in `ertrag()` behoben (`spiel/regeln/r2.gd` & `spiel/regeln/finanzlage.gd`):** Kraftwerke haben 0 € Einnahmen (`netto = -ausgaben`), Kunden tragen echte Einnahmen inkl. Ökostrom-Tarif und Zufriedenheit, Grenzpunkte teilen Handel sauber ohne Doppelzählung; geprüft: `Summe(ertrag aller Orte) + firmenkosten_netto == Monatsergebnis` mit **0,000 Tsd. € Abweichung**.
+- **Abschnitt 3 (Stromausfall ist ein Notfall) — bereit: ja:**
+  - `spiel/regeln/notfall.gd`:
+    - `s["notfall"]` (`{ursache, fehlt_mw, von, bis, orte, ...}` oder `null`) löst in Regelwerk 2 erst ab **≥ 0,2 MW für ≥ 1 volle Stunde** aus (nie bei kurzen Schwankungen, nie während aktiver Einführung `tut > 0`), einmal je Notfall/Monat.
+    - `Regeln.notfall_optionen(s)`: liefert `{aktiv, notfall, notstrom: {moeglich, grund, max_mw, kosten, preis_mwh}, abschalten: {benoetigt_mw, orte: [{id, name, mw, entschaedigung, ausfaelle_bisher, kuendigt_bei}]}}`.
+    - `Regeln.notfall_entscheide(s, wahl, orte = [])`:
+      - `"notstrom"`: sofort, sehr teuer (65 Tsd. € Grundgebühr + 480 €/MWh, Entspannt 0,75×), begrenzte Kapazität (`5–28 MW`, Hart `0,8×`), schützt Vertrauen und verhindert Kundenausfall.
+      - `"abschalten"`: Spieler wählt betroffene Kunden (müssen `benoetigt_mw` decken), zahlt 2,5× Strompreis Entschädigung, verliert Ansehen (−8/Kunde). Wiederholte Ausfälle führen zur **Kundenkündigung** (`Entspannt: 4`, `Normal: 3`, `Hart: 2`; `kunde_kuendigt`, kein stilles Wiederanschließen; nach 12 ausfallfreien Monaten erholt sich `ausfaelle` um 1).
+      - Auf **Hart**: Vorwarnung (`lizenz_warnung`) nach 3 Ausfall-Notfällen, **Lizenzverlust** (`over = 1`, `over_grund = "lizenz_verlust"`, `lizenz_verlust`) nach 5 Ausfall-Notfällen.
+    - Neue Textschlüssel (`grund.kein_notfall`, `grund.notstrom_zu_klein`, `notfall.ursache.*`, `ereignis.notfall_*`, `ereignis.kunde_kuendigt`, `ereignis.lizenz_*`) in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert.
+- **Abschnitt 4 (Der geskriptete Anfang) — fertig & geprüft:**
+  - Alle 6 kausalen Schritte im ersten Jahr laufen mit und ohne Tutorial auf demselben Startzustand sauber durch (`R5 Einfuehrung` in `pruefe.gd`, 107 OK):
+    1. Altdorf anschließen: altes Kraftwerk reicht (`genug`), Preis (218 €/MWh) > Brennstoff+CO₂.
+    2. Mühlbach & Sägewerk anschließen: Import springt spürbar ein (22,2 MWh/Tag).
+    3. Erster Windpark: Import sinkt massiv (22,2 → 1,6 MWh/Tag), Monatsergebnis steigt.
+    4. Geplante Einführungs-Flaute in Jahr 1 (Monat 8–10 sobald ein Windpark steht, einmalig): Import steigt wieder deutlich (23,1 MWh/Tag); kleiner Batteriespeicher (`bat`) ist in R2 ohne Skill sofort baubar, sodass echte Wahl zwischen Speicher und Gas besteht.
+    5. Leitung voll (20 kV = 8 MW): frühes Umspannwerk (`uw`, ohne späte Fähigkeit) hebt den Engpass sofort auf.
+    6. Erster Winter, danach genau **1 Anfrage** (`s.nq = 11` in R2); **keine zufälligen Defekte, Stürme oder Hitzewellen** im ersten Jahr oder während der Einführung.
+- **Abschnitt 5 (Weniger auf einmal) — fertig & geprüft:**
+  - Anfragen-Takt in R2 (`auftraege.gd`, `ablauf.gd`): im ersten Jahr genau 1 Bauplatz-Anfrage (`m=11`), danach höchstens **1 offene Bauplatz-Anfrage** gleichzeitig und mindestens **8 Monate Abstand** (`Entspannt: 9`, `Normal/Hart: 8`; geprüft: `monate=[11, 19, 28, 36]`, `ask_max=1`).
+  - `ANFRAGEN_VORLAGEN_R2` in `spiel/regeln/daten.gd` (R1-Vorlagen unberührt): **12 eigene erfundene Namen je Art** ohne „Name 2“-Kopien, jede Vorlage trägt ein eigenes `modell`-Feld (inkl. `molkerei`, `baeckerei`, `tischlerei`, `papier`, `moebel`, `fahrrad`), das auf `ask`, `auftraege()` und den platzierten `site` übertragen wird.
+  - Schadensbegrenzung (`ablauf.gd`): höchstens **1 Defekt je Monat** und keine altersbedingten Defekte im selben Monat wie ein Sturmschaden.
+- **Abschnitt 6 (Ereignisse erklären — `ereignisinfo`) — bereit: ja:**
+  - `Regeln.ereignisinfo(s, id)` (`spiel/regeln/notfall.gd`) für `krise`, `hitze`, `kaelte`, `sturm` und `flaute`: rechnet die echte monatliche Auswirkung (`wirkung_monat` in Tsd. €) auf dem aktuellen Netz dieses Spielers, Dauer (`dauer`) sowie konkrete `ursachen` und `massnahmen` (Schlüssel in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert).
+- **Abschnitt 7 (P90-Projektkredit, abschaltbar) — bereit: ja:**
+  - In `spiel/regeln/finanz.gd` (`projektangebot`) und `spiel/daten/ideen.json` (`"projektkredit_p90": true`): Wind- und Solar-Projektkredite werden über den P90-Ertrag (`ertrag_schwach`) bemessen; das Angebot liefert zusätzlich `ertrag_normal` („normales Jahr“), `ertrag_schwach` („schwaches Jahr“) und `p90_aktiv`. Abschaltbar über `ideen.json` (getestet).
+- **Abschluss (Balancing mit beiden Spielern, Wirtschaftskalibrierung, Doku & CI) — fertig & geprüft:**
+  - `spiel/tests/spieler.gd` auf alle Runde-5-Mechaniken erweitert (`_behandle_notfall`, `_verwalte_handel_r5`, `_verwalte_abregelung_r5`, Flauten-Gewichtung, Brennstoffverträge, Ring-Redundanz, Erneuerbare als Grundlast statt Dauer-Import).
+  - Zwei beim Balancing entdeckte echte Regelfehler in R2 behoben: (1) `finanz.gd`: Projektkredit-Tragfähigkeit nach der `ertrag()`-Bereinigung auf realen Stromwert der erzeugten MWh umgestellt (sonst wurden rentable Projektkredit-Kraftwerke nach 6 Monaten verwertet); (2) `netz.gd`: neu gebaute Speicher in R2 starten mit `soc = 0.0` statt `0.4`, damit ohne Wind/Solar keine Phantom-Energie entsteht; (3) `netz.gd`/`handel.gd`/`stromdaten.gd`: Netzanschluss bleibt während eines Ausbaus (`umbau`) weiter aktiv.
+  - **6 × 20 Partien × 96 Monate** auf `buchtal` für alle 3 Schwierigkeiten und beide Spielstile ehrlich in `docs/status/balancing.md` dokumentiert:
+    - **Entspannt:** `0/20` (`standard`) & `1/20` (`mensch`) Pleiten, Jahr-5-Median `4.189` / `2.578 Tsd. €`, `19/20` & `20/20` Meerfeld.
+    - **Normal:** `2/20` (`standard`) & `0/20` (`mensch`) Pleiten, **Jahr-5-Median `2.564` / `2.610 Tsd. €`** (klar enger als die bisherigen ~10 Mio. €; Max.-Median `6.705` / `4.612 Tsd. €`), `17/20` & `19/20` Meerfeld, `Pt J2 = 6,0 / 7,0`, kein Zweig vor Jahr 6 fertig (`-1`), Jahr 1 auf Startfeld (`1,00` Feld, `0,00` Ausfälle).
+    - **Hart:** `4/20` (`standard`) & `11/20` (`mensch`) Pleiten, `10` Kundenkündigungen und `1` echter Lizenzverlust.
+    - **R5-Nutzung über 120 Partien:** 467 Importverträge, 118 Netzanschluss-Ausbauten, 397 Abregelungen, 747 Notstrom-Einsätze, 95 Abschaltungen, 11 Kündigungen, 1 Lizenzverlust.
+    - **Rohstoffverkauf-Test:** +67,6 Tsd. €/Monat (klar unter Stromversorgung).
+  - `spiel/regeln/REGELWERK2.md` und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig für Runde 5 aktualisiert.
+- **Nachbesserungen nach Merge von `origin/agent/welt` (inkl. Codex-Modelle) — fertig & geprüft:**
+  - `spiel/regeln/notfall.gd`: Kausale Ursachenermittlung — `"sturm"` wird zuerst geprüft (inkl. umgestürzter Leitungen `l.st == "aus"`), danach Netzengpass (`"engpass"`), `"flaute"` nur noch bei echtem Windmangel ohne Sturm, wenn Windkraftwerke tatsächlich für die Lücke fehlen.
+  - `spiel/regeln/notfall.gd` & `spiel/regeln/ablauf.gd`: Nach einem Sturm bleibt die Ursache `"sturm"` und die erste Entscheidung gilt über Mitternacht weiter (`sturm_notfall_fortsetzen`), solange dieselbe Leitung noch nicht wieder steht (kein zweiter Notfall mit `"engpass"`).
+  - `spiel/regeln/ablauf.gd`: `warn_nah` (und `warn`) werden in Regelwerk 2 im ersten Jahr (`sm < 12`) nicht mehr ausgelöst, erst ab Jahr 2.
+  - `spiel/regeln/daten.gd` & `spiel/regeln/handel.gd`: Spielradien `r` für `netz` (`2.5`), `netz_m` (`3.5`) und `netz_g` (`4.6`) aus den Modellen übernommen; Startplatz-Platzierung (`netz_start`) und `res://modelle/pruefe_modelle.gd` (**176 Modelle, 269 Varianten, 15 Seilsätze, 52 Symbole, 0 Fehler**) geprüft.
+  - 3 neue Prüfungen in `spiel/tests/pruefe.gd` (**113 OK, 0 Fehler**), `pruefe_stil.gd` (**61 Dateien, 0 Verstöße**), Import & Start ohne Fenster fehlerfrei.
+
+## Runde 5 – Offen
+- Nichts (alle Abschnitte 1–7 und das Abschluss-Balancing von Runde 5 sind fertig, geprüft und gemeldet).
 
 ## Runde 4 – Fertig
 - **Abschnitt 1 (Ruhige Monatsrechnung, `geld_lage`, `guv`, `vermoegen`):**
@@ -121,6 +186,7 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - **3-Monats-Wetterbericht** (`wetterbericht`, `Regeln.wetterbericht(s)`): Liefert eine 3-Monats-Vorschau (Wind-/Sonnentendenz, Hinweis auf Sturm/Flaute/Hitze, abnehmende Treffsicherheit 90 % / 72 % / 55 %), berechnet auf einer Kopie von `s["rs"]`. **Grund:** Spieler können Brennstoffverträge, Batteriespeicher und Sturmvorsorge vorausschauend planen, statt blind überrascht zu werden.
 - **Großkunden-Lieferverträge** (`grosskunden_vertraege`, `Regeln.grosskunden_angebote(s)` / `schliesse_grosskunden_vertrag(s, id)`): Angeschlossene Großkunden ab 4 MW können optional einen 12-Monats-Vertrag abschließen (**+12 % Kundenpreis**, dafür **doppelte Ausfallstrafe** bei Unterversorgung). **Grund:** Belohnt echte Netz-Redundanz (Ringleitungen, verstärkte Masten, Reservekraftwerke) mit einer klaren Risiko-Ertrags-Abwägung.
 - **Bürgermeister mit Wünschen** (`buergermeister_wuensche`, `Regeln.buergermeister_wunsch(s)`): Einmal im Jahr meldet eine angeschlossene Gemeinde einen konkreten Wunsch (6 Monate ohne Ausfall, 55 % Erneuerbare oder verstärkte Zuleitung) mit 450–600 Tsd. € Prämie bei Erfüllung und ohne Strafe bei Ignorieren. **Grund:** Bringt greifbare Nahziele zwischen den großen Meilensteinen ins Spiel und macht die Orte lebendiger.
+- **P90-Projektkredit für Wind & Solar** (`projektkredit_p90`, in `Regeln.projektangebot(s, k, x, z)`): Banken bemessen die Kredithöhe bei Wind- und Solarparks nach dem P90-Ertrag („schwaches Jahr“, `ertrag_schwach`) statt nach dem Mittelwert (`ertrag_normal`). **Grund:** Macht Wetterrisiko im Finanzierungsangebot realistisch und spürbar, ohne die Hauptleiste zu überladen.
 
 ## Offen
 - Nichts (alle Punkte A, B 1–9, C und D von Runde 2 sind abgeschlossen und geprüft).

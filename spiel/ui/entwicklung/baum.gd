@@ -1,19 +1,18 @@
 class_name Baum
 extends Control
 ## Der Entwicklungsbaum. Er waechst vom gelben Knopf nach oben, jeder Bereich ist ein Ast.
-## Er ist breiter als das Bild: Ziehen oder die Wahl oben rechts verschiebt, das Mausrad zoomt.
-## Beim Ueberfahren steht eine Karte am Punkt. Die Lage kommt aus den Regeln (x, y je Zweig).
+## Alle Bereiche passen nebeneinander. Namen stehen nur in der Karte, die beim Ueberfahren aufgeht.
+## Die Lage kommt aus den Regeln (x, y je Zweig).
 
-## Abstand zwischen zwei Spalten. So breit, dass zwei Namen nebeneinander passen.
-const SPALTE := 122.0
 ## Kleinster und groesster Abstand zwischen zwei Reihen
-const REIHE := Vector2(118, 178)
-const LUECKE := 1.3
+const REIHE := Vector2(84, 150)
+const LUECKE := 1.15
 ## Unten sammeln sich alle Aeste auf einer Schiene und laufen gemeinsam in den gelben Knopf.
 const FUSS := 74.0
+## So viel groesser wird ein Punkt beim Ueberfahren.
+const GROESSER := 1.22
 ## Damit kein Ast durch einen fremden Punkt laeuft, stehen diese weiter aussen als in den Regeln.
-const LAGE := {psw_sk = Vector2(5.1, 2), bio_sk = Vector2(6.3, 0), bio_m = Vector2(6.3, 1), geo_sk = Vector2(6.3, 2), geo_g = Vector2(6.3, 3), oel_sk = Vector2(7.2, 0), oel_g = Vector2(7.2, 1)}
-const NAME_BREIT := 104.0
+const LAGE := {psw_sk = Vector2(5.1, 2), bio_sk = Vector2(6.3, 0), bio_m = Vector2(6.3, 1), geo_sk = Vector2(6.3, 2), geo_g = Vector2(6.3, 3), oel_sk = Vector2(7.2, 0), oel_g = Vector2(7.2, 1), bank = Vector2(2.8, 0), anleihe_sk = Vector2(2.25, 1), foerderung_sk = Vector2(3.35, 1)}
 const ZWEIGE := ["Bau", "Netz", "Erneuerbar", "Klassisch", "Handel"]
 const SYMBOL := {
 	fertig = "baustellen", bauplanung = "karten", umbau = "ausbau", wartung = "werkzeug", trafo = "umspannwerke", sturm = "sturm", hv = "mast", verlust = "leitungen",
@@ -25,17 +24,12 @@ const NACH_ART := {bautrupp = "bautrupp", wind = "rotor", solar = "sonne", bat =
 
 var _punkte: Dictionary = {}
 var _aeste: Array = []
-var _rahmen := Rect2()
 ## Breite in Spalten und Hoehe in Reihen
 var _raster := Vector2.ONE
-var _zoom := 1.0
-var _mitte := Vector2.ZERO
-var _soll_zoom := 1.0
-var _soll_mitte := Vector2.ZERO
+var _spalte := 60.0
 var _fuer := Vector2.ZERO
-var _zieht := false
-var _weit := 0.0
-var _zuletzt := Vector2.ZERO
+## Wie gross ein Punkt gerade gezeichnet wird: id -> 0 bis 1
+var _gross: Dictionary = {}
 var _ueber := ""
 var _wahl := ""
 var _karte := Zeigerkarte.new()
@@ -44,7 +38,6 @@ var _weg_in := 0.0
 var _kopf := Stil.reihe(18)
 var _punkte_text := Stil.text("", "Fett", Werte.STROM)
 var _naechstes := Stil.text("", "Leise")
-var _sprung: Wahlschiene
 ## Letztes Stueck vom Rand der Flaeche bis zum Knopf, liegt ausserhalb und wird darum nicht abgeschnitten.
 var _stamm := ColorRect.new()
 ## Frisch Freigeschaltetes: id -> Sekunden seitdem
@@ -54,7 +47,6 @@ var _zeit := 0.0
 
 func _ready() -> void:
 	clip_contents = true
-	mouse_default_cursor_shape = Control.CURSOR_DRAG
 	add_child(_kopf)
 	_kopf.add_child(Stil.text(Texte.t("leiste.entwicklung"), "Zahl"))
 	for l: Label in [_punkte_text, _naechstes]:
@@ -146,92 +138,34 @@ func _ordne() -> void:
 
 
 func _passe_ein() -> void:
-	var neu := _fuer == Vector2.ZERO
 	_fuer = size
-	var y := clampf((size.y - FUSS - 210.0) / maxf(_raster.y, 1.0), REIHE.x, REIHE.y)
+	var hoch := clampf((size.y - FUSS - 130.0) / maxf(_raster.y, 1.0), REIHE.x, REIHE.y)
+	_spalte = (size.x - 60.0) / (_raster.x + 1.0)
+	var x := 30.0 + _spalte * 0.5
 	for id: String in _punkte:
 		var p: Dictionary = _punkte[id]
-		p.ort = Vector2(p.gitter.x * SPALTE, -p.gitter.y * y - 116.0)
+		p.ort = Vector2(x + p.gitter.x * _spalte, size.y - FUSS - 74.0 - p.gitter.y * hoch)
 	for a: Dictionary in _aeste:
-		a.ort = Vector2(float(a.spalte) * SPALTE, 0.0)
-	_rahmen = Rect2(-70.0, -_raster.y * y - 170.0, _raster.x * SPALTE + 140.0, _raster.y * y + 170.0)
-	if neu and _soll_mitte == Vector2.ZERO:
-		_soll_mitte = Vector2(size.x * 0.5 - 70.0, 0.0)
-	_begrenze()
-	_mitte = _soll_mitte
-	_zoom = _soll_zoom
-
-
-## Zu einem Ast fahren
-func springe_zu(i: int) -> void:
-	_soll_mitte.x = (_aeste[i].ort as Vector2).x
-	_begrenze()
-
-
-## Baum -> eigene Flaeche. y = 0 liegt immer auf der Schiene unten.
-func _im_bild(p: Vector2) -> Vector2:
-	return Vector2((p.x - _mitte.x) * _zoom + size.x * 0.5, (p.y - _mitte.y) * _zoom + size.y - FUSS)
+		a.ort = Vector2(x + float(a.spalte) * _spalte, size.y - FUSS)
 
 
 func _r() -> float:
-	return clampf(34.0 * _zoom, 18.0, 50.0)
+	return clampf(_spalte * 0.46, 20.0, 34.0)
 
 
 # ---------- Bedienung ----------
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		var m := e as InputEventMouseMotion
-		if _zieht:
-			var weg := m.position - _zuletzt
-			_zuletzt = m.position
-			_weit += weg.length()
-			if _weit > 6.0:
-				_soll_mitte -= weg / _zoom
-				_mitte = _soll_mitte
-				_begrenze()
-		else:
-			_ueber = _bei(m.position)
-			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ueber else Control.CURSOR_ARROW
-	elif e is InputEventMouseButton:
-		var b := e as InputEventMouseButton
-		match b.button_index:
-			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
-				accept_event()
-				if b.pressed:
-					_zieht = true
-					_weit = 0.0
-					_zuletzt = b.position
-				else:
-					_zieht = false
-					if _weit <= 6.0 and b.button_index == MOUSE_BUTTON_LEFT:
-						_wahl = _bei(b.position)
-			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-				if b.pressed:
-					accept_event()
-					_zoome(1.15 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15, b.position)
-
-
-func _zoome(f: float, um: Vector2) -> void:
-	var neu := clampf(_soll_zoom * f, clampf(size.x / _rahmen.size.x, 0.4, 1.0), 1.6)
-	var p := um - Vector2(size.x * 0.5, size.y - FUSS)
-	_soll_mitte += p / _soll_zoom - p / neu
-	_soll_zoom = neu
-	_begrenze()
-
-
-## Der Baum laesst sich nicht aus dem Bild schieben.
-func _begrenze() -> void:
-	var halb := size.x * 0.5 / _soll_zoom
-	var c := _rahmen.get_center().x
-	var frei := maxf(0.0, _rahmen.size.x * 0.5 - halb)
-	_soll_mitte.x = clampf(_soll_mitte.x, c - frei, c + frei)
-	_soll_mitte.y = clampf(_soll_mitte.y, minf(0.0, _rahmen.position.y + (size.y - FUSS - 44.0) / _soll_zoom), 0.0)
+		_ueber = _bei((e as InputEventMouseMotion).position)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ueber else Control.CURSOR_ARROW
+	elif e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		_wahl = _bei((e as InputEventMouseButton).position)
 
 
 func _bei(p: Vector2) -> String:
 	for id: String in _punkte:
-		var q := _im_bild(_punkte[id].ort)
-		if q.distance_to(p) < _r() + 6.0 or Rect2(q + Vector2(-46, _r()), Vector2(92, 38)).has_point(p):
+		if (_punkte[id].ort as Vector2).distance_to(p) < _r() + 5.0:
 			return id
 	return ""
 
@@ -250,12 +184,10 @@ func _process(dt: float) -> void:
 		_ordne()
 	if _fuer != size:
 		_passe_ein()
-	_folge_wahl()
 	_stamm.visible = true
 	_stamm.position = position + Vector2(size.x * 0.5 - 2.0, size.y - 1.0)
-	var k := Stil.weich(dt)
-	_zoom = lerpf(_zoom, _soll_zoom, k)
-	_mitte = _mitte.lerp(_soll_mitte, k)
+	for id: String in _punkte:
+		_gross[id] = lerpf(_gross.get(id, 0.0), 1.0 if id == _ueber or id == _karte_fuer else 0.0, Stil.weich(dt, 0.06))
 	_zeit += dt
 	for id: String in _frisch.keys():
 		_frisch[id] += dt
@@ -263,26 +195,6 @@ func _process(dt: float) -> void:
 			_frisch.erase(id)
 	_folge_karte(dt)
 	queue_redraw()
-
-
-## Oben rechts die fuenf Bereiche. Gelb ist, was gerade in der Mitte steht.
-func _folge_wahl() -> void:
-	if _sprung == null:
-		_sprung = Wahlschiene.neu(_aeste.map(func(a: Dictionary) -> Array: return [_ast_name(a), "", true]), springe_zu, false, 34.0)
-		add_child(_sprung)
-		_sprung.size = Vector2(_sprung.custom_minimum_size.x, 34)
-	_sprung.position = Vector2(size.x - _sprung.size.x, -2.0)
-	var best := INF
-	for i in _aeste.size():
-		var a: Dictionary = _aeste[i]
-		var m := _mitte.x / SPALTE
-		var d := maxf(maxf(float(a.von) - m, m - float(a.bis)), 0.0)
-		## Am Rand steht der aeusserste Ast nie genau in der Mitte.
-		if i == 0 and _mitte.x <= _rahmen.position.x + size.x * 0.5 / _zoom + 2.0 or i == _aeste.size() - 1 and _mitte.x >= _rahmen.end.x - size.x * 0.5 / _zoom - 2.0:
-			d = -1.0
-		if d < best:
-			best = d
-			_sprung.wahl = i
 
 
 static func _ast_name(a: Dictionary) -> String:
@@ -300,7 +212,7 @@ func _folge_karte(dt: float) -> void:
 			soll = _karte_fuer
 	elif soll:
 		_weg_in = 0.35
-	if soll.is_empty() or _zieht and _weit > 6.0:
+	if soll.is_empty():
 		_karte.visible = false
 		_karte_fuer = ""
 		return
@@ -309,7 +221,7 @@ func _folge_karte(dt: float) -> void:
 		_baue_karte(soll)
 	_karte.visible = true
 	_karte.modulate.a = get_parent_control().modulate.a
-	_karte.stelle(get_global_transform() * _im_bild(_punkte[soll].ort), _r() + 2.0, [Rect2(get_global_rect().position.x, get_global_rect().end.y, size.x, 200)])
+	_karte.stelle(get_global_transform() * (_punkte[soll].ort as Vector2), _r() * GROESSER + 2.0, [Rect2(get_global_rect().position.x, get_global_rect().end.y, size.x, 200)])
 
 
 func _baue_karte(id: String) -> void:
@@ -388,14 +300,13 @@ func _stand_von(id: String) -> int:
 func _draw() -> void:
 	if _punkte.is_empty():
 		return
-	var g := clampf(_zoom, 0.6, 1.3)
 	var hin := _vorfahren(_ueber if _ueber else _karte_fuer)
 	for id: String in _punkte:
 		var p: Dictionary = _punkte[id]
 		var st := _stand_von(id)
-		## Von der Oberkante des Vorgaengers bis unter den Namen
-		var ziel := _im_bild(p.ort) + Vector2(0, _r() + 8.0 + (16.0 * _namen(id).size() if _zoom >= 0.8 else -2.0))
-		var starts: Array = p.eltern.map(func(e: String) -> Vector2: return _im_bild(_punkte[e].ort) - Vector2(0, _r() * 0.87)) if not (p.eltern as Array).is_empty() else [_im_bild(_aeste[p.ast].ort)]
+		## Von der Oberkante des Vorgaengers bis unter den Punkt
+		var ziel := (p.ort as Vector2) + Vector2(0, _r() + 4.0)
+		var starts: Array = p.eltern.map(func(e: String) -> Vector2: return (_punkte[e].ort as Vector2) - Vector2(0, _r() * 0.87)) if not (p.eltern as Array).is_empty() else [(_aeste[p.ast].ort as Vector2)]
 		for i in starts.size():
 			var c := _kurve(starts[i], ziel)
 			var da: bool = (p.eltern as Array).is_empty() or Spiel.hat(p.eltern[i])
@@ -403,30 +314,27 @@ func _draw() -> void:
 			if id in hin:
 				ton = Werte.TEXT if st != 3 else Werte.STROM
 			if _frisch.has(id):
-				draw_polyline(c, Color(Werte.LEISE, 0.75), 2.0 * g, true)
+				draw_polyline(c, Color(Werte.LEISE, 0.75), 2.0, true)
 				var n := clampi(int(smoothstep(0.0, 0.4, _frisch[id]) * 25.0), 2, 25)
-				draw_polyline(c.slice(0, n), Werte.STROM, 4.0 * g, true)
+				draw_polyline(c.slice(0, n), Werte.STROM, 4.0, true)
 			else:
-				draw_polyline(c, ton, (3.0 if st == 3 or id in hin else 2.0) * g, true)
+				draw_polyline(c, ton, (3.0 if st == 3 or id in hin else 2.0), true)
 	for id: String in _punkte:
 		_male_punkt(id)
 	_male_fuss()
-	## Beim Hineinzoomen bleibt die Kopfzeile lesbar.
-	draw_rect(Rect2(0, -4, size.x, 40), Werte.FLAECHE)
 
 
 ## Namen der Aeste und darunter die Schiene, die alle in den gelben Knopf fuehrt
 func _male_fuss() -> void:
 	var oben := size.y - FUSS
 	var schiene := size.y - 20.0
-	draw_rect(Rect2(0, oben, size.x, FUSS), Werte.FLAECHE)
 	var mitte := size.x * 0.5
 	var stellen: Array = []
 	for i in _aeste.size():
 		var lebt := false
 		for id: String in _punkte:
 			lebt = lebt or (_punkte[id].ast == i and Spiel.hat(id))
-		stellen.append([_im_bild(_aeste[i].ort).x, lebt])
+		stellen.append([(_aeste[i].ort as Vector2).x, lebt])
 	## Erst grau, dann gelb darueber, damit der Strom nicht unterbrochen wird.
 	for gelb: bool in [false, true]:
 		for q: Array in stellen:
@@ -464,9 +372,7 @@ func _vorfahren(id: String) -> Dictionary:
 
 func _male_punkt(id: String) -> void:
 	var p: Dictionary = _punkte[id]
-	var m := _im_bild(p.ort)
-	if not Rect2(Vector2.ZERO, size).grow(80.0).has_point(m):
-		return
+	var m := (p.ort as Vector2)
 	var st := _stand_von(id)
 	var r := _r()
 	var t: float = _frisch.get(id, 9.0)
@@ -487,7 +393,7 @@ func _male_punkt(id: String) -> void:
 				var w := clampf(u * 1.3, 0.0, 1.0)
 				if w < 1.0:
 					draw_line(m + d * r * (1.1 + w * 1.5), m + d * r * (1.25 + w * 1.9), Color(Werte.STROM, 1.0 - w), 2.5, true)
-	r *= puls * (1.08 if _ueber == id else 1.0)
+	r *= puls * lerpf(1.0, GROESSER, _gross.get(id, 0.0))
 	var symbol: Color
 	match st:
 		3:
@@ -513,29 +419,6 @@ func _male_punkt(id: String) -> void:
 		draw_circle(q, 11.0, Werte.FLAECHE, true, -1.0, true)
 		draw_circle(q, 9.0, Werte.STROM if st == 2 else Werte.KONTUR, true, -1.0, true)
 		Stil.schreibe(self, str(c), q + Vector2(0, 5), Werte.KLEIN, Werte.STARK, Werte.AUF_STROM if st == 2 else Werte.TEXT, 0.5)
-	## Weit herausgezoomt passen die Namen nicht mehr, dort zaehlt der Ueberblick.
-	if _zoom < 0.8 and _ueber != id:
-		return
-	var ton := Werte.TEXT if st >= 1 else Color(Werte.LEISE, 0.75)
-	var zeilen := _namen(id)
-	for i in zeilen.size():
-		Stil.schreibe(self, zeilen[i], m + Vector2(0, _r() + 17.0 + i * 16.0), Werte.KLEIN, Werte.FETT if st >= 2 else Werte.MITTEL, ton, 0.5)
-
-
-func _namen(id: String) -> PackedStringArray:
-	return _umbruch(Texte.t("koennen." + id), NAME_BREIT)
-
-
-static func _umbruch(t: String, breit: float) -> PackedStringArray:
-	var f := Stil.schrift(Werte.FETT)
-	var aus := PackedStringArray([""])
-	for w in t.replace("-", "- ").split(" "):
-		var neu := aus[-1] + ("" if aus[-1].is_empty() or aus[-1].ends_with("-") else " ") + w
-		if aus[-1].is_empty() or f.get_string_size(neu, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x <= breit:
-			aus[-1] = neu
-		else:
-			aus.append(w)
-	return aus
 
 
 func _sechseck(m: Vector2, r: float, fuell: Color, rand: Color, dick: float) -> void:

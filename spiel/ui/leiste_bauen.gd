@@ -79,8 +79,8 @@ func _ready() -> void:
 func _eintrag(i: int) -> Variant:
 	var l: Array = INHALT[kategorie]
 	var e: Variant = l[i] if i < l.size() else null
-	## Was es im gewaehlten Regelwerk nicht gibt, bleibt weg.
-	return null if e is String and _groessen(e).is_empty() else e
+	## Was es im gewaehlten Regelwerk nicht gibt oder in der Einfuehrung noch nicht dran ist, bleibt weg.
+	return null if e is String and _groessen(e).is_empty() or e != null and not Einfuehrung.frei(e) else e
 
 
 func _ist(e: Variant) -> bool:
@@ -105,7 +105,7 @@ static func alle() -> Array[String]:
 	var l: Array[String] = []
 	for k: String in INHALT:
 		for e: Variant in INHALT[k]:
-			if e is String and not _groessen(e).is_empty():
+			if e is String and not _groessen(e).is_empty() and Einfuehrung.frei(e):
 				l.append(e)
 	return l
 
@@ -212,6 +212,7 @@ func frische_auf() -> void:
 		return
 	for n: String in _kat:
 		_kat[n].gewaehlt = n == kategorie
+		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Einfuehrung.frei(e))
 	for i in _kacheln.size():
 		var e: Variant = _eintrag(i)
 		var k := _kacheln[i]
@@ -308,12 +309,14 @@ func _male_fluegel() -> void:
 		Stil.schreibe(_fluegel, Stil.kuerze(Texte.grund(a.grund), b - 14.0, Werte.FLUEGEL), Vector2(14, y), Werte.FLUEGEL, Werte.MITTEL, Werte.ROT)
 	else:
 		var x := 14.0
-		for i in 3:
-			var k: String = ["eigen", "monatsrate", "ertrag"][i]
-			var w := float(a[["eigenanteil", "rate", "ertrag"][i]])
-			Stil.schreibe(_fluegel, Texte.geld(w), Vector2(x, y), Werte.FLUEGEL, Werte.FETT, Werte.GUT if i == 2 else Werte.TEXT)
+		## Die Bank rechnet mit einem schwachen Wetterjahr, darum stehen beide Ertraege da.
+		var beide: bool = a.get("p90_aktiv", false) and absf(float(a.ertrag_normal) - float(a.ertrag_schwach)) >= 1.0
+		for i in 4 if beide else 3:
+			var k: String = ["eigen", "monatsrate", "normal" if beide else "ertrag", "schwach"][i]
+			var w := float(a[["eigenanteil", "rate", "ertrag_normal" if beide else "ertrag", "ertrag_schwach"][i]])
+			Stil.schreibe(_fluegel, Texte.geld(w), Vector2(x, y), Werte.FLUEGEL, Werte.FETT, Werte.TEXT if i < 2 else Werte.GUT if w >= float(a.rate) else Werte.WARN)
 			Stil.schreibe(_fluegel, Texte.t("projekt." + k), Vector2(x, y + 20.0), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
-			x += 122.0
+			x += 96.0 if beide else 122.0
 
 
 func stelle(da: Dictionary) -> void:

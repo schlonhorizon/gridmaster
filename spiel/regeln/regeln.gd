@@ -138,6 +138,70 @@ static func wandle_um(s: Dictionary, ort_id: String, ziel: String) -> bool:
 	return RegelnAbzweig.wandle_um(s, ort_id, ziel)
 
 
+static func netzanschluss(s: Dictionary) -> Dictionary:
+	return RegelnHandel.netzanschluss(s)
+
+
+static func importvertraege(s: Dictionary) -> Array[Dictionary]:
+	return RegelnHandel.importvertraege(s)
+
+
+static func schliesse_importvertrag(s: Dictionary, id: String) -> bool:
+	return RegelnHandel.schliesse_importvertrag(s, id)
+
+
+static func setze_abregelung(s: Dictionary, ort_id: String, rang: String) -> bool:
+	return RegelnHandel.setze_abregelung(s, ort_id, rang)
+
+
+static func netze(s: Dictionary) -> Array[Dictionary]:
+	return RegelnStromdaten.netze(s)
+
+
+static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.strom_jetzt(s, h, netz_id)
+
+
+static func typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.typtage(s, mit, netz_id)
+
+
+static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.reserve(s, mit, netz_id)
+
+
+static func anschlussvorschau(s: Dictionary, ort_id: String, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.anschlussvorschau(s, ort_id, netz_id)
+
+
+static func aussenhandel(s: Dictionary, netz_id: int = -1) -> Array[Dictionary]:
+	return RegelnStromdaten.aussenhandel(s, netz_id)
+
+
+static func ortsdaten(s: Dictionary, ort_id: String, h: float = 12.0) -> Dictionary:
+	return RegelnStromdaten.ortsdaten(s, ort_id, h)
+
+
+static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
+	return RegelnR2.firmenkosten_netto(s, d)
+
+
+static func notfall_pruefen(s: Dictionary) -> Variant:
+	return RegelnNotfall.pruefe(s)
+
+
+static func notfall_optionen(s: Dictionary) -> Dictionary:
+	return RegelnNotfall.optionen(s)
+
+
+static func notfall_entscheide(s: Dictionary, wahl: String, orte: Array = []) -> bool:
+	return RegelnNotfall.entscheide(s, wahl, orte)
+
+
+static func ereignisinfo(s: Dictionary, id: String) -> Dictionary:
+	return RegelnNotfall.ereignisinfo(s, id)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 

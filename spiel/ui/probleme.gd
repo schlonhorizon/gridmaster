@@ -112,6 +112,12 @@ func frische_auf() -> void:
 			kaputt.append(id)
 	if not kaputt.is_empty():
 		l.append({schluessel = "defekt", symbol = "werkzeug", ton = Werte.ROT, kopf = Texte.t("problem.defekt_1") if kaputt.size() == 1 else Texte.t("problem.defekt_n", [kaputt.size()]), text = Texte.t("problem.defekt_text", [Spiel.ort(kaputt[0]).n]) if kaputt.size() == 1 else "", mehr = _kuerze(kaputt.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if kaputt.size() > 1 else [], hin = func() -> void: bed.zeige("ort", kaputt[0])})
+	## Ein Kraftwerk ohne Leitung liefert nichts und kostet trotzdem Unterhalt.
+	var ohne: Array = Spiel.s.sites.keys().filter(func(id: String) -> bool:
+		var o := Spiel.ort(id)
+		return o.st == "ok" and Spiel.meins(o) and Spiel.art(o).t == "g" and Spiel.art(o).has("b") and not Spiel.art(o).get("priv", 0) and Spiel.leitungen_von(id).is_empty())
+	if not ohne.is_empty():
+		l.append({schluessel = "ohne_leitung", symbol = "stecker", ton = Werte.WARN, kopf = Texte.t("problem.ohne_1") if ohne.size() == 1 else Texte.t("problem.ohne_n", [ohne.size()]), text = Spiel.ort(ohne[0]).n, mehr = _kuerze(ohne.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if ohne.size() > 1 else [], hin = func() -> void: bed.zeige("ort", ohne[0])})
 	var voll: Array = []
 	for x: Dictionary in Spiel.s.lines:
 		if x.st == "ok" and not Spiel.liegt(x) and not genannt.has(int(x.id)) and Spiel.spitze_linie(x) > Spiel.kapazitaet(x) * 0.985:
@@ -122,8 +128,45 @@ func frische_auf() -> void:
 		l.append({schluessel = "voll", symbol = "mast", ton = Werte.WARN, kopf = Texte.t("problem.volle", [voll.size()]), text = Merkzettel.name_linie(Spiel.leitung(voll[0])), mehr = _kuerze(voll.map(func(i: int) -> Array: return [Merkzettel.name_linie(Spiel.leitung(i)), _last(i)])), hin = func() -> void:
 			var i := voll.find(bed.auswahl.get("id", -1) if bed.auswahl.get("art") == "linie" else -1)
 			bed.zeige("linie", voll[(i + 1) % voll.size()])})
+	_notfall(l)
 	liste = l
 	neu.emit()
+
+
+## Nach einem Notfall bleibt der Grund stehen, bis er behoben ist.
+func _notfall(l: Array) -> void:
+	var lehre: Dictionary = Spiel.s.get("lehre", {})
+	var grund := str(lehre.get("notfall", ""))
+	if grund.is_empty():
+		return
+	var jetzt := Spiel.notfall_entschieden(Spiel.s)
+	var r := Spiel.reserve()
+	if not jetzt:
+		var da: bool = l.any(func(e: Dictionary) -> bool: return e.schluessel == "liegt") if grund == "sturm" else l.any(func(e: Dictionary) -> bool: return str(e.schluessel).begins_with("voll") or e.ton == Werte.ROT) if grund == "engpass" else r < 0.0
+		if not da:
+			lehre.erase("notfall")
+			return
+		## Fuer Leitungen steht der Grund schon als eigener Eintrag da.
+		if grund in ["sturm", "engpass"]:
+			return
+	var n: Dictionary = Spiel.s.notfall if jetzt else {}
+	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + grund), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
+	if jetzt:
+		e.mehr = [[Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT], [Texte.t("notfall.dauer"), Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])]]
+		for id: String in n.abgeschaltet:
+			(e.mehr as Array).append([Spiel.ort(id).n, Texte.t("notfall.aus")])
+		e.mehr = _kuerze(e.mehr)
+		if not (n.abgeschaltet as Array).is_empty():
+			e.hin = func() -> void: bed.zeige("ort", n.abgeschaltet[0])
+	if grund not in ["sturm", "engpass"]:
+		if r < 0.0:
+			(e.mehr as Array).append([Texte.t("begriff.reserve"), "−" + Texte.mw(-r), Werte.ROT])
+		e.loesung = [Texte.t("knopf.kraftwerk"), func() -> void: kraftwerk_bauen.emit(), true]
+		## Derselbe Mangel steht sonst doppelt da.
+		for i in range(l.size() - 1, -1, -1):
+			if l[i].schluessel == "erzeugung":
+				l.remove_at(i)
+	l.push_front(e)
 
 
 func _last(id: int) -> String:
