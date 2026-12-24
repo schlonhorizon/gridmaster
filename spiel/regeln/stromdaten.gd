@@ -1026,3 +1026,188 @@ static func ortsdaten(s: Dictionary, ort_id: String, h: float = 12.0) -> Diction
 		}
 
 	return erg
+
+
+# --- 7. Gruppen (Runde 6 Abschnitt 6) ---
+
+static func setze_gruppen(s: Dictionary, liste: Array) -> Array:
+	var sauber: Array = []
+	var gesehen: Dictionary = {}
+	var idx: int = 0
+	for eintrag_v: Variant in liste:
+		if not (eintrag_v is Dictionary):
+			continue
+		var e: Dictionary = eintrag_v
+		idx += 1
+		var gid: String = String(e.get("id", "grp_%d" % idx)).strip_edges()
+		if gid.is_empty():
+			gid = "grp_%d" % idx
+		if gesehen.has(gid):
+			continue
+		gesehen[gid] = true
+		var gname: String = String(e.get("name", gid)).strip_edges()
+		if gname.is_empty():
+			gname = gid
+		var orte_sauber: Array[String] = []
+		var ort_gesehen: Dictionary = {}
+		var roh_orte: Variant = e.get("orte", [])
+		if roh_orte is Array:
+			for oid_v: Variant in roh_orte:
+				var oid: String = String(oid_v)
+				if not oid.is_empty() and not ort_gesehen.has(oid):
+					ort_gesehen[oid] = true
+					orte_sauber.append(oid)
+		sauber.append({"id": gid, "name": gname, "orte": orte_sauber})
+	s["gruppen"] = sauber
+	return sauber
+
+
+static func gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dictionary:
+	# Was koennen die gewaehlten Kraftwerke/Speicher/Anschluesse fuer die gewaehlten Orte an einem Typ-Tag leisten?
+	var tw: Dictionary = _typtag_wetter(tag)
+	var m_tag: int = int(tw["m"])
+	var wx_tag: Dictionary = tw["wx"]
+	var kaelte: float = float(wx_tag.get("cold", 1.0))
+	var flaute: bool = bool(wx_tag.get("calm", 0))
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_smart: bool = r2 and RegelnDaten.hat_faehigkeit(s, "smartgrid")
+	var bat_eta: float = 0.94 if (r2 and RegelnDaten.hat_faehigkeit(s, "bat_g")) else 0.90
+	var sites: Dictionary = s.get("sites", {})
+
+	var kunden_grp: Array = []
+	var gen_grp: Array = []
+	var bat_grp: Array = []
+	var netz_grp: Array = []
+	var gesehen: Dictionary = {}
+	for oid_v: Variant in ids:
+		var oid: String = String(oid_v)
+		if gesehen.has(oid) or not sites.has(oid):
+			continue
+		gesehen[oid] = true
+		var o: Dictionary = sites[oid]
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		var tt: String = String(t["t"])
+		if tt == "c":
+			kunden_grp.append(o)
+		elif tt == "g":
+			var src: String = String(t.get("src", ""))
+			if src == "bat" or src == "psw":
+				bat_grp.append(o)
+			else:
+				gen_grp.append(o)
+		elif tt == "n":
+			netz_grp.append(o)
+
+	# Erzeuger nach Einsatzkosten (erneuerbar/guenstig zuerst) sortieren
+	gen_grp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ca: float = RegelnDaten.brennstoff_kosten_je_mwh(s, a) + (RegelnR2.co2_kosten_je_mwh(s, a) if r2 else 0.0)
+		var cb: float = RegelnDaten.brennstoff_kosten_je_mwh(s, b) + (RegelnR2.co2_kosten_je_mwh(s, b) if r2 else 0.0)
+		if absf(ca - cb) > 1e-6:
+			return ca < cb
+		return String(a["id"]) < String(b["id"])
+	)
+
+	var bat_soc: Array[float] = []
+	var bat_mw: Array[float] = []
+	var bat_mwh: Array[float] = []
+	var bat_src: Array[String] = []
+	for bo: Dictionary in bat_grp:
+		var bt: Dictionary = RegelnDaten.ARTEN[bo["k"]]
+		var bmwh: float = float(bt.get("mwh", 0.0))
+		bat_soc.append(bmwh * 0.45)
+		bat_mw.append(float(bt.get("mw", 0.0)))
+		bat_mwh.append(bmwh)
+		bat_src.append(String(bt.get("src", "bat")))
+
+	var last_arr: Array[float] = []
+	var fehlt_arr: Array[float] = []
+	last_arr.resize(24)
+	fehlt_arr.resize(24)
+	var quellen_roh: Dictionary = {}
+	var alle_quellen_keys: Array[String] = []
+	alle_quellen_keys.append_array(QUELLEN_REIHENFOLGE)
+	alle_quellen_keys.append("import")
+	for qk: String in alle_quellen_keys:
+		var arr: Array[float] = []
+		arr.resize(24)
+		arr.fill(0.0)
+		quellen_roh[qk] = arr
+
+	var vt_sum: float = 0.0
+	if r2 and not netz_grp.is_empty():
+		for vt: Dictionary in RegelnHandel.aktive_importvertraege(s):
+			vt_sum += float(vt["mw"])
+
+	for h: int in range(24):
+		var sg_f: float = 0.94 if (hat_smart and h >= 17 and h <= 21) else 1.0
+		var l_h: float = 0.0
+		for co: Dictionary in kunden_grp:
+			l_h += RegelnDaten.bedarf(s, co, m_tag, h, kaelte) * sg_f
+		last_arr[h] = RegelnLand.runde_stellen(l_h, 3)
+
+		var rest: float = l_h
+		var ueberschuss: float = 0.0
+		for go: Dictionary in gen_grp:
+			var gt: Dictionary = RegelnDaten.ARTEN[go["k"]]
+			var gsrc: String = String(gt.get("src", ""))
+			var p_h: float = RegelnDaten.leistung(s, go, h, m_tag, wx_tag)
+			if p_h <= 1e-6:
+				continue
+			var genutzt: float = minf(rest, p_h)
+			if genutzt > 1e-6:
+				(quellen_roh[gsrc] as Array[float])[h] += genutzt
+				rest -= genutzt
+			var ueb: float = p_h - genutzt
+			if ueb > 1e-6 and (gsrc == "wind" or gsrc == "solar" or gsrc == "wasser" or gsrc == "bio" or gsrc == "geo" or gsrc == "atom"):
+				ueberschuss += ueb
+
+		# Speicher laden bei Ueberschuss, entladen bei Restbedarf
+		if ueberschuss > 1e-6:
+			for bi: int in range(bat_grp.size()):
+				var platz: float = (bat_mwh[bi] - bat_soc[bi]) / bat_eta
+				var lade: float = minf(ueberschuss, minf(bat_mw[bi], maxf(0.0, platz)))
+				if lade > 1e-6:
+					bat_soc[bi] = minf(bat_mwh[bi], bat_soc[bi] + lade * bat_eta)
+					ueberschuss -= lade
+		if rest > 1e-6:
+			for bi: int in range(bat_grp.size()):
+				var entl: float = minf(rest, minf(bat_mw[bi], maxf(0.0, bat_soc[bi])))
+				if entl > 1e-6:
+					bat_soc[bi] -= entl
+					(quellen_roh[bat_src[bi]] as Array[float])[h] += entl
+					rest -= entl
+
+		# Falls Importknoten in der Gruppe enthalten sind
+		if rest > 1e-6 and not netz_grp.is_empty():
+			var imp_cap: float = 0.0
+			for ni: int in range(netz_grp.size()):
+				var no: Dictionary = netz_grp[ni]
+				var kap: Dictionary = RegelnHandel.kapazitaet_knoten(s, no, flaute, ni == 0) if r2 else {"import": float(RegelnDaten.ARTEN[no["k"]]["mw"])}
+				imp_cap += float(kap["import"]) + (vt_sum if ni == 0 else 0.0)
+			var imp_h: float = minf(rest, imp_cap)
+			if imp_h > 1e-6:
+				(quellen_roh["import"] as Array[float])[h] += imp_h
+				rest -= imp_h
+
+		fehlt_arr[h] = RegelnLand.runde_stellen(maxf(0.0, rest), 3)
+
+	var quellen: Dictionary = {}
+	for qk: String in alle_quellen_keys:
+		var raw: Array[float] = quellen_roh[qk]
+		var aktiv: bool = false
+		for h: int in range(24):
+			if raw[h] > 0.005:
+				aktiv = true
+				break
+		if aktiv:
+			var r_arr: Array[float] = []
+			r_arr.resize(24)
+			for h: int in range(24):
+				r_arr[h] = RegelnLand.runde_stellen(raw[h], 3)
+			quellen[qk] = r_arr
+
+	return {
+		"last": last_arr,
+		"quellen": quellen,
+		"fehlt": fehlt_arr,
+	}

@@ -137,6 +137,57 @@ static func co2_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	return co2_je_mwh(s, o) * co2_preis(s)
 
 
+static func reserve_abgabe(s: Dictionary) -> float:
+	# Runde 6 Abschnitt 6: Dauerhaft negative Reserve kostet Regelenergie-Umlage (Tsd. EUR/Monat),
+	# damit chronischer Mangel keine Rekordgewinne mehr abwirft.
+	if not ist_r2(s):
+		return 0.0
+	var st: Dictionary = s.get("st", {})
+	var mon: int = int(st.get("reserve_mangel_monate", 0))
+	var def_mw: float = float(st.get("reserve_defizit_mw", 0.0))
+	if mon < 2 or def_mw <= 0.5:
+		return 0.0
+	var schw: String = String(s.get("schwierigkeit", "normal"))
+	var satz: float = 18.0
+	if schw == "entspannt":
+		satz = 12.0
+	elif schw == "hart":
+		satz = 24.0
+	var dauer_fak: float = minf(2.5, 0.75 + float(mon - 1) * 0.25)
+	return def_mw * satz * dauer_fak * unterhalt_faktor(s)
+
+
+static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
+	if not ist_r2(s):
+		return
+	var st: Dictionary = s.get("st", {})
+	var sm: int = int(s.get("m", 0))
+	if sm < 12 or RegelnDaten.kunden(s).is_empty():
+		st["reserve_mangel_monate"] = 0
+		st["reserve_defizit_mw"] = 0.0
+		return
+	var res_d: Dictionary = RegelnStromdaten.reserve(s)
+	var res_mw: float = float(res_d.get("reserve", 0.0))
+	if res_mw < -0.5:
+		var mon_neu: int = int(st.get("reserve_mangel_monate", 0)) + 1
+		var def_mw: float = RegelnLand.runde_stellen(absf(res_mw), 2)
+		st["reserve_mangel_monate"] = mon_neu
+		st["reserve_defizit_mw"] = def_mw
+		if mon_neu == 1 or mon_neu == 2 or mon_neu % 6 == 0:
+			ev.append({
+				"t": "reserve_knapp",
+				"defizit": def_mw,
+				"monate": mon_neu,
+				"abgabe": RegelnLand.runde_stellen(reserve_abgabe(s), 1),
+			})
+	else:
+		var mon_alt: int = int(st.get("reserve_mangel_monate", 0))
+		var mon_neu: int = maxi(0, mon_alt - 2)
+		st["reserve_mangel_monate"] = mon_neu
+		if mon_neu == 0:
+			st["reserve_defizit_mw"] = 0.0
+
+
 static func gewinnsteuer(s: Dictionary, pf_vor_steuer: float) -> float:
 	# Progressive Unternehmenssteuer/Regulierungsabgabe ab 120 Tsd. EUR Monatsgewinn (gleich fuer alle Schwierigkeiten).
 	if not ist_r2(s) or pf_vor_steuer <= 120.0:
@@ -462,7 +513,8 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var roh_ersp: float = float(roh_monat.get("ersparnis", 0.0))
 	var roh_transp: float = float(roh_monat.get("transport", 0.0))
 	var umw_strafe: float = float(umw_monat.get("strafe", 0.0))
-	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - fix_ges
+	var res_abg: float = reserve_abgabe(s)
+	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - res_abg - fix_ges
 	var steuer: float = gewinnsteuer(s, pf_vor)
 
 	var kw_up: float = 0.0
@@ -498,6 +550,7 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 			"verlust": RegelnLand.runde_stellen(lossc, 2),
 			"transport": RegelnLand.runde_stellen(roh_transp, 2),
 			"umwelt": RegelnLand.runde_stellen(umw_strafe, 2),
+			"reserve": RegelnLand.runde_stellen(res_abg, 2),
 			"unterhalt": RegelnLand.runde_stellen(unterhalt, 2),
 			"zinsen": RegelnLand.runde_stellen(zinsen, 2),
 			"tilgung": RegelnLand.runde_stellen(tilgung, 2),
@@ -730,16 +783,17 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
 		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d)
 		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d)
+		var res_abg: float = reserve_abgabe(s)
 		var vor_steuer: float = (
 			float(d["rev"]) + float(d["expr"])
 			- float(d["fuels"]) - float(d.get("co2c", 0.0))
 			- float(d["impc"]) - float(d["ppa"])
 			- float(d["comp"]) - float(d["lossc"])
 			- RegelnDaten.fixkosten(s)
-			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"])
+			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"]) - res_abg
 		)
 		var steuer: float = gewinnsteuer(s, vor_steuer)
-		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - steuer
+		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - res_abg - steuer
 	return netto
 
 

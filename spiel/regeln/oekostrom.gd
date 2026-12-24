@@ -4,21 +4,107 @@ class_name RegelnOekostrom
 extends RefCounted
 
 const GRUEN_AUFSCHLAG: float = 0.08
-const GRUEN_MALUS: float = 0.05
+const GRUEN_MALUS: float = 0.08
+
+
+static func _kunde_bedarf_jahr(s: Dictionary, o: Dictionary) -> float:
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	var mw_c: float = float(o.get("mw", 0.0))
+	if mw_c <= 0.0:
+		return 0.0
+	var w: float = float(t["w"])
+	var prof: Array = RegelnDaten.PROFILE[t["p"]]
+	var hat_smart: bool = RegelnR2.ist_r2(s) and RegelnDaten.hat_faehigkeit(s, "smartgrid")
+	var saison_f: Array[float] = [
+		1.0 + (w - 1.0) * 0.35,
+		1.0 - (w - 1.0) * 0.35,
+		1.0 + (w - 1.0) * 0.35,
+		w,
+	]
+	var sum_96: float = 0.0
+	for qi: int in range(4):
+		var sf: float = saison_f[qi]
+		for hi: int in range(24):
+			var v: float = mw_c * float(prof[hi]) * sf
+			if hat_smart and hi >= 17 and hi <= 21:
+				v *= 0.94
+			sum_96 += v
+	return (sum_96 / 96.0) * 8760.0
+
+
+static func jahres_bilanz(s: Dictionary) -> Dictionary:
+	# Wie viel Oekostrom uebers Jahr wirklich erzeugt wird und wie viel noch frei ist (MWh/Jahr).
+	var hat_leitung: Dictionary = {}
+	for l: Dictionary in s.get("lines", []):
+		if String(l.get("st", "")) != "bau":
+			hat_leitung[String(l["a"])] = true
+			hat_leitung[String(l["b"])] = true
+
+	var sites: Dictionary = s.get("sites", {})
+	var erzeugt_jahr: float = 0.0
+	var vergeben_jahr: float = 0.0
+	var kunden_jahr: Dictionary = {}
+	var r2: bool = RegelnR2.ist_r2(s)
+	for id: String in sites:
+		var o: Dictionary = sites[id]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var k: String = String(o["k"])
+		var t: Dictionary = RegelnDaten.ARTEN[k]
+		var tt: String = String(t["t"])
+		if tt == "g" and hat_leitung.has(id):
+			var src: String = String(t.get("src", ""))
+			if src == "solar" or src == "wind" or src == "wasser" or src == "bio" or src == "geo":
+				var mw_o: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else float(t.get("mw", 0.0))
+				var q_o: float = float(o["q"]) if (o.has("q") and float(o["q"]) != 0.0) else 0.0
+				var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if r2 else 1.0
+				var b: Array[float] = RegelnBilanz._erzeugung_beitrag(s, k, mw_o, q_o)
+				var mittel_mw: float = b[1] * z_fak
+				if src == "wasser" and r2:
+					var wf_sum: float = 0.0
+					for wv: float in RegelnDaten.WASSER_FAKTOR:
+						wf_sum += wv
+					mittel_mw = mw_o * (wf_sum * 0.25) * z_fak
+				erzeugt_jahr += maxf(0.0, mittel_mw) * 8760.0
+		elif tt == "c" and bool(o.get("on", 0)):
+			var bj: float = _kunde_bedarf_jahr(s, o)
+			kunden_jahr[id] = bj
+			if tarif_von(o) == "gruen":
+				vergeben_jahr += bj
+
+	return {
+		"erzeugt_jahr": RegelnLand.runde_stellen(erzeugt_jahr, 1),
+		"vergeben_jahr": RegelnLand.runde_stellen(vergeben_jahr, 1),
+		"frei_jahr": RegelnLand.runde_stellen(maxf(0.0, erzeugt_jahr - vergeben_jahr), 1),
+		"ueberbucht_jahr": RegelnLand.runde_stellen(maxf(0.0, vergeben_jahr - erzeugt_jahr), 1),
+		"kunden_jahr": kunden_jahr,
+	}
+
+
+static func darf_tarif(s: Dictionary, ort_id: String, tarif: String) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	if tarif != "normal" and tarif != "gruen":
+		return "grund.unbekannter_tarif"
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(ort_id):
+		return "grund.ort_fehlt"
+	var o: Dictionary = sites[ort_id]
+	if String(RegelnDaten.ARTEN[o["k"]]["t"]) != "c":
+		return "grund.kein_kunde"
+	if tarif == "gruen" and tarif_von(o) != "gruen":
+		var jb: Dictionary = jahres_bilanz(s)
+		var braucht_j: float = _kunde_bedarf_jahr(s, o)
+		var frei_j: float = float(jb["frei_jahr"])
+		if braucht_j > 1.0 and frei_j + 1e-3 < braucht_j * 0.95:
+			return "grund.oekostrom_nicht_genug"
+	return ""
 
 
 static func setze_tarif(s: Dictionary, ort_id: String, tarif: String) -> bool:
-	if not RegelnR2.ist_r2(s):
+	if not darf_tarif(s, ort_id, tarif).is_empty():
 		return false
-	if tarif != "normal" and tarif != "gruen":
-		return false
-	var sites: Dictionary = s.get("sites", {})
-	if not sites.has(ort_id):
-		return false
-	var o: Dictionary = sites[ort_id]
-	if String(RegelnDaten.ARTEN[o["k"]]["t"]) != "c":
-		return false
-	o["tarif"] = tarif
+	s["sites"][ort_id]["tarif"] = tarif
 	return true
 
 
@@ -101,10 +187,16 @@ static func berechne(s: Dictionary, d_vorgabe: Dictionary = {}) -> Dictionary:
 			"tarif": "normal",
 		}
 
+	var jb: Dictionary = jahres_bilanz(s)
 	return {
 		"erzeugt": RegelnLand.runde_stellen(erzeugt, 1),
 		"vergeben": RegelnLand.runde_stellen(vergeben, 1),
 		"uebrig": RegelnLand.runde_stellen(uebrig, 1),
+		"erzeugt_jahr": float(jb["erzeugt_jahr"]),
+		"vergeben_jahr": float(jb["vergeben_jahr"]),
+		"frei_jahr": float(jb["frei_jahr"]),
+		"frei": float(jb["frei_jahr"]),
+		"ueberbucht_jahr": float(jb["ueberbucht_jahr"]),
 		"orte": orte,
 	}
 
@@ -140,15 +232,16 @@ static func tarif_netto_tsd(s: Dictionary, d_mix: Dictionary) -> Dictionary:
 	return {"delta": delta_eur * 0.001, "unterdeckt": unterdeckt}
 
 
-static func buche_monat(s: Dictionary, d_mix: Dictionary) -> void:
+static func buche_monat(s: Dictionary, d_mix: Dictionary, ev: Array = []) -> void:
 	# Speichert rollierende 12-Monats-Oekostromanteile je Ort (fuer Jahresmittel bei Wuenschen)
-	# und prueft Zufriedenheit bei unterdeckten Oekostrom-Tarifen.
+	# und ahndet zu viel versprochenen Oekostrom mit deutlichem Vertrauensverlust.
 	if not RegelnR2.ist_r2(s):
 		return
 	var g: Dictionary = berechne(s, d_mix)
 	var orte: Dictionary = g["orte"]
 	var sites: Dictionary = s.get("sites", {})
 	var unterdeckt: bool = false
+	var min_deck: float = 1.0
 	for id: String in orte:
 		if not sites.has(id):
 			continue
@@ -162,6 +255,10 @@ static func buche_monat(s: Dictionary, d_mix: Dictionary) -> void:
 			gh.remove_at(0)
 		if tarif_von(o) == "gruen" and ant < 0.95:
 			unterdeckt = true
-	if unterdeckt:
+			min_deck = minf(min_deck, ant)
+	var ueberbucht_j: float = float(g.get("ueberbucht_jahr", 0.0))
+	if unterdeckt or ueberbucht_j > 1.0:
+		var abzug: float = 6.0 if ueberbucht_j > 1.0 else 4.0
 		var st: Dictionary = s["st"]
-		st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - 2.0, 0.0, 100.0), 1)
+		st["ansehen"] = RegelnLand.runde_stellen(RegelnLand.clamp64(float(st.get("ansehen", 100.0)) - abzug, 0.0, 100.0), 1)
+		ev.append({"t": "oekostrom_knapp", "deck": RegelnLand.runde_stellen(min_deck, 2), "abzug": abzug})
