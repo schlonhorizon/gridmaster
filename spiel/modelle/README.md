@@ -223,3 +223,12 @@ terrasse_gerade_1, terrasse_ecke_1 und terrasse_ende_1 sind 0,72 hoch,
 die Gegenstücke mit _2 sind 1,44 hoch. Raster 2 × 2, Mauer nach +Z,
 Außenecke zusätzlich nach +X, abgestufter Abschluss fällt nach +X ab.
 Y = 0 liegt am Fuß. Auf dem Hang die Rückseite ins Gelände einlassen.
+
+## Tagebauzellen
+
+tagebau_frei, tagebau_abbau, tagebau_leer und tagebau_gruen haben das Raster der
+Solarfelder. bagger separat unter den gemeinsamen Elternknoten setzen.
+Mit bagger.call("wandere", ziel, 0.0) initialisieren, beim Wechsel zur Nachbarzelle
+bagger.call("wandere", ziel) aufrufen. Ziel ist die Zellmitte plus 0,08 in Y,
+lokal im Elternknoten. Das Schaufelrad dreht sich selbst. Der alte Schlüssel
+tagebau bleibt das vollständige Werk.

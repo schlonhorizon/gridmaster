@@ -2,7 +2,7 @@
 
 ## Runde 6
 
-**Bereit zum Einbauen** Ja, bis einschließlich Punkt 5 im Commit `modelle: Stützmauern und Terrassen in zwei Höhen` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 6 im Commit `modelle: Tagebauzellen und fahrbarer Schaufelradbagger` auf `agent/modelle`.
 
 ### Fertig
 
@@ -11,14 +11,15 @@
 - **3. Schlankere Masten, zwei Stromkreise und Kabelende** · [Masten](../bilder/modelle/r6/masten.png), [Portale](../bilder/modelle/r6/portale.png), [Reihe](../bilder/modelle/r6/trasse.png). 190 Modelle, 19 Seilsätze ohne Fehler.
 - **4. Drei Staumauern mit Uferanschluss und Auslauf** · [Klein](../bilder/modelle/r6/wasser.png), [mittel](../bilder/modelle/r6/wasser_m.png), [groß](../bilder/modelle/r6/wasser_g.png), [Oberwasser](../bilder/modelle/r6/oberwasser.png). Maße in README.md, Modellprüfung fehlerfrei.
 - **5. Stützmauern und Terrassen in zwei Höhen** · [Reihe](../bilder/modelle/r6/terrasse1.png) und [Einzelteile](../bilder/modelle/r6/terrasse2.png), 196 Modelle geprüft.
+- **6. Tagebauzellen und fahrbarer Schaufelradbagger** · [Zellen](../bilder/modelle/r6/abbau.png) und [Bagger](../bilder/modelle/r6/bagger.png). 201 Modelle geprüft, Höhe am Rand und Ziel einer Fahrt in Godot kontrolliert.
 
-**Offen** 6–7.
+**Offen** 7.
 
-**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5. Kurzer Übergang vom Stausee zum flachen Kartenfluss. Terrassenraster 2 × 2, Höhen 0,72 und 1,44.
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5. Kurzer Übergang vom Stausee zum flachen Kartenfluss. Terrassenraster 2 × 2, Höhen 0,72 und 1,44. Separate Maschine mit `wandere(ziel, dauer)` über benachbarte Zellen.
 
-**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt. Wasser auf Flussmitte und Land.SPIEGEL setzen, +Z flussabwärts, ohne Sockel. Terrassen bei Bedarf in der Welt setzen.
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt. Wasser auf Flussmitte und Land.SPIEGEL setzen, +Z flussabwärts, ohne Sockel. Terrassen bei Bedarf in der Welt setzen. Ziel auf Zellmitte plus Y 0,08 setzen.
 
-**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz. Neue Karte buchtal2 fehlt im gemergten Stand. Kartenproben in Buchtal. Automatische Sockelablösung.
+**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz. Neue Karte buchtal2 fehlt im gemergten Stand. Kartenproben in Buchtal. Automatische Sockelablösung. Automatische Zellenwahl durch die Welt.
 
 ## Vorrat nach Runde 5
 
