@@ -32,6 +32,8 @@ var anschluss: Dictionary = {}
 
 ## In der Leiste gewaehlte Spannung, -1 = was passt
 var wunsch := -1
+## In der Leiste gewaehlte Leitungsart, siehe Regeln6
+var wie := Regeln6.EINFACH
 
 ## Leitung, die gerade gezogen wird: von, nach, wunsch, plan, linie, stelle.
 ## linie ist eine bestehende Leitung, von der abgezweigt wird, oder -1. Zieht man aus ihr heraus, ist von leer.
@@ -300,7 +302,7 @@ func _fuelle_raster() -> void:
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
 		var z: Vector2i = _offen.pop_back()
 		var p := _ort(z)
-		if Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
+		if Spiel.R.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
 			_raster.set_pixelv(z - _raster_ecke, farbe_guete(1.05 + 0.35 * _guete(p) if Spiel.arten[werkzeug].has("vork") else _guete(p)))
 	_raster_bild.update(_raster)
 
@@ -380,11 +382,11 @@ func ziele(boden: Vector2) -> void:
 	if p == platz:
 		return
 	platz = p
-	grund = Spiel.R.darf_bauen(Spiel.s, gezeigt, p.x, p.y)
+	grund = Spiel.R.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
 	angebot = Spiel.R.projektangebot(Spiel.s, gezeigt, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
 		if angebot.is_empty():
-			grund = Spiel.zahlbar(Spiel.kosten(gezeigt))
+			grund = Spiel.planung.ohne_geld(Spiel.zahlbar(Spiel.kosten(gezeigt)))
 		else:
 			grund = Spiel.zahlbar(angebot.eigenanteil) if angebot.moeglich else angebot.grund
 	guete = _guete(p)
@@ -402,7 +404,7 @@ func fass_an(von: String) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = von, nach = "", wunsch = w0, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
+	zug = {von = von, nach = "", wunsch = w0, wie = wie, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
 	var weit := 0.0
 	for v: Variant in Spiel.art(a).lv:
@@ -412,7 +414,7 @@ func fass_an(von: String) -> void:
 	reichweite = weit
 	moeglich.clear()
 	var n := 0
-	for id: String in Spiel.s.sites:
+	for id: String in Bedienung._alle_orte():
 		if id == von or not Spiel.meins(Spiel.ort(id)):
 			continue
 		var p := Spiel.plane(von, id)
@@ -429,7 +431,7 @@ func fass_linie(id: int, stelle: Vector2) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = "", nach = "", wunsch = w0, plan = {}, punkt = stelle, linie = id, stelle = stelle}
+	zug = {von = "", nach = "", wunsch = w0, wie = Regeln6.EINFACH, plan = {}, punkt = stelle, linie = id, stelle = stelle}
 	reichweite = Spiel.spannungen[int(Spiel.leitung(id).v)].max
 	moeglich.clear()
 	var n := 0
@@ -541,7 +543,9 @@ func plane_neu() -> void:
 		var ort: String = zug.nach if zug.nach else zug.von
 		zug.plan = Spiel.plane_abzweig(zug.linie, zug.stelle, ort) if ort else {}
 	else:
-		zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch) if zug.nach else {}
+		zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch, zug.wie) if zug.nach else {}
+		if zug.plan.has("e"):
+			zug.plan.e = Spiel.planung.ohne_geld(zug.plan.e)
 
 
 ## Naechste moegliche Spannung waehlen.
@@ -550,6 +554,15 @@ func wechsle_spannung() -> void:
 		return
 	var o: Array = zug.plan.opts
 	zug.wunsch = o[(o.find(zug.plan.v) + 1) % o.size()]
+	plane_neu()
+
+
+## Einzelleitung, zwei Stromkreise, Erdkabel: was bei dieser Spannung geht
+func wechsle_art() -> void:
+	if zug.is_empty() or zug.linie >= 0:
+		return
+	var l := Regeln6.leitungsarten(int(zug.plan.get("v", -1)))
+	zug.wie = l[(l.find(zug.wie) + 1) % l.size()]
 	plane_neu()
 
 

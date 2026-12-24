@@ -58,6 +58,12 @@ func _draw() -> void:
 	_gefahr()
 	_wink()
 	_liegende()
+	if Spiel.planung.an and plan < 0.4:
+		for id: int in Spiel.planung.abriss():
+			var p := bed.linie_im_bild(Spiel.leitung(id))
+			if p.size() > 1:
+				draw_circle(p[p.size() >> 1], 14.0, Werte.PLAN_VOLL, true, -1.0, true)
+				Symbole.zeichne(self, "kreuz", p[p.size() >> 1], 13, Werte.PLAN_FELD, 3.4)
 	if plan > 0.4:
 		return
 	var deckt := 1.0 - smoothstep(0.0, 0.4, plan)

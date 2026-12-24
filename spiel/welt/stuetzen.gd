@@ -85,7 +85,7 @@ static func sitze_fuer(art: String, v: int, links: bool) -> PackedVector3Array:
 		var liste := Array(alle)
 		liste.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
 		return PackedVector3Array(liste.slice(0, 4) if v == 1 else liste.slice(4))
-	if not art.begins_with("mast_doppel"):
+	if not art.begins_with("mast_doppel") and not art.ends_with("_2"):
 		return alle
 	var halb := alle.size() >> 1
 	var eins := alle.slice(0, halb)

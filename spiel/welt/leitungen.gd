@@ -18,6 +18,8 @@ const FERN := Vector2(105.0, 165.0)
 const FERN_BREITE := [2.6, 4.0, 5.6]
 const RUHE := Color("#4a5560")
 const LEISE := Color("#8d9a94")
+const KAPUTT := Color("#e0301c")
+const IM_BAU := Color("#f1ead8")
 const FERN_FARBE := [Color("#5b4636"), Color("#2f4a63"), Color("#27324a")]
 
 var land: Land
@@ -35,6 +37,13 @@ var _fern: Dictionary = {}
 var hervor: Dictionary = {}
 ## Abstand der Kamera, setzt die Szene
 var weite := 0.0
+## Vereinfacht: die Linien der Fernansicht in jeder Entfernung
+var einfach := false
+## Beim Bauen von Leitungen sind auch die Erdkabel zu sehen.
+var kabel_an := false
+## Im Plan zum Abriss vorgemerkte Leitungen
+var weg_damit: Dictionary = {}
+var _einfach := 0.0
 
 
 func _ready() -> void:
@@ -184,7 +193,7 @@ func _baue(stuetzen: Array, v: int, saat: int) -> Dictionary:
 				if not einzeln:
 					mitte.append(o)
 				alt = o
-	var e := {k = k, stuetzen = stuetzen, v = v, lose = null, mitte = mitte, weg = 0.0, last = 0.0, stark = 0.0, leise = 0.0}
+	var e := {k = k, kabel = zahl == 1, stuetzen = stuetzen, v = v, lose = null, mitte = mitte, weg = 0.0, last = 0.0, stark = 0.0, leise = 0.0}
 	for q: Array in [["seil", seil, _seil], ["licht", licht, _punkte], ["fern", fern, _seil], ["fern_licht", fern_licht, _punkte]]:
 		e[q[0]] = (q[1] as _Band).knoten(q[2])
 		k.add_child(e[q[0]])
@@ -201,7 +210,8 @@ static func _schnitt(p: PackedVector3Array) -> Vector3:
 func _process(dt: float) -> void:
 	if Spiel.s.is_empty():
 		return
-	var weit := smoothstep(FERN.x, FERN.y, weite)
+	_einfach = move_toward(_einfach, 1.0 if einfach else 0.0, dt / 0.25)
+	var weit := maxf(smoothstep(FERN.x, FERN.y, weite), _einfach)
 	var stand := 17
 	for l: Dictionary in Spiel.s.lines:
 		var id := int(l.id)
@@ -218,21 +228,28 @@ func _process(dt: float) -> void:
 		elif not liegt and e.lose != null:
 			e.lose.queue_free()
 			e.lose = null
-		_zeige(e, not bau and not liegt, f, absf(f) / Spiel.kapazitaet(l), hervor.has(id), weit, dt)
+		if e.lose:
+			e.lose.visible = weit < 0.7
+		_zeige(e, "bau" if bau else "liegt" if liegt else "ok", f, absf(f) / Spiel.kapazitaet(l), hervor.has(id), weit, dt, id)
 	for id: String in _fern:
 		## Import kommt von draussen herein, die Leitung ist von innen nach aussen gelegt.
 		var f := -Spiel.leistung(id)
 		var n: Dictionary = Spiel.arten[Spiel.ort(id).k]
-		_zeige(_fern[id], true, f, clampf(absf(f) / maxf(0.1, float(n.mw)), 0.0, 1.0) * 0.79, false, weit, dt)
+		_zeige(_fern[id], "ok", f, clampf(absf(f) / maxf(0.1, float(n.mw)), 0.0, 1.0) * 0.79, false, weit, dt)
 	if stand != _mast_stand:
 		_mast_stand = stand
 		_stelle_masten()
-	for g: MultiMeshInstance3D in _mengen.values():
-		g.visible = weit < 0.95
+	var fern := smoothstep(FERN.x, FERN.y, weite)
+	for art: String in _mengen:
+		## In der vereinfachten Ansicht bleiben die Anschluesse stehen, sonst enden die Linien in der Luft.
+		var bleibt := art.begins_with("anschluss_") or art.begins_with("abzweig_") or art == "kabelende_20"
+		(_mengen[art] as MultiMeshInstance3D).visible = (fern if bleibt else weit) < 0.95
 
 
 ## Farbe, Dicke und Lichtpunkte einer Leitung. f in MW mit Richtung, u die Auslastung.
-func _zeige(e: Dictionary, da: bool, f: float, u: float, vorn: bool, weit: float, dt: float) -> void:
+func _zeige(e: Dictionary, stand: String, f: float, u: float, vorn: bool, weit: float, dt: float, id: int = -1) -> void:
+	var da := stand == "ok"
+	var kabel: bool = e.kabel
 	var zeit := 1.0 - exp(-dt * 12.0)
 	e.last = lerpf(e.last, u, 1.0 - exp(-dt * 5.0))
 	e.stark = lerpf(e.stark, 1.0 if vorn else 0.0, zeit)
@@ -243,17 +260,27 @@ func _zeige(e: Dictionary, da: bool, f: float, u: float, vorn: bool, weit: float
 	var cf: Color = heiss if e.last > 0.8 else FERN_FARBE[e.v]
 	var strom := Color("#ff5a3a") if e.last > 0.97 else Color("#ffc13d")
 	var gross: float = clampf(0.45 + 0.55 * sqrt(e.last), 0.0, 1.0) * (1.0 - 0.75 * e.leise) * (1.0 + 0.25 * e.stark)
+	if kabel:
+		## Erdkabel sieht man nur beim Bauen und Ueberfahren, dann als kraeftigen Strang.
+		da = da and (vorn or kabel_an or weg_damit.has(id))
+		weit = 1.0
 	(e.seil as MeshInstance3D).visible = da and weit < 0.7
-	(e.fern as MeshInstance3D).visible = da and weit > 0.02
+	(e.fern as MeshInstance3D).visible = (da or stand != "ok" and (not kabel or kabel_an or vorn)) and weit > 0.02
 	(e.licht as MeshInstance3D).visible = da and u > 0.004 and weit < 0.7
 	(e.fern_licht as MeshInstance3D).visible = da and u > 0.004 and weit >= 0.7
+	if stand != "ok":
+		cf = KAPUTT if stand == "liegt" else IM_BAU
+	if weg_damit.has(id):
+		c = KAPUTT
+		cf = KAPUTT
+	(e.fern as MeshInstance3D).set_instance_shader_parameter("strich", 0.0 if stand == "ok" and not kabel else maxf(1.6, weite * 0.03))
 	_faerbe(e.seil, c, e, 1.25)
 	_faerbe(e.fern, cf, e, FERN_BREITE[e.v] * weit)
 	for g: MeshInstance3D in [e.licht, e.fern_licht]:
 		if g.visible:
 			g.set_instance_shader_parameter("farbe", strom)
 			g.set_instance_shader_parameter("weg", e.weg)
-			g.set_instance_shader_parameter("groesse", gross)
+			g.set_instance_shader_parameter("groesse", gross * (lerpf(0.45, 1.0, smoothstep(35.0, FERN.y, weite)) if g == e.fern_licht else 1.0))
 
 
 func _faerbe(g: MeshInstance3D, farbe: Color, e: Dictionary, dick: float) -> void:

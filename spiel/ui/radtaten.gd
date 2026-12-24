@@ -61,5 +61,8 @@ static func linie(bed: Bedienung, id: int) -> Array:
 		if Spiel.r2() and not x.get("verstaerkt", 0):
 			l.append(["schild", Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, x)), Spiel.R.darf_verstaerken(Spiel.s, x), func() -> void: Spiel.verstaerke(id)])
 	l.append(["info", Texte.t("tat.ansehen"), "", "", func() -> void: bed.zeige("linie", id)])
+	if Spiel.planung.an:
+		l.append(["kreuz", Texte.t("planen.behalten" if Spiel.planung.abriss().has(id) else "planen.abriss"), "", "", func() -> void: Spiel.planung.merke_abriss(id)])
+		return l
 	l.append(["abriss", Texte.t("knopf.abreissen"), "", "", Callable()])
 	return l

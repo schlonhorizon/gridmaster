@@ -48,6 +48,9 @@ var _zieht := false
 
 
 func waehle(art: String, id: Variant) -> void:
+	## Geplantes hat noch kein Fenster.
+	if Planung.ist(id):
+		art = ""
 	auswahl = {} if art.is_empty() else {art = art, id = id}
 	auswahl_neu.emit()
 
@@ -159,7 +162,7 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 	var best := ""
 	var nah := 1e9
 	var b := kamera.auf_boden(p, land) if kamera.plan < 0.5 else Vector2.INF
-	for id: String in Spiel.s.sites:
+	for id: String in _alle_orte():
 		var w := Spiel.ort(id)
 		if nur_eigene and not Spiel.meins(w):
 			continue
@@ -179,6 +182,11 @@ func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 			nah = a
 			best = id
 	return best
+
+
+## Eigene und fremde Orte, beim Planen auch die geplanten
+static func _alle_orte() -> Array:
+	return (Spiel.s.sites as Dictionary).keys() + (Spiel.planung.orte().keys() if Spiel.planung.an else [])
 
 
 func triff_leitung(p: Vector2) -> int:
@@ -322,6 +330,7 @@ func _process(_dt: float) -> void:
 					if f and not Spiel.gehoert(f):
 						unter = {art = "feld", id = f}
 	var h: Dictionary = unter if unter.get("art") in ["linie", "ort"] else auswahl
+	leitungen.kabel_an = not bauen.zug.is_empty() or bauen.wunsch >= 0
 	leitungen.hervor = {}
 	if not bauen.zug.is_empty() and bauen.zug.linie >= 0:
 		leitungen.hervor = {int(bauen.zug.linie): true}
@@ -408,8 +417,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				kamera.ziehe_an(_druck)
 				kamera.ziehe(p)
 	elif e is InputEventKey and e.is_pressed() and not e.is_echo():
-		if (e as InputEventKey).keycode == KEY_V:
-			bauen.wechsle_spannung()
+		match (e as InputEventKey).keycode:
+			KEY_V:
+				bauen.wechsle_spannung()
+			KEY_X:
+				bauen.wechsle_art()
 
 
 func _los(p: Vector2, frei: bool) -> void:
@@ -444,6 +456,8 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 			return
 		if plan.get("e", ""):
 			meldung.emit(Texte.grund(plan.e), Werte.ROT)
+		elif Spiel.planung.an:
+			meldung.emit(Texte.t("planen.kein_abzweig"), Werte.WARN)
 		else:
 			Spiel.baue_abzweig(linie, stelle, ort)
 		return
@@ -455,12 +469,13 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		return
 	if nach:
 		var wunsch: int = bauen.zug.wunsch
+		var wie: int = bauen.zug.wie
 		var alt := Spiel.kaputte(von, nach)
 		bauen.lass_leitung()
 		if alt.is_empty():
-			verbinde(von, nach, wunsch)
+			verbinde(von, nach, wunsch, wie)
 		else:
-			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch))
+			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch, wie))
 		return
 	var b := kamera.auf_boden(p, land)
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
@@ -470,12 +485,17 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		bauen.lass_leitung()
 
 
-func verbinde(von: String, nach: String, wunsch: int = -1) -> bool:
-	var plan := Spiel.plane(von, nach, wunsch)
+func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> bool:
+	if Spiel.planung.an:
+		var g := Spiel.planung.leitung(von, nach, wunsch, wie)
+		if g:
+			meldung.emit(Texte.grund(g), Werte.ROT)
+		return g.is_empty()
+	var plan := Spiel.plane(von, nach, wunsch, wie)
 	if plan.get("e", ""):
 		meldung.emit(Texte.grund(plan.e), Werte.ROT)
 		return false
-	return Spiel.baue_leitung(von, nach, wunsch) >= 0
+	return Spiel.baue_leitung(von, nach, wunsch, wie) >= 0
 
 
 func _klick(p: Vector2) -> void:
@@ -536,6 +556,8 @@ func _rechts(p: Vector2) -> void:
 	elif l >= 0:
 		waehle("", "")
 		taten_auf.emit(p, "linie", l)
+	elif Planung.ist(o):
+		Spiel.planung.streiche(Spiel.planung.eintrag_von(o))
 	elif o:
 		waehle("", "")
 		taten_auf.emit(p, "ort", o)

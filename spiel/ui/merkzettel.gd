@@ -54,6 +54,8 @@ func _inhalt() -> Array:
 		return []
 	match str(bed.unter.art):
 		"ort":
+			if Planung.ist(bed.unter.id):
+				return [[Spiel.ort(bed.unter.id).get("n", "")], [Texte.t("planen.rechts"), Werte.LEISE]]
 			return [] if bed.gewaehlt("ort", bed.unter.id) else _ort(Spiel.ort(bed.unter.id))
 		"linie":
 			return [] if bed.gewaehlt("linie", bed.unter.id) else _linie(Spiel.leitung(bed.unter.id))
@@ -184,6 +186,11 @@ func _zug(b: Bauen) -> Array:
 	if (p.opts as Array).size() > 1:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
+	var arten := Regeln6.leitungsarten(int(p.v))
+	if b.zug.wie != Regeln6.EINFACH:
+		z.insert(1, [Texte.t("leitungsart.%d" % b.zug.wie)])
+	if arten.size() > 1:
+		z.append([Texte.t("leitung.wechsel_art", [Texte.t("leitungsart.%d" % arten[(arten.find(b.zug.wie) + 1) % arten.size()])])])
 	return z
 
 
@@ -247,6 +254,8 @@ func _linie(l: Dictionary) -> Array:
 	if l.is_empty():
 		return []
 	var z: Array = [[name_linie(l)]]
+	if Spiel.planung.an and Spiel.planung.abriss().has(int(l.id)):
+		z.append([Texte.t("planen.wird_abgerissen"), Werte.ROT])
 	if Spiel.liegt(l):
 		z.append([Texte.t("leitung.liegt"), Werte.ROT])
 		var r := Spiel.reparatur(l)

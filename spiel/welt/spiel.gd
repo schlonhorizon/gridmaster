@@ -62,6 +62,9 @@ var tempo := 0:
 var halt := 0
 var speichern_an := true
 
+## Planungsmodus
+var planung := Planung.new()
+
 var _nr := 0
 var _rechnet := -1
 var _nochmal := false
@@ -102,6 +105,7 @@ func setze_stand(neu: Dictionary) -> void:
 	_neben = {}
 	_anteil = 0.0
 	_uebernimm(_rechne(s.duplicate(true)))
+	planung.an = false
 	spiel_neu.emit()
 	stand_neu.emit()
 	rechnung_neu.emit()
@@ -388,12 +392,15 @@ func _uhr(schritt: float) -> void:
 # ---------- Aktionen ----------
 func _geaendert() -> void:
 	_nr += 1
+	planung.pruefe()
 	stand_neu.emit()
 	rechne_neu()
 
 
 ## bezahlen: "kasse" oder "projekt"
 func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
+	if planung.an:
+		return planung.bauwerk(k, x, z)
 	var n: Dictionary = R.baue(s, k, x, z, {bezahlen = bezahlen})
 	if n.is_empty():
 		return ""
@@ -429,8 +436,8 @@ func baue_anlagen(id: String, anzahl: int) -> String:
 	return g
 
 
-func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
-	var l: Dictionary = R.baue_leitung(s, a, b, wunsch)
+func baue_leitung(a: String, b: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> int:
+	var l: Dictionary = Regeln6.baue_leitung(s, a, b, wunsch, wie)
 	if l.is_empty():
 		return -1
 	_geaendert()
@@ -635,8 +642,9 @@ func am_rand(feld: String) -> bool:
 	return false
 
 
+## Auch geplante Bauwerke, siehe Planung
 func ort(id: String) -> Dictionary:
-	return s.sites.get(id, {})
+	return planung.ort(id) if Planung.ist(id) else s.sites.get(id, {})
 
 
 func art(w: Dictionary) -> Dictionary:
@@ -689,7 +697,7 @@ func am_kraftwerk(id: String) -> bool:
 
 
 func kapazitaet(l: Dictionary) -> float:
-	return float(spannungen[int(l.v)].cap)
+	return float(spannungen[int(l.v)].cap) * (2.0 if int(l.get("sys", 1)) == 2 else 1.0)
 
 
 func trafo_kapazitaet(w: Dictionary) -> float:
@@ -1097,8 +1105,8 @@ func baufortschritt_i(i: int) -> float:
 
 
 # ---------- Planen, ohne etwas zu aendern ----------
-func plane(a: String, b: String, wunsch: int = -1) -> Dictionary:
-	return R.plane_leitung(s, a, b, wunsch)
+func plane(a: String, b: String, wunsch: int = -1, wie: int = Regeln6.EINFACH) -> Dictionary:
+	return Regeln6.plane_leitung(planung.stand(), a, b, wunsch, wie)
 
 
 func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
@@ -1117,8 +1125,8 @@ func umwandlungen(id: String) -> Array:
 
 ## Spielstand mit einem gedachten Bauwerk "?", um Leitungen dorthin zu planen.
 func mit_gedacht(k: String, x: float, z: float) -> Dictionary:
-	var t := s.duplicate()
-	t.sites = (s.sites as Dictionary).duplicate()
+	var t := planung.stand().duplicate()
+	t.sites = (t.sites as Dictionary).duplicate()
 	t.sites["?"] = {id = "?", k = k, x = x, z = z, f = feld_bei(x, z), n = "", st = "bau"}
 	return t
 

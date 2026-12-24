@@ -12,6 +12,7 @@ var schilder := Schilder.new()
 var karte := Ortskarte.new()
 var ort := Ortsfenster.new()
 var park := Parktafel.new()
+var plan := Plantafel.new()
 var lehre := Einfuehrung.new()
 var kopf := Kopfleiste.new()
 var fristen := Fristen.new()
@@ -60,7 +61,7 @@ func _ready() -> void:
 	aufgaben.probleme = probleme
 	aufgaben.schritt = lehre.eintrag
 	lehre.schritt_neu.connect(aufgaben._bald)
-	for c: Control in [aufgaben, karte, ort, park, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
+	for c: Control in [aufgaben, karte, ort, park, plan, lehre, fristen, meldungen, leiste, rad, merkzettel, anfrage, zeitung, foto]:
 		c.set("bed", bed)
 	anfrage.fahnen = fahnen
 	leitstand.bed = bed
@@ -68,7 +69,7 @@ func _ready() -> void:
 	leitstand.probleme = probleme
 	leitstand.mach.connect(_mach)
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, park, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, schilder, legende, lehre, karte, ort, park, plan, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -223,6 +224,8 @@ func zurueck(mit_menue: bool = true) -> void:
 		pass
 	elif not bed.auswahl.is_empty():
 		bed.waehle("", "")
+	elif Spiel.planung.an:
+		Spiel.planung.an = false
 	elif mit_menue:
 		menue()
 
@@ -280,6 +283,11 @@ func _process(dt: float) -> void:
 	if park.visible:
 		park.stelle()
 		belegt.append(park.get_global_rect())
+	plan.modulate.a = 0.0 if gross else 1.0
+	if plan.visible and not gross:
+		plan.stelle(0.0)
+		belegt.append(plan.get_global_rect())
+		## Zwei Tafeln passen nebeneinander, das Ortsfenster rueckt zur Seite.
 	karte.folge(dt, belegt)
 	if gross and karte.visible:
 		karte.modulate.a = 0.0

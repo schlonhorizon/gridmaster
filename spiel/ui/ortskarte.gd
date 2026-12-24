@@ -130,6 +130,12 @@ func _knopf(t: String, grund: String, tat: Callable, haupt: bool = false) -> voi
 
 ## Erst fragen, dann abreissen.
 func _abreissen(was: Dictionary) -> void:
+	if Spiel.planung.an and was.has("a"):
+		var weg := Spiel.planung.abriss().has(int(was.id))
+		_knopf(Texte.t("planen.behalten" if weg else "planen.abriss"), "", func() -> void:
+			Spiel.planung.merke_abriss(int(was.id))
+			baue())
+		return
 	var h := Stil.reihe(4)
 	h.alignment = BoxContainer.ALIGNMENT_END
 	var ja := Stil.knopf(Texte.t("knopf.sicher"), func() -> void:

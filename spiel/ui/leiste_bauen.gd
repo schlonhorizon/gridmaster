@@ -3,7 +3,8 @@ extends Control
 ## Inhalt der Leiste beim Bauen: Kategorien unten, Bauwerke darueber, Einzelheiten im Fluegel.
 
 ## Name, Platz, Symbol
-const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 178.0, "werk"], ["speicher", 290.0, "speicher"], ["rohstoffe", 402.0, "lore"]]
+const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 158.0, "werk"], ["speicher", 250.0, "speicher"], ["rohstoffe", 342.0, "lore"]]
+const PLANEN := 454.0
 const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
 ## Was in welcher Kategorie an welchem Platz liegt. Zahlen sind Spannungen.
 const INHALT := {
@@ -37,6 +38,8 @@ var _preis := ""
 var _preis_ton := Werte.TEXT
 var _hin := Button.new()
 var _zahlung: Wahlschiene
+var _art: Wahlschiene
+var _planen: Symbolknopf
 var _angebot := ""
 
 
@@ -68,6 +71,19 @@ func _ready() -> void:
 		_beschreibe(), true, 34.0)
 	_fluegel.add_child(_zahlung)
 	_zahlung.size = Vector2(BREIT - 20.0, 34)
+	_art = Wahlschiene.neu([], func(i: int) -> void:
+		bed.bauen.wie = Regeln6.leitungsarten(int(_letzt))[i]
+		_beschreibe(), false, 34.0)
+	_fluegel.add_child(_art)
+	_art.position = Vector2(12, 74)
+	_planen = Symbolknopf.neu("planen", func() -> Variant: return Texte.t("planen.aus" if Spiel.planung.an else "planen.an"), func() -> void: Spiel.planung.an = not Spiel.planung.an, Vector2(66, 58), 28.0)
+	_planen.position = Vector2(PLANEN - 33.0, -59.0)
+	add_child(_planen)
+	Spiel.planung.neu.connect(func() -> void:
+		_planen.gewaehlt = Spiel.planung.an
+		_planen.marke = "." if not Spiel.planung.leer() else ""
+		if Spiel.planung.an and Bauen.ist_park(bed.bauen.werkzeug):
+			lege_weg())
 	_hin.theme_type_variation = "KnopfFlach"
 	_hin.focus_mode = Control.FOCUS_NONE
 	_hin.text = Texte.t("leiste.freischalten")
@@ -172,6 +188,11 @@ func _nimm() -> void:
 	if wahl is int:
 		if not gesperrt(wahl):
 			bed.bauen.wunsch = wahl
+			if not Regeln6.leitungsarten(wahl).has(bed.bauen.wie):
+				bed.bauen.wie = Regeln6.EINFACH
+	elif Spiel.planung.an and Bauen.ist_park(bauart(wahl)):
+		bed.meldung.emit(Texte.t("planen.kein_park"), Werte.WARN)
+		wahl = null
 	elif not gesperrt(bauart(wahl)):
 		bed.waehle("", "")
 		bed.kamera.plan_an = false
@@ -181,6 +202,7 @@ func _nimm() -> void:
 
 func lege_weg() -> void:
 	wahl = null
+	bed.bauen.wie = Regeln6.EINFACH
 	bed.brich_ab()
 	frische_auf()
 
@@ -203,7 +225,7 @@ func fluegel_hoch() -> float:
 
 
 func _grund_hoch() -> float:
-	return 206.0 if _schiene.visible else 80.0
+	return 206.0 if _schiene.visible else 124.0 if _art.visible else 80.0
 
 
 # ---------- Anzeige ----------
@@ -222,6 +244,7 @@ func frische_auf() -> void:
 		k.bild = Modellbilder.bild(e if e is String else "leitung_%d" % e)
 		k.gesperrt = gesperrt(e)
 		k.gewaehlt = _ist(e)
+	_planen.visible = Ideen.an("planungsmodus") and not Einfuehrung.fuehrt()
 	_beschreibe()
 
 
@@ -256,6 +279,16 @@ func _beschreibe() -> void:
 	if fehlt:
 		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
 	_hin.visible = not fehlt.is_empty()
+	var arten: Array[int] = []
+	if e is int:
+		arten = Regeln6.leitungsarten(e)
+	_art.visible = arten.size() > 1 and fehlt.is_empty()
+	if _art.visible:
+		if not arten.has(bed.bauen.wie):
+			bed.bauen.wie = Regeln6.EINFACH
+		_art.eintraege = arten.map(func(i: int) -> Array: return [Texte.t("leitungsart.%d" % i), "", true, Texte.t("leitungsart.%d_tipp" % i)])
+		_art.wahl = arten.find(bed.bauen.wie)
+		_art.size = Vector2(BREIT - 20.0, 34)
 	_zahlung.visible = e is String and fehlt.is_empty() and not Bauen.ist_park(e) and Bauen.projektfaehig(bauart(e))
 	_zahlung.wahl = 1 if bed.bauen.zahlen == "projekt" else 0
 	_schiene.visible = g.size() > 1

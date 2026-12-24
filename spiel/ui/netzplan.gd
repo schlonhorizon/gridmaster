@@ -64,6 +64,7 @@ func _draw() -> void:
 	linien.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.v) < int(b.v))
 	for l: Dictionary in linien:
 		_linie(l, g, zahlen)
+	_geplant(g)
 	_vorschau(g)
 	var orte: Array = []
 	for id: String in Spiel.s.sites:
@@ -79,6 +80,9 @@ func _feld(id: String) -> void:
 	var e := PackedVector2Array()
 	for q in land.ecken(id, 0.985):
 		e.append(_p(q.x, q.y))
+	## Beim Umschalten liegen Ecken kurz hinter der Kamera.
+	if Geometry2D.triangulate_polygon(e).is_empty():
+		return
 	var eigen := Spiel.gehoert(id)
 	var hell: bool = _hervor("feld", id)
 	draw_colored_polygon(e, Werte.PLAN_FELD if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
@@ -115,6 +119,10 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 	if Spiel.liegt(l):
 		_gestrichelt(p, Werte.PLAN_VOLL, maxf(3.0, dick * 0.8), 0.1, dick + 5.0)
 		return
+	if Spiel.planung.an and Spiel.planung.abriss().has(int(l.id)):
+		_gestrichelt(p, Werte.PLAN_VOLL, dick, 12.0, 6.0)
+		_kreuz(p[p.size() >> 1], g)
+		return
 	if l.st == "bau":
 		_gestrichelt(p, Werte.PLAN_BAU, dick, 9.0, 8.0)
 		return
@@ -131,6 +139,32 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 		_punkte(p, schritt, fposmod(Time.get_ticks_msec() * 0.03 * signf(fluss), schritt) if Stil.bewegt else 0.0, r, ton)
 	if h or v > 0 or anteil > KNAPP:
 		zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP, h])
+
+
+func _kreuz(p: Vector2, g: float) -> void:
+	draw_circle(p, 10.0 * g, Werte.PLAN_VOLL, true, -1.0, true)
+	for u: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+		draw_line(p - u * 4.0 * g, p + u * 4.0 * g, Werte.PLAN_FELD, 2.5 * g, true)
+
+
+## Was geplant ist, halb durchsichtig
+func _geplant(g: float) -> void:
+	if not Spiel.planung.an:
+		return
+	for e: Dictionary in Spiel.planung.plan().bau:
+		if e.has("a"):
+			var a := Spiel.ort(e.a)
+			var b := Spiel.ort(e.b)
+			if a.is_empty() or b.is_empty():
+				continue
+			var zug_ := Planlage.zug(knick(bed.ort_im_bild(a), bed.ort_im_bild(b)), 0.0, 10.0)
+			if Regeln6.wie_von(e) == Regeln6.KABEL:
+				_gestrichelt(zug_, Color(Werte.PLAN_LINIE, 0.5), DICK[0] * g, 7.0, 4.0)
+			else:
+				draw_polyline(zug_, Color(Werte.STROM_KANTE, 0.6), (DICK[int(e.v)] + 2.0) * g, true)
+	for id: String in Spiel.planung.orte():
+		var w := Spiel.ort(id)
+		zeichen(self, bed.ort_im_bild(w), radius(w, g), w, "bau", g)
 
 
 func _punkte(p: PackedVector2Array, schritt: float, ab: float, r: float, ton: Color) -> void:
