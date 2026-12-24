@@ -11,8 +11,6 @@ var fahnen: Fahnen
 var gesperrt: Array[Rect2] = []
 ## Vom Sturm bedrohte Leitungen: [{id, risiko}]
 var gefahr: Array = []
-## Weg, den die Einfuehrung vormacht: [ort, ort]
-var weg: Array = []
 ## Waehrend der Einfuehrung wartet nur dieser Ort sichtbar auf Anschluss, sonst null
 var nur: Variant = null
 ## Beim Abschalten im Notfall: {Ort: gewaehlt}
@@ -56,7 +54,6 @@ func _draw() -> void:
 	_felder()
 	_fahnen()
 	_gefahr()
-	_wink()
 	_liegende()
 	if Spiel.planung.an and plan < 0.4:
 		for id: int in Spiel.planung.abriss():
@@ -196,23 +193,6 @@ func _marke(p: Vector2, t: String, ton: Color) -> void:
 	_frei(r, true)
 	draw_style_box(_kasten(Werte.FLAECHE), r)
 	Stil.schreibe(self, t, Vector2(p.x, p.y + 5.0), Werte.KLEIN, Werte.FETT, ton, 0.5)
-
-
-## Die Einfuehrung macht vor, von wo nach wo gezogen wird.
-func _wink() -> void:
-	if weg.size() < 2 or not bed.bauen.zug.is_empty() or Spiel.halt > 0:
-		return
-	var a := Spiel.ort(weg[0])
-	var b := Spiel.ort(weg[1])
-	if a.is_empty() or b.is_empty():
-		return
-	var p := bed.ort_im_bild(a) - Vector2(0, 14)
-	var q := bed.ort_im_bild(b) - Vector2(0, 14)
-	draw_dashed_line(p, q, Color(Werte.TEXT, 0.9), 4.0, 11.0, true, true)
-	var t := fposmod(Time.get_ticks_msec() * 0.0006, 1.25)
-	var m := p.lerp(q, smoothstep(0.0, 1.0, minf(t, 1.0)))
-	draw_circle(m, 13.0, Werte.FLAECHE, true, -1.0, true)
-	draw_circle(m, 9.0, Werte.STROM, true, -1.0, true)
 
 
 ## Buchstabe oder Name ueber jedem Bauplatz, in Welt und Netzplan.

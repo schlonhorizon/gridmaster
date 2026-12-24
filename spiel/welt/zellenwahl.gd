@@ -269,6 +269,33 @@ func ende() -> void:
 	_von = Vector2.INF
 
 
+func zieht() -> bool:
+	return _von != Vector2.INF
+
+
+## Gute freie Zellen in diesem Ausschnitt, von wo nach wo man ziehen koennte: [Bildpunkt, Bildpunkt]
+func vorschlag(drin: Rect2, im_bild: Callable) -> Array:
+	var best := {}
+	var wert := -INF
+	for z: Dictionary in _alle.values():
+		var p: Vector2 = im_bild.call(z.x, z.z, land.hoehe(z.x, z.z))
+		## Lieber gut im Blick als ein wenig windiger.
+		var w := float(z.guete) - p.distance_to(drin.get_center()) / drin.size.x * 0.3
+		if z.frei and w > wert and drin.has_point(p):
+			wert = w
+			best = z
+	if best.is_empty():
+		return []
+	var a: Vector2 = im_bild.call(best.x, best.z, land.hoehe(best.x, best.z))
+	var b := a + Vector2(90, 60)
+	for z: Dictionary in _alle.values():
+		if z.frei and Vector2(z.x - best.x, z.z - best.z).length() < 14.0:
+			var q: Vector2 = im_bild.call(z.x, z.z, land.hoehe(z.x, z.z))
+			if q.distance_to(a) > b.distance_to(a):
+				b = q
+	return [a, b]
+
+
 ## Zu einer schon bekannten Stelle, zum Beispiel aus dem Auswahlrad
 func nimm_stelle(p: Vector2) -> void:
 	var z := _zelle_bei(p)

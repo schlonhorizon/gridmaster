@@ -184,6 +184,18 @@ static func vergleich(s: Dictionary, werke: Array) -> Dictionary:
 	return {vorher = _mischpreis(ohne), nachher = _mischpreis(s)}
 
 
+## Derselbe windige Wintertag ohne und mit diesen Kraftwerken, je in der Form von typtage
+static func vergleichstage(s: Dictionary, werke: Array) -> Dictionary:
+	var ohne := s.duplicate()
+	ohne.sites = (s.sites as Dictionary).duplicate()
+	for id: String in werke:
+		var o: Dictionary = (s.sites[id] as Dictionary).duplicate()
+		o.st = "aus"
+		ohne.sites[id] = o
+	var w := RegelnStromdaten._typtag_wetter("wib")
+	return {vorher = form(RegelnNetz.rechne_tag(ohne, int(w.m), w.wx, {soc = 0.45})), nachher = form(RegelnNetz.rechne_tag(s, int(w.m), w.wx, {soc = 0.45}))}
+
+
 ## Was eine MWh im Durchschnitt kostet, eigene Kraftwerke und Import zusammen
 static func _mischpreis(s: Dictionary) -> Dictionary:
 	var w := RegelnStromdaten._typtag_wetter("wib")

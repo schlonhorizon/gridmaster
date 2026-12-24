@@ -26,24 +26,52 @@
   - Im Fenster des Parks: nachbauen mit Zähler, „Fläche erweitern“.
   - Staumauern stehen quer im Fluss mit Anschluss an beide Ufer und Stausee dahinter. Beim Bauen sind nur die freien Stellen markiert.
   - Tagebau: Grube je Zelle, der Bagger fährt zur Zelle mit dem kleinsten Vorrat.
-- **Geprüft** (Stand mit Regeln `e668cdb` und Modellen `fbf951a`): Regelprüfung 125 von 125, Stilprüfung 62 Dateien, Import und Start ohne Fenster ohne Fehler.
+- **4. Leitungen und Planungsmodus**
+  - „Vereinfacht“ (Taste L oder Kartenmenü): in der Welt eine kräftige Linie je Leitung statt Masten, Farbe nach Last. Umgestürzte Leitungen fallen auch von weitem auf.
+  - Leitungsart beim Bauen und beim Ziehen (Taste X): einfach, zwei Stromkreise, Erdkabel. Zweiter Stromkreis lässt sich nachrüsten.
+  - Planen (Taste G oder Symbol in der Bauleiste): Leitungen, Umspannwerke, Kraftwerke und Abriss erst zeichnen, halb durchsichtig. Tafel rechts mit Kosten, Dauer und Reserve vorher und nachher, dann „Bauen“ oder „Verwerfen“.
+  - Volle Leitungen nennen, was sie entlastet. Der Vorschlag ist in der Welt eingezeichnet.
+- **5. Netzplan**
+  - Leiste rechts, einklappbar: sieben Ansichten der Regeln, dazu Wind, Sonne und Rohstoffe, je ein Satz und eine Farbskala.
+  - Klick in der Legende blendet aus, Doppelklick zeigt nur das, noch einer wieder alles. Ausgeblendetes ist auch nicht anklickbar.
+  - Der Knopf in der Mitte heißt im Netzplan „Fertig“ und schließt ihn.
+- **6. Einführung und Hinweise aus der Datei**
+  - Ablauf, Texte, Name und Knöpfe kommen aus `spiel/ui/begleiter/begleiter.json`, gleich mit `docs/texte/begleiter.json`. `einfuehrung.gd` gibt es nicht mehr.
+  - `begleiterlage.gd` prüft alle Bedingungen, `begleiterziele.gd` findet alle Ziele, `begleiterworte.gd` setzt die Zahlen ein. Eine neue Bedingung ist dort eine Funktion.
+  - Gesperrt ist, was in der Datei noch nicht vorkam. Auch das ergibt sich aus der Reihenfolge.
+  - Festes Fenster unten links. Kurven und Zahlen, die gerade nirgends offen sind, stehen in einer Tafel darüber.
+  - Abschaltbar im Fenster, unter Aufträge in der Leitwarte und in den Optionen unter „Spiel“, dort auch wieder an und von vorn.
+  - Prüfung: `godot --headless --path spiel -s res://ui/begleiter/pruefe_begleiter.gd`, 24 Schritte und 36 Hinweise, 0 Fehler.
+  - Beweis: ein Schritt mit `tun` und ein Hinweis nur in der Datei ergänzt, beide erschienen, danach entfernt.
 
 ### Offen
-- Abschnitte 4 bis 8.
+- Abschnitte 7 und 8.
 
 ### Selbst entschieden
-- Die möglichen MW rechnet bis zur Lieferung von `strom_jetzt().moeglich` eine Übergangslösung in `strombild.gd`: Kraftwerke mit ihrer Leistung, Wind und Sonne nach Wetter, dazu Speicher mit Inhalt und der Netzanschluss.
-- Masten werden in der Welt auf 70 % verkleinert, solange die Modelle noch die alte Größe haben.
+- Die möglichen MW kommen jetzt aus `strom_jetzt().moeglich`.
 - Stützmauern stehen erst ab 1,45 Einheiten Höhenunterschied, sonst wirkt das Hochtal zugemauert.
 - Parks haben keinen Projektkredit in den Regeln, die Umschaltung ist dort ausgeblendet.
+- „Vereinfacht“ gilt für alle Spielstände, nicht je Spielstand.
+- Parks, Abzweige, Nachrüsten und Verstärken gehen nicht über den Plan, die Regeln kennen das dort nicht.
+- Auslastung und Stromfluss im Netzplan laufen mit der Uhr mit, statt einen festen Zeitpunkt zu zeigen.
+- Wartet die Einführung vier Monate auf ein Ereignis, überspringt sie es. Ab Monat 6 sperrt sie nichts mehr.
+- Legt man den Windpark während der Einführung wieder weg, kommt die Aufforderung davor noch einmal.
+- Bei einem Spielstand ab Jahr 2 ohne Einführung ist der Begleiter zuerst aus.
+- Nennt ein Hinweis kein Ziel, zeigt er trotzdem auf das Gemeinte: volle oder umgestürzte Leitung, Ort mit Mangel, altes Kraftwerk.
+- Die Miene richtet sich nach dem Anlass. Mit `"bild": "besorgt"` an einer Seite oder einem Eintrag lässt sie sich in der Datei festlegen.
 
 ### Wünsche an andere
-- **regeln:** Aus der Absprache fehlen noch `sys`, `kabel`, `zweites_system`, `entlastung`, `netzansicht`, der Planungsmodus, `strom_jetzt.moeglich`, Gruppen und `gruppenbild`.
+- **regeln:** `entlastung` mit mehreren Betrieben soll die einzelnen Leitungen als Liste nennen, `a` und `b` reichen nur für eine.
+- **regeln (Menü):** Die beiden Zeilen für den Begleiter hängt die Oberfläche von außen in den Reiter „Spiel“. Schöner wäre ein fester Platz dort, dann gäbe es sie auch im Hauptmenü.
+- **Leon:** `bild` als freiwilliges Feld in `docs/texte/LIESMICH.md` aufnehmen, falls gewünscht.
 
 ### Nicht getestet
-- Einzelne Fenster mit den neuen Betriebsmodellen (Leitwarte, Baustellenzeile) nur kompiliert, nicht im Bild angesehen.
+- Einzelne Fenster mit den neuen Betriebsmodellen nur kompiliert, nicht im Bild angesehen.
 - Tagebau, Solar- und Seepark nur in einem von Hand angelegten Spielstand angesehen, nicht über die Maus gebaut.
 - Nachbauen und Erweitern: Knöpfe und Flächenanzeige angesehen, der Kauf darüber nicht ausgelöst.
+- Entlastung: Vorschläge angesehen, aber keinen per Klick ausgeführt. Der Vorschlag „Ring auf 110 kV“ kam nicht vor.
+- Doppelleitung mit nur einem ausgefallenen Stromkreis, und der Abriss am Ende eines Plans.
+- Von den 36 Hinweisen sind „feld“, „export“ und „voll“ im Spiel aufgetaucht, die übrigen nur durch die Prüfung gelaufen.
 
 ## Runde 5
 

@@ -135,7 +135,7 @@ func frische_auf() -> void:
 
 ## Nach einem Notfall bleibt der Grund stehen, bis er behoben ist.
 func _notfall(l: Array) -> void:
-	var lehre: Dictionary = Spiel.s.get("lehre", {})
+	var lehre: Dictionary = Spiel.s.get("begleiter", {})
 	var grund := str(lehre.get("notfall", ""))
 	if grund.is_empty():
 		return

@@ -172,6 +172,24 @@ func _tu(befehl: String) -> void:
 			var a := Expression.new()
 			a.parse(" ".join(w.slice(1)), ["start", "Spiel"])
 			print("%s = %s" % [" ".join(w.slice(1)), a.execute([start, Spiel], self)])
+		"bis":
+			## Warten, bis der Begleiter bei diesem Eintrag ist, hoechstens 40 Sekunden: bis licht
+			var t0 := Time.get_ticks_msec()
+			while str(start.ui.begleiter.eintrag.get("id", "-")) != w[1] and Time.get_ticks_msec() - t0 < int(z.call(2) if w.size() > 2 else 40.0) * 1000:
+				await _bilder(2)
+			print("bis %s: %s nach %.1f s, Monat %d" % [w[1], str(start.ui.begleiter.eintrag.get("id", "-")), (Time.get_ticks_msec() - t0) / 1000.0, int(Spiel.s.m)])
+			await get_tree().create_timer(0.9).timeout
+		"sichere":
+			var d := FileAccess.open(" ".join(w.slice(1)), FileAccess.WRITE)
+			d.store_string(JSON.stringify(Spiel.s))
+			d.close()
+		"druecke":
+			## Klick mit der Maus auf ein Bedienelement oder Rechteck: druecke start.ui.begleiter._weiter
+			var x := Expression.new()
+			x.parse(" ".join(w.slice(1)), ["start", "Spiel"])
+			var wo: Variant = x.execute([start, Spiel], self)
+			var m: Vector2 = get_viewport().get_final_transform() * ((wo as Control).get_global_rect() if wo is Control else wo as Rect2).get_center()
+			await _tu("klick %f %f" % [m.x, m.y])
 		"dauer":
 			## Wie lange braucht ein Aufruf?
 			var x := Expression.new()

@@ -10,6 +10,9 @@ var _v := Stil.stapel(6)
 ## Wie viele Anlagen gleich gebaut werden, -1 = so viele wie moeglich
 var _anzahl := -1
 var _alt: Array = []
+## So viele stehen gerade im Zaehler.
+var anzahl := 0
+var _bauen: Button
 
 
 func _ready() -> void:
@@ -64,6 +67,7 @@ func _baue() -> void:
 	_v.add_child(Stil.strich())
 	var bezahlbar := maxi(0, floori((float(Spiel.s.cash) - float(p.anschluss_kosten)) / maxf(je, 1.0)))
 	var jetzt := mini(n, _anzahl if _anzahl >= 0 else maxi(1, bezahlbar))
+	anzahl = jetzt
 	_v.add_child(Zaehler.neu(Texte.t("park.gleich_bauen"), 0, n, jetzt, func(w: int) -> void:
 		_anzahl = w
 		_baue.call_deferred()))
@@ -71,6 +75,7 @@ func _baue() -> void:
 	var grund: String = p.grund if p.grund else Spiel.zahlbar(c)
 	var b := Stil.knopf(Texte.t("park.bauen", [Texte.geld(c)]) if c > 0.0 else Texte.t("park.pachten"), _los.bind(jetzt), "KnopfHaupt")
 	b.disabled = not grund.is_empty()
+	_bauen = b
 	_v.add_child(b)
 	if grund:
 		_v.add_child(Stil.text(Texte.grund(grund), "Klein", Werte.ROT, INNEN))
@@ -95,6 +100,10 @@ func _los(anzahl: int) -> void:
 	var id := Spiel.lege_park_an(k, ids, anzahl)
 	if id:
 		bed.waehle("ort", id)
+
+
+func bauknopf() -> Rect2:
+	return _bauen.get_global_rect() if is_visible_in_tree() and is_instance_valid(_bauen) and _bauen.is_inside_tree() else Rect2()
 
 
 ## Gegenueber der Liste, unter der Leiste

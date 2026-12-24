@@ -26,6 +26,8 @@ var wahl: Variant = null
 ## Zuletzt gezeigter Eintrag, bleibt beim Zuklappen stehen
 var _letzt: Variant = "windpark"
 var _seite := -1
+## Links steht der Begleiter, dann geht der Fluegel rechts auf.
+var links_zu := false
 ## Gemerkte Groesse je Bauwerk
 var _groesse: Dictionary = {}
 var _kat: Dictionary = {}
@@ -96,7 +98,7 @@ func _eintrag(i: int) -> Variant:
 	var l: Array = INHALT[kategorie]
 	var e: Variant = l[i] if i < l.size() else null
 	## Was es im gewaehlten Regelwerk nicht gibt oder in der Einfuehrung noch nicht dran ist, bleibt weg.
-	return null if e is String and _groessen(e).is_empty() or e != null and not Einfuehrung.frei(e) else e
+	return null if e is String and _groessen(e).is_empty() or e != null and not Begleiter.frei(e) else e
 
 
 func _ist(e: Variant) -> bool:
@@ -121,7 +123,7 @@ static func alle() -> Array[String]:
 	var l: Array[String] = []
 	for k: String in INHALT:
 		for e: Variant in INHALT[k]:
-			if e is String and not _groessen(e).is_empty() and Einfuehrung.frei(e):
+			if e is String and not _groessen(e).is_empty() and Begleiter.frei(e):
 				l.append(e)
 	return l
 
@@ -148,6 +150,18 @@ func _tipp(e: Variant) -> Variant:
 	if gesperrt(e):
 		z.append([Texte.t("bauen.lernen", [Texte.koennen(faehigkeit(e))]), "Klein"])
 	return z
+
+
+## Kachel dieses Bauwerks, oder die Kategorie, in der es liegt
+func stelle_von(k: String) -> Rect2:
+	for i in _kacheln.size():
+		var e: Variant = _eintrag(i)
+		if e is String and e == k and _kacheln[i].visible:
+			return _kacheln[i].get_global_rect()
+	for n: String in INHALT:
+		if (INHALT[n] as Array).has(k):
+			return (_kat[n] as Control).get_global_rect()
+	return Rect2()
 
 
 # ---------- Waehlen ----------
@@ -217,7 +231,7 @@ func zurueck() -> bool:
 
 ## -1 links, 1 rechts, 0 keiner
 func fluegel() -> int:
-	return 0 if wahl == null else _seite
+	return 0 if wahl == null else 1 if links_zu else _seite
 
 
 func fluegel_hoch() -> float:
@@ -234,7 +248,7 @@ func frische_auf() -> void:
 		return
 	for n: String in _kat:
 		_kat[n].gewaehlt = n == kategorie
-		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Einfuehrung.frei(e))
+		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Begleiter.frei(e))
 	for i in _kacheln.size():
 		var e: Variant = _eintrag(i)
 		var k := _kacheln[i]
@@ -244,7 +258,7 @@ func frische_auf() -> void:
 		k.bild = Modellbilder.bild(e if e is String else "leitung_%d" % e)
 		k.gesperrt = gesperrt(e)
 		k.gewaehlt = _ist(e)
-	_planen.visible = Ideen.an("planungsmodus") and not Einfuehrung.fuehrt()
+	_planen.visible = Ideen.an("planungsmodus") and not Begleiter.fuehrt()
 	_beschreibe()
 
 
@@ -369,14 +383,15 @@ func _male_fluegel() -> void:
 
 func stelle(da: Dictionary) -> void:
 	var t: float = da.bauen
+	var rechts := _seite > 0 or links_zu
 	modulate.a = t
 	visible = t > 0.02
 	for i in _kacheln.size():
 		_kacheln[i].position = Vector2(PLAETZE[i], -(66.0 + 20.0 * (t - 1.0)) - 78.0)
-	var l: float = da.fluegel_l if _seite < 0 else da.fluegel_r
+	var l: float = da.fluegel_l if not rechts else da.fluegel_r
 	_fluegel.modulate.a = clampf(l * 1.6 - 0.6, 0.0, 1.0)
 	_fluegel.visible = l > 0.35
-	_fluegel.position = Vector2(-494.0 if _seite < 0 else 116.0, -146.0 - fluegel_hoch())
+	_fluegel.position = Vector2(-494.0 if not rechts else 116.0, -146.0 - fluegel_hoch())
 	_zahlung.position = Vector2(12, _grund_hoch() - 6.0)
 	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 164.0 if _schiene.visible else 36.0)
 

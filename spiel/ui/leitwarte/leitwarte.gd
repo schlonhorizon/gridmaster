@@ -68,6 +68,10 @@ func gewaehlt() -> int:
 	return _wahl
 
 
+func offen(seite: String) -> bool:
+	return SEITEN[_wahl][0] == seite
+
+
 func waehle(i: int) -> void:
 	_wahl = i
 	_baue(true)

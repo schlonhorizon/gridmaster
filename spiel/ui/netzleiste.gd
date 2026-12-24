@@ -174,6 +174,16 @@ func _male_skala() -> void:
 		Stil.schreibe(_skala, Texte.t("spannung.1"), Vector2(_skala.size.x * 0.5, 30), Werte.KLEIN, Werte.MITTEL, Werte.LEISE, 0.5)
 
 
+## Die Knoepfe zum Umschalten
+func ansichten() -> Rect2:
+	var r := Rect2()
+	for a: String in ARTEN:
+		if _knoepfe.has(a):
+			var k := (_knoepfe[a] as Control).get_global_rect()
+			r = k if not r.has_area() else r.merge(k)
+	return r if r.has_area() else get_global_rect()
+
+
 func stelle() -> void:
 	size = Vector2(BREIT, 0.0)
 	size = Vector2(BREIT, get_combined_minimum_size().y)

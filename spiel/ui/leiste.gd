@@ -85,8 +85,8 @@ func melde_gross(name_: String, c: Control) -> void:
 func _tipp(n: String) -> Variant:
 	if n == bereich:
 		return ""
-	if not Einfuehrung.frei(n):
-		return [[Texte.t("leiste." + n), "Fett"], [Texte.t("lehre.spaeter"), "Klein"]]
+	if not Begleiter.frei(n):
+		return [[Texte.t("leiste." + n), "Fett"], [Texte.t("begleiter.spaeter"), "Klein"]]
 	match n:
 		"entwicklung":
 			var p := int(Spiel.s.pt)
@@ -102,7 +102,7 @@ func _tipp(n: String) -> Variant:
 func _druecke(n: String) -> void:
 	match n:
 		"netzplan":
-			if Einfuehrung.frei(n):
+			if Begleiter.frei(n):
 				netzplan.emit()
 		"menue":
 			menue.emit()
@@ -111,7 +111,7 @@ func _druecke(n: String) -> void:
 
 
 func oeffne(b: String) -> void:
-	if b == bereich or b and not Einfuehrung.frei(b):
+	if b == bereich or b and not Begleiter.frei(b):
 		return
 	var alt := bereich
 	bereich = b
@@ -158,11 +158,11 @@ func gross_offen() -> bool:
 
 func frische_auf() -> void:
 	for n: String in _k:
-		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Einfuehrung.frei(n)
-	_knopf.gesperrt = not Einfuehrung.frei("bauen") and not _fertig()
+		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Begleiter.frei(n)
+	_knopf.gesperrt = not Begleiter.frei("bauen") and not _fertig()
 	_k.entwicklung.marke = "." if int(Spiel.s.pt) > 0 else ""
 	var n := (Spiel.s.proj as Array).size()
-	_k.baustellen.marke = str(n) if n > 0 and Einfuehrung.frei("baustellen") else ""
+	_k.baustellen.marke = str(n) if n > 0 and Begleiter.frei("baustellen") else ""
 	bauen.frische_auf()
 	var weit := _fertig()
 	_knopf.symbol = "haken" if weit else "schaufel"

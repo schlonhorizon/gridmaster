@@ -39,6 +39,7 @@ static func neu(breit: float, hoch: float) -> Tageskurve:
 
 func _init() -> void:
 	Streifen.bereite_vor(self)
+	add_to_group("tageskurve")
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	mouse_exited.connect(func() -> void:
 		_ueber = -1
@@ -294,6 +295,86 @@ func _kasten() -> void:
 		y += ZEILE
 
 
+# ---------- Fuer den Begleiter ----------
+## Was die eigenen Kraftwerke hoechstens schaffen, als Linie nachtragen
+func setze_eigen(mw: float) -> void:
+	if not marken.any(func(m: Dictionary) -> bool: return m.get("art", "") == "eigen"):
+		marken.append({art = "eigen", wert = mw, text = Texte.t("kurve.eigen", [Texte.mw(mw)]), farbe = Werte.WARN})
+		fertig()
+
+
+func _marke(art: String) -> Dictionary:
+	for m: Dictionary in marken:
+		if m.get("art", "") == art and not m.get("drueber", false):
+			return m
+	return {}
+
+
+func _schicht(art: String) -> int:
+	for i in stapel.size():
+		if stapel[i].get("art", "") == art and (stapel[i].werte as Array).max() > 0.02:
+			return i
+	return -1
+
+
+## Verbrauch je Stunde: die erste Linie, sonst die Oberkante der Flaechen
+func _verbrauch() -> Array:
+	if not linien.is_empty():
+		return linien[0].werte
+	return range(24).map(func(h: int) -> float: return stapel.reduce(func(s: float, r: Dictionary) -> float: return s + maxf(0.0, float(r.werte[h])), 0.0))
+
+
+func hat(was: String) -> bool:
+	match was:
+		"eigen", "hoechst":
+			return not _marke("eigen").is_empty()
+		"import":
+			return _schicht("imp") >= 0
+		"gesamt":
+			return stapel.size() > 0 and linien.size() > 0
+		"last", "spitze":
+			return not stapel.is_empty() or not linien.is_empty()
+	return false
+
+
+## Formen fuer die Hervorhebung, in Bildkoordinaten
+func zeichen(was: String) -> Array:
+	var g := get_global_transform()
+	match was:
+		"eigen", "hoechst":
+			var y := _y(_marke("eigen").wert)
+			return [{art = "zug", p = PackedVector2Array([g * Vector2(_feld().position.x, y), g * Vector2(_feld().end.x, y)])}]
+		"import":
+			var i := _schicht("imp")
+			## Nur die Stunden umranden, in denen wirklich etwas kommt.
+			var l: Array = []
+			var oben := PackedVector2Array()
+			var unten := PackedVector2Array()
+			for h in 25:
+				var w := maxf(0.0, float(stapel[i].werte[h])) if h < 24 else 0.0
+				if w > 0.02:
+					var s := 0.0
+					for k in i:
+						s += maxf(0.0, float(stapel[k].werte[h]))
+					if oben.is_empty():
+						oben.append(g * Vector2(_x(h), _y(s)))
+					oben.append(g * Vector2(_x(h + 0.5), _y(s + w)))
+					unten.insert(0, g * Vector2(_x(h + 0.5), _y(s)))
+				elif not oben.is_empty():
+					oben.append(Vector2((g * Vector2(_x(h), 0.0)).x, unten[0].y))
+					oben.append_array(unten)
+					oben.append(oben[0])
+					l.append({art = "zug", p = oben})
+					oben = PackedVector2Array()
+					unten = PackedVector2Array()
+			return l
+		"spitze":
+			var w := _verbrauch()
+			var h := w.find(w.max())
+			return [{art = "kreis", m = g * Vector2(_x(h + 0.5), _y(w[h])), r = 22.0}]
+	return [{art = "zug", p = g * _punkte(_verbrauch())}]
+
+
 # ---------- Fertige Bilder ----------
 ## Ein Tag des ganzen Netzes in der Form aus Strombild.form. alt: der Tag vorher als gestrichelte Linie.
 func zeige_tag(tag: Dictionary, reserve: Dictionary = {}, alt: Dictionary = {}) -> void:
@@ -311,7 +392,7 @@ func zeige_tag(tag: Dictionary, reserve: Dictionary = {}, alt: Dictionary = {}) 
 	if alt:
 		linien.append({name = Texte.t("kurve.bisher"), werte = alt.last, farbe = Werte.TEXT, strich = true, dick = 2.5})
 	if reserve:
-		marken.append({wert = reserve.eigen, text = Texte.t("kurve.eigen", [Texte.mw(reserve.eigen)]), farbe = Werte.WARN})
+		marken.append({art = "eigen", wert = reserve.eigen, text = Texte.t("kurve.eigen", [Texte.mw(reserve.eigen)]), farbe = Werte.WARN})
 		if float(reserve.import_max) > 0.0:
 			marken.append({wert = float(reserve.eigen) + float(reserve.import_max), text = Texte.t("kurve.mit_import", [Texte.mw(float(reserve.eigen) + float(reserve.import_max))]), farbe = Werte.IMPORT})
 	dazu.append({name = Texte.t("abnehmer.export"), werte = tag.export, farbe = Werte.EXPORT})

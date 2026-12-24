@@ -82,7 +82,7 @@ static func thema() -> Theme:
 	t.default_font_size = Werte.NORMAL
 	t.set_color("font_color", "Label", Werte.TEXT)
 	t.set_constant("line_spacing", "Label", 1)
-	for e: Array in [["Zahl", Werte.GROSS, Werte.FETT, Werte.TEXT], ["Titel", Werte.GROSS, Werte.STARK, Werte.TEXT], ["Name", Werte.NAME, Werte.STARK, Werte.TEXT], ["Fett", Werte.NORMAL, Werte.FETT, Werte.TEXT],
+	for e: Array in [["Zahl", Werte.GROSS, Werte.FETT, Werte.TEXT], ["Begleitertext", Werte.GROSS, Werte.MITTEL, Werte.TEXT], ["Titel", Werte.GROSS, Werte.STARK, Werte.TEXT], ["Name", Werte.NAME, Werte.STARK, Werte.TEXT], ["Fett", Werte.NORMAL, Werte.FETT, Werte.TEXT],
 			["Leise", Werte.NORMAL, Werte.MITTEL, Werte.LEISE], ["Beschriftung", Werte.NORMAL, Werte.MITTEL, Werte.LEISE], ["Klein", Werte.KLEIN, Werte.MITTEL, Werte.LEISE], ["KleinFett", Werte.KLEIN, Werte.FETT, Werte.TEXT],
 			["Zeitung", Werte.ZEITUNG, Werte.STARK, Werte.TEXT], ["Schlagzeile", Werte.SCHLAGZEILE, Werte.STARK, Werte.TEXT],
 			["Fluegel", Werte.FLUEGEL, Werte.MITTEL, Werte.LEISE]]:

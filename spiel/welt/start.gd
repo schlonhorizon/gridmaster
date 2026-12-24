@@ -169,7 +169,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if (e as InputEventKey).keycode == KEY_L:
 		ui.leiste.karten.vereinfache(not leitungen.einfach)
 		return
-	if (e as InputEventKey).keycode == KEY_G and Ideen.an("planungsmodus") and Spiel.halt == 0 and not Einfuehrung.fuehrt():
+	if (e as InputEventKey).keycode == KEY_G and Ideen.an("planungsmodus") and Spiel.halt == 0 and not Begleiter.fuehrt():
 		Spiel.planung.an = not Spiel.planung.an
 		return
 	if e.is_action("netzplan"):
