@@ -181,15 +181,18 @@ static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
 	if wert < 0.70:
 		unterhalt_fak = RegelnLand.lerp64(2.2, 1.0, RegelnLand.clamp64((wert - 0.15) / 0.55, 0.0, 1.0))
 
+	var monate_rest: float = maxf(0.0, leben - alter)
 	var ausfall_risiko: float = 0.0
-	if wert < 0.45:
+	# Runde 6: Niemand faellt wegen Alters aus, bevor die 24-Monate-Warnung kam und die Laufzeit abgelaufen ist.
+	if alter >= leben and bool(o.get("alter_gewarnt", 0)):
 		var sd: Dictionary = schwierigkeit_daten(s)
-		var roh_risiko: float = RegelnLand.lerp64(0.24, 0.02, RegelnLand.clamp64((wert - 0.15) / 0.30, 0.0, 1.0))
+		var roh_risiko: float = RegelnLand.lerp64(0.24, 0.04, RegelnLand.clamp64((wert - 0.15) / 0.30, 0.0, 1.0))
 		ausfall_risiko = RegelnLand.clamp64(roh_risiko * float(sd["alter_ausfall_fak"]), 0.0, 0.45)
 
 	return {
 		"alter": alter,
 		"leben": leben,
+		"monate_rest": int(ceil(monate_rest)),
 		"wert": wert,
 		"max_wert": max_wert,
 		"leistung_fak": leistung_fak,
@@ -197,6 +200,68 @@ static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
 		"ausfall_risiko": ausfall_risiko,
 		"mod": mod,
 	}
+
+
+static func altern(s: Dictionary) -> Array:
+	var erg: Array = []
+	if not ist_r2(s):
+		return erg
+	var sites: Dictionary = s.get("sites", {})
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		var st_s: String = String(o.get("st", ""))
+		if st_s == "bau":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t["t"]) != "g" or bool(t.get("priv", 0)):
+			continue
+		if RegelnParks.ist_park(o) and RegelnParks.zaehle_zellen(o, "ok") <= 0:
+			continue
+		var z: Dictionary = zustand(s, o)
+		var rest: int = int(z.get("monate_rest", 999))
+		if rest <= 24:
+			erg.append({
+				"id": sid,
+				"monate_rest": rest,
+				"kosten": modernisierungskosten(s, o),
+				"geplant": int(o.get("mod_geplant", -1)),
+			})
+	erg.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["monate_rest"]) != int(b["monate_rest"]):
+			return int(a["monate_rest"]) < int(b["monate_rest"])
+		return String(a["id"]) < String(b["id"])
+	)
+	return erg
+
+
+static func plane_modernisierung(s: Dictionary, ort_id: String, monat: int) -> String:
+	if not ist_r2(s):
+		return "grund.nur_regelwerk2"
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(ort_id):
+		return "grund.anderer_ort"
+	var o: Dictionary = sites[ort_id]
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	if String(t["t"]) != "g" or bool(t.get("priv", 0)):
+		return "grund.nicht_modernisierbar"
+	if monat < 0:
+		o.erase("mod_geplant")
+		return ""
+	var z: Dictionary = zustand(s, o)
+	if int(z["mod"]) >= 2:
+		return "grund.max_modernisiert"
+	var sm: int = int(s.get("m", 0))
+	if monat < sm:
+		return "grund.monat_vergangen"
+	if monat == sm:
+		var g_mod: String = darf_modernisieren(s, o)
+		if not g_mod.is_empty():
+			return g_mod
+		modernisiere(s, o)
+		o.erase("mod_geplant")
+		return ""
+	o["mod_geplant"] = monat
+	return ""
 
 
 static func modernisierungskosten(s: Dictionary, o: Dictionary) -> float:

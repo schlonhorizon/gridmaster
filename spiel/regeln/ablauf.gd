@@ -365,6 +365,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 					o_m["st"] = "ok"
 					o_m["alter"] = 0.0
 					o_m["mod"] = int(o_m.get("mod", 0)) + 1
+					o_m.erase("alter_gewarnt")
+					o_m.erase("mod_geplant")
 					if RegelnParks.ist_park(o_m):
 						RegelnParks.modernisiere_park_fertig(s, o_m)
 					st["modernisiert"] = int(st.get("modernisiert", 0)) + 1
@@ -503,6 +505,17 @@ static func monat_weiter(s: Dictionary) -> Array:
 							zc["alter"] = float(zc.get("alter", 0.0)) + alter_schritt
 				o_a["alter"] = float(o_a.get("alter", 0.0)) + alter_schritt
 				var z_a: Dictionary = RegelnR2.zustand(s, o_a)
+				var rest_m: int = int(z_a.get("monate_rest", 999))
+				if rest_m <= 24 and not bool(o_a.get("alter_gewarnt", 0)):
+					o_a["alter_gewarnt"] = 1
+					ev.append({"t": "alter_hinweis", "id": id_s, "monate_rest": rest_m})
+				if o_a.has("mod_geplant") and int(o_a["mod_geplant"]) <= sm:
+					if RegelnR2.modernisiere(s, o_a):
+						o_a.erase("mod_geplant")
+						ev.append({"t": "mod_gestartet", "id": id_s})
+						continue
+					else:
+						ev.append({"t": "mod_verschoben", "id": id_s})
 				var ris: float = float(z_a["ausfall_risiko"])
 				# Keine zufaelligen Defekte im ersten Jahr, waehrend der Einfuehrung, bei Sturmschaden oder nach bereits 1 Defekt
 				var schutz_anfang: bool = sm < 12 or int(s.get("tut", 0)) > 0

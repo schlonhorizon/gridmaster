@@ -404,6 +404,14 @@ static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 	return RegelnR2.modernisiere(s, o)
 
 
+static func altern(s: Dictionary) -> Array:
+	return RegelnR2.altern(s)
+
+
+static func plane_modernisierung(s: Dictionary, ort_id: String, monat: int) -> String:
+	return RegelnR2.plane_modernisierung(s, ort_id, monat)
+
+
 static func finanzierungsarten() -> Array:
 	return RegelnFinanz.ARTEN
 

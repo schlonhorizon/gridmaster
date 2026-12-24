@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt1()
 	_pruefe_r6_abschnitt2()
 	_pruefe_r6_abschnitt3()
+	_pruefe_r6_abschnitt4()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -3262,4 +3263,72 @@ func _pruefe_r6_abschnitt3() -> void:
 		"R6.3 Stuerme & Quartal: ab Jahr 3, alle 2-3 Jahre, max 3 Treffer, Alter/Ueberlast, max 1/Quartal",
 		sturm_neu_ok,
 		"j12=%d ges10j=%d hits=%d w=%.1f/%.1f" % [stuerme_j12, stuerme_ges, hits_big.size(), w_alt, w_neu]
+	)
+
+
+func _pruefe_r6_abschnitt4() -> void:
+	Regeln.lade_karte("buchtal2")
+	var art: Dictionary = Regeln.arten()
+	var laufzeiten_ok: bool = (
+		int(art["bat"]["leben"]) == 180
+		and int(art["psw"]["leben"]) == 180
+		and int(art["windpark"]["leben"]) == 240
+		and int(art["solarpark"]["leben"]) == 240
+		and int(art["seepark"]["leben"]) == 240
+		and int(art["gas"]["leben"]) == 300
+		and int(art["oel"]["leben"]) == 300
+		and int(art["bio"]["leben"]) == 300
+		and int(art["kohle"]["leben"]) == 300
+		and int(art["braun"]["leben"]) == 300
+		and int(art["wasser"]["leben"]) == 360
+		and int(art["geo"]["leben"]) == 360
+		and int(art["atom"]["leben"]) == 360
+		and int(art["alt"]["leben"]) == 72
+	)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 50000.0
+	var g_o: Dictionary = RegelnBauen.ort_setzen(s, "gas", -12.0, -14.0)
+	# Frisch gebaut: kein Hinweis, kein Ausfallrisiko
+	var alt_liste0: Array = Regeln.altern(s)
+	var hat_akw0: bool = false
+	var hat_gas0: bool = false
+	for e: Dictionary in alt_liste0:
+		if String(e["id"]) == "akw":
+			hat_akw0 = e.has("monate_rest") and e.has("kosten") and e.has("geplant") and int(e["monate_rest"]) == 14
+		elif String(e["id"]) == String(g_o["id"]):
+			hat_gas0 = true
+	# Gas auf 290 Monate altern (noch nicht gewarnt und noch < 300) -> Risiko = 0.0!
+	g_o["alter"] = 290.0
+	var ris_vor_warn: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+	# Nach 1 Monat kommt alter_hinweis (<= 24 Mon. vor Ende), Risiko bleibt 0.0 solange alter < leben
+	var ev_hinw: Array = Regeln.monat_weiter(s)
+	var hinweis_ev: bool = false
+	for e: Dictionary in ev_hinw:
+		if String(e.get("t", "")) == "alter_hinweis" and String(e.get("id", "")) == String(g_o["id"]):
+			hinweis_ev = true
+	var ris_nach_warn_vor_ende: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+	g_o["alter"] = 305.0
+	var ris_nach_ende: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+
+	# Modernisierung fuer Monat sm + 2 planen -> automatisch gestartet & abgeschlossen
+	var ziel_m: int = int(s["m"]) + 2
+	var plan_g: String = Regeln.plane_modernisierung(s, String(g_o["id"]), ziel_m)
+	var alt_liste1: Array = Regeln.altern(s)
+	var geplant_ok: bool = false
+	for e: Dictionary in alt_liste1:
+		if String(e["id"]) == String(g_o["id"]) and int(e["geplant"]) == ziel_m:
+			geplant_ok = true
+	var mod_gestartet: bool = false
+	for _i: int in range(2):
+		for e: Dictionary in Regeln.monat_weiter(s):
+			if String(e.get("t", "")) == "mod_gestartet" and String(e.get("id", "")) == String(g_o["id"]):
+				mod_gestartet = true
+	var im_umbau: bool = String(g_o["st"]) == "umbau"
+	for _i: int in range(3):
+		Regeln.monat_weiter(s)
+	var nach_mod_ok: bool = String(g_o["st"]) == "ok" and float(g_o["alter"]) < 5.0 and not g_o.has("alter_gewarnt")
+	_bericht(
+		"R6.4 Laufzeiten & Modernisierung: 15/20/25/30 Jahre, 24-Mon.-Warnung, kein Ausfall ohne Warnung & planbar",
+		laufzeiten_ok and hat_akw0 and not hat_gas0 and ris_vor_warn == 0.0 and hinweis_ev and ris_nach_warn_vor_ende == 0.0 and ris_nach_ende > 0.0 and plan_g.is_empty() and geplant_ok and mod_gestartet and im_umbau and nach_mod_ok,
+		"ris=(%.2f,%.2f,%.2f) hinw=%s plan=%s mod=%s" % [ris_vor_warn, ris_nach_warn_vor_ende, ris_nach_ende, str(hinweis_ev), str(geplant_ok), str(nach_mod_ok)]
 	)
