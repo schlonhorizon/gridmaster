@@ -266,6 +266,18 @@ static func plan_verwirf(s: Dictionary) -> void:
 	RegelnNetzwerk.plan_verwirf(s)
 
 
+static func darf_tarif(s: Dictionary, ort_id: String, tarif: String) -> String:
+	return RegelnOekostrom.darf_tarif(s, ort_id, tarif)
+
+
+static func setze_gruppen(s: Dictionary, liste: Array) -> Array:
+	return RegelnStromdaten.setze_gruppen(s, liste)
+
+
+static func gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dictionary:
+	return RegelnStromdaten.gruppenbild(s, ids, tag)
+
+
 static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
 	return RegelnBauen.darf_reparieren(s, l)
 

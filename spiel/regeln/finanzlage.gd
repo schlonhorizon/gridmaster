@@ -261,7 +261,8 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 	var sys_sum: int = 0
 	for lx_s: Dictionary in s.get("lines", []):
 		sys_sum += int(lx_s.get("sys", 1)) + (10 if bool(lx_s.get("kabel", 0)) else 0)
-	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d|s%d" % [
+	var st_s: Dictionary = s.get("st", {})
+	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d|s%d|rm%d:%.1f" % [
 		int(s.get("kris", 0)),
 		int(px.get("gas", 98)),
 		int(px.get("kohle", 68)),
@@ -272,6 +273,8 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 		abs_cnt,
 		mang_sum,
 		sys_sum,
+		int(st_s.get("reserve_mangel_monate", 0)),
+		float(st_s.get("reserve_defizit_mw", 0.0)),
 	]
 	if mit_wetter:
 		var wx: Dictionary = s.get("wx", {})
@@ -350,7 +353,8 @@ static func ergebnis_aus_mix(s: Dictionary, d_mix: Dictionary) -> float:
 		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d_mix, false)
 		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d_mix)
 		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d_mix)
-		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"])
+		var res_abg: float = RegelnR2.reserve_abgabe(s)
+		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"]) - res_abg
 		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
 	return vor_steuer
 
@@ -370,6 +374,7 @@ static func _posten_aus_hist(h: Dictionary) -> Dictionary:
 		"verlust": float(aus.get("verlust", 0.0)),
 		"transport": float(aus.get("transport", 0.0)),
 		"umwelt": float(aus.get("umwelt", 0.0)),
+		"reserve": float(aus.get("reserve", 0.0)),
 		"unterhalt": float(aus.get("unterhalt", 0.0)),
 		"zinsen": float(aus.get("zinsen", 0.0)),
 		"tilgung": float(aus.get("tilgung", 0.0)),
@@ -445,6 +450,10 @@ static func geld_lage(s: Dictionary) -> Dictionary:
 	if absf(d_umw) >= 5.0:
 		kandidaten.append({"schluessel": "geld.grund.umwelt", "betrag": d_umw})
 
+	var d_res: float = float(erw_p["reserve"]) - float(lp["reserve"])
+	if absf(d_res) >= 5.0:
+		kandidaten.append({"schluessel": "geld.grund.reserve", "betrag": d_res})
+
 	var d_roh: float = (float(lp["rohstoffe"]) - float(lp["transport"])) - (float(erw_p["rohstoffe"]) - float(erw_p["transport"]))
 	if absf(d_roh) >= 5.0:
 		kandidaten.append({"schluessel": "geld.grund.rohstoffe", "betrag": d_roh})
@@ -504,7 +513,7 @@ static func guv(s: Dictionary, monate: int = 1) -> Dictionary:
 		"strom": 0.0, "export": 0.0, "rohstoffe": 0.0,
 		"brennstoff": 0.0, "co2": 0.0, "import": 0.0, "ppa": 0.0,
 		"ausfall": 0.0, "verlust": 0.0, "transport": 0.0, "umwelt": 0.0,
-		"unterhalt": 0.0, "zinsen": 0.0, "tilgung": 0.0, "steuer": 0.0,
+		"reserve": 0.0, "unterhalt": 0.0, "zinsen": 0.0, "tilgung": 0.0, "steuer": 0.0,
 	}
 	if hist.is_empty():
 		var ep: Dictionary = _erwartet_posten(s)
@@ -527,7 +536,7 @@ static func guv(s: Dictionary, monate: int = 1) -> Dictionary:
 
 	var ausgaben: Array = []
 	var aus_sum: float = 0.0
-	for ak: String in ["brennstoff", "co2", "import", "ppa", "ausfall", "verlust", "transport", "umwelt", "unterhalt", "zinsen", "tilgung", "steuer"]:
+	for ak: String in ["brennstoff", "co2", "import", "ppa", "ausfall", "verlust", "transport", "umwelt", "reserve", "unterhalt", "zinsen", "tilgung", "steuer"]:
 		var v: float = RegelnLand.runde_stellen(float(summen[ak]), 1)
 		if v > 0.05 or ak == "unterhalt":
 			ausgaben.append({"schluessel": "guv." + ak, "betrag": v})

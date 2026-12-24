@@ -172,17 +172,71 @@ static func ziele_pruefen(s: Dictionary, ev: Array) -> void:
 	var feld_anzahl: int = RegelnLand.feld_ids().size()
 	var r2: bool = RegelnR2.ist_r2(s)
 	var liste: Array = RegelnEntwicklung.meilensteine_fuer_karte(feld_anzahl) if r2 else RegelnDaten.MEILENSTEINE
+	if not r2:
+		for g: Dictionary in liste:
+			var gid: String = String(g["id"])
+			if not bool(ms.get(gid, 0)):
+				if RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl):
+					ms[gid] = 1
+					s["pt"] = int(s["pt"]) + 1
+					ev.append({"t": "ziel", "id": gid, "pt": 1})
+		return
+
+	# Runde 6 Abschnitt 6: Entwicklungspunkte gleichmaessig verteilen — nie mehr als 3 Punkte in 6 Monaten.
+	var st: Dictionary = s["st"]
+	if not st.has("pt_verlauf") or not (st["pt_verlauf"] is Array):
+		st["pt_verlauf"] = []
+	if not st.has("pt_wartend") or not (st["pt_wartend"] is Array):
+		st["pt_wartend"] = []
+	var pt_verlauf: Array = st["pt_verlauf"]
+	var pt_wartend: Array = st["pt_wartend"]
+	var sm: int = int(s.get("m", 0))
+
 	for g: Dictionary in liste:
 		var gid: String = String(g["id"])
 		if not bool(ms.get(gid, 0)):
-			var ok: bool = RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl) if r2 else RegelnDaten.ziel_erfuellt(s, gid, feld_anzahl)
-			if ok:
+			if RegelnEntwicklung.ziel_erfuellt_r2(s, gid, feld_anzahl):
 				ms[gid] = 1
-				var pt_gewinn: int = int(g.get("pt", 1)) if r2 else 1
-				s["pt"] = int(s["pt"]) + pt_gewinn
-				if r2:
-					s["st"]["ges_pt"] = int((s["st"] as Dictionary).get("ges_pt", 0)) + pt_gewinn
-				ev.append({"t": "ziel", "id": gid, "pt": pt_gewinn})
+				var pt_gewinn: int = int(g.get("pt", 1))
+				if pt_gewinn <= 0:
+					ev.append({"t": "ziel", "id": gid, "pt": 0})
+				else:
+					pt_wartend.append({"id": gid, "pt": pt_gewinn})
+
+	# Rollierendes 6-Monats-Fenster [sm - 5 .. sm] pruefen (max. 3 Punkte je 6 Monate)
+	var aktiv_verlauf: Array = []
+	var vergeben_6m: int = 0
+	for eintrag_v: Variant in pt_verlauf:
+		if eintrag_v is Dictionary:
+			var ed: Dictionary = eintrag_v
+			if sm - int(ed.get("m", -99)) < 6:
+				aktiv_verlauf.append(ed)
+				vergeben_6m += int(ed.get("pt", 0))
+	st["pt_verlauf"] = aktiv_verlauf
+
+	var rest_wartend: Array = []
+	for w_v: Variant in pt_wartend:
+		if not (w_v is Dictionary):
+			continue
+		var wd: Dictionary = w_v
+		var w_pt: int = int(wd.get("pt", 0))
+		var frei_6m: int = maxi(0, 3 - vergeben_6m)
+		if frei_6m <= 0:
+			rest_wartend.append(wd)
+		elif w_pt <= frei_6m:
+			s["pt"] = int(s["pt"]) + w_pt
+			st["ges_pt"] = int(st.get("ges_pt", 0)) + w_pt
+			(st["pt_verlauf"] as Array).append({"m": sm, "pt": w_pt})
+			vergeben_6m += w_pt
+			ev.append({"t": "ziel", "id": String(wd["id"]), "pt": w_pt})
+		else:
+			s["pt"] = int(s["pt"]) + frei_6m
+			st["ges_pt"] = int(st.get("ges_pt", 0)) + frei_6m
+			(st["pt_verlauf"] as Array).append({"m": sm, "pt": frei_6m})
+			vergeben_6m += frei_6m
+			ev.append({"t": "ziel", "id": String(wd["id"]), "pt": frei_6m})
+			rest_wartend.append({"id": String(wd["id"]), "pt": w_pt - frei_6m})
+	st["pt_wartend"] = rest_wartend
 
 
 static func monat_weiter(s: Dictionary) -> Array:
@@ -218,7 +272,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if RegelnR2.ist_r2(s):
 		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true)
 		umw_monat = RegelnUmwelt.buche_monat(s, d_monat, ev)
-		RegelnOekostrom.buche_monat(s, d_monat)
+		RegelnOekostrom.buche_monat(s, d_monat, ev)
 	s["cash"] = float(s["cash"]) + pf
 	s["soc"] = d["end"]
 
@@ -561,6 +615,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if RegelnR2.ist_r2(s):
 		RegelnIdeen.bereinige_vertraege(s)
 		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
+		RegelnR2.aktualisiere_reserve_mangel(s, ev)
 
 	# Leitungsalter & chronische Ueberlastung fortschreiben (fuer Sturm-Risiko & netzansicht("risiko"))
 	if RegelnR2.ist_r2(s):
@@ -648,6 +703,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["notfall"] = null
 		s["vorsorge"] = RegelnNotfall.standard_vorsorge()
 		s["plan"] = {"bau": [], "abriss": []}
+		s["gruppen"] = []
 		s["naechster_sturm"] = 31
 		s["letztes_ereignis_quartal"] = -10
 		s["nq"] = 11
@@ -661,6 +717,10 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["st"]["notfall_fenster_gesehen"] = 0
 		s["st"]["notfall_fenster_anzahl"] = 0
 		s["st"]["notfall_ursache_monat"] = {}
+		s["st"]["pt_verlauf"] = []
+		s["st"]["pt_wartend"] = []
+		s["st"]["reserve_mangel_monate"] = 0
+		s["st"]["reserve_defizit_mw"] = 0.0
 	var sites: Dictionary = s["sites"]
 	for o: Dictionary in k["orte"]:
 		var kopie: Dictionary = o.duplicate(true)

@@ -261,3 +261,8 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `ereignis.mod_verschoben` | Geplante Modernisierung von {n} verschoben ({grund}). |
 | `ereignis.mangel_warnung` | {n} droht wegen anhaltendem Strommangel mit Kündigung. |
 | `ereignis.plan_abriss` | Geplanter Rückbau abgeschlossen ({anzahl} alte Leitungen entfernt). |
+| `grund.oekostrom_nicht_genug` | Übers Jahr ist nicht genug freier Ökostrom für diesen Ort vorhanden. |
+| `guv.reserve` | Reserve-Umlage |
+| `geld.grund.reserve` | Regelenergie-Umlage wegen fehlender Reserve |
+| `ereignis.oekostrom_knapp` | Ökostrom-Versprechen unterdeckt ({deck} % Deckung, Vertrauensverlust). |
+| `ereignis.reserve_knapp` | Dauerhaft negative Reserve (−{defizit} MW): Regelenergie-Umlage ({abgabe} Tsd. €/Monat). |

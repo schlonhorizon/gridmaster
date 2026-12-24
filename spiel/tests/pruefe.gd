@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt3()
 	_pruefe_r6_abschnitt4()
 	_pruefe_r6_abschnitt5()
+	_pruefe_r6_abschnitt6()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1655,10 +1656,9 @@ func _pruefe_r4_oekostrom() -> void:
 	var pf_normal: float = Regeln.ergebnis(s, Regeln.heute(s))
 	s["sites"]["alt"]["tarif"] = "normal"
 	var pf_ohne_tarif: float = Regeln.ergebnis(s, Regeln.heute(s))
-	# Jetzt beide auf gruen bei hoher Last -> Unterdeckung senkt Ertrag
+	# Jetzt nach Zuteilung Last stark erhoehen -> Unterdeckung senkt Ertrag
 	Regeln.setze_tarif(s, "alt", "gruen")
-	Regeln.setze_tarif(s, "muehl", "gruen")
-	s["sites"]["muehl"]["mw"] = 25.0
+	s["sites"]["alt"]["mw"] = 25.0
 	var g_knapp: Dictionary = Regeln.gruenstrom(s)
 	var knapp_anteil: float = float((g_knapp["orte"]["alt"] as Dictionary)["anteil"])
 	var tarif_effekt_ok: bool = (pf_normal > pf_ohne_tarif if alt_ant >= 0.95 else true) and knapp_anteil < 0.95
@@ -3536,4 +3536,143 @@ func _pruefe_r6_abschnitt5() -> void:
 		"R6.5 Planungsmodus: Vorschau, schrittweiser Bau, Abriss erst wenn alles Neue laeuft",
 		pv_ok and ps_grund.is_empty() and waehrend_bau_noch_da and nach_bau_weg and verwirf_ok,
 		"kosten=%.0f mon=%d vor=%s weg=%s" % [float(pv.get("kosten", 0.0)), int(pv.get("monate", 0)), str(waehrend_bau_noch_da), str(nach_bau_weg)]
+	)
+
+
+func _pruefe_r6_abschnitt6() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Oekostrom: Jahresgrenze blockt Ueberbuchung, gruenstrom liefert frei_jahr, Ueberversprechen kostet Vertrauen
+	var s_o: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_o["cash"] = 60000.0
+	var w_o: Dictionary = RegelnBauen.ort_setzen(s_o, "wind", float(s_o["sites"]["akw"]["x"]) + 6.0, float(s_o["sites"]["akw"]["z"]) - 6.0, {"f": "alt", "q": 0.90})
+	var l_o1: Dictionary = Regeln.baue_leitung(s_o, "akw", "alt", 0)
+	var l_o2: Dictionary = Regeln.baue_leitung(s_o, "alt", "muehl", 0)
+	var l_o3: Dictionary = Regeln.baue_leitung(s_o, String(w_o["id"]), "akw", 0)
+	for lo: Dictionary in [l_o1, l_o2, l_o3]:
+		lo["st"] = "ok"
+	s_o["sites"]["alt"]["on"] = 1
+	s_o["sites"]["alt"]["mw"] = 2.0
+	s_o["sites"]["muehl"]["on"] = 1
+	s_o["sites"]["muehl"]["mw"] = 12.0
+	s_o["proj"] = []
+	var g_vor: Dictionary = Regeln.gruenstrom(s_o)
+	var alt_ok: bool = Regeln.setze_tarif(s_o, "alt", "gruen")
+	var muehl_grund: String = Regeln.darf_tarif(s_o, "muehl", "gruen")
+	var muehl_block: bool = not Regeln.setze_tarif(s_o, "muehl", "gruen") and muehl_grund == "grund.oekostrom_nicht_genug"
+	var g_nach: Dictionary = Regeln.gruenstrom(s_o)
+	var frei_gesunken: bool = g_nach.has("frei_jahr") and g_nach.has("frei") and float(g_nach["frei_jahr"]) < float(g_vor["frei_jahr"])
+	# Wenn danach der Verbrauch waechst -> Ueberversprechen kostet Vertrauen
+	var ansehen_vor: float = float(s_o["st"]["ansehen"])
+	s_o["sites"]["alt"]["mw"] = 14.0
+	var ev_o: Array = Regeln.monat_weiter(s_o)
+	var oeko_ev: bool = false
+	for eo: Dictionary in ev_o:
+		if String(eo.get("t", "")) == "oekostrom_knapp":
+			oeko_ev = true
+	var vertrauen_weg: bool = float(s_o["st"]["ansehen"]) <= ansehen_vor - 5.0
+	_bericht(
+		"R6.6 Oekostrom: Jahresgrenze blockt Ueberbuchung, frei_jahr geliefert, Ueberversprechen kostet Vertrauen",
+		alt_ok and muehl_block and frei_gesunken and oeko_ev and vertrauen_weg,
+		"frei=%.0f->%.0f ansehen=%.1f->%.1f" % [float(g_vor.get("frei_jahr", 0.0)), float(g_nach.get("frei_jahr", 0.0)), ansehen_vor, float(s_o["st"]["ansehen"])]
+	)
+
+	# 2. Entwicklungspunkte: nie mehr als 3 Punkte in beliebigen 6 aufeinanderfolgenden Monaten
+	var s_p: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_p["cash"] = 200000.0
+	s_p["own"] = ["alt", "revier", "hafen", "berg"]
+	s_p["st"]["mw"] = 90.0
+	s_p["st"]["anf"] = 8
+	s_p["st"]["ruhe"] = 24
+	s_p["st"]["gruen"] = 0.75
+	s_p["st"]["ausgebaut"] = 1
+	s_p["st"]["modernisiert"] = 1
+	var pt_je_monat: Array[int] = []
+	var ges_pt_vergeben: int = 0
+	for _m: int in range(24):
+		var ev_p: Array = []
+		RegelnAblauf.ziele_pruefen(s_p, ev_p)
+		var m_pt: int = 0
+		for ep: Dictionary in ev_p:
+			if String(ep.get("t", "")) == "ziel":
+				m_pt += int(ep.get("pt", 0))
+		pt_je_monat.append(m_pt)
+		ges_pt_vergeben += m_pt
+		s_p["m"] = int(s_p["m"]) + 1
+	var max_6m: int = 0
+	for i: int in range(pt_je_monat.size()):
+		var sum6: int = 0
+		for j: int in range(maxi(0, i - 5), i + 1):
+			sum6 += pt_je_monat[j]
+		max_6m = maxi(max_6m, sum6)
+	_bericht(
+		"R6.6 Entwicklungspunkte: Gleichmaessig verteilt, max. 3 Punkte je 6 Monate",
+		max_6m <= 3 and max_6m >= 2 and ges_pt_vergeben >= 10,
+		"max_6m=%d ges_24m=%d" % [max_6m, ges_pt_vergeben]
+	)
+
+	# 3. Gewinn bei dauerhaft negativer Reserve: Regelenergie-Umlage frisst Rekordgewinne, Ertrags-Invariante bleibt exakt
+	var s_r: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_r["cash"] = 100000.0
+	s_r["m"] = 24
+	s_r["st"]["notfall_fenster_gesehen"] = 1
+	Regeln.setze_vorsorge(s_r, {"notstrom": false, "grenze": 0.0, "reihenfolge": []})
+	var uw_r: Dictionary = RegelnBauen.ort_setzen(s_r, "uw", float(s_r["sites"]["alt"]["x"]) + 4.0, float(s_r["sites"]["alt"]["z"]) - 4.0, {"f": "alt"})
+	var gas_r: Dictionary = RegelnBauen.ort_setzen(s_r, "gas_m", float(s_r["sites"]["alt"]["x"]) + 10.0, float(s_r["sites"]["alt"]["z"]) - 4.0, {"f": "alt"})
+	var k_gr: Dictionary = RegelnBauen.ort_setzen(s_r, "stadt", float(s_r["sites"]["alt"]["x"]) + 4.0, float(s_r["sites"]["alt"]["z"]) + 4.0, {"f": "alt", "mw": 48.0, "on": 1})
+	for paar_r: Array in [[String(gas_r["id"]), String(uw_r["id"]), 1], [String(uw_r["id"]), String(k_gr["id"]), 1]]:
+		var lr: Dictionary = Regeln.baue_leitung(s_r, String(paar_r[0]), String(paar_r[1]), int(paar_r[2]), {"sys": 2})
+		lr["st"] = "ok"
+	s_r["proj"] = []
+	var pf_ohne_abgabe: float = Regeln.ergebnis(s_r, RegelnFinanzlage.monatsmix(s_r, Regeln.heute(s_r)))
+	for _i: int in range(4):
+		RegelnR2.aktualisiere_reserve_mangel(s_r)
+	var abg: float = RegelnR2.reserve_abgabe(s_r)
+	var dm_r: Dictionary = RegelnFinanzlage.monatsmix(s_r, Regeln.heute(s_r))
+	var pf_mit_abgabe: float = Regeln.ergebnis(s_r, dm_r)
+	var sum_r: float = 0.0
+	for sid_r: String in s_r["sites"]:
+		sum_r += float(Regeln.ertrag(s_r, s_r["sites"][sid_r], dm_r)["netto"])
+	var diff_r: float = absf((sum_r + Regeln.firmenkosten_netto(s_r, dm_r)) - pf_mit_abgabe)
+	# Reserve schliessen -> Umlage verschwindet wieder
+	var gas_r2: Dictionary = RegelnBauen.ort_setzen(s_r, "gas_g", float(s_r["sites"]["alt"]["x"]) + 14.0, float(s_r["sites"]["alt"]["z"]) - 4.0, {"f": "alt"})
+	var lr2: Dictionary = Regeln.baue_leitung(s_r, String(gas_r2["id"]), String(uw_r["id"]), 1, {"sys": 2})
+	lr2["st"] = "ok"
+	s_r["proj"] = []
+	for _i: int in range(3):
+		RegelnR2.aktualisiere_reserve_mangel(s_r)
+	var abg_nachher: float = RegelnR2.reserve_abgabe(s_r)
+	_bericht(
+		"R6.6 Reserve-Gewinnbremse: dauerhaftes Defizit senkt Gewinn deutlich, Ertrags-Invariante exakt",
+		abg > 300.0 and pf_mit_abgabe < pf_ohne_abgabe - 200.0 and diff_r < 0.01 and abg_nachher == 0.0,
+		"abg=%.0f pf=%.0f->%.0f diff=%.3f nachher=%.0f" % [abg, pf_ohne_abgabe, pf_mit_abgabe, diff_r, abg_nachher]
+	)
+
+	# 4. Gruppen: setze_gruppen & gruppenbild(s, ids, tag)
+	var s_g: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_g["cash"] = 80000.0
+	var sol_g: Dictionary = RegelnBauen.ort_setzen(s_g, "solar", float(s_g["sites"]["alt"]["x"]) + 6.0, float(s_g["sites"]["alt"]["z"]) + 4.0, {"f": "alt", "q": 0.90})
+	var gas_g2: Dictionary = RegelnBauen.ort_setzen(s_g, "gas", float(s_g["sites"]["alt"]["x"]) - 6.0, float(s_g["sites"]["alt"]["z"]) + 4.0, {"f": "alt"})
+	s_g["sites"]["alt"]["mw"] = 4.0
+	var gr_res: Array = Regeln.setze_gruppen(s_g, [{"id": "nord", "name": "Nord-Cluster", "orte": ["alt", String(sol_g["id"])]}])
+	var gb_wia: Dictionary = Regeln.gruppenbild(s_g, ["alt", String(sol_g["id"])], "wia")
+	var gb_soc: Dictionary = Regeln.gruppenbild(s_g, ["alt", String(sol_g["id"])], "soc")
+	var gb_mit_gas: Dictionary = Regeln.gruppenbild(s_g, ["alt", String(sol_g["id"]), String(gas_g2["id"])], "wia")
+	var fehlt_wia_19: float = float((gb_wia["fehlt"] as Array)[19])
+	var fehlt_soc_12: float = float((gb_soc["fehlt"] as Array)[12])
+	var fehlt_gas_19: float = float((gb_mit_gas["fehlt"] as Array)[19])
+	var grp_ok: bool = (
+		gr_res.size() == 1
+		and (s_g["gruppen"] as Array).size() == 1
+		and (gb_wia["last"] as Array).size() == 24
+		and (gb_wia["fehlt"] as Array).size() == 24
+		and gb_soc["quellen"].has("solar")
+		and fehlt_wia_19 > 2.0
+		and fehlt_soc_12 < fehlt_wia_19
+		and fehlt_gas_19 < 0.01
+	)
+	_bericht(
+		"R6.6 Gruppen: setze_gruppen & gruppenbild (24h last/quellen/fehlt je Typtag)",
+		grp_ok,
+		"wia19=%.2f soc12=%.2f mit_gas19=%.2f" % [fehlt_wia_19, fehlt_soc_12, fehlt_gas_19]
 	)
