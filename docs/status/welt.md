@@ -16,17 +16,34 @@
   - Kopfleiste: rechts neben den Balken einmal „33,3 MW von 72,4 MW möglich“, unter der Reserve „an einem Winterabend ohne Wind“.
   - Übersicht der Leitwarte stürzt nicht mehr ab, wenn eine Zeile kein Ziel hat.
 
+- **2. Größere Karte und Gelände**
+  - Karte `buchtal2` übernommen: Kamera, Dunst, Straßen und Schilder darauf eingestellt.
+  - Der Boden ist unter jedem Bauwerk und Dorfplatz eben und läuft weich aus. An steilen Stellen stehen die Stützmauern von Codex. Häuser rücken aus der Straße oder fallen weg.
+  - Straßen reichen bis ans Tor oder an den Dorfplatz.
+- **3. Flächen und Wasserkraft**
+  - Wind-, Solar- und Seeparks und Tagebau: Fläche mit der Maus aufziehen oder einzelne Zellen anklicken. Die Karte zeigt die Güte, eine Tafel rechts Pacht, MW und Kosten je Anlage.
+  - Jede Anlage steht einzeln im Gelände, Solarfelder folgen dem Hang. Umrandung nur beim Überfahren, Auswählen und Bauen.
+  - Im Fenster des Parks: nachbauen mit Zähler, „Fläche erweitern“.
+  - Staumauern stehen quer im Fluss mit Anschluss an beide Ufer und Stausee dahinter. Beim Bauen sind nur die freien Stellen markiert.
+  - Tagebau: Grube je Zelle, der Bagger fährt zur Zelle mit dem kleinsten Vorrat.
+- **Geprüft** (Stand mit Regeln `e668cdb` und Modellen `fbf951a`): Regelprüfung 125 von 125, Stilprüfung 62 Dateien, Import und Start ohne Fenster ohne Fehler.
+
 ### Offen
-- Abschnitte 2 bis 8.
+- Abschnitte 4 bis 8.
 
 ### Selbst entschieden
 - Die möglichen MW rechnet bis zur Lieferung von `strom_jetzt().moeglich` eine Übergangslösung in `strombild.gd`: Kraftwerke mit ihrer Leistung, Wind und Sonne nach Wetter, dazu Speicher mit Inhalt und der Netzanschluss.
+- Masten werden in der Welt auf 70 % verkleinert, solange die Modelle noch die alte Größe haben.
+- Stützmauern stehen erst ab 1,45 Einheiten Höhenunterschied, sonst wirkt das Hochtal zugemauert.
+- Parks haben keinen Projektkredit in den Regeln, die Umschaltung ist dort ausgeblendet.
 
 ### Wünsche an andere
-- **regeln, modelle:** Zum Stand `dd088f6` und `3995ee1` ist aus Runde 6 noch nichts da (Karte `buchtal2`, Funktionen aus der Absprache, Modelle, Bilder von Aiden).
+- **regeln:** Aus der Absprache fehlen noch `sys`, `kabel`, `zweites_system`, `entlastung`, `netzansicht`, der Planungsmodus, `strom_jetzt.moeglich`, Gruppen und `gruppenbild`.
 
 ### Nicht getestet
 - Einzelne Fenster mit den neuen Betriebsmodellen (Leitwarte, Baustellenzeile) nur kompiliert, nicht im Bild angesehen.
+- Tagebau, Solar- und Seepark nur in einem von Hand angelegten Spielstand angesehen, nicht über die Maus gebaut.
+- Nachbauen und Erweitern: Knöpfe und Flächenanzeige angesehen, der Kauf darüber nicht ausgelöst.
 
 ## Runde 5
 
