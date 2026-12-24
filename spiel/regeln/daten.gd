@@ -42,6 +42,13 @@ const SPANNUNGEN: Array = [
 	{"n": "380 kV", "a": "Höchstspannung", "cap": 160.0, "max": 150.0, "c": 36.0, "mon": 50.0, "loss": 0.00025, "skill": "hv"},
 ]
 
+# Runde 6: Groessere Karte (R=50 statt 32, Faktor 1,5625) -> Reichweiten skaliert, Kosten/Verluste je km / 1,5625.
+const SPANNUNGEN_R2: Array = [
+	{"n": "20 kV", "a": "Holzmasten", "cap": 8.0, "max": 32.0, "c": 3.84, "mon": 62.5, "loss": 0.00224},
+	{"n": "110 kV", "a": "Stahlmasten", "cap": 40.0, "max": 100.0, "c": 7.68, "mon": 65.625, "loss": 0.000576},
+	{"n": "380 kV", "a": "Höchstspannung", "cap": 160.0, "max": 235.0, "c": 23.04, "mon": 78.125, "loss": 0.00016, "skill": "hv"},
+]
+
 const ARTEN: Dictionary = {
 	# Kunden
 	"dorf": {"g": "Wohnen", "t": "c", "art": "Dorf", "modell": "dorf", "stufe": 1, "rw": 1, "p": "hh", "w": 1.35, "pr": 218.0, "lv": [0], "r": 5.0},
@@ -233,7 +240,18 @@ const ANFRAGEN_VORLAGEN_R2: Array = [
 
 const WASSER_FAKTOR: Array[float] = [1.0, 0.72, 0.8, 0.9]
 const LEITUNG_UNTERHALT: Array[float] = [0.05, 0.09, 0.16]
+const LEITUNG_UNTERHALT_R2: Array[float] = [0.032, 0.0576, 0.1024]
 const STURM_GEWICHT: Array[float] = [1.0, 0.45, 0.12]
+
+
+static func spannungen_fuer(s: Dictionary = {}) -> Array:
+	if not s.is_empty():
+		return SPANNUNGEN_R2 if RegelnR2.ist_r2(s) else SPANNUNGEN
+	return SPANNUNGEN_R2 if RegelnLand.karten_faktor() > 1.2 else SPANNUNGEN
+
+
+static func leitung_unterhalt_fuer(s: Dictionary, v: int) -> float:
+	return LEITUNG_UNTERHALT_R2[v] if RegelnR2.ist_r2(s) else LEITUNG_UNTERHALT[v]
 
 
 static func jahreszeit(m: int) -> int:
@@ -492,7 +510,7 @@ static func fixkosten(s: Dictionary) -> float:
 			f += up_val
 	for l: Dictionary in s["lines"]:
 		if String(l["st"]) == "ok":
-			f += float(l["d"]) * LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+			f += float(l["d"]) * leitung_unterhalt_fuer(s, int(l["v"])) * up_fak
 	if r2:
 		f += RegelnHandel.vertrag_grundgebuehr(s)
 	return f

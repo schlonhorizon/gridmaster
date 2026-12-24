@@ -645,7 +645,7 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 	var leitungen_up: float = 0.0
 	for l: Dictionary in s.get("lines", []):
 		if String(l["st"]) == "ok":
-			leitungen_up += float(l["d"]) * RegelnDaten.LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+			leitungen_up += float(l["d"]) * RegelnDaten.leitung_unterhalt_fuer(s, int(l["v"])) * up_fak
 	var kredite: float = RegelnFinanz.monatsrate_summe(s) if r2 else 0.0
 	if not r2:
 		for x: Dictionary in s.get("loans", []):

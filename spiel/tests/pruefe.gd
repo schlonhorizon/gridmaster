@@ -40,6 +40,7 @@ func _initialize() -> void:
 	_pruefe_r5_weniger_auf_einmal()
 	_pruefe_r5_ereignis_und_p90()
 	_pruefe_r5_notfall_feinschliff()
+	_pruefe_r6_abschnitt1()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -928,16 +929,16 @@ func _pruefe_r2_verlauf_und_sturm() -> void:
 
 
 func _pruefe_menue_technik() -> void:
-	Regeln.lade_karte("buchtal")
+	Regeln.lade_karte("buchtal2")
 	var tmp_dir: String = ProjectSettings.globalize_path("res://.godot/test_menue")
 	if DirAccess.dir_exists_absolute(tmp_dir):
 		for f: String in DirAccess.get_files_at(tmp_dir):
 			DirAccess.remove_absolute(tmp_dir.path_join(f))
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 
-	# 1. Spielstaende: Speichern, Laden, Autosave-Rotation, defekte Datei, Altstand-Migration
+	# 1. Spielstaende: Speichern, Laden, Autosave-Rotation, defekte Datei, Altversion gesperrt
 	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
-	var daten: Dictionary = {"karte": "buchtal", "firmenname": "Testnetz AG", "regelwerk": 2, "schwierigkeit": "normal", "s": s2}
+	var daten: Dictionary = {"karte": "buchtal2", "firmenname": "Testnetz AG", "regelwerk": 2, "schwierigkeit": "normal", "s": s2}
 	var sp_ok: bool = Spielstaende.speichere("slot_a", daten, null, false, tmp_dir)
 	var gel: Dictionary = Spielstaende.lade("slot_a", tmp_dir)
 	var auto1: String = Spielstaende.autosave(daten, null, tmp_dir)
@@ -948,17 +949,21 @@ func _pruefe_menue_technik() -> void:
 	df.store_string("{kaputtes json!!!")
 	df.close()
 	var kaputt_erg: Dictionary = Spielstaende.lade("kaputt", tmp_dir)
+	# Veralteter Spielstand (Version 2): wird als veraltet gemeldet, laedt nicht, laesst sich loeschen
+	var alt_f: FileAccess = FileAccess.open(tmp_dir.path_join("alt_v2.json"), FileAccess.WRITE)
+	alt_f.store_string(JSON.stringify({"version": 2, "id": "alt_v2", "firmenname": "Alt", "karte": "buchtal", "gespeichert_am": 9999999999, "s": s2}))
+	alt_f.close()
+	var alt_lade: Dictionary = Spielstaende.lade("alt_v2", tmp_dir)
+	var alt_meta: Dictionary = Spielstaende.lade_meta("alt_v2", tmp_dir)
+	var neuester_meta: Dictionary = Spielstaende.neuester(tmp_dir)
 	var liste_erg: Array[Dictionary] = Spielstaende.liste(tmp_dir)
-	# Altstand-Uebernahme
-	var alt_pfad: String = tmp_dir.path_join("alt_spielstand.json")
-	var af: FileAccess = FileAccess.open(alt_pfad, FileAccess.WRITE)
-	af.store_string(JSON.stringify({"karte": "buchtal", "s": s2}))
-	af.close()
-	var mig_ok: bool = Spielstaende.uebernehme_altstand(tmp_dir, alt_pfad)
+	var del_alt_ok: bool = Spielstaende.loesche("alt_v2", tmp_dir)
 	var del_ok: bool = Spielstaende.loesche("slot_a", tmp_dir)
 	_bericht(
-		"Menue Spielstaende: Speichern/Laden/Autosave/Defekt/Migration",
-		sp_ok and String(gel.get("firmenname", "")) == "Testnetz AG" and auto1 == "auto_1" and auto2 == "auto_2" and auto3 == "auto_3" and kaputt_erg.is_empty() and liste_erg.size() == 4 and mig_ok and del_ok
+		"Menue Spielstaende: Speichern/Laden/Autosave/Defekt/Altversion",
+		sp_ok and String(gel.get("firmenname", "")) == "Testnetz AG" and auto1 == "auto_1" and auto2 == "auto_2" and auto3 == "auto_3"
+			and kaputt_erg.is_empty() and alt_lade.is_empty() and bool(alt_meta.get("veraltet", false))
+			and String(neuester_meta.get("id", "")) != "alt_v2" and liste_erg.size() == 5 and del_alt_ok and del_ok
 	)
 
 	# 2. Optionen: Speichern/Laden, Tonbusse, Steuerung
@@ -1754,26 +1759,22 @@ func _pruefe_r4_ruhiger_anfang() -> void:
 
 
 func _pruefe_r4_projektkredit() -> void:
-	Regeln.lade_karte("buchtal")
+	Regeln.lade_karte("buchtal2")
 	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s["cash"] = 20000.0
 	s["own"] = ["alt", "berg"]
-	var gx: float = 6.0
-	var gz: float = 12.0
+	var gx: float = 9.0
+	var gz: float = 18.0
 	# 1. Gas mit Vertrag bekommt mehr als Gas ohne Vertrag und mehr LTV als Wind ohne
 	var ang_gas_ohne: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
 	s["vt"]["gas"] = {"p": 102, "n": 12}
 	var ang_gas_mit: Dictionary = Regeln.projektangebot(s, "gas", gx, gz)
 	var ang_wind: Dictionary = Regeln.projektangebot(s, "wind", gx, gz)
-	# Wasser am Bergfluss suchen (eingerastete Koordinaten im Hochtal pruefen)
+	# Wasser an markierter Wasserstelle (klein) im Hochtal pruefen
 	var ang_wasser: Dictionary = {}
-	for wx_i: int in range(14, 46, 2):
-		for wz_i: int in range(28, 88, 2):
-			var cand: Dictionary = Regeln.projektangebot(s, "wasser", float(wx_i), float(wz_i))
-			if bool(cand.get("moeglich", false)):
-				ang_wasser = cand
-				break
-		if not ang_wasser.is_empty():
+	for ws: Dictionary in Regeln.wasserstellen(s):
+		if bool(ws["frei"]) and String(ws["groesse"]) == "wasser":
+			ang_wasser = Regeln.projektangebot(s, "wasser", float(ws["x"]), float(ws["z"]))
 			break
 	var bank_a: Dictionary = Regeln.kredit_angebot(s, "bank")
 	var ltv_gas_mit: float = float(ang_gas_mit["betrag"]) / Regeln.baukosten_fuer(s, "gas")
@@ -2837,3 +2838,110 @@ func _pruefe_r5_notfall_feinschliff() -> void:
 			float(RegelnDaten.ARTEN["netz_g"]["r"]),
 		]
 	)
+
+
+func _pruefe_r6_abschnitt1() -> void:
+	# 1. buchtal2.json: R=50, Name "Buchtal", skalierte Orte/Fluss/Vorkommen, 5 Wasserstellen im Hochtal
+	Regeln.lade_karte("buchtal2")
+	var k2: Dictionary = Regeln.karte()
+	var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2["cash"] = 80000.0
+	var karte_ok: bool = (
+		String(k2.get("id", "")) == "buchtal2"
+		and String(k2.get("name", "")) == "Buchtal"
+		and is_equal_approx(float(k2.get("R", 0.0)), 50.0)
+		and (k2.get("felder", {}) as Dictionary).size() == 5
+		and (k2.get("orte", []) as Array).size() == 13
+		and s2["sites"].has("netz_start")
+		and not RegelnDaten.leitungen_von(s2, "netz_start").is_empty()
+	)
+	var orte_land_ok: bool = true
+	for o_v: Variant in k2.get("orte", []):
+		var o: Dictionary = o_v
+		var fb: Variant = Regeln.feld_bei(float(o["x"]), float(o["z"]))
+		if String(fb) != String(o["f"]):
+			orte_land_ok = false
+	var v_rev: Dictionary = Regeln.vorkommen(87.5, 9.375)
+	var v_berg: Dictionary = Regeln.vorkommen(37.5, 84.375)
+	var v_bucht: Dictionary = Regeln.vorkommen(-53.125, -84.375)
+	var vork_ok: bool = float(v_rev["braunkohle"]) >= 0.95 and float(v_berg["waerme"]) >= 0.95 and float(v_bucht["oel"]) >= 0.90
+	_bericht(
+		"R6.1 Karte buchtal2: R=50, Felder/Orte, Netzanschluss & skalierte Vorkommen",
+		karte_ok and orte_land_ok and vork_ok,
+		"R=%.0f braun=%.2f waerme=%.2f oel=%.2f" % [float(k2.get("R", 0.0)), float(v_rev["braunkohle"]), float(v_berg["waerme"]), float(v_bucht["oel"])]
+	)
+
+	# 2. Spannungen in R2: Reichweiten 32 / 100 / 235 km, Kosten & Verluste je km / 1.5625
+	var sp2: Array = Regeln.spannungen(s2)
+	var sp2_ohne: Array = Regeln.spannungen()
+	var sp_ok: bool = (
+		is_equal_approx(float(sp2[0]["max"]), 32.0)
+		and is_equal_approx(float(sp2[1]["max"]), 100.0)
+		and is_equal_approx(float(sp2[2]["max"]), 235.0)
+		and is_equal_approx(float(sp2_ohne[0]["max"]), 32.0)
+		and is_equal_approx(float(sp2[0]["c"]), 6.0 / 1.5625)
+		and is_equal_approx(float(sp2[1]["loss"]), 0.0009 / 1.5625)
+	)
+	var pl_alt: Dictionary = Regeln.plane_leitung(s2, "akw", "alt", 0)
+	var pl_ok: bool = String(pl_alt.get("e", "")) == "" and float(pl_alt.get("d", 0.0)) > 20.5 and float(pl_alt.get("d", 0.0)) <= 32.0
+	_bericht(
+		"R6.1 Spannungen R2: 32/100/235 km, Kosten & Verluste skaliert",
+		sp_ok and pl_ok,
+		"max=(%.0f,%.0f,%.0f) akw-alt=%.1f km c=%.0f" % [float(sp2[0]["max"]), float(sp2[1]["max"]), float(sp2[2]["max"]), float(pl_alt.get("d", 0.0)), float(pl_alt.get("c", 0.0))]
+	)
+
+	# 3. Wasserstellen & klare Baugruende fuer Wasserkraft
+	var ws_gesperrt: Array = Regeln.wasserstellen(s2)
+	var g_altdorf: String = Regeln.darf_bauen(s2, "wasser", -6.0, -6.0)
+	var g_fluss_alt: String = Regeln.darf_bauen(s2, "wasser", 42.0, -2.0)
+	s2["own"].append("berg")
+	var ws_frei: Array = Regeln.wasserstellen(s2)
+	var groessen_seen: Dictionary = {}
+	var ws_geom_ok: bool = ws_frei.size() >= 4 and ws_frei.size() <= 6
+	for wi: int in range(ws_frei.size()):
+		var w: Dictionary = ws_frei[wi]
+		groessen_seen[String(w["groesse"])] = true
+		if not bool(w["frei"]) or String(Regeln.feld_bei(float(w["x"]), float(w["z"]))) != "berg" or Regeln.fluss_abstand(float(w["x"]), float(w["z"])) > 2.5:
+			ws_geom_ok = false
+		for wj: int in range(wi + 1, ws_frei.size()):
+			var w2: Dictionary = ws_frei[wj]
+			if RegelnLand.hypot(float(w["x"]) - float(w2["x"]), float(w["z"]) - float(w2["z"])) < 14.0:
+				ws_geom_ok = false
+	var g_berg_neben: String = Regeln.darf_bauen(s2, "wasser", 25.0, 75.0)
+	var w_mittel: Dictionary = {}
+	for w: Dictionary in ws_frei:
+		if String(w["groesse"]) == "wasser_m":
+			w_mittel = w
+			break
+	var gebaut_w: Dictionary = Regeln.baue(s2, "wasser", float(w_mittel["x"]), float(w_mittel["z"])) if not w_mittel.is_empty() else {}
+	var ws_nach: Array = Regeln.wasserstellen(s2)
+	var mittel_belegt: bool = false
+	for w: Dictionary in ws_nach:
+		if String(w["id"]) == String(w_mittel.get("id", "")) and not bool(w["frei"]):
+			mittel_belegt = true
+	var ws_ok: bool = (
+		ws_geom_ok
+		and groessen_seen.has("wasser") and groessen_seen.has("wasser_m") and groessen_seen.has("wasser_g")
+		and g_altdorf == "grund.nur_wasserstelle"
+		and g_fluss_alt == "grund.nur_wasserstelle"
+		and g_berg_neben == "grund.nur_wasserstelle"
+		and not bool(ws_gesperrt[0]["frei"])
+		and not gebaut_w.is_empty()
+		and String(gebaut_w["k"]) == "wasser_m"
+		and mittel_belegt
+	)
+	_bericht(
+		"R6.1 Wasserstellen & Baugründe: 5 Stellen im Hochtal, nur dort baubar, Groesse vom Fluss",
+		ws_ok,
+		"stellen=%d alt=%s berg=%s gebaut=%s" % [ws_frei.size(), g_altdorf, g_berg_neben, String(gebaut_w.get("k", ""))]
+	)
+
+	# 4. Nordland ebenfalls auf R=50 skaliert mit Wasserstellen
+	Regeln.lade_karte("nordland")
+	var kn: Dictionary = Regeln.karte()
+	var sn: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	sn["own"].append("hoch")
+	var wsn: Array = Regeln.wasserstellen(sn)
+	var nord_ok: bool = is_equal_approx(float(kn.get("R", 0.0)), 50.0) and wsn.size() >= 4 and bool(wsn[0]["frei"])
+	_bericht("R6.1 Nordland: R=50 & Wasserstellen im Hochgebirge", nord_ok, "R=%.0f wasserstellen=%d" % [float(kn.get("R", 0.0)), wsn.size()])
+	Regeln.lade_karte("buchtal2")

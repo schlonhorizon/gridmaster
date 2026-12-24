@@ -110,6 +110,29 @@ static func karte() -> Dictionary:
 	return _karte
 
 
+static func karten_faktor() -> float:
+	return _radius / 32.0
+
+
+static func wasserstellen_karte() -> Array:
+	var ws: Variant = _karte.get("wasserstellen", [])
+	return ws if ws is Array else []
+
+
+static func finde_wasserstelle(x: float, z: float, max_abstand: float = 4.5) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = max_abstand
+	for ws_v: Variant in wasserstellen_karte():
+		if not (ws_v is Dictionary):
+			continue
+		var ws: Dictionary = ws_v
+		var d: float = hypot(float(ws["x"]) - x, float(ws["z"]) - z)
+		if d <= best_d:
+			best_d = d
+			best = ws
+	return best
+
+
 static func feld_ids() -> Array[String]:
 	return _feld_ids
 

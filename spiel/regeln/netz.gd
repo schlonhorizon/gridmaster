@@ -182,7 +182,7 @@ static func _baue_graph(s: Dictionary, gen_orte: Array, dem_orte: Array) -> Dict
 		var lv_idx: int = int(l["v"])
 		var a_node: int = (ix[l["a"]] as Array[int])[lv_idx]
 		var b_node: int = (ix[l["b"]] as Array[int])[lv_idx]
-		var lv_daten: Dictionary = RegelnDaten.SPANNUNGEN[lv_idx]
+		var lv_daten: Dictionary = RegelnDaten.spannungen_fuer(s)[lv_idx]
 		var c_l: float = float(lv_daten["cap"])
 		if hat_leit and lv_idx >= 1:
 			c_l *= 1.15
@@ -702,9 +702,10 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 
 	var line_loss_fak: PackedFloat64Array = PackedFloat64Array()
 	line_loss_fak.resize(n_lines)
+	var sp_netz: Array = RegelnDaten.spannungen_fuer(s)
 	for li: int in range(n_lines):
 		var l_obj: Dictionary = lines[li]
-		line_loss_fak[li] = float(l_obj["d"]) * float(RegelnDaten.SPANNUNGEN[int(l_obj["v"])]["loss"]) * verlust_fak
+		line_loss_fak[li] = float(l_obj["d"]) * float(sp_netz[int(l_obj["v"])]["loss"]) * verlust_fak
 
 	var stunden: Array = opt["hours"] if opt.has("hours") else range(24)
 	var rule: Dictionary = s["rule"]

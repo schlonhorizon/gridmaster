@@ -32,16 +32,76 @@ static func darf_zahlen(s: Dictionary, kosten: float) -> String:
 	return ""
 
 
+static func wasserstellen(s: Dictionary) -> Array:
+	var erg: Array = []
+	var sites: Dictionary = s.get("sites", {})
+	var own: Array = s.get("own", [])
+	for ws_v: Variant in RegelnLand.wasserstellen_karte():
+		if not (ws_v is Dictionary):
+			continue
+		var ws: Dictionary = ws_v
+		var wid: String = String(ws.get("id", ""))
+		var wx: float = float(ws["x"])
+		var wz: float = float(ws["z"])
+		var groesse: String = String(ws.get("groesse", "wasser"))
+		if not RegelnDaten.ARTEN.has(groesse):
+			groesse = "wasser"
+		var t: Dictionary = RegelnDaten.ARTEN[groesse]
+		var belegt: bool = false
+		for sid: String in sites:
+			var o: Dictionary = sites[sid]
+			if String(o.get("wasserstelle", "")) == wid:
+				belegt = true
+				break
+			if String(RegelnDaten.ARTEN[o["k"]].get("modell", "")) == "wasser" and RegelnLand.hypot(float(o["x"]) - wx, float(o["z"]) - wz) < 5.0:
+				belegt = true
+				break
+		var f_ws: Variant = RegelnLand.feld_bei(wx, wz)
+		var feld_ok: bool = (f_ws is String) and own.has(f_ws)
+		erg.append({
+			"id": wid,
+			"x": wx,
+			"z": wz,
+			"winkel": float(ws.get("winkel", 0.0)),
+			"groesse": groesse,
+			"frei": (not belegt) and feld_ok,
+			"hoechst_mw": float(t.get("mw", 10.0)),
+			"kosten": RegelnR2.baukosten_fuer(s, groesse),
+		})
+	return erg
+
+
 static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: String = "", ignorier_ort: String = "") -> String:
 	var t: Dictionary = RegelnDaten.ARTEN[k]
+	var r2: bool = RegelnR2.ist_r2(s)
 	if int(t.get("rw", 1)) > int(s.get("regelwerk", 1)):
 		return "grund.nur_regelwerk2"
 	if fuer.is_empty() and ignorier_ort.is_empty():
 		var bf_grund: String = RegelnBaufirmen.darf_bauen_mit_firma(s, k)
 		if not bf_grund.is_empty():
 			return bf_grund
-	var f: Variant = RegelnLand.feld_bei(x, z)
 	var own: Array = s["own"]
+	var ist_wasser: bool = k == "wasser" or String(t.get("modell", "")) == "wasser"
+	var ws_list: Array = RegelnLand.wasserstellen_karte() if r2 else []
+	if r2 and ist_wasser and not ws_list.is_empty():
+		var ws: Dictionary = RegelnLand.finde_wasserstelle(x, z, 4.5)
+		if ws.is_empty():
+			return "grund.nur_wasserstelle"
+		var f_ws: Variant = RegelnLand.feld_bei(float(ws["x"]), float(ws["z"]))
+		if not (f_ws is String) or not own.has(f_ws):
+			return "grund.feld_fremd"
+		var wid: String = String(ws.get("id", ""))
+		var sites_ws: Dictionary = s["sites"]
+		for sid: String in sites_ws:
+			if sid == ignorier_ort:
+				continue
+			var o_ws: Dictionary = sites_ws[sid]
+			if String(o_ws.get("wasserstelle", "")) == wid:
+				return "grund.zu_nah|%s" % String(o_ws["n"])
+			if String(RegelnDaten.ARTEN[o_ws["k"]].get("modell", "")) == "wasser" and RegelnLand.hypot(float(o_ws["x"]) - float(ws["x"]), float(o_ws["z"]) - float(ws["z"])) < 5.0:
+				return "grund.zu_nah|%s" % String(o_ws["n"])
+		return ""
+	var f: Variant = RegelnLand.feld_bei(x, z)
 	if not (f is String) or not own.has(f):
 		return "grund.feld_fremd"
 	var f_id: String = f
@@ -52,7 +112,9 @@ static func darf_bauen(s: Dictionary, k: String, x: float, z: float, fuer: Strin
 	if k == "off" or String(t.get("modell", "")) == "off" or bool(t.get("meer", 0)):
 		if not meer:
 			return "grund.nur_meer"
-	elif k == "wasser" or String(t.get("modell", "")) == "wasser":
+	elif ist_wasser:
+		if r2:
+			return "grund.nur_wasserstelle"
 		var fd_val: float = RegelnLand.fluss_abstand(x, z)
 		if fd_val > 8.0 or fd_val < 3.4:
 			return "grund.nur_fluss"
@@ -179,24 +241,42 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 
 
 static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary = {}) -> Dictionary:
-	var pos: Array = RegelnLand.einrasten(x, z)
-	var rx: float = float(pos[0])
-	var rz: float = float(pos[1])
-	var t: Dictionary = RegelnDaten.ARTEN[k]
-	var braucht_skill: bool = t.has("skill") and not (RegelnR2.ist_r2(s) and k == "bat")
+	var r2: bool = RegelnR2.ist_r2(s)
+	var eff_k: String = k
+	var rx: float
+	var rz: float
+	var extra_bau: Dictionary = {"st": "bau"}
+	var ist_wasser: bool = k == "wasser" or String(RegelnDaten.ARTEN[k].get("modell", "")) == "wasser"
+	if r2 and ist_wasser and not RegelnLand.wasserstellen_karte().is_empty():
+		var ws: Dictionary = RegelnLand.finde_wasserstelle(x, z, 4.5)
+		if ws.is_empty():
+			return {}
+		rx = float(ws["x"])
+		rz = float(ws["z"])
+		eff_k = String(ws.get("groesse", "wasser"))
+		if not RegelnDaten.ARTEN.has(eff_k):
+			eff_k = "wasser"
+		extra_bau["wasserstelle"] = String(ws.get("id", ""))
+		extra_bau["winkel"] = float(ws.get("winkel", 0.0))
+	else:
+		var pos: Array = RegelnLand.einrasten(x, z)
+		rx = float(pos[0])
+		rz = float(pos[1])
+	var t: Dictionary = RegelnDaten.ARTEN[eff_k]
+	var braucht_skill: bool = t.has("skill") and not (r2 and (eff_k == "bat" or ist_wasser))
 	if braucht_skill and not RegelnDaten.hat_faehigkeit(s, String(t["skill"])):
 		return {}
-	if not darf_bauen(s, k, rx, rz).is_empty():
+	if not darf_bauen(s, eff_k, rx, rz).is_empty():
 		return {}
 	var bezahlen: String = String(opt.get("bezahlen", "kasse"))
 	if bezahlen == "projekt":
-		var ang: Dictionary = RegelnFinanz.projektangebot(s, k, rx, rz)
+		var ang: Dictionary = RegelnFinanz.projektangebot(s, eff_k, rx, rz)
 		if not bool(ang.get("moeglich", false)):
 			return {}
 		var eigenanteil: float = float(ang["eigenanteil"])
 		if not darf_zahlen(s, eigenanteil).is_empty():
 			return {}
-		var o_p: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
+		var o_p: Dictionary = ort_setzen(s, eff_k, rx, rz, extra_bau)
 		var n_p: int = bauzeit(s, int(t["mon"])) + 1
 		s["cash"] = float(s["cash"]) - eigenanteil
 		RegelnFinanz.projektkredit_anlegen(s, String(o_p["id"]), ang)
@@ -212,10 +292,10 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 		RegelnBaufirmen.markiere_projekt(s, p_proj)
 		(s["proj"] as Array).append(p_proj)
 		return o_p
-	var kosten: float = RegelnR2.baukosten_fuer(s, k)
+	var kosten: float = RegelnR2.baukosten_fuer(s, eff_k)
 	if not darf_zahlen(s, kosten).is_empty():
 		return {}
-	var o: Dictionary = ort_setzen(s, k, rx, rz, {"st": "bau"})
+	var o: Dictionary = ort_setzen(s, eff_k, rx, rz, extra_bau)
 	var n: int = bauzeit(s, int(t["mon"]))
 	s["cash"] = float(s["cash"]) - kosten
 	var p_site: Dictionary = {
@@ -242,7 +322,7 @@ static func gleiche_spannungen(a: Dictionary, b: Dictionary) -> Array[int]:
 
 
 static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
-	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
+	var lv: Dictionary = RegelnDaten.spannungen_fuer(s)[v]
 	var roh: float = d * float(lv["c"]) + 15.0
 	if not s.is_empty() and RegelnR2.ist_r2(s):
 		roh *= RegelnR2.baukosten_faktor(s) * RegelnBaufirmen.preisfaktor(s, "", true)
@@ -250,7 +330,7 @@ static func leitungskosten(d: float, v: int, s: Dictionary = {}) -> float:
 
 
 static func leitungsmonate(s: Dictionary, d: float, v: int) -> int:
-	var lv: Dictionary = RegelnDaten.SPANNUNGEN[v]
+	var lv: Dictionary = RegelnDaten.spannungen_fuer(s)[v]
 	return bauzeit(s, maxi(1, int(ceil(d / float(lv["mon"])))))
 
 
@@ -282,20 +362,21 @@ static func plane_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int
 	var d: float = RegelnTrasse.laenge_weg(float(a["x"]), float(a["z"]), float(b["x"]), float(b["z"]), weg) if (r2 and not weg.is_empty()) else RegelnLand.abstand(a, b)
 	if v.is_empty():
 		return {"e": "grund.spannung_ungleich"}
+	var sp_tab: Array = RegelnDaten.spannungen_fuer(s)
 	var ok: Array[int] = []
 	for k: int in v:
-		var lv: Dictionary = RegelnDaten.SPANNUNGEN[k]
+		var lv: Dictionary = sp_tab[k]
 		if not lv.has("skill") or RegelnDaten.hat_faehigkeit(s, String(lv["skill"])):
 			ok.append(k)
 	if ok.is_empty():
 		return {"e": "grund.braucht_hv"}
 	var reach: Array[int] = []
 	for k: int in ok:
-		if d <= float(RegelnDaten.SPANNUNGEN[k]["max"]):
+		if d <= float(sp_tab[k]["max"]):
 			reach.append(k)
 	if reach.is_empty():
 		var k_max: int = ok[ok.size() - 1]
-		var lv_max: Dictionary = RegelnDaten.SPANNUNGEN[k_max]
+		var lv_max: Dictionary = sp_tab[k_max]
 		return {
 			"e": "grund.zu_weit|%s|%d|%d" % [
 				String(lv_max["n"]),
@@ -371,7 +452,8 @@ static func baue_leitung(s: Dictionary, a_id: String, b_id: String, wunsch: int 
 
 
 static func reparaturkosten(l: Dictionary, s: Dictionary = {}) -> float:
-	var basis: float = leitungskosten(float(l["d"]), int(l["v"])) * 0.2
+	var lv: Dictionary = RegelnDaten.spannungen_fuer(s)[int(l["v"])]
+	var basis: float = (float(l["d"]) * float(lv["c"]) + 15.0) * 0.2
 	if not s.is_empty() and RegelnR2.ist_r2(s):
 		basis *= RegelnR2.unterhalt_faktor(s)
 	return float(RegelnLand.js_round(basis / 5.0) * 5)
@@ -637,6 +719,7 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 	var felder: Dictionary = RegelnLand.karte()["felder"]
 	var own: Array = s["own"]
 	var sites: Dictionary = s["sites"]
+	var kf: float = RegelnLand.karten_faktor() if r2 else 1.0
 	var free: Array = []
 	for _i: int in range(140):
 		if free.size() >= 3:
@@ -647,8 +730,8 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 			RegelnLand.zufall(s)
 			continue
 		var feld: Dictionary = felder[f]
-		var rx: float = float(feld["x"]) + (RegelnLand.zufall(s) - 0.5) * 46.0
-		var rz: float = float(feld["z"]) + (RegelnLand.zufall(s) - 0.5) * 50.0
+		var rx: float = float(feld["x"]) + (RegelnLand.zufall(s) - 0.5) * 46.0 * kf
+		var rz: float = float(feld["z"]) + (RegelnLand.zufall(s) - 0.5) * 50.0 * kf
 		var pos: Array = RegelnLand.einrasten(rx, rz)
 		var x: float = float(pos[0])
 		var z: float = float(pos[1])
@@ -664,7 +747,7 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 				break
 		if zu_nah_platz:
 			continue
-		if not free.is_empty() and RegelnLand.hypot(float(free[0]["x"]) - x, float(free[0]["z"]) - z) > 75.0:
+		if not free.is_empty() and RegelnLand.hypot(float(free[0]["x"]) - x, float(free[0]["z"]) - z) > 75.0 * kf:
 			continue
 		var d: float = 1e9
 		for id: String in sites:
@@ -735,7 +818,7 @@ static func anfrage_erzeugen(s: Dictionary) -> Dictionary:
 	if String(t["t"]) == "c":
 		for p: Dictionary in sp:
 			var pd: float = float(p["d"])
-			var far: float = RegelnLand.clamp64((60.0 if pd == 1e9 else pd) / 40.0, 0.0, 1.0)
+			var far: float = RegelnLand.clamp64((60.0 * kf if pd == 1e9 else pd) / (40.0 * kf), 0.0, 1.0)
 			p["pr"] = RegelnLand.js_round(float(t["pr"]) * (0.94 + 0.2 * far + RegelnLand.zufall(s) * 0.06))
 			p["b"] = RegelnLand.js_round(mw_wert * (90.0 + 140.0 * far + RegelnLand.zufall(s) * 40.0) / 10.0) * 10
 	(s["ask"] as Array).append(anfrage)

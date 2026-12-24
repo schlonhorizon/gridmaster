@@ -3,7 +3,7 @@
 class_name Spielstaende
 extends RefCounted
 
-const VERSION: int = 2
+const VERSION: int = 3
 const STANDARD_ORDNER: String = "user://spielstaende"
 const ALT_DATEI: String = "user://spielstand.json"
 const MAX_AUTOSAVES: int = 3
@@ -87,7 +87,7 @@ static func speichere(slot_id: String, daten: Dictionary, bild: Image = null, is
 		"version": VERSION,
 		"id": id,
 		"firmenname": String(daten.get("firmenname", MenueTexte.t("menue.firma_standard"))),
-		"karte": String(daten.get("karte", "buchtal")),
+		"karte": String(daten.get("karte", "buchtal2")),
 		"regelwerk": int(daten.get("regelwerk", s.get("regelwerk", 2))),
 		"schwierigkeit": String(daten.get("schwierigkeit", s.get("schwierigkeit", "normal"))),
 		"monat": m_val,
@@ -132,7 +132,7 @@ static func autosave(daten: Dictionary, bild: Image = null, basis: String = "") 
 	return ziel_id
 
 
-static func lade(slot_id: String, basis: String = "") -> Dictionary:
+static func _lade_roh(slot_id: String, basis: String = "") -> Dictionary:
 	var ordner: String = _ordner(basis)
 	var pfad: String = "%s/%s.json" % [ordner, _bereinige_id(slot_id)]
 	if not FileAccess.file_exists(pfad):
@@ -152,13 +152,20 @@ static func lade(slot_id: String, basis: String = "") -> Dictionary:
 	var s: Dictionary = d["s"]
 	if not s.has("sites") or not s.has("lines") or not s.has("m"):
 		return {}
-	if RegelnR2.ist_r2(s):
-		RegelnHandel.stelle_netzanschluss_sicher(s)
+	return d
+
+
+static func lade(slot_id: String, basis: String = "") -> Dictionary:
+	var d: Dictionary = _lade_roh(slot_id, basis)
+	if d.is_empty():
+		return {}
+	if int(d.get("version", 1)) < VERSION:
+		return {}
 	return d
 
 
 static func lade_meta(slot_id: String, basis: String = "") -> Dictionary:
-	var d: Dictionary = lade(slot_id, basis)
+	var d: Dictionary = _lade_roh(slot_id, basis)
 	if d.is_empty():
 		return {}
 	var ordner: String = _ordner(basis)
@@ -168,11 +175,13 @@ static func lade_meta(slot_id: String, basis: String = "") -> Dictionary:
 		var voll: String = "%s/%s" % [ordner, bild_name]
 		if FileAccess.file_exists(voll):
 			bild_pfad = voll
+	var ver: int = int(d.get("version", 1))
 	return {
-		"version": int(d.get("version", 1)),
+		"version": ver,
+		"veraltet": ver < VERSION,
 		"id": String(d.get("id", slot_id)),
 		"firmenname": String(d.get("firmenname", "")),
-		"karte": String(d.get("karte", "buchtal")),
+		"karte": String(d.get("karte", "buchtal2")),
 		"regelwerk": int(d.get("regelwerk", 1)),
 		"schwierigkeit": String(d.get("schwierigkeit", "normal")),
 		"monat": int(d.get("monat", 0)),
@@ -210,7 +219,10 @@ static func liste(basis: String = "") -> Array[Dictionary]:
 
 static func neuester(basis: String = "") -> Dictionary:
 	var alle: Array[Dictionary] = liste(basis)
-	return alle[0] if not alle.is_empty() else {}
+	for m: Dictionary in alle:
+		if not bool(m.get("veraltet", false)):
+			return m
+	return {}
 
 
 static func loesche(slot_id: String, basis: String = "") -> bool:

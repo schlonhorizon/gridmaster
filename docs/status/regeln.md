@@ -1,6 +1,22 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 5 komplett bereit: ja** (alle Abschnitte 1–7, Abschluss-Balancing & Nachbesserungen nach Merge von `origin/agent/welt` fertig & geprüft; **113 Prüfungen, 0 Fehler**; Stilprüfung 61 Dateien, 0 Verstöße; Modellprüfung 176 Modelle, 0 Fehler; 6 × 20 Partien × 96 Monate in `docs/status/balancing.md`) · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitt 1 (Größere Karte `buchtal2.json`) bereit: ja** (117 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+
+## Runde 6 – Fertig
+- **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja:**
+  - `spiel/daten/karten/buchtal2.json`: neue Standardkarte (im Spiel „Buchtal“), `R = 50` (Faktor `1,5625` auf Orte, Fluss und `spiel/regeln/vorkommen_buchtal2.json`), plus 5 markierte `wasserstellen` am Bergfluss im Hochtal (3× `wasser`, 1× `wasser_m`, 1× `wasser_g`, `winkel = atan2(dx, dz)` stromabwärts). Alte `buchtal.json` bleibt unverändert für Regelwerk 1.
+  - `spiel/daten/karten/nordland.json` analog auf `R = 50` mit 4 `wasserstellen` im Hochgebirge angepasst.
+  - `spiel/regeln/daten.gd` (`SPANNUNGEN_R2`, `LEITUNG_UNTERHALT_R2`, `Regeln.spannungen(s)`): Reichweiten in R2 auf 32 / 100 / 235 km, Baukosten, Verluste und Unterhalt je km durch `1,5625` geteilt; Bauzeit-Nenner mit `1,5625` skaliert.
+  - `Regeln.wasserstellen(s)` liefert `{id, x, z, winkel, groesse, frei, hoechst_mw, kosten}`; `darf_bauen` trennt Wasserkraft-Baugründe klar (`grund.nur_wasserstelle`: „Nur an den markierten Stellen im Bergfluss“ statt erst „Nur am Fluss“), `baue` übernimmt automatisch Position und `groesse` der Wasserstelle.
+  - `spiel/menue/`: neue Spiele starten auf `buchtal2` („Buchtal“); `Spielstaende.VERSION = 3`, ältere Spielstände zeigen „Aus einer älteren Version“, lassen sich nicht laden und nur löschen.
+
+## Runde 6 – Offen
+- Abschnitt 2: Flächenparks (`windpark`, `solarpark`, `seepark`, `tagebau`) und Wasserkraft-Feinschliff
+- Abschnitt 3: Vorsorge, Mangel-Folgen, seltenere Stürme, max. 1 großes Ereignis je Quartal
+- Abschnitt 4: Laufzeiten (15/20/25/30 Jahre) & geplante Modernisierung
+- Abschnitt 5: Doppel-Stromkreis, Erdkabel, `entlastung`, `netzansicht`, Planungsmodus, `strom_jetzt.moeglich`
+- Abschnitt 6: Ökostrom-Grenzen, gleichmäßigere Entwicklungspunkte, Reserve-Gewinnbremse, Gruppen
+- Abschnitt 7: Balancing bis Jahr 13 (inkl. `planlos`), Doku & CI
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
