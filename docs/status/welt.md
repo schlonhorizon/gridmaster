@@ -1,12 +1,12 @@
 # Status: welt
 
-**Runde 6 läuft.** Runde 5 bis 1 stehen unten.
+**Runde 6 ist fertig.** Runde 5 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 6 nein, Runde 5 ja (Commit `39ddaa8`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 6 ja (letzter Commit auf `agent/welt`), Runde 5 ja (Commit `39ddaa8`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 6
 
-**Bereit zum Einbauen:** nein.
+**Bereit zum Einbauen:** ja, letzter Commit auf `agent/welt`. Bilder in `docs/bilder/godot/r6/`.
 
 ### Fertig
 - **1. Fehler** (Kirchen, Häuser am Hang und Straßen folgen mit Abschnitt 2)
@@ -52,8 +52,19 @@
   - Liste links: Mangel mit Dauer und nächster Folge, alte Kraftwerke mit Restlaufzeit, Preis und Termin zum Einplanen.
   - Ökotarif zeigt neben dem Schalter, wie viel Ökostrom im Jahr noch frei ist.
 
+- **8. Durchspielen**
+  - Einführung mit allen 24 Schritten, in vier aneinander anschließenden Läufen. Danach dieselbe Partie bis Monat 86 (Jahr 8): Kraftwerke, Windparks, Leitungen, Bauplätze, Aufträge und Notfall mit der Maus. Reparaturen, Gebietskauf, Entwicklungspunkte und Bankkredit löste das Skript direkt aus. Am Ende kein Skriptfehler, kein hängendes Fenster.
+  - Großes Netz: Partie mit 49 Orten aus dem Spieler-Skript (Jahr 12), dazu der ältere Stand mit 60 Orten.
+  - Dabei gefunden und behoben:
+    - Absturz bei der Bauplatzwahl für ein neues Dorf.
+    - Falscher Rat: Hängt ein Ort nur an einem Kraftwerk, weil zwischen 20 und 110 kV ein Umspannwerk fehlt, hieß es „Kraftwerk bauen“. Jetzt steht da, was fehlt, mit Knopf dafür.
+    - „Altes Dorfkraftwerk wird alt“ stand schon in der ersten Minute da. Kommt jetzt erst nach der Einführung.
+    - Haken und Ziehen in Listen richteten sich nach der falschen Mausposition.
+    - Das Sturmzeichen verdeckte im Netzplan Namen, es steht dort jetzt neben der Liste.
+  - Prüfungen: Regeln 133 OK, Stil 76 Dateien ohne Verstoß, Begleiter 24 Schritte und 36 Hinweise ohne Fehler, kopfloser Start ohne Meldung.
+
 ### Offen
-- Abschnitt 8.
+- Nichts aus dem Auftrag.
 
 ### Selbst entschieden
 - Die möglichen MW kommen jetzt aus `strom_jetzt().moeglich`.
@@ -74,6 +85,8 @@
 - Mangel steht links erst, wenn er schon einen Monat dauert.
 
 ### Wünsche an andere
+- **regeln:** Windräder dürfen bis zwischen die Häuser eines Dorfs. Ein Mindestabstand sähe besser aus.
+- **regeln:** `netze()` zählt Orte zu einem Netz, auch wenn zwischen den Spannungen kein Umspannwerk steht. Die Rechnung trennt sie.
 - **regeln:** eigene Auskunft `darf_abschaltvertrag`. Bis dahin frage ich an einer Kopie.
 - **regeln:** `entlastung` mit mehreren Betrieben soll die einzelnen Leitungen als Liste nennen, `a` und `b` reichen nur für eine.
 - **regeln (Menü):** Die beiden Zeilen für den Begleiter hängt die Oberfläche von außen in den Reiter „Spiel“. Schöner wäre ein fester Platz dort, dann gäbe es sie auch im Hauptmenü.
@@ -85,10 +98,12 @@
 - Nachbauen und Erweitern: Knöpfe und Flächenanzeige angesehen, der Kauf darüber nicht ausgelöst.
 - Entlastung: Vorschläge angesehen, aber keinen per Klick ausgeführt. Der Vorschlag „Ring auf 110 kV“ kam nicht vor.
 - Doppelleitung mit nur einem ausgefallenen Stromkreis, und der Abriss am Ende eines Plans.
-- Von den 36 Hinweisen sind „feld“, „export“ und „voll“ im Spiel aufgetaucht, die übrigen nur durch die Prüfung gelaufen.
+- Von den 36 Hinweisen sind 12 im Spiel aufgetaucht (feld, voll, oekotarif, sturm, abregeln, export, hitze, kaelte, alter, gas, krise, uw), die übrigen nur durch die Prüfung gelaufen.
 - Begleiter in den Optionen aus- und einschalten und die Einführung dort neu starten: Schalter angesehen, nicht betätigt.
-- Mangel wurde in einem von Hand veränderten Spielstand angesehen. Neue Meldungen (Kündigung, Reserve, Ökostrom knapp, Modernisierung) nur kompiliert.
-- Eigene Gruppe löschen und umbenennen, Modernisierung einplanen und wieder absagen: Knöpfe angesehen, nicht gedrückt.
+- Mangel wurde in einem von Hand veränderten Spielstand angesehen. Von den neuen Meldungen sind Notstrom und Modernisierung im Spiel erschienen, Kündigung, fehlende Reserve und knapper Ökostrom nur kompiliert.
+- Eigene Gruppe löschen und umbenennen, Modernisierung wieder absagen: Knöpfe angesehen, nicht gedrückt.
+- Das Umspannwerk aus dem neuen Rat nur bis zur Platzwahl, nicht fertig gebaut.
+- Echtes Spielen von Hand: Alle Läufe steuerte ein Skript mit Mausklicks.
 
 ## Runde 5
 

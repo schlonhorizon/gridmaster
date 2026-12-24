@@ -103,6 +103,9 @@ func _ready() -> void:
 	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
+	probleme.bauen.connect(func(k: String) -> void:
+		leiste.oeffne("bauen")
+		leiste.bauen.nimm(k))
 	probleme.seite_auf.connect(func(seite: String, auswahl: Variant) -> void:
 		leitwarte(seite)
 		leitstand.gehe(seite, auswahl))
@@ -413,7 +416,7 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.mangel", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.mangel_text", [Texte.monaten(int(e.in_monaten))]), "kunden")
 			"kunde_kuendigt":
 				meldungen.melde(Texte.t("meldung.gekuendigt", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.gekuendigt_text", [int(e.ausfaelle)]) if e.has("ausfaelle") else Texte.t("meldung.gekuendigt_mangel"), "stecker")
-			"alter_hinweis":
+			"alter_hinweis" when not Begleiter.fuehrt():
 				meldungen.melde(Texte.t("alter.kopf", [Spiel.ort(e.id).get("n", "")]), Werte.WARN, func() -> void: leitwarte("werke"); leitstand.gehe("werke", e.id), Texte.t("alter.noch", [Texte.monate(int(e.monate_rest))]), "werkzeug")
 			"mod_gestartet":
 				meldungen.melde(Texte.t("meldung.mod_los"), Werte.GUT, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")

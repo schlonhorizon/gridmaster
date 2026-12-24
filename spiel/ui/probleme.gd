@@ -5,6 +5,7 @@ extends Node
 ## loesung = [Text, Tat, geht], kurz = Preis fuer den kleinen Knopf
 
 signal kraftwerk_bauen
+signal bauen(k: String)
 signal seite_auf(seite: String, auswahl: Variant)
 signal neu
 
@@ -95,6 +96,16 @@ func frische_auf() -> void:
 		l.append({schluessel = "erzeugung", symbol = "strom", ton = Werte.ROT, kopf = Texte.t("problem.zu_wenig", [Texte.mw(fehlt)]), text = Texte.t("problem.ab", [_orte(a.size(), "problem.orte"), ab]),
 			mehr = _fehlende(a), hin = func() -> void: bed.zeige("ort", a[0].ort), loesung = [Texte.t("knopf.kraftwerk"), func() -> void: kraftwerk_bauen.emit(), true]})
 	nach.erase("erzeugung")
+	for p: Dictionary in nach.get("getrennt", []):
+		var e := {schluessel = "getrennt:" + str(p.ort), symbol = "umspannwerke", ton = Werte.ROT, kopf = Texte.t("problem.getrennt", [Spiel.ort(p.ort).n, Texte.mw(float(p.fehlt))]),
+			text = Texte.t("problem.nur_von", [Spiel.ort(p.quellen[0]).n]) if p.quellen.size() == 1 else Texte.t("problem.eigenes_netz"),
+			mehr = [[Texte.t("problem.es_fehlt"), Texte.t("problem.uebergang" if p.uebergang else "problem.verbindung")]], hin = func() -> void: bed.zeige("ort", p.ort)}
+		if p.uebergang:
+			e.loesung = [Texte.t("auftrag.uw_bauen"), func() -> void:
+				bed.zeige("ort", p.quellen[0])
+				bauen.emit("uw"), true]
+		l.append(e)
+	nach.erase("getrennt")
 	var genannt := {}
 	for k: String in nach:
 		var a: Array = nach[k]
@@ -166,6 +177,9 @@ func _mangel(l: Array) -> void:
 
 ## Kraftwerke, deren Laufzeit in den naechsten zwei Jahren endet, mit Preis und Termin
 func _alter(l: Array) -> void:
+	## Waehrend der Einfuehrung lenkt das nur ab.
+	if Begleiter.fuehrt():
+		return
 	var a: Array = Spiel.alter.filter(func(x: Dictionary) -> bool: return not Spiel.ort(x.id).is_empty() and Spiel.ort(x.id).st == "ok")
 	var offen := a.filter(func(x: Dictionary) -> bool: return int(x.geplant) < 0)
 	if a.is_empty():

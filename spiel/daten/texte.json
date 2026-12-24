@@ -1812,5 +1812,11 @@
 	"meldung.reserve_text": "Umlage {0} im Monat",
 	"guv.reserve": "Umlage für fehlende Reserve",
 	"zeit.monaten_1": "einem Monat",
-	"zeit.monaten_n": "{0} Monaten"
+	"zeit.monaten_n": "{0} Monaten",
+	"problem.getrennt": "{0} fehlen {1}",
+	"problem.nur_von": "Hängt nur an {0}",
+	"problem.eigenes_netz": "Hängt nicht am großen Netz",
+	"problem.es_fehlt": "Es fehlt",
+	"problem.uebergang": "Umspannwerk 20/110 kV",
+	"problem.verbindung": "Leitung zum großen Netz"
 }

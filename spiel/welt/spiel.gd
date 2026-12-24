@@ -183,6 +183,50 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
 
 
+## Alles, was von hier aus zu erreichen ist. Zwischen zwei Spannungen kommt Strom nur im Umspannwerk hinueber.
+static func _verbunden(k: Dictionary, von: String, ueberall: bool) -> Dictionary:
+	var da: Dictionary = {}
+	var offen: Array = (R.arten()[k.sites[von].k].lv as Array).map(func(v: Variant) -> Array: return [von, int(v)])
+	while not offen.is_empty():
+		var x: Array = offen.pop_back()
+		if da.has(x):
+			continue
+		da[x] = true
+		if ueberall or x[0] != von and R.arten()[k.sites[x[0]].k].has("tr"):
+			for v: Variant in R.arten()[k.sites[x[0]].k].lv:
+				offen.append([x[0], int(v)])
+		for l: Dictionary in k.lines:
+			if l.st == "ok" and int(l.v) == x[1] and (l.a == x[0] or l.b == x[0]):
+				offen.append([l.b if l.a == x[0] else l.a, x[1]])
+	var orte: Dictionary = {}
+	for x: Array in da:
+		orte[x[0]] = true
+	return orte
+
+
+## Anderswo waere genug Strom, er kommt nur nicht her. uebergang: Es fehlt bloss ein Umspannwerk.
+static func _getrennt(k: Dictionary, tag: Dictionary, id: String, h: int, luecke: float) -> Dictionary:
+	var hier := _verbunden(k, id, false)
+	var frei := 0.0
+	var quellen: Array = []
+	var fern: Array = []
+	for g: String in tag.gen:
+		var t: Dictionary = R.arten()[k.sites[g].k]
+		if t.t != "g":
+			continue
+		if hier.has(g):
+			quellen.append(g)
+		elif not str(t.src) in ["wind", "solar"]:
+			var uebrig := float(k.sites[g].get("mw", t.mw)) - float(tag.gen[g][h])
+			if uebrig > 0.5:
+				frei += uebrig
+				fern.append(g)
+	if quellen.is_empty() or frei < luecke:
+		return {}
+	var alles := _verbunden(k, id, true)
+	return {grund = "getrennt", quellen = quellen, uebergang = fern.any(func(g: String) -> bool: return alles.has(g))}
+
+
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
 static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 	var aus: Array = []
@@ -232,6 +276,10 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 				p.trafo = id
 				break
 		if p.grund != "erzeugung":
+			continue
+		var g := _getrennt(k, tag, p.ort, h, luecke)
+		if not g.is_empty():
+			p.merge(g, true)
 			continue
 		for l: Dictionary in k.lines:
 			if l.st == "aus" or (k.get("hit") is Dictionary and h >= int(k.hit.h) and _in(k.hit.ids, int(l.id))):

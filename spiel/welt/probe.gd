@@ -36,6 +36,19 @@ func laufe(p: Dictionary) -> void:
 		await _tu(b.strip_edges())
 
 
+func _schritte(vor: String) -> void:
+	var war := ""
+	while true:
+		var b: Begleiterfenster = start.ui.begleiter
+		var jetzt := "%s_%d" % [b.eintrag.get("id", ""), b.seite + 1]
+		if b.visible and jetzt != war and not b.eintrag.is_empty():
+			await get_tree().create_timer(0.45).timeout
+			if b.visible and jetzt == "%s_%d" % [b.eintrag.get("id", ""), b.seite + 1]:
+				war = jetzt
+				await _tu("bild %s_%s.jpg" % [vor, jetzt])
+		await get_tree().process_frame
+
+
 func _maus(p: Vector2, taste: int, unten: bool, doppelt: bool = false) -> void:
 	var e := InputEventMouseButton.new()
 	e.position = p
@@ -179,6 +192,9 @@ func _tu(befehl: String) -> void:
 				await _bilder(2)
 			print("bis %s: %s nach %.1f s, Monat %d" % [w[1], str(start.ui.begleiter.eintrag.get("id", "-")), (Time.get_ticks_msec() - t0) / 1000.0, int(Spiel.s.m)])
 			await get_tree().create_timer(0.9).timeout
+		"schritte":
+			## schritte <Vorsatz>: ab jetzt ein Bild von jeder Seite des Begleiters
+			_schritte(" ".join(w.slice(1)))
 		"sichere":
 			var d := FileAccess.open(" ".join(w.slice(1)), FileAccess.WRITE)
 			d.store_string(JSON.stringify(Spiel.s))

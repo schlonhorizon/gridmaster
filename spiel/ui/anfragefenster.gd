@@ -107,7 +107,7 @@ func _spalte(q: Dictionary, t: Dictionary, i: int) -> PanelContainer:
 	var ort: String = Spiel.felder()[p.f].n
 	v.add_child(Stil.text("%s  %s" % [Fahnen.BUCHSTABEN[i], ort] if viele else ort, "Fett"))
 	if t.t == "c":
-		var g := Spiel.erwartet({id = "?", k = q.k, mw = q.mw, pr = p.pr, st = "ok"})
+		var g := Spiel.erwartet({id = "?", k = q.k, mw = q.mw, pr = p.pr, st = "ok", x = p.x, z = p.z, f = p.f})
 		v.add_child(Zeile.neu(Texte.t("ort.im_monat"), Texte.t("ort.etwa", [Texte.geld(g)]), Werte.GUT if g >= 0.0 else Werte.ROT, Texte.t("ort.je_mwh", [int(p.pr)])))
 		v.add_child(Zeile.neu(Texte.t("ort.praemie"), Texte.geld(Spiel.praemie(p)), Werte.GUT))
 	else:

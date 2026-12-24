@@ -45,7 +45,7 @@ static func _reihenfolge(s: Seite, in_: VBoxContainer, v: Dictionary) -> void:
 	in_.add_child(r)
 	var z := Ziehliste.bau(alle.map(func(w: Dictionary) -> Dictionary:
 		var fest := _zuerst(w)
-		return {id = w.id, text = w.n, dazu = Texte.t("vorsorge.zuerst") if fest else Spiel.felder()[w.f].n, rechts = Texte.mw_rund(Spiel.R.spitze(w)), bild = Modellbilder.bild(Groessen.form(w)), fest = fest}),
+		return {id = w.id, text = w.n, dazu = Texte.t("vorsorge.zuerst") if fest else "" if Spiel.felder()[w.f].n == w.n else Spiel.felder()[w.f].n, rechts = Texte.mw_rund(Spiel.R.spitze(w)), bild = Modellbilder.bild(Groessen.form(w)), fest = fest}),
 		not folge.is_empty(), func(ids: Array) -> void: _setze(s, {reihenfolge = ids}))
 	r.add_child(z)
 	var rolle := int(s.merk.get("rolle_folge", 0))
