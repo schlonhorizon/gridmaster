@@ -5,13 +5,13 @@ extends Node3D
 const EBENE := ["20", "110", "380"]
 ## So heissen die umgefallenen Masten bei den Modellen
 const LIEGT := ["mv", "hv", "ehv"]
-const ABSTAND := [6.5, 11.0, 16.0]
-const HANG := [0.5, 1.2, 1.9]
-const DICKE := [0.055, 0.075, 0.1]
-const PUNKT := [0.95, 1.3, 1.7]
+const ABSTAND := Trassen.ABSTAND
+const HANG := [0.35, 0.85, 1.35]
+const DICKE := [0.045, 0.062, 0.082]
+const PUNKT := [0.8, 1.1, 1.45]
 const TEILE := 5
 ## So viele Masten gehen vom Netzanschluss nach aussen
-const FERNMASTEN := 9
+const FERNMASTEN := 14
 
 ## Ab dieser Entfernung wird aus vielen Seilen nach und nach eine einzige kraeftige Linie.
 const FERN := Vector2(105.0, 165.0)
@@ -128,7 +128,7 @@ func _fernleitung(o: Dictionary, stand: String) -> Dictionary:
 		p += u * float(ABSTAND[v]) * (0.8 if i == 0 else 1.05)
 		var neu := u.slerp(hinaus, 0.3) if u.dot(hinaus) > -0.9 else u
 		var quer := (u + neu).normalized()
-		var t := Transform3D(Basis(Vector3.UP, atan2(-quer.x, -quer.y)), Vector3(p.x, maxf(land.boden(p.x, p.y), -0.2), p.y))
+		var t := Transform3D(Basis(Vector3.UP, atan2(-quer.x, -quer.y)).scaled(Vector3.ONE * Stuetzen.mass()), Vector3(p.x, maxf(land.boden(p.x, p.y), -0.2), p.y))
 		masten.append(t)
 		weg.append(p)
 		var roh := Stuetzen.sitze_fuer(art, v, true)
@@ -286,7 +286,7 @@ func _stelle_masten() -> void:
 		if steht[m] == "nein":
 			## Mal nach links, mal nach rechts der Trasse umgefallen
 			art = "mast_liegt_" + LIEGT[trassen.spannung_von(e)]
-			lage.basis = Basis(Vector3.UP, atan2(-e.u.x, -e.u.y) + (1.0 if m % 2 else -1.0) * (1.1 + Orte.zufall(float(m), 3.0) * 0.7))
+			lage.basis = Basis(Vector3.UP, atan2(-e.u.x, -e.u.y) + (1.0 if m % 2 else -1.0) * (1.1 + Orte.zufall(float(m), 3.0) * 0.7)).scaled(Vector3.ONE * Stuetzen.mass())
 		if not lagen.has(art):
 			lagen[art] = []
 		lagen[art].append(lage)
@@ -365,7 +365,7 @@ func _wirf_um(e: Dictionary, id: int) -> Node3D:
 	if trassen.masten_von(id).is_empty():
 		var g := _menge("mast_liegt_" + LIEGT[v], k)
 		g.multimesh.instance_count = 1
-		g.multimesh.set_instance_transform(0, Transform3D(Basis(Vector3.UP, atan2(-m[1].x, -m[1].y) + 0.9), Vector3(m[0].x, land.boden(m[0].x, m[0].y), m[0].y)))
+		g.multimesh.set_instance_transform(0, Transform3D(Basis(Vector3.UP, atan2(-m[1].x, -m[1].y) + 0.9).scaled(Vector3.ONE * Stuetzen.mass()), Vector3(m[0].x, land.boden(m[0].x, m[0].y), m[0].y)))
 	var q := Vector3(m[0].x, land.boden(m[0].x, m[0].y) + 0.3, m[0].y)
 	var r := _qualm()
 	r.position = q

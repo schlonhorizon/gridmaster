@@ -6,8 +6,8 @@ extends RefCounted
 ## Was einmal steht, bleibt stehen. Neue Leitungen lehnen sich an bestehende an.
 
 ## Halbe Breite eines Masts mit Seilen je Spannung
-const HALB := [1.15, 1.9, 2.8]
-const ABSTAND := [6.5, 11.0, 16.0]
+const HALB := [0.8, 1.35, 2.0]
+const ABSTAND := [5.4, 9.0, 13.0]
 ## Ein Meter auf einem vorhandenen Mast kostet nur so viel wie auf eigenen.
 const GEMEINSAM := 0.45
 ## Hoechstens so viel laenger darf eine Leitung werden, um sich einen Mast zu teilen.
@@ -33,6 +33,7 @@ var _felder: Dictionary = {}
 var _punkte: Dictionary = {}
 ## Woraus zuletzt gerechnet wurde, insgesamt und je Bauwerk
 var _stand := 0
+var _boden := -1
 var _wahl_stand: Dictionary = {}
 
 
@@ -64,7 +65,7 @@ func anschluesse() -> Array:
 	for id: String in _enden:
 		var e: Dictionary = _enden[id]
 		if not e.werk:
-			aus.append({ort = id, art = ("abzweig_" if e.mast else "anschluss_") + Stuetzen.KV[e.v], lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
+			aus.append({ort = id, art = ("abzweig_" if e.mast else "anschluss_") + Stuetzen.KV[e.v], lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)).scaled(Vector3.ONE * Stuetzen.mass()), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
 	return aus
 
 
@@ -82,6 +83,7 @@ func spannung_von(m: Dictionary) -> int:
 
 func lage_von(m: Dictionary) -> Transform3D:
 	var b := Basis(Vector3.UP, atan2(-m.u.x, -m.u.y))
+	b = b.scaled(Vector3.ONE * Stuetzen.mass())
 	if m.hoch:
 		b = b.scaled_local(Vector3(1.0, HOCH, 1.0))
 	return Transform3D(b, Vector3(m.p.x, land.boden(m.p.x, m.p.y), m.p.y))
@@ -92,7 +94,12 @@ func lage_von(m: Dictionary) -> Transform3D:
 func plane() -> void:
 	var stand := hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])
 	if stand == _stand:
+		## Nur der Boden ist anders: dieselben Masten, neue Hoehen
+		if _boden != land.nr:
+			_boden = land.nr
+			_rechne_punkte()
 		return
+	_boden = land.nr
 	_plane()
 	## Beim Planen drehen sich Werke, darum danach noch einmal lesen.
 	_stand = hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])

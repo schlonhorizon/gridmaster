@@ -45,6 +45,8 @@ func gross() -> float:
 
 
 func _draw() -> void:
+	if bed.kamera.plan <= 0.01:
+		return
 	modulate.a = smoothstep(0.35, 1.0, bed.kamera.plan)
 	draw_rect(Rect2(Vector2.ZERO, size), Werte.PLAN_GRUND)
 	var px := bed.kamera.massstab()

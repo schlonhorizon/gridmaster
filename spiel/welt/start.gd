@@ -23,6 +23,7 @@ func _ready() -> void:
 	if MenueUebergabe.hat_auftrag() or not p.has("stand") and not p.has("tu"):
 		Spiel.uebernimm_auftrag()
 	else:
+		Spiel.karte_id = p.get("karte", Spiel.beste_karte())
 		Spiel.bereite_vor()
 		var stand: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK)
 		RegelnHandel.stelle_netzanschluss_sicher(stand)
@@ -106,9 +107,10 @@ func wende_optionen_an() -> void:
 func _alles_neu() -> void:
 	land.besitz_sofort()
 	orte.gleiche_ab(true)
+	verkehr.gleiche_ab(true)
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
-	verkehr.gleiche_ab()
+	land.zeichne()
 	if baeume.get_child_count() == 0:
 		baeume.baue()
 	else:
@@ -117,9 +119,10 @@ func _alles_neu() -> void:
 
 func _gleiche_ab() -> void:
 	orte.gleiche_ab()
+	verkehr.gleiche_ab()
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
-	verkehr.gleiche_ab()
+	land.zeichne()
 	baeume.pflanze()
 	bauen.erneuere()
 

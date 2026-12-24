@@ -83,6 +83,11 @@ var _handel_m := -1
 
 
 # ---------- Anfangen, laden, speichern ----------
+## Neue Spiele beginnen auf der grossen Karte, sobald es sie gibt.
+static func beste_karte() -> String:
+	return "buchtal2" if FileAccess.file_exists("res://daten/karten/buchtal2.json") else "buchtal"
+
+
 func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
@@ -113,6 +118,8 @@ func uebernimm_auftrag() -> void:
 	firmenname = a.get("firmenname", "")
 	schwierigkeit = a.get("schwierigkeit", "normal")
 	regelwerk = int(a.get("regelwerk", REGELWERK))
+	if a.get("art") != "laden" and karte_id == "buchtal" and regelwerk >= 2:
+		karte_id = beste_karte()
 	bereite_vor()
 	tempo = 0
 	if a.get("art") == "laden" and a.get("s") is Dictionary:

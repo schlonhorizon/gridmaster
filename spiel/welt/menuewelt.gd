@@ -35,6 +35,7 @@ func _ready() -> void:
 	land.besitz_sofort()
 	orte.gleiche_ab(true)
 	leitungen.gleiche_ab()
+	land.zeichne()
 	baeume.baue()
 	add_child(kamera)
 	kamera.make_current()

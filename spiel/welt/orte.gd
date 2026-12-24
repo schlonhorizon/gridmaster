@@ -2,7 +2,9 @@ class_name Orte
 extends Node3D
 ## Bauwerke, Staedte und Doerfer. Haeuser stehen in MultiMeshes, alles andere sind einzelne Modelle.
 
-const STADT := {dorf = [5.4, 2.5], kstadt = [7.6, 2.5], stadt = [10.8, 2.5], gstadt = [14.6, 2.55]}
+const STADT := {dorf = [6.0, 2.35], kstadt = [8.4, 2.4], stadt = [11.6, 2.45], gstadt = [15.4, 2.5]}
+## Um Kirche oder Rathaus bleibt so viel frei, dort ist der Platz.
+const INNEN := {dorf = 3.3, kstadt = 3.9, stadt = 3.9, gstadt = 4.1}
 const HOCH := {dorf = 0.0, kstadt = 1.6, stadt = 6.4, gstadt = 13.0}
 const RUSS := Color("#2b2a2b")
 const HAEUSER := ["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]
@@ -141,6 +143,7 @@ func gleiche_ab(sofort: bool = false) -> void:
 			_da.erase(id)
 			_haeuser = _haeuser.filter(func(h: Dictionary) -> bool: return h.ort != id)
 			_haus_neu = true
+	land.setze_plaetze(_plaetze())
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		if not _da.has(id):
@@ -151,10 +154,23 @@ func gleiche_ab(sofort: bool = false) -> void:
 	_plane_haeuser(sofort)
 
 
+## Welche Flaechen der Boden eben machen muss. Auf dem Wasser, an der Staumauer und unter einem Mast keine.
+func _plaetze() -> Array:
+	var aus: Array = []
+	for id: String in Spiel.s.sites:
+		var o: Dictionary = Spiel.s.sites[id]
+		if Groessen.auf_see(o.k) or o.k == "abzw" or str(o.k).begins_with("wasser") or o.has("zellen"):
+			continue
+		var stadt := STADT.has(o.k)
+		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5})
+	return aus
+
+
 func _setze(o: Dictionary) -> Dictionary:
 	var t: Dictionary = Spiel.arten[o.k]
 	var k := Node3D.new()
-	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k), o.z)
+	var y := land.platz_hoehe(o.id)
+	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k) if is_nan(y) else y, o.z)
 	add_child(k)
 	var e := {k = k, art = o.k, form = Groessen.form(o), x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
 	var form := Groessen.form(o)
@@ -213,6 +229,7 @@ func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
 		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)
 		tief = maxf(tief, k.position.y - land.hoehe(w.x, w.z))
+	tief = minf(tief, 2.5)
 	if tief < 0.12:
 		return
 	var b := SurfaceTool.new()
@@ -287,22 +304,29 @@ func _lege_haeuser(o: Dictionary) -> void:
 	var weit: float = STADT[o.k][0]
 	var enge: float = STADT[o.k][1]
 	var n := ceili(weit / enge)
+	var innen := INNEN[o.k] as float
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var x: float = o.x + (i + (j & 1) * 0.4) * enge + (zufall(i + n, j + o.x) - 0.5) * 0.7
 			var z: float = o.z + j * enge + (zufall(j + 3, i + o.z) - 0.5) * 0.7
 			var w := Vector2(x - o.x, z - o.z).length()
-			if w < 2.1 or w > weit or land.fluss(x, z) < 4.4 or land.hoehe(x, z) < -0.76:
+			if w < innen or w > weit or land.fluss(x, z) < 4.4 or land.hoehe(x, z) < -0.76:
 				continue
 			var y := INF
-			for q: Vector2 in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
-				y = minf(y, land.boden(x + q.x, z + q.y))
-			_haeuser.append({ort = o.id, art = o.k, pos = Vector3(x, y - 0.05, z), w = w / weit, r = zufall(i * 3 + o.x, j * 7 + o.z), mw0 = float(o.mw), form = "", da = 0.0, soll = ""})
+			var oben := -INF
+			for q: Vector2 in [Vector2(-0.7, -0.7), Vector2(0.7, -0.7), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]:
+				var b := maxf(Land.SPIEGEL, land.ohne_strasse(x + q.x, z + q.y))
+				y = minf(y, b)
+				oben = maxf(oben, b)
+			## Am Rand kann ein Nachbarplatz hineinragen, dort bleibt es leer.
+			if oben - y > 0.7:
+				continue
+			_haeuser.append({ort = o.id, art = o.k, pos = Vector3(x, y - 0.05, z), w = w / weit, r = zufall(i * 3 + o.x, j * 7 + o.z), mw0 = float(o.mw), form = "", da = 0.0, soll = "", weg = false, eck = Vector2(x, z)})
 	_haus_neu = true
 
 
 func _wunschform(h: Dictionary) -> String:
-	if not Spiel.s.sites.has(h.ort):
+	if not Spiel.s.sites.has(h.ort) or h.weg:
 		return ""
 	var o: Dictionary = Spiel.s.sites[h.ort]
 	var start: float = {dorf = 1.4, kstadt = 4.4, stadt = 11.0, gstadt = 22.0}[h.art]
@@ -327,6 +351,55 @@ func _plane_haeuser(sofort: bool) -> void:
 			if sofort:
 				h.form = f
 				h.da = 1.0 if f else 0.0
+
+
+## So weit steht man mitten im Ort vor Kirche oder Rathaus.
+func platz_radius(id: String) -> float:
+	return float(INNEN[Spiel.ort(id).k]) - 1.1
+
+
+## Haeuser ruecken von der Strasse ab. Ist daneben kein Platz mehr, bleibt die Stelle leer.
+func mache_platz(verkehr: Verkehr, sofort: bool) -> void:
+	var je_ort := {}
+	for h in _haeuser:
+		if not je_ort.has(h.ort):
+			je_ort[h.ort] = []
+		je_ort[h.ort].append(h)
+	for id: String in je_ort:
+		var spur := verkehr.spuren_bei(id)
+		var o := Spiel.ort(id)
+		var m := Vector2(o.x, o.z)
+		var weit: float = STADT[o.k][0]
+		var steht: Array[Vector2] = []
+		for h: Dictionary in je_ort[id]:
+			if _weg_abstand(spur, h.eck).x >= 1.75:
+				steht.append(h.eck)
+		for h: Dictionary in je_ort[id]:
+			var p: Vector2 = h.eck
+			var a := _weg_abstand(spur, p)
+			h.weg = false
+			if a.x < 1.75:
+				var weg := Vector2(a.y, a.z)
+				p = weg + (p - weg).normalized() * 1.8 if a.x > 0.05 else p + Vector2(1.8, 0)
+				h.weg = _weg_abstand(spur, p).x < 1.7 or p.distance_to(m) > weit + 0.4 or p.distance_to(m) < float(INNEN[o.k]) - 0.2
+				for q in steht:
+					h.weg = h.weg or q.distance_to(p) < 1.75
+				if not h.weg:
+					steht.append(p)
+			if not h.weg and p != Vector2(h.pos.x, h.pos.z):
+				h.pos = Vector3(p.x, minf(land.ohne_strasse(p.x - 0.6, p.y - 0.6), land.ohne_strasse(p.x + 0.6, p.y + 0.6)) - 0.05, p.y)
+				_haus_neu = true
+	_plane_haeuser(sofort)
+
+
+## Abstand zur naechsten Strasse und der Punkt darauf
+static func _weg_abstand(spur: PackedVector2Array, p: Vector2) -> Vector3:
+	var best := Vector3(INF, 0, 0)
+	for q in spur:
+		var d := q.distance_to(p)
+		if d < best.x:
+			best = Vector3(d, q.x, q.y)
+	return best
 
 
 func _zeichne_haeuser(dt: float) -> void:

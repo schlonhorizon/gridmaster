@@ -52,8 +52,9 @@ func richte_ein() -> void:
 		var q := Rect2(f.x, f.z, 0.01, 0.01)
 		r = q if erst else r.merge(q)
 		erst = false
-	_grenze = r.grow(26.0)
-	_fern = maxf(r.size.y + 75.0, (r.size.x + 80.0) * 0.6) / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5))
+	var f: float = Spiel.R.karte().R
+	_grenze = r.grow(f * 0.8)
+	_fern = maxf(r.size.y + f * 2.35, (r.size.x + f * 2.5) * 0.6) / (2.0 * tan(deg_to_rad(OEFFNUNG) * 0.5))
 	_setze()
 
 

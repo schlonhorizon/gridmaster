@@ -3,9 +3,17 @@ extends Node3D
 ## Gelaende, Wasser und Feldgrenzen. Kennt danach die Hoehe an jeder Stelle ohne erneutes Rechnen.
 
 const SCHRITT := 2.0
-const RAND := 62.0
+## So breit ist das Land um die Felder herum, in Feldradien
+const RAND := 1.94
+## Zellen je Kachel. Nur Kacheln, in denen sich der Boden aendert, werden neu gezeichnet.
+const KACHEL := 16
+## So steil darf es neben einem Bauplatz und neben einer Strasse hoechstens werden.
+const STEIL := 0.9
+const STEIL_WEG := 0.75
+## So weit ueber dem Wasser liegt ein Bauplatz mindestens.
+const UFER := 0.75
 const SPIEGEL := -0.85
-const KARTE_N := 144
+const KARTE_N := 200
 
 const WIESE := ["#97c47a", "#9dca80", "#90bf73", "#a4cd85"]
 const FELD := ["#d8cd88", "#b7cd7d", "#c5d38a", "#a6c97a", "#d0c37f"]
@@ -19,12 +27,30 @@ var z0 := 0.0
 var nx := 0
 var nz := 0
 var hoehen := PackedFloat32Array()
+## Zaehlt hoch, wenn sich der Boden aendert.
+var nr := 0
+## Wie es ohne Bauten waere
+var _roh := PackedFloat32Array()
+## Mit Bauplaetzen, aber ohne Strassen. fest: Hier liegt ein Bauplatz.
+var _eben := PackedFloat32Array()
+var _fest := PackedByteArray()
+## Ort -> {m, r, y, g, k}: Mitte, Radius der ebenen Flaeche, Hoehe, Neigung
+var plaetze: Dictionary = {}
+var _strassen: Array[PackedVector3Array] = []
+var _kacheln: Dictionary = {}
+var _schmutz: Dictionary = {}
+## Bauplaetze sind neu gerechnet, die Strassen darauf noch nicht.
+var _offen := false
+var _stoff := ShaderMaterial.new()
+var _tiefe: ImageTexture
+var _wasser := ShaderMaterial.new()
 var _px := PackedFloat32Array()
 var _pz := PackedFloat32Array()
 var _fluss := PackedFloat32Array()
 var _boden := PackedColorArray()
 
 var grenzen: Dictionary = {}
+var _grenz_stoff := ShaderMaterial.new()
 var _anteil: Dictionary = {}
 var _zellen := PackedInt32Array()
 var _misch := PackedFloat32Array()
@@ -48,15 +74,24 @@ func baue() -> void:
 		hx = maxf(hx, f[i].x)
 		lz = minf(lz, f[i].z)
 		hz = maxf(hz, f[i].z)
-	x0 = lx - RAND
-	z0 = lz - RAND
-	nx = ceili((hx + RAND - x0) / SCHRITT) + 1
-	nz = ceili((hz + RAND - z0) / SCHRITT) + 1
+	var rand := RAND * float(Spiel.R.karte().R)
+	x0 = lx - rand
+	z0 = lz - rand
+	nx = ceili((hx + rand - x0) / SCHRITT) + 1
+	nz = ceili((hz + rand - z0) / SCHRITT) + 1
 	_rechne_gitter()
-	_baue_boden()
+	_roh = hoehen.duplicate()
+	_eben = hoehen.duplicate()
+	_fest.resize(nx * nz)
+	_stoff.shader = preload("res://welt/shader/land.gdshader")
+	for j in range(0, nz - 1, KACHEL):
+		for i in range(0, nx - 1, KACHEL):
+			var m := MeshInstance3D.new()
+			m.material_override = _stoff
+			add_child(m)
+			_kacheln[Vector2i(i / KACHEL, j / KACHEL)] = m
 	_baue_wasser()
 	_baue_karte()
-	_baue_grenzen()
 
 
 func _rechne_gitter() -> void:
@@ -108,6 +143,38 @@ func _zeile(j: int) -> Array:
 
 ## Hoehe des gebauten Bodens, liegt genau auf den Dreiecken (bis auf das leichte Verrutschen der Punkte).
 func hoehe(x: float, z: float) -> float:
+	return _hoch(hoehen, x, z)
+
+
+## Genau auf dem gezeichneten Dreieck, fuer Strassen und alles, was flach aufliegt
+func genau(x: float, z: float) -> float:
+	var i := clampi(int((x - x0) / SCHRITT), 1, nx - 3)
+	var j := clampi(int((z - z0) / SCHRITT), 1, nz - 3)
+	for q: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		var a := (j + q.y) * nx + i + q.x
+		var b := a + nx
+		var schraeg := (i + q.x + j + q.y) & 1
+		for d in 2:
+			var u := a if d == 0 or not schraeg else a + 1
+			var v := (a + 1 if d == 0 else b + 1)
+			var w := (b if schraeg else b + 1) if d == 0 else b
+			var ax := _px[v] - _px[u]
+			var az := _pz[v] - _pz[u]
+			var bx := _px[w] - _px[u]
+			var bz := _pz[w] - _pz[u]
+			var cx := x - _px[u]
+			var cz := z - _pz[u]
+			var det := ax * bz - bx * az
+			if absf(det) < 0.0001:
+				continue
+			var s := (cx * bz - bx * cz) / det
+			var t := (ax * cz - cx * az) / det
+			if s >= -0.001 and t >= -0.001 and s + t <= 1.001:
+				return hoehen[u] + s * (hoehen[v] - hoehen[u]) + t * (hoehen[w] - hoehen[u])
+	return hoehe(x, z)
+
+
+func _hoch(hoehen_: PackedFloat32Array, x: float, z: float) -> float:
 	var u := clampf((x - x0) / SCHRITT, 0.0, nx - 1.001)
 	var v := clampf((z - z0) / SCHRITT, 0.0, nz - 1.001)
 	var i := int(u)
@@ -115,7 +182,7 @@ func hoehe(x: float, z: float) -> float:
 	var a := u - i
 	var b := v - j
 	var k := j * nx + i
-	return lerpf(lerpf(hoehen[k], hoehen[k + 1], a), lerpf(hoehen[k + nx], hoehen[k + nx + 1], a), b)
+	return lerpf(lerpf(hoehen_[k], hoehen_[k + 1], a), lerpf(hoehen_[k + nx], hoehen_[k + nx + 1], a), b)
 
 
 ## Richtung zum naechsten Wasser, als Drehung um die Hochachse: So dreht man +Z dorthin.
@@ -185,12 +252,187 @@ func _farbe(a: int, b: int, c: int) -> Color:
 	return f.lightened((fein - 0.5) * 0.05) if fein > 0.5 else f.darkened((0.5 - fein) * 0.05)
 
 
-func _baue_boden() -> void:
+# ---------- Boden einebnen ----------
+## Jeder Ort bekommt eine ebene Flaeche, Siedlungen eine leicht geneigte. liste: [{id, x, z, r, k, stadt}]
+## Was schon steht, bleibt auf seiner Hoehe. Neues richtet sich nach den Nachbarn.
+func setze_plaetze(liste: Array) -> void:
+	var da := {}
+	var neu := false
+	for e: Dictionary in liste:
+		da[e.id] = true
+		var p: Dictionary = plaetze.get(e.id, {})
+		if p.is_empty() or p.m != Vector2(e.x, e.z) or p.r != float(e.r):
+			plaetze.erase(e.id)
+			plaetze[e.id] = _neuer_platz(e)
+			neu = true
+	for id: String in plaetze.keys():
+		if not da.has(id):
+			plaetze.erase(id)
+			neu = true
+	if neu:
+		_ebne()
+
+
+func _neuer_platz(e: Dictionary) -> Dictionary:
+	var m := Vector2(e.x, e.z)
+	var r: float = e.r
+	var y := 0.0
+	var n := 0
+	var g := Vector2.ZERO
+	var quadrat := 0.0
+	for ring: Array in [[0.0, 1], [0.45, 6], [0.9, 12]]:
+		for k: int in ring[1]:
+			var q := Vector2.from_angle(TAU * k / float(ring[1])) * r * float(ring[0])
+			var h := _hoch(_roh, m.x + q.x, m.y + q.y)
+			if h < SPIEGEL + 0.1 and n > 0:
+				continue
+			y += h
+			g += q * h
+			quadrat += q.length_squared() * 0.5
+			n += 1
+	y = maxf(y / n, SPIEGEL + UFER)
+	g = (g / maxf(quadrat, 0.01)).limit_length(0.1) if e.stadt else Vector2.ZERO
+	## Zu grosse Spruenge zu den Nachbarn vermeiden, die Neuen geben nach.
+	for id: String in plaetze:
+		var p: Dictionary = plaetze[id]
+		var luft := maxf(0.4, m.distance_to(p.m) - r - float(p.r))
+		if luft < 14.0:
+			y = clampf(y, float(p.y) - luft * STEIL * 0.7, float(p.y) + luft * STEIL * 0.7)
+	return {m = m, r = r, y = maxf(y, SPIEGEL + UFER), g = g, nur_ab = e.get("nur_ab", false)}
+
+
+## Hoehe des Bauplatzes an dieser Stelle. In der Mitte ist auch eine Siedlung ganz eben.
+static func _platz_y(p: Dictionary, d: Vector2) -> float:
+	var g: Vector2 = p.g
+	if g == Vector2.ZERO:
+		return p.y
+	var l := d.length()
+	return float(p.y) + g.dot(d) * maxf(0.0, l - 2.6) / maxf(l, 0.01)
+
+
+## Fertige Hoehe eines Orts, NAN ohne eigenen Platz
+func platz_hoehe(id: String) -> float:
+	return plaetze[id].y if plaetze.has(id) else NAN
+
+
+func _ebne() -> void:
+	_eben = _roh.duplicate()
+	_fest.fill(0)
+	var tief := PackedFloat32Array()
+	var hoch := PackedFloat32Array()
+	tief.resize(_roh.size())
+	hoch.resize(_roh.size())
+	tief.fill(-1e6)
+	hoch.fill(1e6)
+	var kern: Dictionary = {}
+	for id: String in plaetze:
+		var p: Dictionary = plaetze[id]
+		var m: Vector2 = p.m
+		var r: float = p.r
+		var weit := r + 20.0
+		for j in range(maxi(0, floori((m.y - weit - z0) / SCHRITT)), mini(nz - 1, ceili((m.y + weit - z0) / SCHRITT)) + 1):
+			for i in range(maxi(0, floori((m.x - weit - x0) / SCHRITT)), mini(nx - 1, ceili((m.x + weit - x0) / SCHRITT)) + 1):
+				var k := j * nx + i
+				var d := Vector2(_px[k], _pz[k]) - m
+				var l := d.length()
+				if l > weit:
+					continue
+				var y := _platz_y(p, d if l < r else d * (r / l))
+				if l <= r:
+					if p.nur_ab and _roh[k] < y - 0.4:
+						continue
+					## Beruehren sich zwei Plaetze, zaehlt der, der naeher ist.
+					var tiefe := r - l + 0.01
+					var alt: Vector2 = kern.get(k, Vector2.ZERO)
+					kern[k] = Vector2(alt.x + y * tiefe, alt.y + tiefe)
+				else:
+					var a := l - r
+					var spiel := STEIL * a * a / (a + 1.6)
+					## Wasser wird neben dem Platz nicht zugeschuettet.
+					if _roh[k] > SPIEGEL - 0.1 or a < 0.8 and not p.nur_ab:
+						tief[k] = maxf(tief[k], y - spiel)
+					hoch[k] = minf(hoch[k], y + spiel)
+	for k in _roh.size():
+		if tief[k] > -1e5 or hoch[k] < 1e5:
+			_eben[k] = (tief[k] + hoch[k]) * 0.5 if tief[k] > hoch[k] else clampf(_roh[k], tief[k], hoch[k])
+	for k: int in kern:
+		_eben[k] = kern[k].x / kern[k].y
+		_fest[k] = 1
+	_offen = true
+
+
+## Strassen schneiden sich in den Hang. Jeder Weg ist eine Folge von Punkten mit Abstand von etwa 1.
+func setze_strassen(wege: Array[PackedVector3Array]) -> void:
+	_strassen = wege
+	_offen = false
+	var h := _eben.duplicate()
+	var nah := {}
+	for w in wege:
+		for p in w:
+			var ci := roundi((p.x - x0) / SCHRITT)
+			var cj := roundi((p.z - z0) / SCHRITT)
+			for j in range(maxi(0, cj - 3), mini(nz - 1, cj + 3) + 1):
+				for i in range(maxi(0, ci - 3), mini(nx - 1, ci + 3) + 1):
+					var k := j * nx + i
+					var d := Vector2(_px[k] - p.x, _pz[k] - p.z).length()
+					if d < 6.0 and (not nah.has(k) or d < nah[k].x):
+						nah[k] = Vector2(d, p.y)
+	for k: int in nah:
+		if _fest[k]:
+			continue
+		var a := maxf(0.0, nah[k].x - 2.0)
+		h[k] = clampf(h[k], nah[k].y - STEIL_WEG * a, nah[k].y + STEIL_WEG * a)
+	_uebernimm(h)
+
+
+## Hoehe mit Bauplaetzen, aber ohne Strassen
+func ohne_strasse(x: float, z: float) -> float:
+	return _hoch(_eben, x, z)
+
+
+func _uebernimm(h: PackedFloat32Array) -> void:
+	var anders := false
+	for k in h.size():
+		if absf(h[k] - hoehen[k]) > 0.002:
+			anders = true
+			var i := k % nx
+			var j := k / nx
+			for q: Vector2i in [Vector2i(i, j), Vector2i(i - 1, j), Vector2i(i, j - 1), Vector2i(i - 1, j - 1)]:
+				_schmutz[Vector2i(maxi(q.x, 0) / KACHEL, maxi(q.y, 0) / KACHEL)] = true
+	if anders:
+		hoehen = h
+		nr += 1
+
+
+## Zeichnet, was sich geaendert hat. Danach stimmen Boden, Ufer und Grenzen wieder.
+func zeichne() -> void:
+	if _offen:
+		setze_strassen(_strassen)
+	var erst := _tiefe == null
+	if erst:
+		for k: Vector2i in _kacheln:
+			_schmutz[k] = true
+	if _schmutz.is_empty():
+		return
+	for k: Vector2i in _schmutz:
+		if _kacheln.has(k):
+			_baue_kachel(k)
+	_schmutz.clear()
+	var bild := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, hoehen.to_byte_array())
+	if erst:
+		_tiefe = ImageTexture.create_from_image(bild)
+		_wasser.set_shader_parameter("hoehen", _tiefe)
+	else:
+		_tiefe.update(bild)
+	_baue_grenzen()
+
+
+func _baue_kachel(k: Vector2i) -> void:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
-	for j in nz - 1:
-		for i in nx - 1:
+	for j in range(k.y * KACHEL, mini(nz - 1, (k.y + 1) * KACHEL)):
+		for i in range(k.x * KACHEL, mini(nx - 1, (k.x + 1) * KACHEL)):
 			var a := j * nx + i
 			var b := a + nx
 			var e := b + 1
@@ -215,19 +457,12 @@ func _baue_boden() -> void:
 	feld[Mesh.ARRAY_NORMAL] = n
 	feld[Mesh.ARRAY_COLOR] = c
 	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, feld)
-	var m := MeshInstance3D.new()
-	m.mesh = netz
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://welt/shader/land.gdshader")
-	m.material_override = mat
-	add_child(m)
+	(_kacheln[k] as MeshInstance3D).mesh = netz
 
 
 func _baue_wasser() -> void:
-	var bild := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, hoehen.to_byte_array())
-	var mat := ShaderMaterial.new()
+	var mat := _wasser
 	mat.shader = preload("res://welt/shader/wasser.gdshader")
-	mat.set_shader_parameter("hoehen", ImageTexture.create_from_image(bild))
 	mat.set_shader_parameter("rahmen", Vector4(x0 - SCHRITT * 0.5, z0 - SCHRITT * 0.5, nx * SCHRITT, nz * SCHRITT))
 	mat.set_shader_parameter("spiegel", SPIEGEL)
 	var e := PlaneMesh.new()
@@ -321,6 +556,8 @@ func besitz_sofort() -> void:
 func _process(dt: float) -> void:
 	if _namen.is_empty():
 		return
+	if _tiefe == null:
+		zeichne()
 	var neu := false
 	for i in _namen:
 		var ziel := 1.0 if Spiel.gehoert(i) else 0.0
@@ -329,7 +566,7 @@ func _process(dt: float) -> void:
 			neu = true
 	if neu:
 		_zeichne_karte()
-	for i in _namen:
+	for i: String in grenzen:
 		var g: Dictionary = grenzen[i]
 		var z: float = _grenz_ziel.get(i, 0.0)
 		if absf(g.w - z) > 0.002:
@@ -354,8 +591,8 @@ func ecken(feld: String, anteil: float = 0.985) -> PackedVector2Array:
 
 
 func _baue_grenzen() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://welt/shader/grenze.gdshader")
+	if _grenz_stoff.shader == null:
+		_grenz_stoff.shader = preload("res://welt/shader/grenze.gdshader")
 	for i in _namen:
 		var aussen := ecken(i, 0.99)
 		var innen := ecken(i, 0.965)
@@ -371,9 +608,12 @@ func _baue_grenzen() -> void:
 					var p: Vector2 = q[0]
 					st.set_uv(Vector2(q[1], 0))
 					st.add_vertex(Vector3(p.x, boden(p.x, p.y) + 0.55, p.y))
+		if grenzen.has(i):
+			(grenzen[i].m as MeshInstance3D).mesh = st.commit()
+			continue
 		var m := MeshInstance3D.new()
 		m.mesh = st.commit()
-		m.material_override = mat
+		m.material_override = _grenz_stoff
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visible = false
 		add_child(m)

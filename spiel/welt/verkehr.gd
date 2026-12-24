@@ -33,10 +33,17 @@ var _schiffe: Array[Dictionary] = []
 var _zug: Dictionary = {}
 var _z := RandomNumberGenerator.new()
 var _fahrt := 0.45
+## Hoehe schon gelegter Wege je Stelle, damit gemeinsame Stuecke gleich hoch liegen
+var _weg_hoehe: Dictionary = {}
+## Ort -> Zellen, an denen Strassen hineinfuehren
+var _eingaenge: Dictionary = {}
+## Aufrunden von Weiten, die frueher fuer Felder mit Radius 32 gedacht waren
+var _mass := 1.0
 
 
 func _ready() -> void:
 	_z.seed = 5
+	_mass = float(Spiel.R.karte().R) / 32.0
 	add_child(_netz)
 	_netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_netz.material_override = orte.stoff()
@@ -52,7 +59,7 @@ func _ready() -> void:
 			var p := _punkt(c)
 			var h := land.hoehe(p.x, p.y)
 			var steil := maxf(absf(land.hoehe(p.x + 2.0, p.y) - land.hoehe(p.x - 2.0, p.y)), absf(land.hoehe(p.x, p.y + 2.0) - land.hoehe(p.x, p.y - 2.0)))
-			_land.set_point_solid(c, h < 0.35 or h > 15.0 or land.fluss(p.x, p.y) < 4.5)
+			_land.set_point_solid(c, h < 0.35 or h > 19.0 or land.fluss(p.x, p.y) < 4.5)
 			_land.set_point_weight_scale(c, 1.0 + steil * 1.6 + Orte.zufall(floorf(p.x / 7.0), floorf(p.y / 7.0)) * 0.9)
 			_meer.set_point_solid(c, not _tief(p))
 
@@ -72,7 +79,7 @@ func _tief(p: Vector2) -> bool:
 	var nah := INF
 	for f: Dictionary in Spiel.felder().values():
 		nah = minf(nah, p.distance_squared_to(Vector2(f.x, f.z)))
-	if nah > 30.0 * 30.0:
+	if nah > pow(30.0 * _mass, 2.0):
 		return false
 	for q: Vector2 in [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)]:
 		if land.hoehe(p.x + q.x, p.y + q.y) > Land.SPIEGEL - 0.5:
@@ -90,7 +97,7 @@ func belegt(p: Vector3) -> bool:
 
 
 # ---------- Wege legen ----------
-func gleiche_ab() -> void:
+func gleiche_ab(sofort: bool = false) -> void:
 	var land_: Array = []
 	var see: Array = []
 	for id: String in Spiel.s.sites:
@@ -100,6 +107,7 @@ func gleiche_ab() -> void:
 	if h != _stand:
 		_stand = h
 		_lege_wege()
+		orte.mache_platz(self, sofort)
 	h = hash(see)
 	if h != _seestand:
 		_seestand = h
@@ -114,6 +122,8 @@ func _lege_wege() -> void:
 	_gesperrt.clear()
 	_billig.clear()
 	_belegt.clear()
+	_weg_hoehe.clear()
+	_eingaenge.clear()
 	var ziele: Array[Dictionary] = []
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
@@ -122,29 +132,39 @@ func _lege_wege() -> void:
 		_sperre(Vector2(o.x, o.z), radius(o) + 0.8)
 		if Spiel.meins(o) and (Spiel.arten[o.k].t == "c" or id == "akw"):
 			ziele.append(o)
-	var b := SurfaceTool.new()
-	b.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var neu := {}
+	var spuren: Array[PackedVector3Array] = []
 	for e: Array in _spannbaum(ziele):
 		var w := _strasse(e[0], e[1])
 		if w.size() < 3:
 			continue
 		var k := "%s|%s" % [e[0].id, e[1].id]
-		var kurve := _kurve(w, 0.1)
-		neu[k] = {kurve = kurve, von = e[0].id, nach = e[1].id}
-		_band(b, kurve, BREIT, ASPHALT, 0.0, 0.32, RAND)
+		var spur := _profil(w, land.platz_hoehe(e[0].id), land.platz_hoehe(e[1].id), 0.3)
+		spuren.append(spur)
+		neu[k] = {kurve = _kurve(spur, 0.1), von = e[0].id, nach = e[1].id}
 		_merke(w, 1)
 	var alt := _wege
 	_wege = neu
-	_lege_gleis(b)
+	var gleis := _plane_gleis()
+	if not gleis.is_empty():
+		spuren.append(gleis)
+	## Erst graben sich alle Wege in den Boden, dann liegen die Baender darauf.
+	land.setze_strassen(spuren)
+	var b := SurfaceTool.new()
+	b.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k: String in neu:
+		_band(b, neu[k].kurve, BREIT, ASPHALT, 0.0, 0.32, RAND)
+	for o in ziele:
+		if Orte.STADT.has(o.k):
+			_pflastere(b, o)
+	_lege_gleis(b, gleis)
 	b.generate_normals()
 	_netz.mesh = b.commit()
 	_netz.visible = not neu.is_empty() or not _zug.is_empty()
 	nr += 1
 	for w in _wagen:
 		if not neu.has(w.weg) or (alt[w.weg].kurve as Curve3D).get_baked_length() != (neu[w.weg].kurve as Curve3D).get_baked_length():
-			w.weg = ""
-			(w.k as Node3D).visible = false
+			_setze_irgendwo(w)
 	_stelle_wagen()
 
 
@@ -175,22 +195,69 @@ static func _spannbaum(ziele: Array[Dictionary]) -> Array:
 				if w < best:
 					best = w
 					paar = [a, b]
-		if best < 62.0:
+		if best < 62.0 * float(Spiel.R.karte().R) / 32.0:
 			aus.append(paar)
 		drin.append(paar[1])
 		offen.erase(paar[1])
 	return aus
 
 
-## Freie Zelle am Rand des Ortes, moeglichst in Richtung des Ziels
+## Punkte aller Strassen rund um diesen Ort
+func spuren_bei(id: String) -> PackedVector2Array:
+	var aus := PackedVector2Array()
+	var o := Spiel.ort(id)
+	var m := Vector2(o.x, o.z)
+	for k: String in _wege:
+		for p in (_wege[k].kurve as Curve3D).get_baked_points():
+			var q := Vector2(p.x, p.z)
+			if q.distance_to(m) < radius(o) + 3.0:
+				aus.append(q)
+	return aus
+
+
+## Der Platz rund um Kirche oder Rathaus, in den die Strassen muenden
+func _pflastere(b: SurfaceTool, o: Dictionary) -> void:
+	var r: float = orte.platz_radius(o.id)
+	var m := Vector3(o.x, land.platz_hoehe(o.id) + 0.12, o.z)
+	for ring: Array in [[0.0, r + 0.75, ASPHALT, 0.012], [r + 0.75, r + 1.05, RAND, -0.05]]:
+		b.set_color(ring[2])
+		for i in 20:
+			var u := Vector3.RIGHT.rotated(Vector3.UP, -TAU * i / 20.0)
+			var v := Vector3.RIGHT.rotated(Vector3.UP, -TAU * (i + 1) / 20.0)
+			var h := m + Vector3(0, ring[3], 0)
+			for q: Vector3 in [h + u * ring[0], h + u * ring[1], h + v * ring[1]] + ([h + u * ring[0], h + v * ring[1], h + v * ring[0]] if ring[0] > 0.0 else []):
+				b.add_vertex(q)
+
+
+## Wo Fahrzeuge halten: in Siedlungen auf dem Platz in der Mitte, sonst am Tor. zu: Richtung der Einfahrt
+func _halt(o: Dictionary, zu: Vector2) -> Vector2:
+	var m := Vector2(o.x, o.z)
+	if Orte.STADT.has(o.k):
+		return m + zu * orte.platz_radius(o.id)
+	return m + _vorn(o) * radius(o) * 0.92
+
+
+## Vorn haben die Bauwerke ihr Tor. Am Wasser liegt es auf der Landseite.
+func _vorn(o: Dictionary) -> Vector2:
+	return Vector2(0, -1 if Groessen.am_wasser(o.k) else 1).rotated(-orte.dreh_von(o.id))
+
+
+## Freie Zelle am Rand des Ortes. Siedlungen haben mehrere Einfahrten, Bauwerke nur das Tor.
 func _tor(o: Dictionary, zu: Vector2) -> Vector2i:
 	var m := Vector2(o.x, o.z)
-	var hin := (zu - m).angle()
+	var stadt := Orte.STADT.has(o.k)
+	var hin := (zu - m).angle() if stadt else _vorn(o).angle()
+	for c: Vector2i in _eingaenge.get(o.id, []):
+		if not stadt or absf(angle_difference((_punkt(c) - m).angle(), hin)) < 1.0:
+			return c
 	for weiter in 3:
 		for i in 13:
 			var w := hin + (0.26 * ceilf(i / 2.0)) * (1.0 if i % 2 else -1.0)
 			var c := _zelle(m + Vector2.from_angle(w) * (radius(o) + 2.6 + weiter * 1.6))
 			if not _land.is_point_solid(c):
+				if not _eingaenge.has(o.id):
+					_eingaenge[o.id] = []
+				_eingaenge[o.id].append(c)
 				return c
 	return Vector2i(-1, -1)
 
@@ -203,17 +270,55 @@ func _strasse(a: Dictionary, b: Dictionary) -> PackedVector2Array:
 	if ta.x < 0 or tb.x < 0:
 		return PackedVector2Array()
 	var w := _land.get_id_path(ta, tb)
-	if w.is_empty() or w.size() * Land.SCHRITT > pa.distance_to(pb) * 2.4 + 20.0:
+	if w.is_empty() or w.size() * Land.SCHRITT > pa.distance_to(pb) * 1.9 + 14.0:
 		return PackedVector2Array()
-	var p := PackedVector2Array([pa.lerp(_punkt(ta), (radius(a) * 0.8) / maxf(1.0, pa.distance_to(_punkt(ta))))])
+	var p := PackedVector2Array([_halt(a, (_punkt(ta) - pa).normalized())])
 	for c in w:
 		p.append(_punkt(c))
 		## Spaetere Strassen nehmen denselben Weg und zweigen erst dort ab, wo es noetig ist.
 		if not _billig.has(c):
 			_billig[c] = _land.get_point_weight_scale(c)
 			_land.set_point_weight_scale(c, 0.3)
-	p.append(pb.lerp(_punkt(tb), (radius(b) * 0.8) / maxf(1.0, pb.distance_to(_punkt(tb)))))
+	p.append(_halt(b, (_punkt(tb) - pb).normalized()))
 	return _glatt(p, 3)
+
+
+## Punkte alle Einheit mit einer Hoehe, die sanft steigt und faellt. Enden liegen auf den Bauplaetzen.
+func _profil(w: PackedVector2Array, ya: float, yb: float, steil: float) -> PackedVector3Array:
+	var flach := Curve2D.new()
+	flach.bake_interval = 0.5
+	for q in w:
+		flach.add_point(q)
+	var lang := flach.get_baked_length()
+	var n := maxi(2, roundi(lang))
+	var aus := PackedVector3Array()
+	var fest := PackedByteArray()
+	for i in n + 1:
+		var q := flach.sample_baked(lang * i / n)
+		var c := Vector2i(roundi(q.x), roundi(q.y))
+		var y := maxf(land.ohne_strasse(q.x, q.y), Land.SPIEGEL + 0.5)
+		fest.append(1 if _weg_hoehe.has(c) else 0)
+		aus.append(Vector3(q.x, _weg_hoehe.get(c, y), q.y))
+	if not is_nan(ya):
+		aus[0].y = ya
+	if not is_nan(yb):
+		aus[-1].y = yb
+	fest[0] = 1
+	fest[-1] = 1
+	for runde in 14:
+		for i in range(1, n):
+			if not fest[i]:
+				aus[i].y = (aus[i - 1].y + aus[i].y * 2.0 + aus[i + 1].y) * 0.25
+	for runde in 6:
+		for i in range(1, n):
+			if not fest[i]:
+				aus[i].y = clampf(aus[i].y, aus[i - 1].y - steil, aus[i - 1].y + steil)
+		for i in range(n - 1, 0, -1):
+			if not fest[i]:
+				aus[i].y = clampf(aus[i].y, aus[i + 1].y - steil, aus[i + 1].y + steil)
+	for p in aus:
+		_weg_hoehe[Vector2i(roundi(p.x), roundi(p.z))] = p.y
+	return aus
 
 
 ## Ecken abschneiden
@@ -233,11 +338,11 @@ static func _glatt(p: PackedVector2Array, mal: int, zu: bool = false) -> PackedV
 	return p
 
 
-func _kurve(p: PackedVector2Array, ueber: float, wasser: bool = false) -> Curve3D:
+static func _kurve(p: PackedVector3Array, ueber: float) -> Curve3D:
 	var k := Curve3D.new()
 	k.bake_interval = 0.5
 	for q in p:
-		k.add_point(Vector3(q.x, Land.SPIEGEL if wasser else land.hoehe(q.x, q.y) + ueber, q.y))
+		k.add_point(q + Vector3(0, ueber, 0))
 	return k
 
 
@@ -267,7 +372,7 @@ func _band(b: SurfaceTool, kurve: Curve3D, halb: float, farbe: Color, ueber: flo
 		var reihe: Array = []
 		for q: Array in quer:
 			var p := m + rechts * (float(q[0]) + seite)
-			p.y = maxf(land.hoehe(p.x, p.z), m.y - 0.16) + 0.1 + ueber - (0.07 if absf(q[0]) > halb else 0.0)
+			p.y = maxf(land.genau(p.x, p.z), m.y - 0.16) + 0.1 + ueber - (0.07 if absf(q[0]) > halb else 0.0)
 			reihe.append(p)
 		if not vorher.is_empty():
 			for k in quer.size() - 1:
@@ -286,34 +391,38 @@ static func _richtung(k: Curve3D, s: float) -> Vector3:
 
 
 # ---------- Gleis und Kohlezug ----------
-func _lege_gleis(b: SurfaceTool) -> void:
-	var alt: Node3D = _zug.get("k")
-	var kohle: Array[Dictionary] = []
+func _plane_gleis() -> PackedVector3Array:
 	for id: String in Spiel.s.sites:
-		var o: Dictionary = Spiel.s.sites[id]
-		if str(Spiel.arten[o.k].get("modell", o.k)) in KOHLE and Spiel.meins(o):
-			kohle.append(o)
-	var w := PackedVector2Array()
-	for a in kohle:
+		var a: Dictionary = Spiel.s.sites[id]
+		if not (str(Spiel.arten[a.k].get("modell", a.k)) in KOHLE and Spiel.meins(a)):
+			continue
 		var m := Vector2(a.x, a.z)
 		var b_ := _rand_nahe(m)
 		var ta := _tor(a, _punkt(b_))
-		if b_.x >= 0 and ta.x >= 0:
-			var roh := _land.get_id_path(ta, b_)
-			## Nur jeder vierte Punkt, damit die Boegen weit werden
-			for i in range(0, roh.size(), 4):
-				w.append(_punkt(roh[i]))
-			if roh.size() > 12:
-				w.append(_punkt(roh[-1]))
-				w = _glatt(w, 4)
-				break
-			w.clear()
-	if w.size() < 4:
+		if b_.x < 0 or ta.x < 0:
+			continue
+		var roh := _land.get_id_path(ta, b_)
+		if roh.size() <= 12:
+			continue
+		var w := PackedVector2Array()
+		## Nur jeder vierte Punkt, damit die Boegen weit werden
+		for i in range(0, roh.size(), 4):
+			w.append(_punkt(roh[i]))
+		w.append(_punkt(roh[-1]))
+		w = _glatt(w, 4)
+		_merke(w, 1)
+		return _profil(w, NAN, NAN, 0.16)
+	return PackedVector3Array()
+
+
+func _lege_gleis(b: SurfaceTool, spur: PackedVector3Array) -> void:
+	var alt: Node3D = _zug.get("k")
+	if spur.is_empty():
 		if alt:
 			alt.queue_free()
 		_zug = {}
 		return
-	var k := _kurve(w, 0.26)
+	var k := _kurve(spur, 0.26)
 	_band(b, k, 0.92, SCHOTTER, 0.04)
 	var lang := k.get_baked_length()
 	b.set_color(HOLZ)
@@ -323,12 +432,11 @@ func _lege_gleis(b: SurfaceTool) -> void:
 		var d := _richtung(k, s)
 		var r := Vector3(-d.z, 0, d.x).normalized() * 0.74
 		var v := d * 0.17
-		p.y = land.hoehe(p.x, p.z) + 0.2
+		p.y = maxf(land.genau(p.x, p.z), p.y - 0.3) + 0.2
 		for q: Vector3 in [p - r - v, p - r + v, p + r - v, p + r - v, p - r + v, p + r + v]:
 			b.add_vertex(q)
 	for x: float in [-0.5, 0.5]:
 		_band(b, k, 0.06, SCHIENE, 0.16, 0.0, Color.WHITE, x)
-	_merke(w, 1)
 	if alt == null:
 		alt = _fahrzeug("kohlezug", 1.0)
 	_zug = {k = alt, kurve = k, s = _zug.get("s", lang * 0.5), hin = _zug.get("hin", 1.0), warte = 0.0}
@@ -342,7 +450,7 @@ func _rand_nahe(m: Vector2) -> Vector2i:
 		for c: Vector2i in [Vector2i(i, 2), Vector2i(i, land.nz - 3), Vector2i(2, i), Vector2i(land.nx - 3, i)]:
 			if _land.is_in_boundsv(c) and not _land.is_point_solid(c):
 				var w := _punkt(c).distance_to(m)
-				if w < best and w > 30.0:
+				if w < best and w > 30.0 * _mass:
 					best = w
 					aus = c
 	return aus
@@ -388,7 +496,10 @@ func _lege_fahrwasser() -> void:
 			continue
 		p = _glatt(p, 4, true)
 		p.append(p[0])
-		var kurve := _kurve(p, 0.0, true)
+		var spur := PackedVector3Array()
+		for q in p:
+			spur.append(Vector3(q.x, Land.SPIEGEL, q.y))
+		var kurve := _kurve(spur, 0.0)
 		_schiffe.append({k = _fahrzeug(e[0], e[1]), kurve = kurve, s = _z.randf() * kurve.get_baked_length(), tempo = e[2]})
 
 
@@ -435,22 +546,71 @@ func _stelle_wagen() -> void:
 		(_wagen.pop_back().k as Node3D).queue_free()
 	while _wagen.size() < soll:
 		var last := _wagen.size() % 3 == 1
-		var k := _fahrzeug("lastwagen" if last else "lieferwagen", 0.8)
-		k.visible = false
-		_wagen.append({k = k, weg = "", ort = "", s = 0.0, hin = true, tempo = 2.3 if last else 2.9, warte = _z.randf() * 9.0})
+		var w := {k = _fahrzeug("lastwagen" if last else "lieferwagen", 0.8), weg = "", s = 0.0, hin = true, tempo = 2.3 if last else 2.9, warte = 0.0, wende = {}}
+		_wagen.append(w)
+		_setze_irgendwo(w)
 
 
-## Der naechste Weg ab dem Ort, an dem der Wagen steht
-func _naechster(w: Dictionary) -> void:
-	var l: Array = _wege.keys().filter(func(k: String) -> bool: return w.ort in [_wege[k].von, _wege[k].nach])
-	if l.is_empty():
-		l = _wege.keys()
-	if l.is_empty():
-		return
-	var k: String = l[_z.randi() % l.size()]
-	w.hin = _wege[k].nach != w.ort
-	w.weg = k
+func _setze_irgendwo(w: Dictionary) -> void:
+	var l := _wege.keys()
+	w.weg = l[_z.randi() % l.size()] if not l.is_empty() else ""
+	w.wende = {}
+	w.warte = 0.0
+	w.hin = _z.randf() < 0.5
+	w.s = _z.randf() * (_wege[w.weg].kurve as Curve3D).get_baked_length() if w.weg else 0.0
+	(w.k as Node3D).visible = w.weg != ""
+
+
+## Ort und Richtung auf der rechten Spur nach s Einheiten
+func _auf_spur(weg: String, s: float, hin: bool) -> Array[Vector3]:
+	var kurve: Curve3D = _wege[weg].kurve
+	var t := s if hin else kurve.get_baked_length() - s
+	var d := _richtung(kurve, t) * (1.0 if hin else -1.0)
+	var p := kurve.sample_baked(t) + Vector3(-d.z, 0, d.x).normalized() * 0.36
+	p.y = maxf(p.y - 0.1, land.hoehe(p.x, p.z)) + 0.11
+	return [p, d]
+
+
+## Angekommen: kurz stehen, dann auf dem Platz oder vor dem Tor wenden und auf dem naechsten Weg weiter
+func _komme_an(w: Dictionary) -> void:
+	var ort: String = _wege[w.weg].nach if w.hin else _wege[w.weg].von
+	var da := _auf_spur(w.weg, (_wege[w.weg].kurve as Curve3D).get_baked_length(), w.hin)
+	var l: Array = _wege.keys().filter(func(k: String) -> bool: return ort in [_wege[k].von, _wege[k].nach])
+	## Lieber weiter als zurueck, wo er herkam
+	if l.size() > 1:
+		l.erase(w.weg)
+	w.weg = l[_z.randi() % l.size()]
+	w.hin = _wege[w.weg].von == ort
 	w.s = 0.0
+	w.warte = 3.0 + _z.randf() * 8.0
+	var o := Spiel.ort(ort)
+	w.wende = {a = da, b = _auf_spur(w.weg, 0.0, w.hin), m = Vector3(o.x, da[0].y, o.z), rund = Orte.STADT.has(o.k), t = 0.0}
+
+
+## Um die Kirche herum oder auf der Stelle
+func _wende(w: Dictionary, weiter: float) -> void:
+	var q: Dictionary = w.wende
+	var a: Vector3 = q.a[0] - q.m
+	var b: Vector3 = q.b[0] - q.m
+	var wa := atan2(a.z, a.x)
+	var bogen := angle_difference(wa, atan2(b.z, b.x)) if q.rund else 0.0
+	q.t += weiter / clampf(absf(bogen) * Vector2(a.x, a.z).length() / 1.6, 1.3, 6.0)
+	if q.t >= 1.0:
+		w.wende = {}
+		return
+	var t := smoothstep(0.0, 1.0, q.t)
+	var p: Vector3 = (q.a[0] as Vector3).lerp(q.b[0], t)
+	var von := atan2(q.a[1].x, q.a[1].z)
+	var bis := atan2(q.b[1].x, q.b[1].z)
+	var blick := lerp_angle(von, bis, t)
+	if absf(bogen) > 0.5:
+		var r := lerpf(Vector2(a.x, a.z).length(), Vector2(b.x, b.z).length(), t)
+		var g := wa + bogen * t
+		p = q.m + Vector3(cos(g) * r, 0, sin(g) * r)
+		var quer := atan2(-sin(g) * signf(bogen), cos(g) * signf(bogen))
+		blick = lerp_angle(lerp_angle(von, quer, smoothstep(0.0, 0.25, q.t)), bis, smoothstep(0.75, 1.0, q.t))
+	p.y = land.hoehe(p.x, p.z) + 0.11
+	_setze(w.k, p, Vector3(sin(blick), 0, cos(blick)), float((w.k as Node3D).get_meta("gross")))
 
 
 static func _setze(k: Node3D, p: Vector3, d: Vector3, gross: float) -> void:
@@ -462,29 +622,20 @@ func _process(dt: float) -> void:
 	_fahrt = move_toward(_fahrt, 1.0 if Spiel.tempo > 0 and Spiel.halt == 0 else 0.45, dt)
 	var weiter := dt * _fahrt
 	for w in _wagen:
-		var k: Node3D = w.k
+		if w.weg == "":
+			continue
 		if w.warte > 0.0:
 			w.warte -= weiter
 			continue
-		if w.weg == "":
-			_naechster(w)
-			if w.weg == "":
-				continue
-			k.visible = true
-		var kurve: Curve3D = _wege[w.weg].kurve
-		var lang := kurve.get_baked_length()
-		w.s += weiter * w.tempo
-		if w.s >= lang:
-			w.ort = _wege[w.weg].nach if w.hin else _wege[w.weg].von
-			w.weg = ""
-			w.warte = 3.0 + _z.randf() * 9.0
-			k.visible = false
+		if not w.wende.is_empty():
+			_wende(w, weiter)
 			continue
-		var s: float = w.s if w.hin else lang - w.s
-		var d := _richtung(kurve, s) * (1.0 if w.hin else -1.0)
-		var p := kurve.sample_baked(s) + Vector3(-d.z, 0, d.x).normalized() * 0.36
-		p.y = maxf(p.y - 0.1, land.hoehe(p.x, p.z)) + 0.11
-		_setze(k, p, d, float(k.get_meta("gross")) * smoothstep(0.0, 1.4, minf(w.s, lang - w.s)))
+		w.s += weiter * w.tempo
+		var lang := (_wege[w.weg].kurve as Curve3D).get_baked_length()
+		var q := _auf_spur(w.weg, minf(w.s, lang), w.hin)
+		_setze(w.k, q[0], q[1], float((w.k as Node3D).get_meta("gross")))
+		if w.s >= lang:
+			_komme_an(w)
 	for f in _schiffe:
 		var kurve: Curve3D = f.kurve
 		var lang := kurve.get_baked_length()
