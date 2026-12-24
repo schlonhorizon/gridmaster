@@ -16,6 +16,10 @@ Du übernimmst eine winzige Stromfirma mit einem alten Kraftwerk und baust darau
 - **Firma mit Abteilungen** als Skilltree, Punkte aus Meilensteinen. Start mit einem Bautrupp.
 - **Netzplan** in der Draufsicht: gerade Linien, Dicke nach Spannung, Farbe nach Auslastung. Ein eigener Modus zum Umschalten, in dem man genauso frei zoomt wie in der Welt.
 - **Regeln statt Handsteuerung:** Man legt fest, wie Speicher und Import arbeiten, statt jede Stunde zu regeln.
+- **Flächen statt Einzelklötze:** Wind, Solar, Wind auf See und Tagebau sind markierte Flächen mit einem gemeinsamen Anschluss, die nach und nach gefüllt werden.
+- **Leerer Raum ist erwünscht.** Die Karte soll nicht vollgebaut werden müssen.
+- **Alte Spielstände sind bis zu einer Veröffentlichung egal.** Alles darf umgeworfen werden.
+- **Aiden**, ein Assistent, führt durch die Einführung und meldet sich später bei allem Neuen. Jederzeit abschaltbar.
 - **Karten wachsen:** zuerst `buchtal` mit 5 Feldern als Tutorial und Testkarte, dann etwa 15, später bis zu 50.
 
 ## Erste Godot-Version
