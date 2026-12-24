@@ -37,6 +37,10 @@ var _fest := PackedByteArray()
 ## Ort -> {m, r, y, g, k}: Mitte, Radius der ebenen Flaeche, Hoehe, Neigung
 var plaetze: Dictionary = {}
 var _strassen: Array[PackedVector3Array] = []
+## Staumauern [{x, z, w, stufe}] und Tagebauzellen [{x, z}]
+var _daemme: Array = []
+var _gruben: Array = []
+var _grube := PackedByteArray()
 var _kacheln: Dictionary = {}
 var _schmutz: Dictionary = {}
 ## Bauplaetze sind neu gerechnet, die Strassen darauf noch nicht.
@@ -83,6 +87,7 @@ func baue() -> void:
 	_roh = hoehen.duplicate()
 	_eben = hoehen.duplicate()
 	_fest.resize(nx * nz)
+	_grube.resize(nx * nz)
 	_stoff.shader = preload("res://welt/shader/land.gdshader")
 	for j in range(0, nz - 1, KACHEL):
 		for i in range(0, nx - 1, KACHEL):
@@ -229,7 +234,9 @@ func _farbe(a: int, b: int, c: int) -> Color:
 	var h := _zufall(floorf(x / 7.0), floorf(z / 7.0))
 	var fein := _zufall(x * 1.7, z * 2.3)
 	var f: Color
-	if y < -0.3:
+	if _grube[a] + _grube[b] + _grube[c] > 1 and steil < 9.0:
+		f = Color(["#6d5a49", "#5d4d40", "#7a6550"][int(h * 3.0)])
+	elif y < -0.3:
 		f = Color("#dccb9d")
 	elif y < 0.32 and (w.r > 0.2 or _fluss[a] < 5.0):
 		f = Color("#e9d9ab")
@@ -318,6 +325,7 @@ func platz_hoehe(id: String) -> float:
 func _ebne() -> void:
 	_eben = _roh.duplicate()
 	_fest.fill(0)
+	_grube.fill(0)
 	var tief := PackedFloat32Array()
 	var hoch := PackedFloat32Array()
 	tief.resize(_roh.size())
@@ -358,7 +366,91 @@ func _ebne() -> void:
 	for k: int in kern:
 		_eben[k] = kern[k].x / kern[k].y
 		_fest[k] = 1
+	_grabe()
+	for d: Dictionary in _daemme:
+		_staue(d)
 	_offen = true
+
+
+## Staumauern und Gruben, die der Boden braucht
+func setze_wasserbau(daemme: Array, gruben: Array) -> void:
+	if daemme == _daemme and gruben == _gruben:
+		return
+	_daemme = daemme
+	_gruben = gruben
+	_ebne()
+
+
+## Tagebau: zwei Stufen tief, mit steilem Rand
+func _grabe() -> void:
+	for g: Dictionary in _gruben:
+		var m := Vector2(g.x, g.z)
+		var unten := _hoch(_roh, m.x, m.y) - 2.3
+		for k in _im_kreis(m, 5.0):
+			if _fest[k]:
+				continue
+			var d := Vector2(_px[k], _pz[k]).distance_to(m)
+			var soll := unten + 1.5 * maxf(0.0, d - 2.2)
+			if _eben[k] > soll:
+				_eben[k] = maxf(soll, SPIEGEL + 0.15)
+				if d < 3.2:
+					_grube[k] = 1
+
+
+## Halbe Breite des Wassers, halbe Breite der Mauer, Stauhoehe, Laenge des Oberwassers. Aus modelle/README.md
+const DAMM := [[2.45, 3.68, 1.04, 2.91], [2.69, 4.63, 1.43, 4.18], [2.93, 5.85, 1.82, 5.33]]
+
+
+## Beide Ufer reichen bis an die Mauer, dahinter weitet sich der Fluss zum See.
+func _staue(d: Dictionary) -> void:
+	var e: Array = DAMM[d.stufe]
+	var m := Vector2(d.x, d.z)
+	var u := Vector2(sin(d.w), cos(d.w))
+	var see := 15.0 + 4.0 * float(d.stufe)
+	for k in _im_kreis(m, see + 8.0):
+		if _fest[k]:
+			continue
+		var q := Vector2(_px[k], _pz[k]) - m
+		var ab := q.dot(u)
+		var quer := absf(q.dot(Vector2(u.y, -u.x)))
+		if ab > -float(e[3]) - 0.6 and ab < 3.6:
+			if quer < e[1] + 9.0:
+				var ufer := SPIEGEL + float(e[2]) * 0.85
+				var soll := lerpf(SPIEGEL - 0.75, ufer, smoothstep(float(e[0]) - 0.2, float(e[1]) - 0.7, quer))
+				var luft := maxf(0.0, quer - float(e[1]) - 0.6)
+				_eben[k] = clampf(_eben[k], soll - 0.25 * luft, soll + STEIL * luft)
+		elif ab <= 0.0:
+			var weg := clampf((q.length() - float(e[3])) / see, 0.0, 1.0)
+			var halb := float(e[0]) + 0.6 + (3.2 + 0.9 * float(d.stufe)) * sin(PI * weg)
+			var f := _fluss[k]
+			if weg < 1.0 and f < halb + 8.0:
+				_eben[k] = minf(_eben[k], SPIEGEL - 0.85 + 0.55 * smoothstep(halb - 2.0, halb, f) + STEIL * 1.15 * maxf(0.0, f - halb))
+
+
+func _im_kreis(m: Vector2, r: float) -> PackedInt32Array:
+	var aus := PackedInt32Array()
+	for j in range(maxi(0, floori((m.y - r - z0) / SCHRITT)), mini(nz - 1, ceili((m.y + r - z0) / SCHRITT)) + 1):
+		for i in range(maxi(0, floori((m.x - r - x0) / SCHRITT)), mini(nx - 1, ceili((m.x + r - x0) / SCHRITT)) + 1):
+			var k := j * nx + i
+			if Vector2(_px[k], _pz[k]).distance_squared_to(m) < r * r:
+				aus.append(k)
+	return aus
+
+
+## Wohin der Fluss hier laeuft, als Drehung: So dreht man +Z flussabwaerts. Die Karte nennt ihn von der Quelle an.
+func flussrichtung(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var nah := INF
+	var w := 0.0
+	var fl: Array = Spiel.R.karte().fluss
+	for i in fl.size() - 1:
+		var a := Vector2(fl[i][0], fl[i][1])
+		var b := Vector2(fl[i + 1][0], fl[i + 1][1])
+		var d := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+		if d < nah:
+			nah = d
+			w = atan2(b.x - a.x, b.y - a.y)
+	return w
 
 
 ## Strassen schneiden sich in den Hang. Jeder Weg ist eine Folge von Punkten mit Abstand von etwa 1.

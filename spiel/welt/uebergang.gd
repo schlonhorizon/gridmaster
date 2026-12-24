@@ -5,7 +5,7 @@ extends RefCounted
 const P := preload("res://modelle/palette.gd")
 const B := preload("res://modelle/baukasten.gd")
 const Bauplan := preload("res://modelle/bauplan.gd")
-const ARTEN := ["bio", "geo", "psw", "oel", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g", "abzw"]
+const ARTEN := ["bio", "geo", "psw", "oel", "tagebau", "bagger", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g", "abzw"]
 
 static var _plaene: Dictionary = {}
 
@@ -30,6 +30,8 @@ static func erzeuge(art: String) -> Node3D:
 				_oel(b, plan)
 			"tagebau":
 				_tagebau(b)
+			"bagger":
+				_bagger(b)
 			"bergwerk":
 				_bergwerk(b, plan)
 			"gasfeld":
@@ -148,7 +150,13 @@ static func _tagebau(b: B) -> void:
 	b.quader(-4.7, 0.15, 0, 1.0, 1.05, 8.0, P.ERDE)
 	b.quader(-3.95, 0.15, 0, 0.8, 0.55, 6.4, P.BRAUNKOHLE.lightened(0.08))
 	b.quader(0.4, 0.15, 0.1, 8.6, 0.06, 6.0, P.BRAUNKOHLE)
-	## Schaufelradbagger
+	_bagger(b)
+	_band(b, Vector3(1.0, 0.7, 0.5), Vector3(4.6, 1.5, 1.6))
+	_halde(b, 3.4, -1.6, 1.15, 1.0, P.BRAUNKOHLE.darkened(0.2))
+
+
+## Schaufelradbagger
+static func _bagger(b: B) -> void:
 	for x: float in [-0.5, 0.6]:
 		b.quader(x, 0.21, 0.4, 0.42, 0.42, 1.9, P.EISEN)
 	b.quader(0.05, 0.63, 0.4, 1.5, 0.6, 1.4, P.GELB)
@@ -164,8 +172,6 @@ static func _tagebau(b: B) -> void:
 	for i in 8:
 		var w := TAU * i / 8.0
 		b.quader(-0.42, 1.55 + sin(w) * 0.86 - 0.12, -2.6 + cos(w) * 0.86, 0.5, 0.24, 0.24, P.EISEN)
-	_band(b, Vector3(1.0, 0.7, 0.5), Vector3(4.6, 1.5, 1.6))
-	_halde(b, 3.4, -1.6, 1.15, 1.0, P.BRAUNKOHLE.darkened(0.2))
 
 
 static func _bergwerk(b: B, plan: Bauplan) -> void:

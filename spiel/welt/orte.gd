@@ -18,6 +18,7 @@ var _haeuser: Array[Dictionary] = []
 var _mengen: Dictionary = {}
 var _strom: Dictionary = {}
 var _haus_neu := true
+var parks := Parkbild.new()
 ## Orte, in denen gerade das Licht angeht: {id: {t, von}}
 var _welle: Dictionary = {}
 const WELLE_DAUER := 3.2
@@ -26,6 +27,8 @@ const WELLE_DAUER := 3.2
 func _ready() -> void:
 	_stoff.shader = preload("res://welt/shader/bau.gdshader")
 	_stoff_menge.shader = preload("res://welt/shader/bau_menge.gdshader")
+	parks.orte = self
+	add_child(parks)
 	for art: String in HAEUSER:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
@@ -62,6 +65,13 @@ func stoff() -> ShaderMaterial:
 
 func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
+
+
+## Wo das Bauwerk steht. Beim Anschluss eines Parks liegt das neben der Zelle, die die Regeln nennen.
+func mitte(id: String) -> Vector2:
+	if _da.has(id):
+		return Vector2(_da[id].k.position.x, _da[id].k.position.z)
+	return Vector2(Spiel.ort(id).x, Spiel.ort(id).z)
 
 
 func dreh_von(id: String) -> float:
@@ -128,7 +138,7 @@ func _umriss(m: Node3D) -> PackedVector2Array:
 func bau_stand() -> Dictionary:
 	var t: Dictionary = {}
 	for id: String in _da:
-		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z, dreh_von(id)])
+		t[id] = hash([_da[id].art, _da[id].k.position.x, _da[id].k.position.z, dreh_von(id)])
 	for h in _haeuser:
 		if h.soll:
 			t[h.ort] = hash([t[h.ort], h.soll, h.pos.x])
@@ -143,6 +153,16 @@ func gleiche_ab(sofort: bool = false) -> void:
 			_da.erase(id)
 			_haeuser = _haeuser.filter(func(h: Dictionary) -> bool: return h.ort != id)
 			_haus_neu = true
+	var daemme: Array = []
+	var gruben: Array = []
+	for o: Dictionary in Spiel.s.sites.values():
+		if Groessen.ist_staumauer(o.k):
+			daemme.append({x = float(o.x), z = float(o.z), w = drehung(o.k, o.x, o.z), stufe = clampi(int(Spiel.arten[o.k].get("stufe", 1)) - 1, 0, 2)})
+		elif o.k == "tagebau" and o.has("zellen"):
+			for z: Dictionary in o.zellen:
+				if z.st in ["ok", "leer"]:
+					gruben.append({x = float(z.x), z = float(z.z)})
+	land.setze_wasserbau(daemme, gruben)
 	land.setze_plaetze(_plaetze())
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
@@ -150,7 +170,12 @@ func gleiche_ab(sofort: bool = false) -> void:
 			_da[id] = _setze(o)
 			if sofort:
 				_da[id].da = 0.0 if o.st == "bau" else 1.0
+		elif o.has("zellen"):
+			## Waechst die Flaeche, rueckt der Anschluss an ihren neuen Rand.
+			var p := Parkbild.anschluss(o)
+			_da[id].k.position = Vector3(p.x, _hoehe(o, p), p.y)
 		_altere(_da[id], o)
+	parks.gleiche_ab(sofort)
 	_plane_haeuser(sofort)
 
 
@@ -159,7 +184,11 @@ func _plaetze() -> Array:
 	var aus: Array = []
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
-		if Groessen.auf_see(o.k) or o.k == "abzw" or str(o.k).begins_with("wasser") or o.has("zellen"):
+		if Groessen.auf_see(o.k) or o.k == "abzw" or Groessen.ist_staumauer(o.k) or o.k == "tagebau":
+			continue
+		if o.has("zellen"):
+			var p := Parkbild.anschluss(o)
+			aus.append({id = id, x = p.x, z = p.y, stadt = false, r = 1.9})
 			continue
 		var stadt := STADT.has(o.k)
 		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5})
@@ -169,15 +198,17 @@ func _plaetze() -> Array:
 func _setze(o: Dictionary) -> Dictionary:
 	var t: Dictionary = Spiel.arten[o.k]
 	var k := Node3D.new()
-	var y := land.platz_hoehe(o.id)
-	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k) if is_nan(y) else y, o.z)
+	var wo := Parkbild.anschluss(o) if o.has("zellen") else Vector2(o.x, o.z)
+	k.position = Vector3(wo.x, _hoehe(o, wo), wo.y)
 	add_child(k)
 	var e := {k = k, art = o.k, form = Groessen.form(o), x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
 	var form := Groessen.form(o)
 	if STADT.has(o.k):
 		form = "kirche" if o.k == "dorf" else "rathaus"
 		_lege_haeuser(o)
-	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100)
+	if o.has("zellen"):
+		form = Groessen.station(o.k)
+	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100) if form else Node3D.new()
 	if m == null:
 		var q := MeshInstance3D.new()
 		q.mesh = BoxMesh.new()
@@ -189,17 +220,27 @@ func _setze(o: Dictionary) -> Dictionary:
 	e.modell = m
 	m.rotation.y = drehung(o.k, o.x, o.z)
 	_richte_ein(m, e)
-	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
+	if not Groessen.auf_see(o.k) and not STADT.has(o.k) and not Groessen.ist_staumauer(o.k):
 		for c in m.get_children():
 			if c is MeshInstance3D and c.name.begins_with("Koerper"):
 				_baue_sockel(k, m, c)
 	return e
 
 
+func _hoehe(o: Dictionary, wo: Vector2) -> float:
+	if Groessen.ist_staumauer(o.k):
+		return Land.SPIEGEL
+	var y := land.platz_hoehe(o.id)
+	return standhoehe(wo.x, wo.y, 1.6 if o.has("zellen") else float(Spiel.arten[o.k].r), o.k) if is_nan(y) else y
+
+
 ## Wie ein Bauwerk an dieser Stelle steht. Alles am Wasser dreht sich zum Wasser.
 func drehung(k: String, x: float, z: float) -> float:
 	if not Groessen.am_wasser(k):
 		return 0.0
+	if Groessen.ist_staumauer(k):
+		var s: Dictionary = RegelnLand.finde_wasserstelle(x, z, 6.0)
+		return land.flussrichtung(x, z) if s.is_empty() else float(s.winkel)
 	var w := land.zum_wasser(x, z)
 	return 0.0 if is_nan(w) else w
 

@@ -251,7 +251,7 @@ static func _plaetze(winkel: Array, z: int) -> Array:
 # ---------- Anschlussmast ----------
 ## Ein Platz am Rand, der fuer alle Leitungen zusammen am kuerzesten ist. Gewechselt wird nur, wenn es nicht anders geht.
 func _waehle_anschluss(ort: String, liste: Array) -> void:
-	var m := _mitte(ort)
+	var m := orte.mitte(ort)
 	var h: PackedVector2Array = _huellen.get(ort, PackedVector2Array())
 	var v := 0
 	for l: Dictionary in liste:
@@ -277,7 +277,7 @@ func _waehle_anschluss(ort: String, liste: Array) -> void:
 func _plaetze_am_rand(ort: String, h: PackedVector2Array, m: Vector2) -> Array:
 	if Stuetzen.kann("anschlussplaetze"):
 		var dreh := orte.dreh_von(ort)
-		var liste: Array = Stuetzen.modelle().call("anschlussplaetze", Spiel.ort(ort).k)
+		var liste: Array = Stuetzen.modelle().call("anschlussplaetze", Groessen.anschlussform(Spiel.ort(ort)))
 		if not liste.is_empty() and not Orte.STADT.has(Spiel.ort(ort).k):
 			return liste.map(func(q: Dictionary) -> Array: return [m + Vector2(q.ort.x, q.ort.z).rotated(-dreh), (q.richtung as Vector2).rotated(-dreh)])
 	var aus: Array = []

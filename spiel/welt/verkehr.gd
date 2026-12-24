@@ -102,7 +102,7 @@ func gleiche_ab(sofort: bool = false) -> void:
 	var see: Array = []
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
-		(see if Groessen.auf_see(o.k) else land_).append([id, o.k, o.x, o.z, Spiel.meins(o)])
+		(see if Groessen.auf_see(o.k) else land_).append([id, o.k, o.x, o.z, Spiel.meins(o), (o.get("zellen", []) as Array).size()])
 	var h := hash(land_)
 	if h != _stand:
 		_stand = h
@@ -128,6 +128,11 @@ func _lege_wege() -> void:
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		if Groessen.auf_see(o.k):
+			continue
+		if o.has("zellen"):
+			for z: Dictionary in o.zellen:
+				_sperre(Vector2(z.x, z.z), 2.8)
+			_sperre(Parkbild.anschluss(o), 2.4)
 			continue
 		_sperre(Vector2(o.x, o.z), radius(o) + 0.8)
 		if Spiel.meins(o) and (Spiel.arten[o.k].t == "c" or id == "akw"):

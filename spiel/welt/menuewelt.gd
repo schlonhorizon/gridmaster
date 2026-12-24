@@ -18,7 +18,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	Spiel.speichern_an = false
-	Spiel.karte_id = "buchtal"
+	Spiel.karte_id = Spiel.beste_karte()
 	Spiel.bereite_vor()
 	Spiel.setze_stand(JSON.parse_string(FileAccess.get_file_as_string(STAND)))
 	Spiel.zeit = 16.0

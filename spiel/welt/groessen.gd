@@ -20,6 +20,28 @@ const PLAN := {
 }
 
 
+## So sieht ein Park im Kleinen aus: [Modell, x, z]
+const PARK := {
+	windpark = [["windrad", -2.1, -1.3], ["windrad", 2.2, -0.5], ["windrad", -0.1, 2.1]],
+	solarpark = [["solarfeld_1", -2.17, -1.88], ["solarfeld_1", 2.17, -1.88], ["solarfeld_1", 0.0, 1.88]],
+	seepark = [["seerad", -2.2, -1.4], ["seerad", 2.4, -0.4], ["seeplattform", -0.2, 2.6]],
+}
+
+
+## Was am Anschluss eines Parks steht
+static func station(k: String) -> String:
+	return "seeplattform" if k == "seepark" else "" if k == "tagebau" else "parkanschluss"
+
+
+static func ist_staumauer(k: String) -> bool:
+	return str(Spiel.arten.get(k, {}).get("modell", k)) == "wasser"
+
+
+## Unter welchem Namen die Modelle die Anschlussplaetze dieses Orts kennen
+static func anschlussform(w: Dictionary) -> String:
+	return station(w.k) if w.has("zellen") else str(w.k)
+
+
 ## Modelle am Wasser haben ihre Wasserseite in Richtung +Z.
 static func am_wasser(k: String) -> bool:
 	return k == "hafen" or k == "kohlehafen" or k.begins_with("wasser")
@@ -33,6 +55,11 @@ static func form(w: Dictionary) -> String:
 
 ## Wie Modelle.erzeuge, kennt aber auch die groesseren Arten. null, wenn es nichts gibt.
 static func erzeuge(k: String, saat: int = 0) -> Node3D:
+	if PARK.has(k):
+		var park := Node3D.new()
+		for p: Array in PARK[k]:
+			_lege_dazu(park, Modelle.erzeuge(p[0], saat), Transform3D(Basis(), Vector3(p[1], 0, p[2])))
+		return park
 	if k in Modelle.ORTE:
 		return Modelle.erzeuge(k, saat)
 	var t: Dictionary = Spiel.arten.get(k, {})
@@ -44,16 +71,18 @@ static func erzeuge(k: String, saat: int = 0) -> Node3D:
 		return _einfach(form, saat)
 	var ganz := Node3D.new()
 	for p: Array in PLAN[form].get(stufe, PLAN[form][2]):
-		var m := _einfach(form, saat)
-		var lage := Transform3D(Basis(Vector3.UP, deg_to_rad(p[3])).scaled(Vector3.ONE * float(p[2])), Vector3(p[0], 0, p[1]))
-		for c: Node3D in m.get_children():
-			m.remove_child(c)
-			c.transform = lage * c.transform
-			## Gleiche Namen wuerde Godot ersetzen, danach drehte sich kein Rotor mehr.
-			c.name = "%s_%d" % [c.name, ganz.get_child_count()]
-			ganz.add_child(c)
-		m.free()
+		_lege_dazu(ganz, _einfach(form, saat), Transform3D(Basis(Vector3.UP, deg_to_rad(p[3])).scaled(Vector3.ONE * float(p[2])), Vector3(p[0], 0, p[1])))
 	return ganz
+
+
+static func _lege_dazu(ganz: Node3D, m: Node3D, lage: Transform3D) -> void:
+	for c: Node3D in m.get_children():
+		m.remove_child(c)
+		c.transform = lage * c.transform
+		## Gleiche Namen wuerde Godot ersetzen, danach drehte sich kein Rotor mehr.
+		c.name = "%s_%d" % [c.name, ganz.get_child_count()]
+		ganz.add_child(c)
+	m.free()
 
 
 static func _einfach(form: String, saat: int) -> Node3D:
@@ -61,7 +90,7 @@ static func _einfach(form: String, saat: int) -> Node3D:
 
 
 static func auf_see(k: String) -> bool:
-	return str(Spiel.arten.get(k, {}).get("modell", k)) in ["off", "bohrinsel"]
+	return str(Spiel.arten.get(k, {}).get("modell", k)) in ["off", "bohrinsel", "seepark"]
 
 
 ## Ein Stueck Leitung zum Zeigen: zwei Masten mit Seilen. Gibt es ein eigenes Modell, gilt das.

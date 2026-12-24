@@ -22,7 +22,7 @@ signal sturm_los(ids: Array)
 ## Die Antwort auf eine Frage mit auskunft() liegt bereit.
 signal auskunft_neu
 
-var karte_id := "buchtal"
+var karte_id := "buchtal2"
 var firmenname := ""
 var schwierigkeit := "normal"
 var regelwerk := REGELWERK
@@ -97,6 +97,7 @@ func bereite_vor() -> void:
 func setze_stand(neu: Dictionary) -> void:
 	_nr += 1
 	s = neu
+	spannungen = R.spannungen(s)
 	zeit = float(s.get("h", 7.0))
 	_neben = {}
 	_anteil = 0.0
@@ -114,7 +115,7 @@ func neues_spiel(saat: int = -1) -> void:
 ## Was im Hauptmenue gewaehlt wurde. Ohne Auftrag ein neues Spiel mit den ueblichen Werten.
 func uebernimm_auftrag() -> void:
 	var a := MenueUebergabe.hole_auftrag(true)
-	karte_id = a.get("karte", "buchtal")
+	karte_id = a.get("karte", beste_karte())
 	firmenname = a.get("firmenname", "")
 	schwierigkeit = a.get("schwierigkeit", "normal")
 	regelwerk = int(a.get("regelwerk", REGELWERK))
@@ -199,7 +200,7 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 		var geprueft := 0
 		for n in (k.lines as Array).size():
 			var l: Dictionary = k.lines[n]
-			if l.st != "ok" or absf(tag.line[n][h]) < float(R.spannungen()[int(l.v)].cap) * 0.98 or geprueft >= 6:
+			if l.st != "ok" or absf(tag.line[n][h]) < float(R.spannungen(k)[int(l.v)].cap) * 0.98 or geprueft >= 6:
 				continue
 			geprueft += 1
 			var probe := k.duplicate()

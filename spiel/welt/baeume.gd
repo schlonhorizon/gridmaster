@@ -86,6 +86,13 @@ func pflanze() -> void:
 		var r: float = Spiel.arten[o.k].r
 		if Orte.STADT.has(o.k):
 			r = Orte.STADT[o.k][0]
+		if o.has("zellen"):
+			for z: Dictionary in o.zellen:
+				if z.st != "frei":
+					frei["z%s,%s,%s" % [id, z.x, z.z]] = Vector3(z.x, 1.9 if o.k == "windpark" else 3.3, z.z)
+			var p := Parkbild.anschluss(o)
+			frei["o%s,%s" % [id, p]] = Vector3(p.x, 2.4, p.y)
+			continue
 		frei["o%s,%s,%s" % [id, o.x, o.z]] = Vector3(o.x, r + 1.2, o.z)
 	for l: Dictionary in Spiel.s.lines:
 		var w := leitungen.trassen.weg(int(l.id))
