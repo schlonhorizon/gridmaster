@@ -139,22 +139,34 @@ static func co2_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 
 static func reserve_abgabe(s: Dictionary) -> float:
 	# Runde 6 Abschnitt 6: Dauerhaft negative Reserve kostet Regelenergie-Umlage (Tsd. EUR/Monat),
-	# damit chronischer Mangel keine Rekordgewinne mehr abwirft.
+	# damit chronischer Mangel keine Rekordgewinne mehr abwirft (ab 3. Mangelmonat, >2,5 MW Defizit).
+	# Wer bereits aktiv ein regelbares Kraftwerk oder einen Speicher baut, zahlt waehrend der Bauzeit nur die Haelfte.
 	if not ist_r2(s):
 		return 0.0
 	var st: Dictionary = s.get("st", {})
 	var mon: int = int(st.get("reserve_mangel_monate", 0))
 	var def_mw: float = float(st.get("reserve_defizit_mw", 0.0))
-	if mon < 2 or def_mw <= 0.5:
+	if mon < 3 or def_mw <= 2.5:
 		return 0.0
 	var schw: String = String(s.get("schwierigkeit", "normal"))
-	var satz: float = 18.0
+	var satz: float = 11.0
 	if schw == "entspannt":
-		satz = 12.0
+		satz = 7.0
 	elif schw == "hart":
-		satz = 24.0
-	var dauer_fak: float = minf(2.5, 0.75 + float(mon - 1) * 0.25)
-	return def_mw * satz * dauer_fak * unterhalt_faktor(s)
+		satz = 16.0
+	var dauer_fak: float = minf(1.8, 0.60 + float(mon - 2) * 0.20)
+	var bau_rabatt: float = 1.0
+	var sites: Dictionary = s.get("sites", {})
+	for p: Dictionary in s.get("proj", []):
+		var pt: String = String(p.get("t", ""))
+		if pt == "site" or pt == "ausbau":
+			var pid: String = String(p.get("id", ""))
+			if sites.has(pid):
+				var src_p: String = String(RegelnDaten.ARTEN[sites[pid]["k"]].get("src", ""))
+				if src_p == "gas" or src_p == "oel" or src_p == "kohle" or src_p == "braun" or src_p == "wasser" or src_p == "bio" or src_p == "geo" or src_p == "atom" or src_p == "bat" or src_p == "psw":
+					bau_rabatt = 0.5
+					break
+	return def_mw * satz * dauer_fak * bau_rabatt * unterhalt_faktor(s)
 
 
 static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
@@ -168,12 +180,12 @@ static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
 		return
 	var res_d: Dictionary = RegelnStromdaten.reserve(s)
 	var res_mw: float = float(res_d.get("reserve", 0.0))
-	if res_mw < -0.5:
+	if res_mw < -2.5:
 		var mon_neu: int = int(st.get("reserve_mangel_monate", 0)) + 1
 		var def_mw: float = RegelnLand.runde_stellen(absf(res_mw), 2)
 		st["reserve_mangel_monate"] = mon_neu
 		st["reserve_defizit_mw"] = def_mw
-		if mon_neu == 1 or mon_neu == 2 or mon_neu % 6 == 0:
+		if mon_neu == 2 or mon_neu == 3 or mon_neu % 6 == 0:
 			ev.append({
 				"t": "reserve_knapp",
 				"defizit": def_mw,

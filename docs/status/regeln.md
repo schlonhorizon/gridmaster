@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–6 bereit: ja** (133 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 6 komplett bereit: ja** (alle 7 Abschnitte, 133 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße; 13-Jahres-Balancing dokumentiert) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 6 – Fertig
 - **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
@@ -33,14 +33,23 @@
     - `Regeln.netzansicht(s, art) -> Dictionary` (`{linien, orte, felder}`) für alle 7 Ansichten `auslastung`, `winter`, `ausfall`, `fluss` (mit Vorzeichen), `bilanz`, `risiko` und `spannung`.
     - Planungsmodus (`s.plan`, `Regeln.plan_vorschau(s)`, `Regeln.plan_starte(s)`, `Regeln.plan_verwirf(s)`, abschaltbar über `planungsmodus`): baut mit vorhandenen Trupps, **alte Leitungen bleiben aktiv, bis alles Neue läuft**, und werden erst danach automatisch entfernt.
     - `Regeln.strom_jetzt(s, h, netz_id)` ergänzt `moeglich` (maximal mögliche MW aller angeschlossenen Quellen samt Import in Stunde `h`).
-- **Abschnitt 6 (Ökostrom-Grenzen, gleichmäßige Entwicklungspunkte, Reserve-Gewinnbremse & Gruppen) — bereit: ja:**
+- **Abschnitt 6 (Ökostrom-Grenzen, gleichmäßige Entwicklungspunkte, Reserve-Gewinnbremse & Gruppen) — bereit: ja (`331fd13`):**
   - `spiel/regeln/oekostrom.gd`: `Regeln.gruenstrom(s)` liefert zusätzlich die Jahresbilanz (`erzeugt_jahr`, `vergeben_jahr`, `frei_jahr`, `frei`, `ueberbucht_jahr`). `Regeln.darf_tarif(s, ort_id, tarif)` / `setze_tarif` blocken Ökostrom-Zuteilung, sobald die jährliche freie Menge nicht reicht (`grund.oekostrom_nicht_genug`); nachträgliche Unterdeckung durch Wachstum/Alterung kostet deutlich Vertrauen (`st.ansehen −4..−6`) samt Ereignis `oekostrom_knapp`.
   - `spiel/regeln/ablauf.gd`: Entwicklungspunkte aus Meilensteinen werden in Regelwerk 2 über ein rollierendes 6-Monats-Fenster geglättet — **nie mehr als 3 Punkte in 6 Monaten**, ohne Punkte zu verlieren.
-  - `spiel/regeln/r2.gd` + `finanzlage.gd`: dauerhaft negative Reserve (ab Monat 12, nach 1 Monat Übergang) kostet eine steigende Regelenergie-Umlage (`reserve_abgabe`, `guv.reserve`, Ereignis `reserve_knapp`), sodass chronischer Reservemangel keine Rekordgewinne mehr erzielt; Ertrags-Invariante bleibt exakt `0,000`.
+  - `spiel/regeln/r2.gd` + `finanzlage.gd`: dauerhaft negative Reserve (ab Monat 12, nach 2 Übergangsmonaten, Defizit > 2,5 MW) kostet eine steigende Regelenergie-Umlage (`reserve_abgabe`, `guv.reserve`, Ereignis `reserve_knapp`; halbiert während aktivem Neubau regelbarer Leistung/Speicher), sodass chronischer Reservemangel keine Rekordgewinne mehr erzielt; Ertrags-Invariante bleibt exakt `0,000`.
   - `spiel/regeln/stromdaten.gd`: `s.gruppen`, `Regeln.setze_gruppen(s, liste)` und `Regeln.gruppenbild(s, ids, tag)` liefern `{last, quellen, fehlt}` mit je 24 Stundenwerten analog zu `typtage`.
+- **Abschnitt 7 (Balancing bis Jahr 13 inkl. `planlos`, Doku & CI) — bereit: ja:**
+  - `spiel/tests/spieler.gd` auf alle Runde-6-Mechaniken umgestellt (Flächenparks, Wasserstellen, Vorsorge, Abschaltverträge, Doppel-Stromkreis, geplante Modernisierung) und um den dritten Stil `--stil=planlos` (wie Leon) sowie Messung von Notfallfenstern/Jahr, freier Fläche im Startgebiet (`alt`) in Jahr 8 und Max-Punkten in 6 Monaten erweitert.
+  - 40 Partien × 156 Monate (13 Jahre) auf `buchtal2` gelaufen und ehrlich in `docs/status/balancing.md` dokumentiert:
+    - **Normal `standard`:** 9/10 überstehen 13 Jahre, Notfallfenster **0,10/J (Max 1)**, freie Fläche Startgebiet J8 **43,2 %**, Max Pt/6M **3**.
+    - **Normal `mensch`:** 6/10 überstehen 13 Jahre, Notfallfenster **0,13/J (Max 1)**, freie Fläche J8 **43,9 %**, Max Pt/6M **3**.
+    - **Normal `planlos`:** 10/10 geraten in Jahr 4–7 sichtbar in Schwierigkeiten (bis 15,3 % Fehlstrom, 24 Kündigungen, 7.010 Tsd. € Reserve-Umlage), **3/10** fangen sich bis Jahr 13; Notfallfenster **0,25/J (Max 2)**, freie Fläche J8 **49,0 %**, Max Pt/6M **3**.
+    - **Entspannt `standard`:** 5/5 überstehen 13 Jahre; **Hart `standard`:** 0/5 über 13 Jahre (sehr eng ab Jahr 9, ehrlich in `balancing.md` vermerkt).
+  - `spiel/regeln/REGELWERK2.md` (Abschnitt 14) und `spiel/regeln/TEXTSCHLUESSEL.md` vollständig für Runde 6 aktualisiert.
+  - Prüfungen lokal grün: `pruefe.gd` **133 OK, 0 Fehler** (R1 `Verlauf 77` & `231` = `0,000000` Abweichung), `pruefe_stil.gd` **61 Dateien, 0 Verstöße**, `--import` und `--quit-after 5` fehlerfrei.
 
 ## Runde 6 – Offen
-- Abschnitt 7: Balancing bis Jahr 13 (inkl. `planlos`), Doku & CI
+- Nichts (alle Abschnitte 1–7 von Runde 6 sind fertig, geprüft und gepusht).
 
 ## Runde 5 – Fertig
 - **Abschnitt 1 (Import von Anfang an, Netzanschluss, Importverträge & Abregelung) — bereit: ja (`8213dc8`):**
@@ -227,20 +236,29 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - **Großkunden-Lieferverträge** (`grosskunden_vertraege`, `Regeln.grosskunden_angebote(s)` / `schliesse_grosskunden_vertrag(s, id)`): Angeschlossene Großkunden ab 4 MW können optional einen 12-Monats-Vertrag abschließen (**+12 % Kundenpreis**, dafür **doppelte Ausfallstrafe** bei Unterversorgung). **Grund:** Belohnt echte Netz-Redundanz (Ringleitungen, verstärkte Masten, Reservekraftwerke) mit einer klaren Risiko-Ertrags-Abwägung.
 - **Bürgermeister mit Wünschen** (`buergermeister_wuensche`, `Regeln.buergermeister_wunsch(s)`): Einmal im Jahr meldet eine angeschlossene Gemeinde einen konkreten Wunsch (6 Monate ohne Ausfall, 55 % Erneuerbare oder verstärkte Zuleitung) mit 450–600 Tsd. € Prämie bei Erfüllung und ohne Strafe bei Ignorieren. **Grund:** Bringt greifbare Nahziele zwischen den großen Meilensteinen ins Spiel und macht die Orte lebendiger.
 - **P90-Projektkredit für Wind & Solar** (`projektkredit_p90`, in `Regeln.projektangebot(s, k, x, z)`): Banken bemessen die Kredithöhe bei Wind- und Solarparks nach dem P90-Ertrag („schwaches Jahr“, `ertrag_schwach`) statt nach dem Mittelwert (`ertrag_normal`). **Grund:** Macht Wetterrisiko im Finanzierungsangebot realistisch und spürbar, ohne die Hauptleiste zu überladen.
+- **Runde-6-Schalter in `spiel/daten/ideen.json` (alle abschaltbar gemäß `runde6-absprache.md`):** `vorsorge` (automatische Notfall-Vorsorge), `abschaltvertrag` (große Betriebe −12 % Preis, bis 4×/Jahr straffrei abschaltbar), `doppel_stromkreis` (`l.sys = 2` auf denselben Masten), `erdkabel` (`l.kabel = 1`, 20 kV bis 15 km, sturmsicher), `entlastung` (durchgerechnete Entlastungsvorschläge für volle Leitungen) und `planungsmodus` (`s.plan` mit automatischem Rückbau erst nach Fertigstellung aller Neubauten).
 
 ## Offen
-- Nichts (alle Punkte A, B 1–9, C und D von Runde 2 sind abgeschlossen und geprüft).
+- Nichts (alle Abschnitte 1–7 von Runde 6 sind abgeschlossen, geprüft und gepusht).
 
 ## Selbst entschieden
-- Kraftwerks-Nennlebensdauer (`leben`) für Regelwerk 2 auf 60 Monate (Wind/Solar/Speicher/See), 72 Monate (Gas/Kohle/Braunkohle) und 96 Monate (Wasser/Kernkraft) gesetzt, damit Alterung innerhalb einer 8-Jahres-Partie echte Entscheidungen erzeugt.
-- Einheitliche progressive Unternehmenssteuer in Regelwerk 2 (identisch auf allen Schwierigkeiten, ab 120 Tsd. €/Monat Gewinn: 30 % bis 600 Tsd. €, 65 % darüber), damit `Normal` in keinem Jahr über 15 Mio. € Median-Kasse wächst, ohne das frühe Wachstum abzuwürgen.
+- **Runde 6:**
+  - `buchtal2.json`: 5 Wasserstellen entlang des Bergflusses im Hochtal (`ws1`–`ws5`: 3× `wasser`, 1× `wasser_m`, 1× `wasser_g`, `winkel = atan2(dx, dz)` stromabwärts passend zu `spiel/welt/land.gd`); `nordland.json` analog auf `R = 50` mit 4 Wasserstellen im Hochgebirge.
+  - Flächenparks (`windpark`, `solarpark`, `seepark`, `tagebau`): Sechseck-Raster `2,5 km` mit axialer ID `"q,r"`, Pacht je Zelle/Monat (`2,2` / `1,4` / `4,5` / `3,0` Tsd. €), Anlagengröße & Zellengrenze steigen mit `_m`/`_g`-Entwicklungsstufen; Modernisierung führt automatisch Repowering auf aktuelle Anlagenleistung aus.
+  - Vorsorge-Buchung (`RegelnNotfall.buche_automatisch`): automatische Vorsorge-Entscheidungen werden erst bei `monat_weiter` in `s["cash"]` gebucht, damit die Hintergrund-Thread-Prüfung aus `spiel/welt/spiel.gd` auf einer Kopie keine Doppelbuchung erzeugt.
+  - Reserve-Gewinnbremse (`RegelnR2.reserve_abgabe`): greift ab Monat 12 nach 2 Übergangsmonaten bei > 2,5 MW Defizit (`7 / 11 / 16` Tsd. €/MW/Monat je Schwierigkeit, max. `1,8×` Dauerfaktor) und halbiert sich während aktivem Neubau regelbarer Kraftwerke oder Speicher, damit Spieler sich bei rechtzeitiger Reaktion fangen können.
+  - Ökostrom-Jahresgrenze (`RegelnOekostrom`): `setze_tarif` erlaubt 5 % Toleranz gegenüber dem erwarteten Jahresbedarf (`frei_jahr >= bedarf_jahr * 0,95`); nachträgliche Unterdeckung durch Wachstum/Alterung kostet 4–6 Ansehenspunkte und 8 % Malus.
+  - Spielstand-Version in `spiel/menue/spielstaende.gd` auf `VERSION = 3` erhöht; ältere Stände zeigen „Aus einer älteren Version“ und bieten nur noch „Löschen“.
+- Kraftwerks-Nennlebensdauer (`leben`) für Regelwerk 2 in Runde 6 auf realistische 15 / 20 / 25 / 30 Jahre (180 / 240 / 300 / 360 Monate) angehoben; nur `alt` bleibt bei 72 Monaten.
+- Einheitliche progressive Unternehmenssteuer in Regelwerk 2 (identisch auf allen Schwierigkeiten, ab 120 Tsd. €/Monat Gewinn: 35 % / 72 % / 88 %), damit `Normal` über 13 Jahre spannend bleibt, ohne frühes Wachstum abzuwürgen.
 - Alle sichtbaren Menü-Texte liegen in `spiel/menue/menue_texte_standard.json` und werden vorrangig aus `spiel/daten/texte.json` überschrieben.
 - `MenueUebergabe` arbeitet statisch ohne Pflicht-Autoload in `project.godot`.
 
 ## Wünsche an andere
-- Bereich Welt (`spiel/daten/texte.json`): Die neuen Textschlüssel aus `spiel/regeln/TEXTSCHLUESSEL.md` (inkl. `grund.idee_aus`, `grund.kein_grosskunde`, `grund.vertrag_laeuft`) und `spiel/menue/menue_texte_standard.json` übernehmen; bei Interesse die drei Ideen-Funktionen (`wetterbericht`, `grosskunden_angebote`, `buergermeister_wunsch`) in Leitwarte/Ortskarte anzeigen.
-- Bereich Welt (`spiel/welt/spiel.gd`): Nach Merge von `agent/regeln` können die vorübergehenden Workarounds in `_neuer_knoten` (`MenueHintergrundWelt`-Tausch und `ScrollContainer`-Breite 860) entfernt werden, da `spiel/menue/` jetzt direkt `MenueWelt` und 860 px nutzt.
+- Bereich Welt (`spiel/daten/texte.json`): Die neuen Runde-6-Textschlüssel aus `spiel/regeln/TEXTSCHLUESSEL.md` (`grund.nur_wasserstelle`, `grund.wasserstelle_belegt`, `grund.park_*`, `grund.nicht_abschaltbar`, `grund.kabel_*`, `grund.schon_zwei_systeme`, `grund.umbau_laeuft`, `grund.plan_leer`, `grund.oekostrom_nicht_genug`, `entlastung.*`, `ereignis.alter_hinweis`, `ereignis.mod_*`, `ereignis.mangel_warnung`, `ereignis.plan_abriss`, `ereignis.oekostrom_knapp`, `ereignis.reserve_knapp`, `guv.reserve`, `geld.grund.reserve`) übernehmen.
+- Bereich Welt (`spiel/welt/spiel.gd`): Nach Merge von `agent/regeln` können `Regeln.wasserstellen(s)`, `Regeln.parkzellen/park_vorschau/lege_park_an/erweitere_park/baue_anlagen`, `Regeln.setze_vorsorge/mangel/abschaltvertrag`, `Regeln.altern/plane_modernisierung`, `Regeln.zweites_system/entlastung/netzansicht/plan_*`, `Regeln.strom_jetzt(...).moeglich` und `Regeln.setze_gruppen/gruppenbild` direkt angebunden werden.
 
 ## Nicht getestet
-- Grafische Darstellung von `spiel/menue/` auf einem echten Bildschirm (nur Headless-Start, Szenen-Load, `pruefe_stil.gd` und Funktionstests geprüft).
-- Monostrategien „rein fossil“ und „rein erneuerbar“ von Hand durch einen menschlichen Spieler (automatische Prüfung mit `spieler.gd` siehe `docs/status/balancing.md`).
+- Grafische Darstellung von `spiel/menue/` und den neuen Runde-6-Karten/Parks/Ansichten auf einem echten Bildschirm (nur Headless-Start `--import` / `--quit-after 5`, `pruefe.gd`, `pruefe_stil.gd` und 13-Jahres-Balancing mit `spieler.gd` geprüft).
+- Interaktive Nutzung der neuen Runde-6-Funktionen im Zusammenspiel mit den noch parallel entstehenden UI-/Welt-Erweiterungen in `agent/welt` und 3D-Modellen in `agent/modelle`.
+- Reiner Rohstoffverkauf-Test auf `buchtal2` (Tagebau wurde auf Flächenmodell umgestellt; `spieler.gd --rohstoff-test` wurde in Runde 6 nicht erneut ausgeführt).
