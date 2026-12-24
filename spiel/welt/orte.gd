@@ -136,7 +136,7 @@ func bau_stand() -> Dictionary:
 # ---------- Abgleich mit dem Spielstand ----------
 func gleiche_ab(sofort: bool = false) -> void:
 	for id: String in _da.keys():
-		if not Spiel.s.sites.has(id) or Spiel.s.sites[id].k != _da[id].art or _da[id].x != float(Spiel.s.sites[id].x):
+		if not Spiel.s.sites.has(id) or Spiel.s.sites[id].k != _da[id].art or Groessen.form(Spiel.s.sites[id]) != _da[id].form or _da[id].x != float(Spiel.s.sites[id].x):
 			_da[id].k.queue_free()
 			_da.erase(id)
 			_haeuser = _haeuser.filter(func(h: Dictionary) -> bool: return h.ort != id)
@@ -156,8 +156,8 @@ func _setze(o: Dictionary) -> Dictionary:
 	var k := Node3D.new()
 	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k), o.z)
 	add_child(k)
-	var e := {k = k, art = o.k, x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
-	var form: String = o.k
+	var e := {k = k, art = o.k, form = Groessen.form(o), x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
+	var form := Groessen.form(o)
 	if STADT.has(o.k):
 		form = "kirche" if o.k == "dorf" else "rathaus"
 		_lege_haeuser(o)

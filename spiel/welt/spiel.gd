@@ -819,7 +819,7 @@ func strom_jetzt() -> Dictionary:
 	var i := clampi(int(zeit), 0, 23)
 	return {quellen = quellen, abnehmer = [{gruppe = "staedte", mw = st}, {gruppe = "industrie", mw = ind}, {gruppe = "speicher", mw = laden}, {gruppe = "export", mw = ex}],
 		import = maxf(0.0, jetzt("imp")), export = ex, laden = laden, fehlt = fehlt if fehlt > Strombild.NICHTS else 0.0, abgeregelt = maxf(0.0, jetzt("lost")),
-		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i]}
+		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i], moeglich = zur_zeit(strom.moeglich)}
 
 
 ## Dasselbe nach Orten: {quellen: [{id, mw, hoechst}], abnehmer: [{id, mw}]}, das Groesste zuerst

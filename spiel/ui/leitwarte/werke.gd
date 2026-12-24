@@ -68,7 +68,7 @@ func _reihe(w: Dictionary, r2: bool) -> Dictionary:
 		stand = [Texte.t("brett.ohne"), Werte.WARN]
 	elif bat:
 		stand = [Texte.t("lw.speichert"), Werte.LEISE]
-	var zellen: Array = [{bild = Modellbilder.bild(Spiel.art(w).modell), text = w.n}, Texte.mw_rund(_mw(w)), stand, Texte.geld(n), Texte.t("ort.euro", [roundi(k)]) if k > 0.0 else "–"]
+	var zellen: Array = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw_rund(_mw(w)), stand, Texte.geld(n), Texte.t("ort.euro", [roundi(k)]) if k > 0.0 else "–"]
 	var sortier: Array = [null, _mw(w), last, n, k]
 	if r2:
 		var st := Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert)
@@ -87,7 +87,7 @@ static func _mw(w: Dictionary) -> float:
 func _werk(v: VBoxContainer, w: Dictionary) -> void:
 	var t := Spiel.art(w)
 	var e := Spiel.ertrag(w)
-	steckbrief(v, w.n, "%s, %s" % [Texte.t("art." + w.k), Texte.mw_rund(_mw(w))], "", Werte.TEXT, Modellbilder.bild(t.modell))
+	steckbrief(v, w.n, "%s, %s" % [Texte.t("art." + w.k), Texte.mw_rund(_mw(w))], "", Werte.TEXT, Modellbilder.bild(Groessen.form(w)))
 	if Spiel.d.gen.has(w.id):
 		tageskurve(v, Spiel.d.gen[w.id], Werte.QUELLE.get(t.src, Werte.LEISE), 170.0)
 	else:

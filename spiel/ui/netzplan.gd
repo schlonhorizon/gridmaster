@@ -18,11 +18,6 @@ var gesperrt: Array[Rect2] = []
 var _zellen := PackedByteArray()
 var _breit := 0
 var _hoch := 0
-var _feldnamen: Array[Rect2] = []
-var _seite: Dictionary = {}
-var _namen: Array = []
-var _namen_fuer: Array = []
-var _namen_alter := 0.0
 
 
 func _ready() -> void:
@@ -30,9 +25,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _process(dt: float) -> void:
+func _process(_dt: float) -> void:
 	visible = bed.kamera.plan > 0.01
-	_namen_alter += dt
 	if visible:
 		queue_redraw()
 
@@ -54,13 +48,12 @@ func _draw() -> void:
 	modulate.a = smoothstep(0.35, 1.0, bed.kamera.plan)
 	draw_rect(Rect2(Vector2.ZERO, size), Werte.PLAN_GRUND)
 	var px := bed.kamera.massstab()
-	_feldnamen.clear()
 	for id: String in Spiel.felder():
 		if not Spiel.gehoert(id):
-			_feld(id, px)
+			_feld(id)
 	for id: String in Spiel.felder():
 		if Spiel.gehoert(id):
-			_feld(id, px)
+			_feld(id)
 	_fluss(px)
 	var g := gross()
 	_vorschau_unten(px, g)
@@ -80,8 +73,7 @@ func _draw() -> void:
 
 
 # ---------- Land ----------
-func _feld(id: String, px: float) -> void:
-	var f: Dictionary = Spiel.felder()[id]
+func _feld(id: String) -> void:
 	var e := PackedVector2Array()
 	for q in land.ecken(id, 0.985):
 		e.append(_p(q.x, q.y))
@@ -90,13 +82,6 @@ func _feld(id: String, px: float) -> void:
 	draw_colored_polygon(e, Werte.PLAN_FELD if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
 	e.append(e[0])
 	draw_polyline(e, Werte.PLAN_KANTE, 1.5, true)
-	if eigen:
-		var oben := e[0]
-		for q in e:
-			oben = q if q.y < oben.y else oben
-		var q := Vector2(_p(f.x, f.z).x, oben.y + clampf(px * 5.0, 28.0, 60.0))
-		_feldnamen.append(Rect2(q - Vector2(50, 15), Vector2(100, 19)))
-		Stil.schreibe(self, f.n, q, Werte.GROSS, Werte.FETT, Werte.PLAN_BAU, 0.5)
 
 
 func _fluss(px: float) -> void:
@@ -143,7 +128,7 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 		var schritt := 30.0 * g
 		_punkte(p, schritt, fposmod(Time.get_ticks_msec() * 0.03 * signf(fluss), schritt) if Stil.bewegt else 0.0, r, ton)
 	if h or v > 0 or anteil > KNAPP:
-		zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP])
+		zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP, h])
 
 
 func _punkte(p: PackedVector2Array, schritt: float, ab: float, r: float, ton: Color) -> void:
@@ -288,107 +273,235 @@ static func _vieleck(c: CanvasItem, p: Vector2, r: float, n: int, dreh: float, t
 
 
 # ---------- Beschriftung ----------
-## Belegung in groben Zellen: 1 Linie, 2 Ort oder Schild
+## Die Plaetze stehen je Zoomstufe fest: Gerechnet wird im Plan selbst, nicht im Bildausschnitt,
+## und immer mit dem kleinsten Massstab der Stufe. Beim Schieben und bei kleinen Zoomschritten bewegt sich nichts.
+const STUFE := 1.28
+
+var _stufe := -999
+var _platz_fuer: Array = []
+## Ort -> Seite des Namens, Leitung -> Anteil der Laenge, Feld -> Stelle im Plan
+var _seite: Dictionary = {}
+var _zahl_bei: Dictionary = {}
+var _feld_bei: Dictionary = {}
+var _null := Vector2.ZERO
+## Zeichen und Schilder, genau
+var _fest: Array[Rect2] = []
+
+
+## 1 Linie in groben Zellen, 2 Ort oder Schild als genaues Rechteck
 func _belege(r: Rect2, was: int) -> void:
-	var a := Vector2i((r.position / ZELLE).floor())
-	var b := Vector2i((r.end / ZELLE).floor())
+	if was == 2:
+		_fest.append(r)
+		return
+	var a := Vector2i(((r.position - _null) / ZELLE).floor())
+	var b := Vector2i(((r.end - _null) / ZELLE).floor())
 	for y in range(maxi(0, a.y), mini(_hoch - 1, b.y) + 1):
 		for x in range(maxi(0, a.x), mini(_breit - 1, b.x) + 1):
 			_zellen[y * _breit + x] |= was
 
 
-func _frei(r: Rect2, was: int) -> bool:
-	var a := Vector2i((r.position / ZELLE).floor())
-	var b := Vector2i((r.end / ZELLE).floor())
+## Wie viele Schilder oder Linienzellen in diesem Rechteck liegen
+func _belegt(r: Rect2, was: int) -> int:
+	if was == 2:
+		var k := 0
+		for f in _fest:
+			if f.intersects(r):
+				k += 1
+		return k
+	var a := Vector2i(((r.position - _null) / ZELLE).floor())
+	var b := Vector2i(((r.end - _null) / ZELLE).floor())
 	if a.x < 0 or a.y < 0 or b.x >= _breit or b.y >= _hoch:
-		return false
+		return 999
+	var n := 0
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			if _zellen[y * _breit + x] & was:
-				return false
-	return true
+				n += 1
+	return n
 
 
-func _beschrifte(orte: Array, zahlen: Array, g: float) -> void:
-	## Die Plaetze aendern sich nur mit dem Bild oder dem Stand, nicht mit jedem Bild.
-	var fuer := [bed.kamera.ort, bed.kamera.weite, bed.kamera.plan, bed.lage.stand, Spiel.stand_nummer(), bed.unter.get("id"), bed.auswahl.get("id"), size]
-	if fuer != _namen_fuer or _namen_alter > 0.5:
-		_namen_fuer = fuer
-		_namen_alter = 0.0
-		_verteile(orte, zahlen, g)
-	for e: Array in _namen:
-		var r: Rect2 = e[0]
-		var voll: bool = e[2]
-		if e[3]:
-			draw_style_box(Stil.flaeche(Werte.PLAN_VOLL if voll else Werte.PLAN_FELD, 5.0, Vector2.ZERO, Color.TRANSPARENT if voll else Werte.PLAN_KANTE, 1), r)
-		else:
-			draw_style_box(Stil.flaeche(Color(Werte.STROM if e[4] else Werte.PLAN_FELD, 1.0 if e[4] else 0.85), 5.0, Vector2.ZERO), r)
-		Stil.schreibe(self, e[1], Vector2(r.get_center().x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_FELD if voll and e[3] else Werte.PLAN_VOLL if voll else Werte.PLAN_LINIE, 0.5)
+func _merke_stufe() -> void:
+	var px := bed.kamera.massstab()
+	var x := log(px) / log(STUFE)
+	## Etwas Spiel an der Grenze, damit nichts hin und her springt
+	if x < _stufe - 0.12 or x > _stufe + 1.12:
+		_stufe = floori(x)
+	var fuer := [_stufe, bed.lage.stand, hash(Spiel.s.sites.keys()), (Spiel.s.lines as Array).size(), (Spiel.s.own as Array).size()]
+	if fuer != _platz_fuer:
+		_platz_fuer = fuer
+		_verteile(pow(STUFE, _stufe))
 
 
-func _verteile(orte: Array, zahlen: Array, g: float) -> void:
-	_namen.clear()
-	_breit = ceili(size.x / ZELLE)
-	_hoch = ceili(size.y / ZELLE)
+## Staedte, dann Umspannwerke, dann Kraftwerke. Abzweige haben nur beim Ueberfahren einen Namen.
+static func _rang(w: Dictionary) -> float:
+	var t := Spiel.art(w)
+	if Orte.STADT.has(w.k):
+		return 400.0 + float(w.get("mw", 1.0))
+	if t.has("tr"):
+		return 300.0 + float(t.tr)
+	match str(t.t):
+		"n":
+			return 290.0
+		"g":
+			return 200.0 + float(w.get("mw", t.get("mw", 1.0)))
+		"c":
+			return 100.0 + float(w.get("mw", 1.0))
+		"r":
+			return 50.0
+	return 0.0
+
+
+func _verteile(px: float) -> void:
+	_seite.clear()
+	_zahl_bei.clear()
+	_feld_bei.clear()
+	_fest.clear()
+	var g := clampf(sqrt(px / 8.0), 0.75, 1.9)
+	var rahmen := Rect2()
+	var erst := true
+	for id: String in Spiel.felder():
+		for q in land.ecken(id):
+			rahmen = Rect2(q * px, Vector2.ZERO) if erst else rahmen.expand(q * px)
+			erst = false
+	rahmen = rahmen.grow(260.0)
+	_null = rahmen.position
+	_breit = ceili(rahmen.size.x / ZELLE)
+	_hoch = ceili(rahmen.size.y / ZELLE)
 	_zellen.resize(_breit * _hoch)
 	_zellen.fill(0)
+	var zuege := {}
 	for l: Dictionary in Spiel.s.lines:
-		var p := bed.linie_im_bild(l)
+		var p := bed.linie_im_plan(l, px)
+		zuege[int(l.id)] = p
 		for i in p.size() - 1:
 			var n := maxi(1, ceili(p[i].distance_to(p[i + 1]) / 6.0))
 			for k in n:
 				_belege(Rect2(p[i].lerp(p[i + 1], float(k) / n), Vector2.ZERO), 1)
+	var orte: Array = []
+	for id: String in Spiel.s.sites:
+		var w := Spiel.ort(id)
+		if Spiel.meins(w):
+			orte.append(w)
+			var r := radius(w, g) + 1.0
+			_belege(Rect2(bed.ort_im_plan(w) * px - Vector2(r, r), Vector2(r, r) * 2.0), 2)
+	orte.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rang(a) > _rang(b))
+	var gross_ := orte.filter(func(w: Dictionary) -> bool: return _rang(w) >= 200.0)
+	_setze_namen(gross_, px, g)
+	_setze_felder(px)
+	_setze_zahlen(zuege, 1)
+	_setze_namen(orte.slice(gross_.size()).filter(func(w: Dictionary) -> bool: return _rang(w) > 0.0), px, g)
+	_setze_zahlen(zuege, 0)
+
+
+static func _breite(t: String, rand: float) -> float:
+	return Stil.schrift(Werte.FETT).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + rand
+
+
+func _setze_namen(orte: Array, px: float, g: float) -> void:
 	for w: Dictionary in orte:
-		var r := radius(w, g) + 1.0
-		_belege(Rect2(bed.ort_im_bild(w) - Vector2(r, r), Vector2(r, r) * 2.0), 2)
-	for r in gesperrt + _feldnamen:
-		_belege(r, 2)
-	var f := Stil.schrift(Werte.FETT)
-	zahlen.sort_custom(func(a: Array, b: Array) -> bool: return int(a[3]) * 2 + int(a[4]) > int(b[3]) * 2 + int(b[4]))
-	for e: Array in zahlen:
-		var b := f.get_string_size(e[2], HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 12.0
-		var p: PackedVector2Array = e[1]
+		var p: Vector2 = bed.ort_im_plan(w) * px
+		var b := Vector2(_breite(w.n, 8.0), 19.0)
+		var r := radius(w, g) + 4.0
+		## Am liebsten ganz frei, sonst ueber moeglichst wenig Linie
+		var best := 9999
+		for i in SEITEN:
+			var q := Rect2(p + _wo(i, r, b), b)
+			if _belegt(q, 2) > 0:
+				continue
+			var n := _belegt(q, 1)
+			if n < best:
+				best = n
+				_seite[w.id] = i
+		if _seite.has(w.id):
+			_belege(Rect2(p + _wo(_seite[w.id], r, b), b), 2)
+
+
+## Gebietsnamen dorthin, wo weder Zeichen noch Linien liegen, moeglichst weit oben im Feld
+func _setze_felder(px: float) -> void:
+	for id: String in Spiel.s.own:
+		var f: Dictionary = Spiel.felder()[id]
+		var r: float = float(Spiel.R.karte().R) * px
+		var b := Vector2(Stil.schrift(Werte.FETT).get_string_size(f.n, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.GROSS).x + 12.0, 24.0)
+		var best := INF
+		for j in 13:
+			for i in 9:
+				var y := lerpf(-0.86, 0.8, j / 12.0) * r
+				## So breit ist das Sechseck auf dieser Hoehe
+				var halb := (minf(0.866 * r, (r - absf(y)) * 1.732) - b.x * 0.5 - 6.0)
+				if halb < 0.0:
+					continue
+				var x := halb * (ceilf(i / 2.0) / 4.0) * (1.0 if i % 2 else -1.0)
+				var q := Rect2(Vector2(f.x, f.z) * px + Vector2(x, y) - b * 0.5, b)
+				var wert := _belegt(q, 2) * 50.0 + _belegt(q, 1) * 12.0 + j * 1.5 + absf(x) / r * 6.0
+				if wert < best:
+					best = wert
+					_feld_bei[id] = (q.position + b * 0.5) / px
+		if _feld_bei.has(id):
+			_belege(Rect2(_feld_bei[id] * px - b * 0.5, b), 2)
+
+
+## ab: 1 fuer 110 und 380 kV, 0 fuer den Rest
+func _setze_zahlen(zuege: Dictionary, ab: int) -> void:
+	var b := Vector2(_breite("100 %", 12.0), 20.0)
+	for l: Dictionary in Spiel.s.lines:
+		if mini(1, int(l.v)) != ab:
+			continue
+		var p: PackedVector2Array = zuege[int(l.id)]
+		if p.size() < 2:
+			continue
 		## Auf dem laengsten geraden Stueck
 		var best := 0
+		var davor := 0.0
+		var lang := 0.0
 		for i in p.size() - 1:
 			if p[i].distance_to(p[i + 1]) > p[best].distance_to(p[best + 1]):
 				best = i
-		if p[best].distance_to(p[best + 1]) < 40.0 and not e[4]:
+				davor = lang
+			lang += p[i].distance_to(p[i + 1])
+		var stueck := p[best].distance_to(p[best + 1])
+		if stueck < 30.0:
 			continue
-		for t: float in [0.5, 0.3, 0.7]:
-			var r := Rect2(p[best].lerp(p[best + 1], t) - Vector2(b * 0.5, 10.0), Vector2(b, 20.0))
-			if _frei(r, 2):
+		for t: float in [0.5, 0.3, 0.7, 0.15, 0.85]:
+			var r := Rect2(p[best].lerp(p[best + 1], t) - b * 0.5, b)
+			if _belegt(r, 2) == 0:
 				_belege(r, 2)
-				_namen.append([r, e[2], e[3], true, false])
+				_zahl_bei[int(l.id)] = (davor + stueck * t) / maxf(lang, 1.0)
 				break
-	var liste: Array = []
+
+
+func _beschrifte(orte: Array, zahlen: Array, g: float) -> void:
+	_merke_stufe()
+	for id: String in _feld_bei:
+		if Spiel.felder().has(id):
+			var q := _p(_feld_bei[id].x, _feld_bei[id].y)
+			Stil.schreibe(self, Spiel.felder()[id].n, q + Vector2(0, 6), Werte.GROSS, Werte.FETT, Werte.PLAN_BAU, 0.5)
+	for e: Array in zahlen:
+		var id := int(e[0].id)
+		if not _zahl_bei.has(id) and not e[5]:
+			continue
+		var m := Leitungen._auf(e[1], float(_zahl_bei.get(id, 0.5)) * Trassen._laenge(e[1]))[0]
+		var b := Vector2(_breite(e[2], 12.0), 20.0)
+		var r := Rect2(m - b * 0.5, b)
+		draw_style_box(Stil.flaeche(Werte.PLAN_VOLL if e[3] else Werte.PLAN_FELD, 5.0, Vector2.ZERO, Color.TRANSPARENT if e[3] else Werte.PLAN_KANTE, 1), r)
+		Stil.schreibe(self, e[2], Vector2(m.x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_FELD if e[3] else Werte.PLAN_LINIE, 0.5)
+	## Das Ueberfahrene zuletzt, damit es oben liegt
+	var oben: Array = []
 	for w: Dictionary in orte:
-		var t: String = Spiel.art(w).t
-		var h := _hervor("ort", w.id)
-		var z := Schilder.zustand(w)
-		liste.append([(1000.0 if h else 0.0) + (200.0 if z in ["fehlt", "will", "defekt"] else 0.0) + ({c = 20.0, n = 30.0, g = 8.0, r = 6.0, k = 4.0 if Spiel.art(w).has("tr") else 0.0}[t] as float) + sqrt(float(w.get("mw", 1.0))), w, h, z])
-	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for e: Array in liste:
-		var w: Dictionary = e[1]
-		var p := bed.ort_im_bild(w)
-		var b := Vector2(f.get_string_size(w.n, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 8.0, 19.0)
-		var r := radius(w, g) + 4.0
-		var gefunden := false
-		for was: int in [3, 2]:
-			for i in range(-1, SEITEN):
-				## Zuerst die Seite von eben, dann springt nichts beim Schieben.
-				var s: int = _seite.get(w.id, 0) if i < 0 else i
-				var q := Rect2(p + _wo(s, r, b), b)
-				if _frei(q, was):
-					_belege(q, 2)
-					_seite[w.id] = s
-					_namen.append([q, w.n, e[3] in ["fehlt", "defekt"], false, e[2]])
-					gefunden = true
-					break
-			if gefunden:
-				break
-		if not gefunden and e[2]:
-			_namen.append([Rect2(p + _wo(0, r, b), b), w.n, false, false, true])
+		if _hervor("ort", w.id):
+			oben.append(w)
+		elif _seite.has(w.id):
+			_name(w, g, false)
+	for w: Dictionary in oben:
+		_name(w, g, true)
+
+
+func _name(w: Dictionary, g: float, hell: bool) -> void:
+	var b := Vector2(_breite(w.n, 8.0), 19.0)
+	var r := Rect2(bed.ort_im_bild(w) + _wo(_seite.get(w.id, 0), radius(w, g) + 4.0, b), b)
+	if not r.intersects(Rect2(Vector2.ZERO, size)):
+		return
+	draw_style_box(Stil.flaeche(Color(Werte.STROM if hell else Werte.PLAN_FELD, 1.0 if hell else 0.85), 5.0, Vector2.ZERO), r)
+	Stil.schreibe(self, w.n, Vector2(r.get_center().x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_VOLL if Schilder.zustand(w) in ["fehlt", "defekt"] else Werte.PLAN_LINIE, 0.5)
 
 
 static func _wo(s: int, r: float, b: Vector2) -> Vector2:

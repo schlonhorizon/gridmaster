@@ -145,10 +145,11 @@ func _naechstes() -> Array:
 	var l: Array = []
 	for p: Dictionary in lw.probleme.liste:
 		var e := p.duplicate()
-		var hin: Callable = p.hin
+		var hin: Callable = p.get("hin", Callable())
 		e.hin = func() -> void:
 			lw.leiste.oeffne("")
-			hin.call()
+			if hin.is_valid():
+				hin.call()
 		l.append(e)
 	var r := Spiel.reserve()
 	var b := Spiel.schlimmste

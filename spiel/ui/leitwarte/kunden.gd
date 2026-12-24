@@ -77,7 +77,7 @@ func _zeile_kunde(w: Dictionary) -> Dictionary:
 	var stand: Variant = [Texte.t("brett.wartet"), Werte.WARN] if Spiel.wartet(w) else [Texte.t("brett.spaeter"), Werte.LEISE]
 	if an and Spiel.d.cust.has(w.id):
 		stand = {balken = a, text = Texte.t("brett.prozent", [100 if gut else mini(99, int(a * 100.0))]), ton = Werte.GUT if gut else Werte.ROT}
-	return {zellen = [{bild = Modellbilder.bild(Spiel.art(w).modell), text = w.n}, Texte.mw_rund(Spiel.R.spitze(w)), Texte.t("ort.euro", [int(w.get("pr", Spiel.art(w).pr))]), [Texte.geld_vz(n), geldton(n)] if an else ["–", Werte.LEISE], stand],
+	return {zellen = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw_rund(Spiel.R.spitze(w)), Texte.t("ort.euro", [int(w.get("pr", Spiel.art(w).pr))]), [Texte.geld_vz(n), geldton(n)] if an else ["–", Werte.LEISE], stand],
 		sortier = [null, Spiel.R.spitze(w), float(w.get("pr", Spiel.art(w).pr)), n if an else -1e9, a], hell = merk.wahl == w.id, tat = func() -> void:
 			merk.wahl = w.id
 			lw.zeige_ruhig()}
@@ -97,7 +97,7 @@ func _kunde(v: VBoxContainer, w: Dictionary) -> void:
 	var an: bool = w.get("on", 0)
 	var e := Spiel.ertrag(w)
 	var n := float(e.get("netto", 0.0))
-	steckbrief(v, w.n, Texte.t("art." + w.k), Texte.geld_vz(n) if an else "", geldton(n), Modellbilder.bild(t.modell))
+	steckbrief(v, w.n, Texte.t("art." + w.k), Texte.geld_vz(n) if an else "", geldton(n), Modellbilder.bild(Groessen.form(w)))
 	if an and Spiel.d.cust.has(w.id):
 		var q: Dictionary = Spiel.d.cust[w.id]
 		var knapp := float(e.auslastung) < 0.998

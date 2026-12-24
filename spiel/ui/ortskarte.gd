@@ -7,6 +7,7 @@ const BREIT := 236.0
 
 var bed: Bedienung
 var _auf := 0.0
+var _alt := false
 var _kurve: Graph
 var _dunkel: Label
 var _kritisch_fuer := -1
@@ -15,8 +16,8 @@ var _wer := ""
 
 func _ready() -> void:
 	bed.auswahl_neu.connect(baue)
-	Spiel.stand_neu.connect(baue)
-	Spiel.rechnung_neu.connect(baue)
+	Spiel.stand_neu.connect(_veraltet)
+	Spiel.rechnung_neu.connect(_veraltet)
 	visible = false
 
 
@@ -58,7 +59,18 @@ func _stelle_im_bild() -> Array:
 	return [bed.im_bild(f.x, f.z), 90.0]
 
 
+## Nicht zwischen Druecken und Loslassen neu bauen, sonst geht der Klick verloren.
+func _veraltet() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and visible and bed.auswahl_da():
+		_alt = true
+	else:
+		baue()
+
+
 func folge(dt: float, belegt: Array[Rect2]) -> void:
+	if _alt and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_alt = false
+		baue()
 	if not visible or bed.auswahl.is_empty():
 		return
 	_auf = lerpf(_auf, 1.0, Stil.weich(dt)) if _auf < 0.997 else 1.0

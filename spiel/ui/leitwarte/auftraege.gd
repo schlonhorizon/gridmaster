@@ -72,12 +72,12 @@ func baue() -> void:
 
 
 static func bild(a: Dictionary) -> Texture2D:
-	var k: String = a.k
+	var k := Groessen.form(a)
 	if a.art != "bauplatz":
 		var w := Spiel.ort(a.ort)
 		if w.is_empty():
 			return null
-		k = Spiel.art(w).get("modell", w.k)
+		k = Groessen.form(w)
 	return Modellbilder.bild(k)
 
 

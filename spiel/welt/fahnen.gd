@@ -19,7 +19,7 @@ static func plaetze() -> Array:
 	for q: Dictionary in Spiel.s.ask:
 		for i in (q.spots as Array).size():
 			var p: Dictionary = q.spots[i]
-			aus.append({schluessel = "%s:%d" % [q.id, i], id = q.id, platz = i, x = float(p.x), z = float(p.z), k = q.k, name = q.n,
+			aus.append({schluessel = "%s:%d" % [q.id, i], id = q.id, platz = i, x = float(p.x), z = float(p.z), k = q.k, form = Groessen.form(q), name = q.n,
 				buchstabe = BUCHSTABEN[i] if (q.spots as Array).size() > 1 else ""})
 	return aus
 
@@ -48,7 +48,7 @@ func gleiche_ab() -> void:
 
 
 func _baue(p: Dictionary) -> Dictionary:
-	var m := Modellbilder.modell(p.k)
+	var m := Modellbilder.modell(p.form)
 	if m == null:
 		m = Modelle.erzeuge("bauplatz", 1)
 	var hoch := 1.0

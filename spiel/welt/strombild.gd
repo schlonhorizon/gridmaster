@@ -13,7 +13,35 @@ const NICHTS := 0.05
 
 ## Alles zum jetzigen Stand
 static func berechne(s: Dictionary) -> Dictionary:
-	return {tage = R.typtage(s), reserve = reserve(s), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s)}
+	return {tage = R.typtage(s), reserve = reserve(s), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s), moeglich = moeglich(s)}
+
+
+## Was alle Quellen samt Import je Stunde liefern koennten, in MW
+static func moeglich(s: Dictionary) -> Array[float]:
+	var aus: Array[float] = []
+	var fertig: bool = R.strom_jetzt(s, 12.0).has("moeglich")
+	var d := {} if fertig else R.heute(s)
+	var kap := 0.0
+	var speicher := 0.0
+	if not fertig:
+		kap = float(R.netzanschluss(s).import_max)
+		for id: String in d.gen:
+			var o: Dictionary = s.sites.get(id, {})
+			var t: Dictionary = RegelnDaten.ARTEN.get(o.get("k", ""), {})
+			if t.get("t", "") != "g" or o.st != "ok" or t.src in ["wind", "solar"]:
+				continue
+			var mw := float(o.get("mw", 0.0)) if float(o.get("mw", 0.0)) > 0.0 else float(t.mw)
+			if t.src in SPEICHER:
+				speicher += mw
+			else:
+				kap += mw * (float(RegelnR2.zustand(s, o).leistung_fak) if RegelnR2.ist_r2(s) else 1.0)
+	for h in 24:
+		if fertig:
+			aus.append(float(R.strom_jetzt(s, h + 0.5).moeglich))
+		else:
+			## Wind und Sonne liefern, was das Wetter hergibt, auch das Abgeregelte.
+			aus.append(kap + float(d.wind[h]) + float(d.solar[h]) + float(d.lost[h]) + (speicher if float(d.soc[h]) > 0.03 else 0.0))
+	return aus
 
 
 ## Ein Tag im Einzelnen, auch fuer ein einzelnes Netz: {d, tag, tage, reserve}. wann ist leer fuer heute oder einer aus TAGE.

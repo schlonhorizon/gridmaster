@@ -54,6 +54,16 @@ func gewaehlt(art: String, id: Variant) -> bool:
 	return not auswahl.is_empty() and auswahl.art == art and auswahl.id == id
 
 
+## Gibt es das Gewaehlte noch?
+func auswahl_da() -> bool:
+	match str(auswahl.get("art", "")):
+		"ort":
+			return not Spiel.ort(auswahl.id).is_empty()
+		"linie":
+			return not Spiel.leitung(auswahl.id).is_empty()
+	return true
+
+
 ## Kamera hinfliegen lassen und auswaehlen.
 func zeige(art: String, id: Variant) -> void:
 	waehle(art, id)
@@ -124,6 +134,24 @@ func _zug(l: Dictionary) -> PackedVector2Array:
 		p.append(im_bild(q.x, q.y))
 	var g := clampf(sqrt(kamera.massstab() / 8.0), 0.75, 1.9)
 	return Planlage.zug(p, float(w.platz) * 8.0 * g * k, 9.0 * g)
+
+
+## Platz eines Orts im Netzplan, in Einheiten der Karte
+func ort_im_plan(w: Dictionary) -> Vector2:
+	return lage.welt(w.id) if lage.ort.has(w.id) else Vector2(w.x, w.z)
+
+
+## Verlauf einer Leitung im Netzplan bei px Bildpunkten je Einheit, unabhaengig vom Bildausschnitt
+func linie_im_plan(l: Dictionary, px: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	if not lage.wege.has(int(l.id)):
+		return PackedVector2Array([ort_im_plan(Spiel.ort(l.a)) * px, ort_im_plan(Spiel.ort(l.b)) * px])
+	var w: Dictionary = lage.wege[int(l.id)]
+	for e: Variant in w.ecken:
+		p.append(Vector2(e) * Planlage.FEIN * px)
+	var g := clampf(sqrt(px / 8.0), 0.75, 1.9)
+	return Planlage.zug(p, float(w.platz) * 8.0 * g, 9.0 * g)
+
 
 func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 	var best := ""

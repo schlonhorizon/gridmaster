@@ -1,8 +1,32 @@
 # Status: welt
 
-**Runde 5 ist fertig.** Runde 4 bis 1 stehen unten.
+**Runde 6 läuft.** Runde 5 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 5 komplett (Commit `39ddaa8`, enthält `agent/regeln` bis `83a7972` und `agent/modelle` bis `3995ee1`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 6 nein, Runde 5 ja (Commit `39ddaa8`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 6
+
+**Bereit zum Einbauen:** nein.
+
+### Fertig
+- **1. Fehler** (Kirchen, Häuser am Hang und Straßen folgen mit Abschnitt 2)
+  - Betriebe zeigen ihr eigenes Modell (`modell`): Welt, Vorschau, Fahnen, kleine Bilder.
+  - „Bauplatz ansehen“ geht mit einem Klick, auch bei laufender Zeit und länger gedrückter Taste.
+  - Netzplan: Namen, Prozentzahlen und Gebietsnamen haben je Zoomstufe einen festen Platz. Beim Schieben bewegt sich nichts. Städte zuerst, dann Umspannwerke, dann Kraftwerke.
+  - Kopfleiste: rechts neben den Balken einmal „33,3 MW von 72,4 MW möglich“, unter der Reserve „an einem Winterabend ohne Wind“.
+  - Übersicht der Leitwarte stürzt nicht mehr ab, wenn eine Zeile kein Ziel hat.
+
+### Offen
+- Abschnitte 2 bis 8.
+
+### Selbst entschieden
+- Die möglichen MW rechnet bis zur Lieferung von `strom_jetzt().moeglich` eine Übergangslösung in `strombild.gd`: Kraftwerke mit ihrer Leistung, Wind und Sonne nach Wetter, dazu Speicher mit Inhalt und der Netzanschluss.
+
+### Wünsche an andere
+- **regeln, modelle:** Zum Stand `dd088f6` und `3995ee1` ist aus Runde 6 noch nichts da (Karte `buchtal2`, Funktionen aus der Absprache, Modelle, Bilder von Aiden).
+
+### Nicht getestet
+- Einzelne Fenster mit den neuen Betriebsmodellen (Leitwarte, Baustellenzeile) nur kompiliert, nicht im Bild angesehen.
 
 ## Runde 5
 

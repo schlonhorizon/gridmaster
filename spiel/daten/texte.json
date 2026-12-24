@@ -284,6 +284,8 @@
 	"kopf.eigen_import": "{0} eigen + {1} Import",
 	"kopf.eigen": "{0} eigener Strom",
 	"kopf.keiner": "keiner",
+	"kopf.moeglich": "von {0} möglich",
+	"kopf.reserve_wann": "an einem Winterabend ohne Wind",
 	"kopf.tempo": "{0} ({1})",
 	"abnehmer.staedte": "Städte",
 	"abnehmer.industrie": "Industrie",

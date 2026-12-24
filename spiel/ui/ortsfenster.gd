@@ -13,6 +13,7 @@ var inhalt := Stil.stapel(6)
 ## So weit reicht die Liste links
 var links := 0.0
 var _auf := 0.0
+var _alt := false
 var _rechts := true
 var _wer := ""
 var _tag := ""
@@ -34,8 +35,8 @@ func _ready() -> void:
 	add_child(inhalt)
 	visible = false
 	bed.auswahl_neu.connect(baue)
-	Spiel.stand_neu.connect(baue)
-	Spiel.rechnung_neu.connect(baue)
+	Spiel.stand_neu.connect(_veraltet)
+	Spiel.rechnung_neu.connect(_veraltet)
 	Spiel.auskunft_neu.connect(_antwort_da)
 
 
@@ -67,9 +68,18 @@ func _zug_kunde() -> String:
 	return ""
 
 
+## Nicht zwischen Druecken und Loslassen neu bauen, sonst geht der Klick verloren.
+func _veraltet() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and visible and bed.auswahl_da():
+		_alt = true
+	else:
+		baue()
+
+
 func folge(dt: float) -> void:
 	var s := _soll()
-	if str(s) != _wer:
+	if str(s) != _wer or _alt and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_alt = false
 		baue()
 	elif s[0] in ["zug", "bau"]:
 		_frage_nach(s)

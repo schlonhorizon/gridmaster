@@ -224,7 +224,7 @@ static func _gleich(v: float) -> Array:
 
 func _umspannwerk(v: VBoxContainer, w: Dictionary) -> void:
 	var m := float(Spiel.ertrag(w).get("auslastung", 0.0))
-	steckbrief(v, w.n, Texte.t("art." + w.k), "", Werte.TEXT, Modellbilder.bild(Spiel.art(w).modell))
+	steckbrief(v, w.n, Texte.t("art." + w.k), "", Werte.TEXT, Modellbilder.bild(Groessen.form(w)))
 	if Spiel.d.tr.has(w.id):
 		var g := tageskurve(v, Spiel.d.tr[w.id], _ton(m) if m > 0.8 else Werte.LEISE, 230.0)
 		g.reihen = g.reihen + [{name = Texte.t("lw.schafft"), werte = _gleich(Spiel.trafo_kapazitaet(w)), ton = Werte.TEXT, art = "linie", strich = true}]

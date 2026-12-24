@@ -116,7 +116,7 @@ class Oekozeile:
 	func _draw() -> void:
 		var m := size.y * 0.5
 		var w := Spiel.ort(_id)
-		var bild := Modellbilder.bild(Spiel.art(w).get("modell", ""))
+		var bild := Modellbilder.bild(Groessen.form(w))
 		if bild:
 			var g := bild.get_size()
 			var f := minf(50.0 / g.x, 38.0 / g.y)

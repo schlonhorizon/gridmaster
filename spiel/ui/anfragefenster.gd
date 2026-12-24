@@ -42,7 +42,7 @@ func zeige(id: String) -> void:
 	_fliege(spots)
 	var kopf := Stil.reihe(18)
 	var b := TextureRect.new()
-	b.texture = Modellbilder.bild(q.k)
+	b.texture = Modellbilder.bild(Groessen.form(q))
 	b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

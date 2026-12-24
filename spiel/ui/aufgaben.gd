@@ -28,6 +28,7 @@ var _karte := Stil.panel()
 var _blatt := Auftragsblatt.new()
 var _wahl := ""
 var _muster := ""
+var _blatt_fuer: Array = []
 var _takt := 0.0
 var _zeilen: Dictionary = {}
 var _daten: Dictionary = {}
@@ -169,8 +170,12 @@ func _baue() -> void:
 		_v.add_child(f)
 	if _wahl:
 		if _daten.has(_wahl):
-			(_daten[_wahl].blatt as Callable).call(_blatt)
-			_karte.reset_size()
+			## Nur neu bauen, wenn sich etwas getan hat, sonst verschwindet der Knopf zwischen Druecken und Loslassen.
+			var fuer := [_wahl, _muster, Spiel.stand_nummer(), Spiel.rechnet()]
+			if fuer != _blatt_fuer:
+				_blatt_fuer = fuer
+				(_daten[_wahl].blatt as Callable).call(_blatt)
+				_karte.reset_size()
 		else:
 			schliesse()
 
@@ -182,6 +187,7 @@ func _klick(s: String) -> void:
 	mach.emit("frei", null)
 	bed.waehle("", "")
 	_wahl = s
+	_blatt_fuer = []
 	(_daten[s].blatt as Callable).call(_blatt)
 	_karte.reset_size()
 	_karte.visible = true
@@ -204,7 +210,7 @@ func zurueck() -> bool:
 # ---------- Platz ----------
 func _process(dt: float) -> void:
 	_takt -= dt
-	if _takt <= 0.0 and not Spiel.s.is_empty() and not Spiel.d.is_empty():
+	if _takt <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Spiel.s.is_empty() and not Spiel.d.is_empty():
 		_takt = 0.5
 		_baue()
 	_stelle(Stil.weich(dt))

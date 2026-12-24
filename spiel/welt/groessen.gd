@@ -25,6 +25,12 @@ static func am_wasser(k: String) -> bool:
 	return k == "hafen" or k == "kohlehafen" or k.begins_with("wasser")
 
 
+## Wie ein Ort aussieht. Betriebe haben ein eigenes Feld modell (Molkerei, Papierfabrik), alles andere seine Art.
+static func form(w: Dictionary) -> String:
+	var m := str(w.get("modell", ""))
+	return m if not Orte.STADT.has(w.k) and m != str(w.k) and m in Modelle.ORTE else str(w.k)
+
+
 ## Wie Modelle.erzeuge, kennt aber auch die groesseren Arten. null, wenn es nichts gibt.
 static func erzeuge(k: String, saat: int = 0) -> Node3D:
 	if k in Modelle.ORTE:

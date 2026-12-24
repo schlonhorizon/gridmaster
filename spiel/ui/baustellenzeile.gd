@@ -18,7 +18,7 @@ static func neu_auftrag(p: Dictionary) -> Array:
 	if w.is_empty():
 		return ["", null, "baustellen", ""]
 	var was := {"mod": "baustellen.modernisieren", "ausbau": "baustellen.ausbau"}.get(str(p.t), "") as String
-	return [w.n, Modellbilder.bild(Spiel.arten[w.k].modell), "", Texte.t(was) if was else ""]
+	return [w.n, Modellbilder.bild(Groessen.form(w)), "", Texte.t(was) if was else ""]
 
 
 static func fuer(p: Dictionary, i: int, bed: Bedienung) -> Baustellenzeile:
