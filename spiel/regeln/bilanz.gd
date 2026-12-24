@@ -311,7 +311,7 @@ static func _zustand_signatur(s: Dictionary) -> String:
 	var lines: Array = s.get("lines", [])
 	teile.append("L%d" % lines.size())
 	for l: Dictionary in lines:
-		teile.append("%d:%s:%d" % [int(l["id"]), String(l["st"]), int(bool(l.get("verstaerkt", 0)))])
+		teile.append("%d:%s:%d:%d:%d" % [int(l["id"]), String(l["st"]), int(bool(l.get("verstaerkt", 0))), int(l.get("sys", 1)), int(bool(l.get("kabel", 0)))])
 	return "|".join(teile)
 
 

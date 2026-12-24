@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt2()
 	_pruefe_r6_abschnitt3()
 	_pruefe_r6_abschnitt4()
+	_pruefe_r6_abschnitt5()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -3331,4 +3332,208 @@ func _pruefe_r6_abschnitt4() -> void:
 		"R6.4 Laufzeiten & Modernisierung: 15/20/25/30 Jahre, 24-Mon.-Warnung, kein Ausfall ohne Warnung & planbar",
 		laufzeiten_ok and hat_akw0 and not hat_gas0 and ris_vor_warn == 0.0 and hinweis_ev and ris_nach_warn_vor_ende == 0.0 and ris_nach_ende > 0.0 and plan_g.is_empty() and geplant_ok and mod_gestartet and im_umbau and nach_mod_ok,
 		"ris=(%.2f,%.2f,%.2f) hinw=%s plan=%s mod=%s" % [ris_vor_warn, ris_nach_warn_vor_ende, ris_nach_ende, str(hinweis_ev), str(geplant_ok), str(nach_mod_ok)]
+	)
+
+
+func _pruefe_r6_abschnitt5() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Doppel-Stromkreis (sys=2) & Erdkabel (kabel=1)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 80000.0
+	s["sk"]["crew4"] = 1
+	var p1: Dictionary = Regeln.plane_leitung(s, "akw", "alt", 0, {"sys": 1})
+	var p2: Dictionary = Regeln.plane_leitung(s, "akw", "alt", 0, {"sys": 2})
+	var p_kab_lang: Dictionary = Regeln.plane_leitung(s, "akw", "alt", 0, {"kabel": 1})
+	var l_sys2: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0, {"sys": 2})
+	var sys2_gebaut: bool = not l_sys2.is_empty() and int(l_sys2.get("sys", 1)) == 2 and float(p2["c"]) > float(p1["c"]) * 1.55
+	l_sys2["st"] = "ok"
+	# Zusaetzliches Gaskraftwerk an akw-Seite (gleiches Feld "alt"), damit ueber l_sys2 > 10 MW fliessen
+	var g_feed: Dictionary = RegelnBauen.ort_setzen(s, "gas_m", float(s["sites"]["akw"]["x"]) + 3.0, float(s["sites"]["akw"]["z"]) + 2.0, {"f": "alt"})
+	var l_feed: Dictionary = Regeln.baue_leitung(s, String(g_feed["id"]), "akw", 0, {"sys": 2})
+	l_feed["st"] = "ok"
+	s["proj"] = []
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["alt"]["mw"] = 16.0
+	var idx_sys2: int = -1
+	for li_s: int in range((s["lines"] as Array).size()):
+		if int(((s["lines"] as Array)[li_s] as Dictionary)["id"]) == int(l_sys2["id"]):
+			idx_sys2 = li_s
+			break
+	# Sturm trifft sys=2-Leitung -> 1 Stromkreis laeuft weiter (nicht 0 MW!)
+	var d_sys2_ok: Dictionary = RegelnNetz.rechne_tag(s, 10, s["wx"], {"hours": [18]})
+	var d_sys2_hit: Dictionary = RegelnNetz.rechne_tag(s, 10, s["wx"], {"hours": [18], "out": [int(l_sys2["id"])], "from": 0})
+	var fluss_ok: float = absf(float((d_sys2_ok["line"][idx_sys2] as Array)[18])) if idx_sys2 >= 0 else 0.0
+	var fluss_hit: float = absf(float((d_sys2_hit["line"][idx_sys2] as Array)[18])) if idx_sys2 >= 0 else 0.0
+	var cap_einzel: float = float(RegelnDaten.spannungen_fuer(s)[0]["cap"])
+	var sys2_sturm_ok: bool = fluss_ok > cap_einzel * 1.05 and fluss_hit > cap_einzel * 0.85 and fluss_hit <= cap_einzel + 0.05
+
+	# Nachruesten mit zweites_system + Erdkabel-Regeln (nur 20 kV, <= 15 km, sturmsicher)
+	var g_nah: Dictionary = RegelnBauen.ort_setzen(s, "gas_m", float(s["sites"]["alt"]["x"]) - 6.0, float(s["sites"]["alt"]["z"]) + 5.0, {"f": "alt"})
+	var g_nah_id: String = String(g_nah["id"])
+	var kab_110_grund: String = String(Regeln.plane_leitung(s, g_nah_id, String(g_feed["id"]), 1, {"kabel": 1}).get("e", ""))
+	var p_kab_nah: Dictionary = Regeln.plane_leitung(s, g_nah_id, "alt", 0, {"kabel": 1})
+	var p_frei_nah: Dictionary = Regeln.plane_leitung(s, g_nah_id, "alt", 0, {"sys": 1})
+	var l_kab: Dictionary = Regeln.baue_leitung(s, g_nah_id, "alt", 0, {"kabel": 1})
+	var kab_ok: bool = (
+		not l_kab.is_empty()
+		and int(l_kab.get("kabel", 0)) == 1
+		and float(p_kab_nah["c"]) > float(p_frei_nah["c"]) * 2.8
+		and kab_110_grund == "grund.kabel_nur_20kv"
+		and RegelnR2.sturm_gewicht_leitung(s, l_kab) == 0.0
+	)
+	var l_einf: Dictionary = Regeln.baue_leitung(s, "alt", "muehl", 0, {"sys": 1})
+	l_einf["st"] = "ok"
+	l_kab["st"] = "ok"
+	s["proj"] = []
+	var upg_grund: String = Regeln.zweites_system(s, l_einf)
+	for _i: int in range(3):
+		Regeln.monat_weiter(s)
+	var upg_ok: bool = upg_grund.is_empty() and int(l_einf.get("sys", 1)) == 2
+	# Ertrags-Invariante mit sys=2 und kabel=1
+	var dm5: Dictionary = RegelnFinanzlage.monatsmix(s, Regeln.heute(s))
+	var sum_e5: float = 0.0
+	for id5: String in s["sites"]:
+		sum_e5 += float(Regeln.ertrag(s, s["sites"][id5], dm5)["netto"])
+	var diff5: float = absf((sum_e5 + Regeln.firmenkosten_netto(s, dm5)) - RegelnNetz.ergebnis(s, dm5))
+	var lang_grund_ok: bool = String(p_kab_lang.get("e", "")).begins_with("grund.kabel_zu_weit")
+	_bericht(
+		"R6.5 Doppel-Stromkreis & Erdkabel: sys=2 (1 Kreis bei Sturm), zweites_system, Erdkabel (20 kV/<=15km/sturmsicher)",
+		sys2_gebaut and sys2_sturm_ok and kab_ok and upg_ok and lang_grund_ok and diff5 < 0.01,
+		"fl=%.1f->%.1f kab=%s upg=%s(%s) diff=%.3f" % [fluss_ok, fluss_hit, str(kab_ok), str(upg_ok), upg_grund, diff5]
+	)
+
+	# 2. Altdorf-Fall: 3 Fabriken am 20-kV-Ring obwohl 110 kV direkt daneben laeuft -> entlastung() erkennt es!
+	var s_alt: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_alt["cash"] = 120000.0
+	s_alt["sk"]["crew4"] = 1
+	s_alt["sk"]["gas_g"] = 1
+	var ax: float = float(s_alt["sites"]["alt"]["x"])
+	var az: float = float(s_alt["sites"]["alt"]["z"])
+	# Starkes 110-kV-Rueckgrat direkt neben Altdorf (UW + Gaskraftwerk auf 110 kV)
+	var uw_o: Dictionary = RegelnBauen.ort_setzen(s_alt, "uw", ax + 5.0, az - 4.0)
+	var gas_o: Dictionary = RegelnBauen.ort_setzen(s_alt, "gas_g", ax + 14.0, az - 6.0)
+	# 3 Fabriken (20 kV + 110 kV faehig!) direkt im 20-kV-Ring rund um Altdorf
+	var f1: Dictionary = RegelnBauen.ort_setzen(s_alt, "fabrik", ax - 4.0, az + 4.0)
+	var f2: Dictionary = RegelnBauen.ort_setzen(s_alt, "fabrik", ax + 4.0, az + 5.0)
+	var f3: Dictionary = RegelnBauen.ort_setzen(s_alt, "fabrik", ax + 7.0, az + 1.0)
+	for fx: Dictionary in [f1, f2, f3]:
+		fx["mw"] = 6.5
+		fx["on"] = 1
+	s_alt["sites"]["alt"]["on"] = 1
+	s_alt["sites"]["alt"]["mw"] = 3.0
+	var l_ring_liste: Array = [
+		Regeln.baue_leitung(s_alt, String(gas_o["id"]), String(uw_o["id"]), 1),
+		Regeln.baue_leitung(s_alt, String(uw_o["id"]), "alt", 0),
+		Regeln.baue_leitung(s_alt, "alt", String(f1["id"]), 0),
+		Regeln.baue_leitung(s_alt, String(f1["id"]), String(f2["id"]), 0),
+		Regeln.baue_leitung(s_alt, String(f2["id"]), String(f3["id"]), 0),
+		Regeln.baue_leitung(s_alt, String(f3["id"]), "alt", 0),
+	]
+	for lx: Dictionary in l_ring_liste:
+		lx["st"] = "ok"
+	s_alt["proj"] = []
+	var l_voll: Dictionary = l_ring_liste[1] # 20-kV-Einspeisung UW -> Altdorf in den Ring
+	var vorschlaege: Array = Regeln.entlastung(s_alt, l_voll)
+	var hat_110_vorschlag: bool = false
+	var vorschlaege_struktur_ok: bool = not vorschlaege.is_empty() and vorschlaege.size() <= 3
+	for v_e: Dictionary in vorschlaege:
+		if not (v_e.has("art") and v_e.has("text") and v_e.has("kosten") and v_e.has("nachher") and v_e.has("a") and v_e.has("b")):
+			vorschlaege_struktur_ok = false
+		if String(v_e.get("art", "")) == "hochspannung_anbinden" and float(v_e.get("nachher", 1.0)) < 0.85:
+			hat_110_vorschlag = true
+	_bericht(
+		"R6.5 Entlastung (Altdorf-Fall): erkennt 3 Fabriken am 20-kV-Ring neben 110 kV (<=3 Vorschlaege)",
+		vorschlaege_struktur_ok and hat_110_vorschlag,
+		"anz=%d 110kv=%s arten=%s" % [vorschlaege.size(), str(hat_110_vorschlag), str(vorschlaege.map(func(x: Dictionary) -> String: return String(x.get("art", ""))))]
+	)
+
+	# 3. Netzansichten (alle 7) + strom_jetzt.moeglich
+	l_voll["alter"] = 120.0
+	l_voll["ueberlast_monate"] = 8.0
+	var ansichten_ok: bool = true
+	var alle_arten: Array[String] = ["auslastung", "winter", "ausfall", "fluss", "bilanz", "risiko", "spannung"]
+	for art_n: String in alle_arten:
+		var na: Dictionary = Regeln.netzansicht(s_alt, art_n)
+		if not (na.has("linien") and na.has("orte") and na.has("felder")):
+			ansichten_ok = false
+	var na_ausl: Dictionary = Regeln.netzansicht(s_alt, "auslastung")
+	var na_ris: Dictionary = Regeln.netzansicht(s_alt, "risiko")
+	var na_fl: Dictionary = Regeln.netzansicht(s_alt, "fluss")
+	var na_sp: Dictionary = Regeln.netzansicht(s_alt, "spannung")
+	var voll_id: int = int(l_voll["id"])
+	var g_uw_id: int = int(l_ring_liste[0]["id"])
+	var werte_ok: bool = (
+		float((na_ausl["linien"] as Dictionary).get(voll_id, 0.0)) > 0.80
+		and float((na_ris["linien"] as Dictionary).get(voll_id, 0.0)) > float((na_ris["linien"] as Dictionary).get(g_uw_id, 1.0))
+		and absf(float((na_fl["linien"] as Dictionary).get(voll_id, 0.0))) > 0.5
+		and float((na_sp["linien"] as Dictionary).get(g_uw_id, 0.0)) > float((na_sp["linien"] as Dictionary).get(voll_id, 1.0))
+	)
+	var sj5: Dictionary = Regeln.strom_jetzt(s_alt, 18.0)
+	var sum_q5: float = 0.0
+	for qe: Dictionary in sj5["quellen"]:
+		sum_q5 += float(qe["mw"])
+	var moeglich_ok: bool = sj5.has("moeglich") and float(sj5["moeglich"]) >= sum_q5 - 0.05 and float(sj5["moeglich"]) > 30.0
+	_bericht(
+		"R6.5 Netzansichten (7 Modi) & strom_jetzt.moeglich",
+		ansichten_ok and werte_ok and moeglich_ok,
+		"ausl=%.2f ris=%.2f moeglich=%.1f" % [float((na_ausl["linien"] as Dictionary).get(voll_id, 0.0)), float((na_ris["linien"] as Dictionary).get(voll_id, 0.0)), float(sj5.get("moeglich", 0.0))]
+	)
+
+	# 4. Planungsmodus: Vorschau, Start, alte Leitung bleibt bis alles Neue fertig ist, danach automatischer Abriss
+	var s_pl: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_pl["cash"] = 60000.0
+	var l_alt_pl: Dictionary = Regeln.baue_leitung(s_pl, "akw", "alt", 0)
+	l_alt_pl["st"] = "ok"
+	s_pl["proj"] = []
+	var alt_lid: int = int(l_alt_pl["id"])
+	# Freien Bauplatz fuer Gaskraftwerk finden
+	var gx: float = float(s_pl["sites"]["akw"]["x"]) + 6.0
+	var gz: float = float(s_pl["sites"]["akw"]["z"]) + 4.0
+	for dx_i: int in range(-4, 5):
+		var tx: float = float(s_pl["sites"]["akw"]["x"]) + float(dx_i) * 3.0
+		var tz: float = float(s_pl["sites"]["akw"]["z"]) + 6.0
+		if Regeln.darf_bauen(s_pl, "gas", tx, tz).is_empty():
+			gx = tx
+			gz = tz
+			break
+	s_pl["plan"] = {
+		"bau": [
+			{"k": "gas", "x": gx, "z": gz},
+			{"a": "akw", "b": "alt", "v": 0, "sys": 2},
+		],
+		"abriss": [alt_lid],
+	}
+	var pv: Dictionary = Regeln.plan_vorschau(s_pl)
+	var pv_ok: bool = (
+		String(pv.get("grund", "x")).is_empty()
+		and float(pv.get("kosten", 0.0)) > 0.0
+		and int(pv.get("monate", 0)) >= 2
+		and (pv.get("reserve", []) as Array).size() == 2
+	)
+	var ps_grund: String = Regeln.plan_starte(s_pl)
+	var waehrend_bau_noch_da: bool = false
+	var nach_bau_weg: bool = false
+	for _m_i: int in range(8):
+		var hat_alt_vor: bool = false
+		for l_c: Dictionary in s_pl["lines"]:
+			if int(l_c["id"]) == alt_lid and String(l_c["st"]) == "ok":
+				hat_alt_vor = true
+		if not (s_pl["proj"] as Array).is_empty() and hat_alt_vor:
+			waehrend_bau_noch_da = true
+		Regeln.monat_weiter(s_pl)
+		if (s_pl["proj"] as Array).is_empty():
+			var hat_alt_nach: bool = false
+			for l_c: Dictionary in s_pl["lines"]:
+				if int(l_c["id"]) == alt_lid:
+					hat_alt_nach = true
+			nach_bau_weg = not hat_alt_nach
+			break
+	s_pl["plan"] = {"bau": [{"a": "akw", "b": "alt", "v": 0}], "abriss": []}
+	Regeln.plan_verwirf(s_pl)
+	var verwirf_ok: bool = ((s_pl["plan"] as Dictionary)["bau"] as Array).is_empty()
+	_bericht(
+		"R6.5 Planungsmodus: Vorschau, schrittweiser Bau, Abriss erst wenn alles Neue laeuft",
+		pv_ok and ps_grund.is_empty() and waehrend_bau_noch_da and nach_bau_weg and verwirf_ok,
+		"kosten=%.0f mon=%d vor=%s weg=%s" % [float(pv.get("kosten", 0.0)), int(pv.get("monate", 0)), str(waehrend_bau_noch_da), str(nach_bau_weg)]
 	)

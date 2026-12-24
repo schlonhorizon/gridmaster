@@ -372,6 +372,12 @@ static func monat_weiter(s: Dictionary) -> Array:
 					st["modernisiert"] = int(st.get("modernisiert", 0)) + 1
 			elif pt == "park_bau":
 				RegelnParks.schliesse_park_bau_ab(s, p)
+			elif pt == "line_sys2":
+				var pid_s2: int = int(p["id"])
+				for l: Dictionary in lines_arr:
+					if int(l["id"]) == pid_s2:
+						l["sys"] = 2
+						break
 			else:
 				var pid_i: int = int(p["id"])
 				for l: Dictionary in lines_arr:
@@ -384,6 +390,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 		else:
 			proj_neu.append(p)
 	s["proj"] = proj_neu
+	if RegelnR2.ist_r2(s):
+		RegelnNetzwerk.pruefe_plan_abriss(s, ev)
 
 	var vt: Dictionary = s["vt"]
 	var vt_keys: Array = vt.keys()
@@ -639,6 +647,7 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["bereitschaft"] = 0
 		s["notfall"] = null
 		s["vorsorge"] = RegelnNotfall.standard_vorsorge()
+		s["plan"] = {"bau": [], "abriss": []}
 		s["naechster_sturm"] = 31
 		s["letztes_ereignis_quartal"] = -10
 		s["nq"] = 11

@@ -36,7 +36,8 @@ static func netze(s: Dictionary) -> Array[Dictionary]:
 	var lines: Array = s.get("lines", [])
 	var adj: Dictionary = {}
 	for l: Dictionary in lines:
-		if String(l.get("st", "")) != "ok":
+		var lst: String = String(l.get("st", ""))
+		if lst != "ok" and not (lst == "aus" and int(l.get("sys", 1)) >= 2):
 			continue
 		var a: String = String(l["a"])
 		var b: String = String(l["b"])
@@ -495,6 +496,20 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 	var pe0: float = RegelnNetz._export_preis(s_eff, h0, q, wx, m)
 	var pe1: float = RegelnNetz._export_preis(s_eff, h1, q, wx, m)
 
+	# Moegliche Gesamtleistung in dieser Stunde (alle angeschlossenen Quellen + Import)
+	var moeg0: float = 0.0
+	var moeg1: float = 0.0
+	var off_arr: Array = d.get("off", [])
+	if h0 < off_arr.size() and off_arr[h0] is Array:
+		for oe: Variant in off_arr[h0]:
+			if oe is Dictionary:
+				moeg0 += float((oe as Dictionary).get("c", 0.0))
+	if h1 < off_arr.size() and off_arr[h1] is Array:
+		for oe: Variant in off_arr[h1]:
+			if oe is Dictionary:
+				moeg1 += float((oe as Dictionary).get("c", 0.0))
+	var moeglich_val: float = maxf(sum_q, moeg0 * (1.0 - frac) + moeg1 * frac)
+
 	return {
 		"quellen": quellen,
 		"abnehmer": abnehmer,
@@ -503,6 +518,7 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 		"laden": RegelnLand.runde_stellen(lad_val, 3),
 		"fehlt": RegelnLand.runde_stellen(fehlt_val, 3),
 		"abgeregelt": RegelnLand.runde_stellen(abg_val, 3),
+		"moeglich": RegelnLand.runde_stellen(moeglich_val, 2),
 		"preis_import": RegelnLand.runde_stellen(pi0 * (1.0 - frac) + pi1 * frac, 1),
 		"preis_export": RegelnLand.runde_stellen(pe0 * (1.0 - frac) + pe1 * frac, 1),
 	}

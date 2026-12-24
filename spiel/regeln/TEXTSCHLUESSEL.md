@@ -234,3 +234,30 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `ereignis.massnahme.verstaerken` | Gefährdete Leitungen gegen Sturm verstärken |
 | `ereignis.massnahme.ringnetz` | Zweite Ausweichleitung zu wichtigen Kunden legen |
 | `ereignis.massnahme.speicher_gas` | Speicher oder Gaskraftwerk für windstille Tage bereithalten |
+
+## Runde 6 – Karten, Parks, Vorsorge, Laufzeiten, Leitungen & Planung
+| Schlüssel | Bedeutung / kurzer Vorschlag |
+|---|---|
+| `grund.nur_wasserstelle` | Nur an den markierten Stellen im Bergfluss. |
+| `grund.wasserstelle_belegt` | An dieser Flussstelle steht bereits ein Kraftwerk. |
+| `grund.park_leer` | Mindestens eine freie Zelle wählen. |
+| `grund.park_getrennt` | Alle Zellen eines Parks müssen zusammenhängen. |
+| `grund.park_zu_gross` | Fläche zu groß für die aktuelle Ausbaustufe. |
+| `grund.park_keine_zelle` | Keine freie Zelle im Park mehr übrig. |
+| `grund.nicht_abschaltbar` | Abschaltverträge gibt es nur für größere Betriebe ab 4 MW. |
+| `grund.kabel_nur_20kv` | Erdkabel gibt es nur für 20 kV. |
+| `grund.kabel_zu_weit` | Erdkabel sind nur bis {0} km möglich ({1} km). |
+| `grund.kabel_ein_system` | Erdkabel können nur mit einem Stromkreis verlegt werden. |
+| `grund.schon_zwei_systeme` | Diese Trasse hat bereits zwei Stromkreise. |
+| `grund.umbau_laeuft` | Umbau läuft bereits. |
+| `grund.plan_leer` | Der Plan enthält keine Maßnahmen. |
+| `entlastung.zweites_system` | Zweiten Stromkreis auf denselben Masten nachrüsten (Auslastung {vorher} % → {nachher} %). |
+| `entlastung.hochspannung_anbinden` | {anzahl} große Betriebe am 20-kV-Ring direkt an 110 kV ({ziel}) anschließen ({vorher} % → {nachher} %). |
+| `entlastung.umspannwerk_bauen` | Zusätzliches Umspannwerk zur Entlastung von 20 kV setzen ({vorher} % → {nachher} %). |
+| `entlastung.parallel_leitung` | Entlastungsleitung zwischen {a} und {b} legen ({vorher} % → {nachher} %). |
+| `entlastung.speicher_vor_ort` | Speicher direkt vor Ort bauen, um Spitzenlast abzufangen ({vorher} % → {nachher} %). |
+| `ereignis.alter_hinweis` | {n} erreicht bald das Ende seiner Laufzeit (noch {monate} Monate). |
+| `ereignis.mod_gestartet` | Geplante Modernisierung von {n} gestartet. |
+| `ereignis.mod_verschoben` | Geplante Modernisierung von {n} verschoben ({grund}). |
+| `ereignis.mangel_warnung` | {n} droht wegen anhaltendem Strommangel mit Kündigung. |
+| `ereignis.plan_abriss` | Geplanter Rückbau abgeschlossen ({anzahl} alte Leitungen entfernt). |
