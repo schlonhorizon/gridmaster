@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"tagebau_frei", "tagebau_abbau", "tagebau_leer", "tagebau_gruen", "bagger",
 	"terrasse_gerade_1", "terrasse_ecke_1", "terrasse_ende_1", "terrasse_gerade_2", "terrasse_ecke_2", "terrasse_ende_2",
 	"mast_20_2", "mast_110_2", "mast_380_2", "kabelende_20",
@@ -325,6 +326,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Netzbau.station(b, plan, art)
 	elif art in ["kirche", "rathaus"] or "haus_" in art:
 		Siedlung.baue(b, art, variante)
+	elif art.ends_with("_2") and art.get_slice("_", 0) in Gewerbe.Betriebe.ARTEN:
+		Gewerbe.baue(b, plan, art.get_slice("_", 0), 2)
 	elif art in Gewerbe.ARTEN:
 		Gewerbe.baue(b, plan, art, variante)
 	elif art in ["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]:

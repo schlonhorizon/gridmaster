@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"molkerei_2": 4, "baeckerei_2": 4, "papier_2": 5, "moebel_2": 5, "fahrrad_2": 5,
 	"tagebau_frei": 2.5, "tagebau_abbau": 2.5, "tagebau_leer": 2.5, "tagebau_gruen": 2.5, "bagger": 2.5,
 	"terrasse_gerade_1": 1.5, "terrasse_ecke_1": 1.5, "terrasse_ende_1": 1.5, "terrasse_gerade_2": 1.5, "terrasse_ecke_2": 1.5, "terrasse_ende_2": 1.5,
 	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
@@ -61,6 +62,7 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"einzelhof",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
 	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
@@ -122,6 +124,13 @@ func _init() -> void:
 			_pruefe(is_equal_approx(NEU[art], RegelnDaten.ARTEN[art].r), art + " hat einen anderen Spielradius")
 		_modell(art)
 	_pruefe(arten.size() == pflicht.size() + NEU.size(), "Ungeprüfte Einträge in arten()")
+	for betrieb: String in ["molkerei", "baeckerei", "papier", "moebel", "fahrrad"]:
+		var variante: Node3D = Modelle.erzeuge(betrieb, 2)
+		var form: Mesh = variante.get_node("Koerper").mesh
+		_pruefe(form != Modelle.netz(betrieb) and form.get_aabb().size != Modelle.netz(betrieb).get_aabb().size,
+				betrieb + " hat keine zweite Bauform")
+		_pruefe(form.get_aabb().is_equal_approx(Modelle.netz(betrieb + "_2").get_aabb()), betrieb + " zweite Form weicht ab")
+		variante.free()
 	for park: String in ["pw", "ps"]:
 		var vorbild: String = "wind" if park == "pw" else "solar"
 		var ort: Node3D = Modelle.erzeuge(park)
