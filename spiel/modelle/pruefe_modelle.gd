@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"terrasse_gerade_1": 1.5, "terrasse_ecke_1": 1.5, "terrasse_ende_1": 1.5, "terrasse_gerade_2": 1.5, "terrasse_ecke_2": 1.5, "terrasse_ende_2": 1.5,
 	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
 	"windrad": 2.5, "windrad_m": 2.5, "windrad_g": 2.5, "parkanschluss": 2.5, "solarfeld_1": 2.5, "solarfeld_2": 2.5, "solarfeld_3": 2.5, "seerad": 2.5, "seerad_g": 2.5, "seeplattform": 2.5,
 	"acker": 4.7, "kornfeld": 4.7, "hecke": 3.3, "einzelhof": 3.3, "bootssteg": 3.5,

@@ -216,3 +216,10 @@ Die Ufer sollen an beiden Enden in die Mauer laufen. Das Oberwasser ist
 ein kurzer optischer Übergang zum ebenen Fluss. Die Welt muss dafür keine
 Wasserhöhe ändern. Kartenprobe in Buchtal mit --reihe=wasser_g --x=27 --z=4
 --flusswinkel=20.56 --winkel=4 --weite=21 (nur die Probe verwendet Grad).
+
+## Terrassen
+
+terrasse_gerade_1, terrasse_ecke_1 und terrasse_ende_1 sind 0,72 hoch,
+die Gegenstücke mit _2 sind 1,44 hoch. Raster 2 × 2, Mauer nach +Z,
+Außenecke zusätzlich nach +X, abgestufter Abschluss fällt nach +X ab.
+Y = 0 liegt am Fuß. Auf dem Hang die Rückseite ins Gelände einlassen.
