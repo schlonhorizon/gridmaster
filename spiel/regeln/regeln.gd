@@ -202,6 +202,18 @@ static func ereignisinfo(s: Dictionary, id: String) -> Dictionary:
 	return RegelnNotfall.ereignisinfo(s, id)
 
 
+static func setze_vorsorge(s: Dictionary, werte: Dictionary) -> Dictionary:
+	return RegelnNotfall.setze_vorsorge(s, werte)
+
+
+static func mangel(s: Dictionary) -> Array:
+	return RegelnNotfall.mangel(s)
+
+
+static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
+	return RegelnNotfall.abschaltvertrag(s, ort_id, an)
+
+
 static func spannweite(s: Dictionary) -> Dictionary:
 	return RegelnBilanz.spannweite(s)
 
@@ -390,6 +402,14 @@ static func darf_modernisieren(s: Dictionary, o: Dictionary) -> String:
 
 static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 	return RegelnR2.modernisiere(s, o)
+
+
+static func altern(s: Dictionary) -> Array:
+	return RegelnR2.altern(s)
+
+
+static func plane_modernisierung(s: Dictionary, ort_id: String, monat: int) -> String:
+	return RegelnR2.plane_modernisierung(s, ort_id, monat)
 
 
 static func finanzierungsarten() -> Array:

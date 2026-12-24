@@ -21,6 +21,12 @@ static func _lade() -> void:
 		"grosskunden_vertraege": true,
 		"buergermeister_wuensche": true,
 		"projektkredit_p90": true,
+		"vorsorge": true,
+		"abschaltvertrag": true,
+		"doppel_stromkreis": true,
+		"erdkabel": true,
+		"entlastung": true,
+		"planungsmodus": true,
 	}
 	if not FileAccess.file_exists(PFAD):
 		return

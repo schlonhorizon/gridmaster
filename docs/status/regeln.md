@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–2 bereit: ja** (120 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 6 – Abschnitte 1–4 bereit: ja** (125 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
 
 ## Runde 6 – Fertig
 - **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
@@ -9,16 +9,23 @@
   - `spiel/regeln/daten.gd` (`SPANNUNGEN_R2`, `LEITUNG_UNTERHALT_R2`, `Regeln.spannungen(s)`): Reichweiten in R2 auf 32 / 100 / 235 km, Baukosten, Verluste und Unterhalt je km durch `1,5625` geteilt; Bauzeit-Nenner mit `1,5625` skaliert.
   - `Regeln.wasserstellen(s)` liefert `{id, x, z, winkel, groesse, frei, hoechst_mw, kosten}`; `darf_bauen` trennt Wasserkraft-Baugründe klar (`grund.nur_wasserstelle`: „Nur an den markierten Stellen im Bergfluss“ statt erst „Nur am Fluss“), `baue` übernimmt automatisch Position und `groesse` der Wasserstelle.
   - `spiel/menue/`: neue Spiele starten auf `buchtal2` („Buchtal“); `Spielstaende.VERSION = 3`, ältere Spielstände zeigen „Aus einer älteren Version“, lassen sich nicht laden und nur löschen.
-- **Abschnitt 2 (Flächenparks & Tagebau als Fläche) — bereit: ja:**
+- **Abschnitt 2 (Flächenparks & Tagebau als Fläche) — bereit: ja (`aa2e449`):**
   - `spiel/regeln/parks.gd` (`RegelnParks`): Sechseck-Raster mit 2,5 km Radius für `windpark`, `solarpark`, `seepark` und `tagebau` (`{zellen: [{id, x, z, st, alter, guete}], anschluss: {x, z}}`, `st = frei | bau | ok | leer`). Ersetzen `wind`, `solar`, `off` und ihre `_m`/`_g`-Stufen in `Regeln.bauarten(s)`.
   - Exakte Schnittstelle: `Regeln.parkzellen(s, k, x, z, umkreis)`, `Regeln.park_vorschau(s, k, ids)`, `Regeln.lege_park_an(s, k, ids)`, `Regeln.erweitere_park(s, ort_id, ids)`, `Regeln.baue_anlagen(s, ort_id, anzahl)` (wählt automatisch die besten freien Zellen). Zusammenhangsprüfung; fremde Leitungen dürfen über Parkflächen laufen.
   - Entwicklungsstufen `_m`/`_g` erhöhen Anlagenleistung und maximale Zellenzahl (`windpark` 2,0/3,2/4,8 MW & 8/16/28 Zellen; `solarpark` 1,6/2,6/3,8 MW & 8/16/28 Zellen; `seepark` 6,0/9,0 MW & 12/24 Zellen).
   - Ein Park altert und wird als Ganzes modernisiert (inkl. Repowering auf aktuelle Anlagenleistung); Ertrags-Invariante `Summe(ertrag) + firmenkosten_netto == Monatsergebnis` mit `0,000` Abweichung geprüft.
   - Tagebau gräbt Zelle für Zelle weiter; leere Zellen bleiben als `"leer"` (Loch), der Bagger rückt automatisch auf die nächste freie Zelle vor.
+- **Abschnitt 3 (Vorsorge, Mangel-Folgen, Abschaltvertrag & seltenere Stürme) — bereit: ja (`771deb4`):**
+  - `s.vorsorge` (`{notstrom: true, grenze: 200, reihenfolge: []}`) & `Regeln.setze_vorsorge(s, werte)` (abschaltbar über `ideen.json` `vorsorge`): automatische Notfallbehandlung nach Vorsorge ohne Fenster; Notfallfenster öffnet nur beim ersten Mal, wenn die Grenze nicht reicht oder ein Kunde sonst kündigt, und für dieselbe Ursache höchstens einmal im Jahr.
+  - `Regeln.abschaltvertrag(s, ort_id, an)` (`o.abschaltbar`, abschaltbar über `ideen.json` `abschaltvertrag`): Großbetriebe ≥ 4 MW zahlen 12 % weniger Strompreis und dürfen bis zu 4× im Jahr ohne Entschädigung und ohne Ausfallzähler abgeschaltet werden.
+  - `Regeln.mangel(s) -> Array` (`{ort, seit, ursache, leitung, folge, naechste_folge, in_monaten}`) mit zentralen Schwellen je Schwierigkeit (`MANGEL_SCHWELLEN`): eskaliert von Preisrabatt (−15 % / −25 % / −35 %) über Anfragen-Stopp und Vorwarnung (`mangel_warnung`) bis zur Kündigung (`kunde_kuendigt`).
+  - Stürme in R2 frühestens ab Jahr 3, im Schnitt alle 2–3 Jahre, höchstens 3 Leitungen (2 mit `sturm`), gewichten alte und chronisch überlastete Leitungen deutlich stärker; höchstens 1 großes Ereignis je Quartal.
+- **Abschnitt 4 (Laufzeiten 15–30 Jahre & geplante Modernisierung) — bereit: ja:**
+  - Realistische Laufzeiten in `spiel/regeln/daten.gd`: Speicher 15 Jahre (180 Mon.), Wind & Solar 20 Jahre (240 Mon.), Gas/Öl/Biogas/Kohle 25 Jahre (300 Mon.), Wasser/Erdwärme/Kernkraft 30 Jahre (360 Mon.); nur das alte Dorfkraftwerk (`alt`, 72 Mon.) bleibt kurzlebig.
+  - `Regeln.altern(s) -> Array` (`{id, monate_rest, kosten, geplant}`) ab 24 Monate vor Laufzeitende samt Ereignis `alter_hinweis`; kein altersbedingter Ausfall mehr vor dieser Warnung und vor Ablauf der Laufzeit.
+  - `Regeln.plane_modernisierung(s, ort_id, monat) -> String` plant Modernisierungen auf einen Wunschmonat (`-1` löscht den Termin) und startet sie in `monat_weiter` automatisch (`mod_gestartet` / `mod_verschoben`).
 
 ## Runde 6 – Offen
-- Abschnitt 3: Vorsorge, Mangel-Folgen, seltenere Stürme, max. 1 großes Ereignis je Quartal
-- Abschnitt 4: Laufzeiten (15/20/25/30 Jahre) & geplante Modernisierung
 - Abschnitt 5: Doppel-Stromkreis, Erdkabel, `entlastung`, `netzansicht`, Planungsmodus, `strom_jetzt.moeglich`
 - Abschnitt 6: Ökostrom-Grenzen, gleichmäßigere Entwicklungspunkte, Reserve-Gewinnbremse, Gruppen
 - Abschnitt 7: Balancing bis Jahr 13 (inkl. `planlos`), Doku & CI

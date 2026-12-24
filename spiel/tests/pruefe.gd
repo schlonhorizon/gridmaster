@@ -42,6 +42,8 @@ func _initialize() -> void:
 	_pruefe_r5_notfall_feinschliff()
 	_pruefe_r6_abschnitt1()
 	_pruefe_r6_abschnitt2()
+	_pruefe_r6_abschnitt3()
+	_pruefe_r6_abschnitt4()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -904,8 +906,8 @@ func _pruefe_r2_verlauf_und_sturm() -> void:
 	)
 	_bericht("R2 Ertrag: Kunde & Kraftwerk (inkl. Empfehlung)", ertrag_ok, "alt_netto=%.1f akw_empf=%s" % [float(e_kunde["netto"]), String(e_kw["empfehlung"])])
 
-	# Sturmvorsorge: Vorlauf, gefaehrdet, Leitung verstaerken, Bautrupp-Bereitschaft
-	s2["m"] = 6 # 1 Monat vor Sturm (Monat 7)
+	# Sturmvorsorge: Vorlauf, gefaehrdet, Leitung verstaerken, Bautrupp-Bereitschaft (R6: Sturm ab Jahr 3, Monat 31)
+	s2["m"] = 30 # 1 Monat vor geplantem Sturm (Monat 31)
 	var vorl: Dictionary = Regeln.sturm_vorlauf(s2)
 	var gef_vor: Array = Regeln.gefaehrdet(s2)
 	var l0: Dictionary = s2["lines"][0]
@@ -2795,7 +2797,7 @@ func _pruefe_r5_notfall_feinschliff() -> void:
 		]
 	)
 
-	# 3. warn_nah (und warn) kommen in R2 im ersten Jahr nicht, erst ab Jahr 2; netz_start-Radius passt
+	# 3. warn_nah (und warn) kommen in R2 erst ab Jahr 3 (vor geplantem Sturm); netz_start-Radius passt
 	var s_w: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s_w["cash"] = 30000.0
 	var lw1: Dictionary = Regeln.baue_leitung(s_w, "akw", "alt", 0)
@@ -2805,23 +2807,23 @@ func _pruefe_r5_notfall_feinschliff() -> void:
 	s_w["proj"] = []
 	var warn_j1: int = 0
 	var warn_nah_j1: int = 0
-	var warn_j2: int = 0
-	var warn_nah_j2: int = 0
-	for _i: int in range(20):
+	var warn_j3: int = 0
+	var warn_nah_j3: int = 0
+	for _i: int in range(32):
 		var ev_w: Array = Regeln.monat_weiter(s_w)
 		var m_jetzt: int = int(s_w["m"])
 		for ew: Dictionary in ev_w:
 			var tw: String = String(ew.get("t", ""))
-			if m_jetzt < 12:
+			if m_jetzt < 24:
 				if tw == "warn":
 					warn_j1 += 1
 				elif tw == "warn_nah":
 					warn_nah_j1 += 1
 			else:
 				if tw == "warn":
-					warn_j2 += 1
+					warn_j3 += 1
 				elif tw == "warn_nah":
-					warn_nah_j2 += 1
+					warn_nah_j3 += 1
 	var netz_r_ok: bool = (
 		is_equal_approx(float(RegelnDaten.ARTEN["netz"]["r"]), 2.5)
 		and is_equal_approx(float(RegelnDaten.ARTEN["netz_m"]["r"]), 3.5)
@@ -2830,10 +2832,10 @@ func _pruefe_r5_notfall_feinschliff() -> void:
 		and not RegelnDaten.leitungen_von(s_w, "netz_start").is_empty()
 	)
 	_bericht(
-		"R5 Warnungen & Netzradius: Kein warn/warn_nah in Jahr 1, erst ab Jahr 2; netz_start gesetzt",
-		warn_j1 == 0 and warn_nah_j1 == 0 and warn_j2 >= 1 and warn_nah_j2 >= 1 and netz_r_ok,
-		"j1=(%d,%d) j2=(%d,%d) r=(%.1f,%.1f,%.1f)" % [
-			warn_j1, warn_nah_j1, warn_j2, warn_nah_j2,
+		"R5 Warnungen & Netzradius: Kein warn/warn_nah in Jahr 1-2, erst vor Sturm ab Jahr 3; netz_start gesetzt",
+		warn_j1 == 0 and warn_nah_j1 == 0 and warn_j3 >= 1 and warn_nah_j3 >= 1 and netz_r_ok,
+		"j12=(%d,%d) j3=(%d,%d) r=(%.1f,%.1f,%.1f)" % [
+			warn_j1, warn_nah_j1, warn_j3, warn_nah_j3,
 			float(RegelnDaten.ARTEN["netz"]["r"]),
 			float(RegelnDaten.ARTEN["netz_m"]["r"]),
 			float(RegelnDaten.ARTEN["netz_g"]["r"]),
@@ -3110,4 +3112,223 @@ func _pruefe_r6_abschnitt2() -> void:
 		"R6.2 Tagebau graebt Zelle fuer Zelle (leer) & Seepark im Meer",
 		tb_see_ok,
 		"foerd=%.0f leer=%s weiter=%s seepark=%s" % [foerd_vor, str(hat_leer), str(hat_weiter), String(sp_ort.get("id", ""))]
+	)
+
+
+func _pruefe_r6_abschnitt3() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Vorsorge: Erstes Mal Fenster, danach automatisch ohne Fenster, bei ueberschrittener Grenze wieder Fenster (max 1x/Jahr je Ursache)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	s["m"] = 14
+	var l1: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	l1["st"] = "ok"
+	s["sites"]["alt"]["on"] = 1
+	s["sites"]["alt"]["mw"] = 9.0 # 20-kV-Engpass (8 MW)
+	s["proj"] = []
+	var nf1: Variant = Regeln.notfall_pruefen(s)
+	var erstes_fenster: bool = nf1 is Dictionary and not bool((nf1 as Dictionary).get("entschieden", true))
+	Regeln.notfall_entscheide(s, "notstrom")
+	# Zweiter Monat, gleiche Ursache, Kosten unter Grenze (200 Tsd. EUR) -> automatisch ohne Fenster!
+	s["m"] = 15
+	s["notfall"] = null
+	Regeln.setze_vorsorge(s, {"notstrom": true, "grenze": 400.0, "reihenfolge": ["alt"]})
+	var nf2: Variant = Regeln.notfall_pruefen(s)
+	var auto_ok: bool = nf2 is Dictionary and bool((nf2 as Dictionary).get("entschieden", false)) and bool((nf2 as Dictionary).get("automatisch", false)) and String((nf2 as Dictionary).get("wahl", "")) == "notstrom"
+	# Dritter Monat, Grenze zu niedrig (10 Tsd. EUR), aber gleiche Ursache erst vor 1 Monat -> kein zweites Fenster im selben Jahr!
+	s["m"] = 16
+	s["notfall"] = null
+	Regeln.setze_vorsorge(s, {"notstrom": true, "grenze": 10.0, "reihenfolge": ["alt"]})
+	var nf3: Variant = Regeln.notfall_pruefen(s)
+	var jahr_sperre_ok: bool = nf3 is Dictionary and bool((nf3 as Dictionary).get("automatisch", false))
+	# Ein Jahr spaeter (Monat 28), Grenze zu niedrig -> Fenster darf wieder erscheinen!
+	s["m"] = 28
+	s["notfall"] = null
+	var nf4: Variant = Regeln.notfall_pruefen(s)
+	var nach_jahr_fenster: bool = nf4 is Dictionary and not bool((nf4 as Dictionary).get("entschieden", true))
+	_bericht(
+		"R6.3 Vorsorge: 1. Fenster, dann automatisch, max 1x/Jahr je Ursache",
+		erstes_fenster and auto_ok and jahr_sperre_ok and nach_jahr_fenster,
+		"f1=%s auto=%s sperre=%s f_j=%s" % [str(erstes_fenster), str(auto_ok), str(jahr_sperre_ok), str(nach_jahr_fenster)]
+	)
+
+	# 2. Abschaltvertrag (abschaltbar): -12% Preis, 0 EUR & 0 Ausfaelle bei Abschaltung, abschaltbar ueber ideen.json
+	var s_ab: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_ab["cash"] = 60000.0
+	s_ab["own"] = ["alt", "revier"]
+	var f_gr: Dictionary = RegelnBauen.ort_setzen(s_ab, "fabrik", -10.0, 12.0, {"mw": 6.0, "on": 1})
+	var l_ab: Dictionary = Regeln.baue_leitung(s_ab, "akw", String(f_gr["id"]), 0)
+	l_ab["st"] = "ok"
+	s_ab["proj"] = []
+	var d_vor_ab: Dictionary = RegelnFinanzlage.monatsmix(s_ab, Regeln.heute(s_ab))
+	var ein_vor: float = float(Regeln.ertrag(s_ab, f_gr, d_vor_ab)["einnahmen"])
+	var ab_an: bool = Regeln.abschaltvertrag(s_ab, String(f_gr["id"]), true)
+	var ab_dorf_nein: bool = not Regeln.abschaltvertrag(s_ab, "alt", true)
+	var d_nach_ab: Dictionary = RegelnFinanzlage.monatsmix(s_ab, Regeln.heute(s_ab))
+	var ein_nach: float = float(Regeln.ertrag(s_ab, f_gr, d_nach_ab)["einnahmen"])
+	# Invariante Summe(ertrag) + firmenkosten == ergebnis pruefen
+	var sum_o: float = 0.0
+	for sid: String in s_ab["sites"]:
+		sum_o += float(Regeln.ertrag(s_ab, s_ab["sites"][sid], d_nach_ab)["netto"])
+	var diff_ab: float = absf(sum_o + Regeln.firmenkosten_netto(s_ab, d_nach_ab) - Regeln.ergebnis(s_ab, d_nach_ab))
+	# Abschaltung ohne Strafe und ohne Ausfallzaehler
+	s_ab["m"] = 14
+	f_gr["mw"] = 10.0
+	Regeln.notfall_pruefen(s_ab)
+	var kasse_v: float = float(s_ab["cash"])
+	Regeln.notfall_entscheide(s_ab, "abschalten", [String(f_gr["id"])])
+	var gratis_ok: bool = is_equal_approx(float(s_ab["cash"]), kasse_v) and int(f_gr.get("ausfaelle", 0)) == 0 and int(f_gr.get("abschalt_jahr", 0)) == 1
+	_bericht(
+		"R6.3 Abschaltvertrag: -12% Preis, gratis abschaltbar, Ertrags-Invariante exakt",
+		ab_an and ab_dorf_nein and ein_nach < ein_vor * 0.90 and diff_ab < 0.01 and gratis_ok,
+		"ein=%.1f->%.1f diff=%.3f gratis=%s" % [ein_vor, ein_nach, diff_ab, str(gratis_ok)]
+	)
+
+	# 3. Dauerhafter Mangel: rabatt -> keine_anfragen -> warnung -> kuendigung + Regeln.mangel(s) Felder
+	var s_m: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_m["cash"] = 60000.0
+	s_m["m"] = 12
+	s_m["st"]["notfall_fenster_gesehen"] = 1
+	Regeln.setze_vorsorge(s_m, {"notstrom": false, "grenze": 0.0, "reihenfolge": []})
+	var l_m: Dictionary = Regeln.baue_leitung(s_m, "akw", "alt", 0)
+	l_m["st"] = "ok"
+	s_m["sites"]["alt"]["on"] = 1
+	s_m["sites"]["alt"]["mw"] = 10.0
+	s_m["proj"] = []
+	var stufen_gesehen: Dictionary = {}
+	var warn_ev: bool = false
+	var kuend_ev: bool = false
+	var anfr_stopp_ok: bool = false
+	var mangel_felder_ok: bool = false
+	for _i: int in range(9):
+		s_m["sites"]["alt"]["ausfaelle"] = 0 # Mangel-Eskalation isoliert testen
+		var ev_m: Array = Regeln.monat_weiter(s_m)
+		for em: Dictionary in ev_m:
+			if String(em.get("t", "")) == "mangel_warnung":
+				warn_ev = true
+			elif String(em.get("t", "")) == "kunde_kuendigt" and String(em.get("grund", "")) == "mangel":
+				kuend_ev = true
+		var ml: Array = Regeln.mangel(s_m)
+		if not ml.is_empty():
+			var m0: Dictionary = ml[0]
+			mangel_felder_ok = (
+				m0.has("ort") and m0.has("seit") and m0.has("ursache")
+				and m0.has("leitung") and m0.has("folge") and m0.has("naechste_folge") and m0.has("in_monaten")
+			)
+			stufen_gesehen[String(m0["folge"])] = true
+		if RegelnNotfall.hat_anfragen_stopp(s_m):
+			anfr_stopp_ok = true
+		if not bool(s_m["sites"]["alt"].get("on", 0)):
+			break
+	var mangel_ok: bool = mangel_felder_ok and stufen_gesehen.has("rabatt") and stufen_gesehen.has("keine_anfragen") and warn_ev and kuend_ev and anfr_stopp_ok
+	_bericht(
+		"R6.3 Dauerhafter Mangel: Rabatt -> keine Anfragen -> Vorwarnung -> Kuendigung",
+		mangel_ok,
+		"stufen=%s warn=%s kuend=%s" % [str(stufen_gesehen.keys()), str(warn_ev), str(kuend_ev)]
+	)
+
+	# 4. Stuerme: erst ab Jahr 3, alle 2-3 Jahre, max 3 Leitungen, alte/ueberlastete staerker gewichtet, max 1 Ereignis/Quartal
+	var s_st: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_st["cash"] = 200000.0
+	var stuerme_j12: int = 0
+	var stuerme_ges: int = 0
+	var quartal_doppelt: bool = false
+	var ereignis_quartale: Dictionary = {}
+	for m_i: int in range(120):
+		var wx_i: Dictionary = RegelnAblauf.wetter(s_st, m_i)
+		var qid: int = int(m_i / 3)
+		var gross: bool = bool(wx_i.get("storm", 0)) or bool(wx_i.get("hitze", 0)) or (bool(wx_i.get("calm", 0)) and m_i >= 12)
+		if gross:
+			if ereignis_quartale.has(qid):
+				quartal_doppelt = true
+			ereignis_quartale[qid] = true
+		if bool(wx_i.get("storm", 0)):
+			stuerme_ges += 1
+			if m_i < 24:
+				stuerme_j12 += 1
+	# Max 3 Leitungen auch bei 35 Leitungen; alte & ueberlastete Leitung hat hoeheres Gewicht
+	var s_big: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_big["lines"] = []
+	for li: int in range(35):
+		s_big["lines"].append({"id": li + 1, "a": "akw", "b": "alt", "v": 0, "d": 20.0, "st": "ok", "n": 0, "alter": 0.0, "ueberlast_monate": 0.0})
+	var l_alt_ueber: Dictionary = s_big["lines"][0]
+	l_alt_ueber["alter"] = 120.0
+	l_alt_ueber["ueberlast_monate"] = 6.0
+	var w_alt: float = RegelnR2.sturm_gewicht_leitung(s_big, l_alt_ueber)
+	var w_neu: float = RegelnR2.sturm_gewicht_leitung(s_big, s_big["lines"][1])
+	var hits_big: Array = Regeln.sturm(s_big, 16.0)
+	var sturm_neu_ok: bool = stuerme_j12 == 0 and stuerme_ges >= 2 and stuerme_ges <= 5 and not quartal_doppelt and hits_big.size() <= 3 and w_alt > w_neu * 3.0
+	_bericht(
+		"R6.3 Stuerme & Quartal: ab Jahr 3, alle 2-3 Jahre, max 3 Treffer, Alter/Ueberlast, max 1/Quartal",
+		sturm_neu_ok,
+		"j12=%d ges10j=%d hits=%d w=%.1f/%.1f" % [stuerme_j12, stuerme_ges, hits_big.size(), w_alt, w_neu]
+	)
+
+
+func _pruefe_r6_abschnitt4() -> void:
+	Regeln.lade_karte("buchtal2")
+	var art: Dictionary = Regeln.arten()
+	var laufzeiten_ok: bool = (
+		int(art["bat"]["leben"]) == 180
+		and int(art["psw"]["leben"]) == 180
+		and int(art["windpark"]["leben"]) == 240
+		and int(art["solarpark"]["leben"]) == 240
+		and int(art["seepark"]["leben"]) == 240
+		and int(art["gas"]["leben"]) == 300
+		and int(art["oel"]["leben"]) == 300
+		and int(art["bio"]["leben"]) == 300
+		and int(art["kohle"]["leben"]) == 300
+		and int(art["braun"]["leben"]) == 300
+		and int(art["wasser"]["leben"]) == 360
+		and int(art["geo"]["leben"]) == 360
+		and int(art["atom"]["leben"]) == 360
+		and int(art["alt"]["leben"]) == 72
+	)
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 50000.0
+	var g_o: Dictionary = RegelnBauen.ort_setzen(s, "gas", -12.0, -14.0)
+	# Frisch gebaut: kein Hinweis, kein Ausfallrisiko
+	var alt_liste0: Array = Regeln.altern(s)
+	var hat_akw0: bool = false
+	var hat_gas0: bool = false
+	for e: Dictionary in alt_liste0:
+		if String(e["id"]) == "akw":
+			hat_akw0 = e.has("monate_rest") and e.has("kosten") and e.has("geplant") and int(e["monate_rest"]) == 14
+		elif String(e["id"]) == String(g_o["id"]):
+			hat_gas0 = true
+	# Gas auf 290 Monate altern (noch nicht gewarnt und noch < 300) -> Risiko = 0.0!
+	g_o["alter"] = 290.0
+	var ris_vor_warn: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+	# Nach 1 Monat kommt alter_hinweis (<= 24 Mon. vor Ende), Risiko bleibt 0.0 solange alter < leben
+	var ev_hinw: Array = Regeln.monat_weiter(s)
+	var hinweis_ev: bool = false
+	for e: Dictionary in ev_hinw:
+		if String(e.get("t", "")) == "alter_hinweis" and String(e.get("id", "")) == String(g_o["id"]):
+			hinweis_ev = true
+	var ris_nach_warn_vor_ende: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+	g_o["alter"] = 305.0
+	var ris_nach_ende: float = float(Regeln.zustand(s, g_o)["ausfall_risiko"])
+
+	# Modernisierung fuer Monat sm + 2 planen -> automatisch gestartet & abgeschlossen
+	var ziel_m: int = int(s["m"]) + 2
+	var plan_g: String = Regeln.plane_modernisierung(s, String(g_o["id"]), ziel_m)
+	var alt_liste1: Array = Regeln.altern(s)
+	var geplant_ok: bool = false
+	for e: Dictionary in alt_liste1:
+		if String(e["id"]) == String(g_o["id"]) and int(e["geplant"]) == ziel_m:
+			geplant_ok = true
+	var mod_gestartet: bool = false
+	for _i: int in range(2):
+		for e: Dictionary in Regeln.monat_weiter(s):
+			if String(e.get("t", "")) == "mod_gestartet" and String(e.get("id", "")) == String(g_o["id"]):
+				mod_gestartet = true
+	var im_umbau: bool = String(g_o["st"]) == "umbau"
+	for _i: int in range(3):
+		Regeln.monat_weiter(s)
+	var nach_mod_ok: bool = String(g_o["st"]) == "ok" and float(g_o["alter"]) < 5.0 and not g_o.has("alter_gewarnt")
+	_bericht(
+		"R6.4 Laufzeiten & Modernisierung: 15/20/25/30 Jahre, 24-Mon.-Warnung, kein Ausfall ohne Warnung & planbar",
+		laufzeiten_ok and hat_akw0 and not hat_gas0 and ris_vor_warn == 0.0 and hinweis_ev and ris_nach_warn_vor_ende == 0.0 and ris_nach_ende > 0.0 and plan_g.is_empty() and geplant_ok and mod_gestartet and im_umbau and nach_mod_ok,
+		"ris=(%.2f,%.2f,%.2f) hinw=%s plan=%s mod=%s" % [ris_vor_warn, ris_nach_warn_vor_ende, ris_nach_ende, str(hinweis_ev), str(geplant_ok), str(nach_mod_ok)]
 	)

@@ -5,5 +5,11 @@
 	"wetterbericht": true,
 	"grosskunden_vertraege": true,
 	"buergermeister_wuensche": true,
-	"projektkredit_p90": true
+	"projektkredit_p90": true,
+	"vorsorge": true,
+	"abschaltvertrag": true,
+	"doppel_stromkreis": true,
+	"erdkabel": true,
+	"entlastung": true,
+	"planungsmodus": true
 }
