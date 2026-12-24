@@ -134,8 +134,15 @@ func _setze(art: String, i: int) -> float:
 	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
 	var m: Node3D = Groessen.erzeuge(art, 1)
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
-	var meer: bool = art in ["off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
+	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
+	if art.begins_with("solarfeld_"):
+		y = _land.boden(p.x, p.y)
+		var grund: float = y
+		var boden := func(x: float, z: float) -> float: return _land.boden(p.x + x, p.y + z) - grund
+		m.get_node("Koerper").mesh = Modelle.solarfeld(art, boden)
+	elif art.begins_with("windrad") or art == "parkanschluss":
+		y = _land.boden(p.x, p.y)
 	var sockel := Node3D.new()
 	sockel.position = Vector3(p.x, y, p.y)
 	_wiese.add_child(sockel)
@@ -147,6 +154,8 @@ func _setze(art: String, i: int) -> float:
 				print("Ufer bei ", p.x, " / ", z)
 				sockel.position.z = z - 2.68
 				break
+	if art.begins_with("wasser"):
+		m.rotation.y = deg_to_rad(float(Probe.parameter().get("flusswinkel", 0)))
 	sockel.add_child(m)
 	var faktor: float = float(Probe.parameter().get("massstab", 1.0))
 	m.scale = Vector3.ONE * faktor

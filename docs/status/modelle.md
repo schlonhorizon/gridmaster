@@ -1,5 +1,24 @@
 # Status der Modelle
 
+## Runde 6
+
+**Bereit zum Einbauen** Ja, bis einschließlich Punkt 4 im Commit `modelle: Drei Staumauern mit Uferanschluss und Auslauf` auf `agent/modelle`.
+
+### Fertig
+
+- **1. Fünf Porträts für die Einführung** · `Begleiter` [Kartenmontage und UI-Probe](../bilder/modelle/r6/begleiter.png) bei 150 × 168. Fünf transparente PNGs in `res://modelle/begleiter/`, je 512 × 576. Godot 4.8 Import und Start geprüft.
+- **2. Einzelanlagen und gemeinsame Parkanschlüsse** · [Wind](../bilder/modelle/r6/wind.png), [Solar](../bilder/modelle/r6/solar.png), [See](../bilder/modelle/r6/see.png) mit kleinen Vorschaubildern. 186 Modelle fehlerfrei.
+- **3. Schlankere Masten, zwei Stromkreise und Kabelende** · [Masten](../bilder/modelle/r6/masten.png), [Portale](../bilder/modelle/r6/portale.png), [Reihe](../bilder/modelle/r6/trasse.png). 190 Modelle, 19 Seilsätze ohne Fehler.
+- **4. Drei Staumauern mit Uferanschluss und Auslauf** · [Klein](../bilder/modelle/r6/wasser.png), [mittel](../bilder/modelle/r6/wasser_m.png), [groß](../bilder/modelle/r6/wasser_g.png), [Oberwasser](../bilder/modelle/r6/oberwasser.png). Maße in README.md, Modellprüfung fehlerfrei.
+
+**Offen** Vorrat 5–7.
+
+**Selbst entschieden** Von zwei mit Imagegen erstellten Entwürfen den ohne Brille gewählt, damit die Brauen klein lesbar bleiben. Solarspitzen ±Z, Rotoren bis 2,06 km Radius. Mastmaß 0,7 inklusive Seilpunkten. Bei `_2` links 0–2, rechts 3–5. Kurzer Übergang vom Stausee zum flachen Kartenfluss.
+
+**Wünsche an andere** Welt bindet die fünf Dateinamen gemäß Absprache ein. Am Hang `Modelle.solarfeld(art, boden)` wie in kartenprobe.gd einsetzen. Keine weitere Skalierung in der Welt. Wasser auf Flussmitte und Land.SPIEGEL setzen, +Z flussabwärts, ohne Sockel.
+
+**Nicht getestet** Fertiges Einführungsfenster. Parkbau im neuen Spielstand. Durchhang im fertigen Leitungsnetz. Neue Karte buchtal2 fehlt im gemergten Stand. Kartenproben in Buchtal.
+
 ## Vorrat nach Runde 5
 
 **Bereit zum Einbauen:** ja, einzeln ab den genannten Commits auf `agent/modelle`.

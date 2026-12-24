@@ -17,6 +17,8 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"mast_20_2", "mast_110_2", "mast_380_2", "kabelende_20",
+	"windrad", "windrad_m", "windrad_g", "parkanschluss", "solarfeld_1", "solarfeld_2", "solarfeld_3", "seerad", "seerad_g", "seeplattform",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
 	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
 	"gstadt_1", "gstadt_2", "gstadt_3", "gstadt_4",
@@ -70,9 +72,23 @@ const ZUSAETZE := [
 ]
 
 # Reihenfolge je Ebene entspricht den Leitungen des Prototyps, in lokalen Koordinaten.
-static var SEILPUNKTE: Dictionary[String, PackedVector3Array] = _seilpunkte()
+const MASTMASS := 0.7
+const DOPPEL := {"mast_20_2": "mast_doppel_mv", "mast_110_2": "mast_doppel_hv", "mast_380_2": "mast_doppel_ehv"}
+static var _vorlage: Dictionary[String, PackedVector3Array] = _seilpunkte()
+static var SEILPUNKTE: Dictionary[String, PackedVector3Array] = _aufhaengung()
 static var _huellen: Dictionary[String, PackedVector2Array] = {}
 const SIEDLUNG := {"dorf": 5.4, "kstadt": 7.6, "stadt": 10.8, "gstadt": 14.6}
+
+
+static func _aufhaengung() -> Dictionary[String, PackedVector3Array]:
+	var aus: Dictionary[String, PackedVector3Array] = {}
+	for art: String in _vorlage:
+		var satz := PackedVector3Array()
+		for p: Vector3 in _vorlage[art]:
+			satz.append(p * MASTMASS)
+		aus[art] = satz
+	aus.make_read_only()
+	return aus
 
 
 static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
@@ -101,6 +117,9 @@ static func _seilpunkte() -> Dictionary[String, PackedVector3Array]:
 	"portal_380": PackedVector3Array([Vector3(-2.08, 6.4, 0), Vector3(2.08, 6.4, 0), Vector3(-1.6, 6.4, 0),
 		Vector3(1.6, 6.4, 0), Vector3(-0.96, 6.4, 0), Vector3(0.96, 6.4, 0)]),
 	}
+	for art: String in DOPPEL:
+		punkte[art] = punkte[DOPPEL[art]]
+	punkte["kabelende_20"] = punkte["mast_20"]
 	punkte.make_read_only()
 	return punkte
 
@@ -229,6 +248,15 @@ static func netz(art: String) -> Mesh:
 	return plan.rumpf if plan != null else null
 
 
+## Lokale X/Z und relative Höhe. Der gemeinsame Bauplan bleibt unverändert.
+static func solarfeld(art: String, boden: Callable) -> ArrayMesh:
+	if not art.begins_with("solarfeld_") or art not in ORTE:
+		return null
+	var b := B.new()
+	preload("res://modelle/windpark.gd").solar(b, art, boden)
+	return b.netz()
+
+
 static func _plan(art: String, saat: int) -> Bauplan:
 	if art == "pw":
 		art = "wind"
@@ -246,10 +274,22 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		return null
 	var plan := Bauplan.new()
 	var b := B.new()
-	if art.begins_with("anschluss_"):
-		Netzbau.anschluss(b, SEILPUNKTE[art])
-	elif art.begins_with("mast_") and SEILPUNKTE.has(art) and not art.get_slice("_", 1).is_valid_int():
-		Netzbau.gemeinsam(b, art, SEILPUNKTE[art])
+	if art.begins_with("solarfeld_"):
+		preload("res://modelle/windpark.gd").solar(b, art, Callable())
+	elif art.begins_with("windrad") or art.begins_with("seerad") or art in ["seeplattform", "parkanschluss"]:
+		preload("res://modelle/windpark.gd").zelle(b, plan, art)
+	elif _vorlage.has(art):
+		var typ: String = DOPPEL.get(art, art)
+		var teil := B.new()
+		if typ == "kabelende_20":
+			Netzbau.kabelende(teil, _vorlage[art])
+		elif typ.begins_with("anschluss_"):
+			Netzbau.anschluss(teil, _vorlage[art])
+		elif typ.begins_with("mast_") and not typ.get_slice("_", 1).is_valid_int():
+			Netzbau.gemeinsam(teil, typ, _vorlage[art])
+		else:
+			Netzbau.mast(teil, typ, _vorlage[art])
+		b.einsetzen(teil, Vector3.ZERO, 0, MASTMASS)
 	elif art == "bauplatz":
 		Markierungen.bauplatz(b)
 	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
@@ -266,13 +306,15 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Siedlung.zeile(b, art.get_slice("_", 1).to_int(), art.begins_with("uferdorf_"))
 	elif art.begins_with("dorf_"):
 		Siedlung.dorf(b, art.get_slice("_", 1).to_int())
-	elif SEILPUNKTE.has(art):
-		Netzbau.mast(b, art, SEILPUNKTE[art])
 	elif art == "seil_liegt" or art.begins_with("mast_liegt_"):
-		Freileitung.schaden(b, art)
+		var bruch := B.new()
+		Freileitung.schaden(bruch, art)
+		b.einsetzen(bruch, Vector3.ZERO, 0, MASTMASS)
 	elif art.begins_with("leitung_"):
 		var mast: String = "mast_" + art.get_slice("_", 1)
-		Freileitung.muster(b, mast, SEILPUNKTE[mast])
+		var muster := B.new()
+		Freileitung.muster(muster, mast, _vorlage[mast])
+		b.einsetzen(muster, Vector3.ZERO, 0, MASTMASS)
 	elif art in ["sp", "uw", "uw3", "grenz"]:
 		Netzbau.station(b, plan, art)
 	elif art in ["kirche", "rathaus"] or "haus_" in art:

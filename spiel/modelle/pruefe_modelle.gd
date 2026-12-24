@@ -17,6 +17,8 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
+	"windrad": 2.5, "windrad_m": 2.5, "windrad_g": 2.5, "parkanschluss": 2.5, "solarfeld_1": 2.5, "solarfeld_2": 2.5, "solarfeld_3": 2.5, "seerad": 2.5, "seerad_g": 2.5, "seeplattform": 2.5,
 	"acker": 4.7, "kornfeld": 4.7, "hecke": 3.3, "einzelhof": 3.3, "bootssteg": 3.5,
 	"strasse_gerade": 4.2, "strasse_kurve": 4.2, "strasse_abzweig": 4.2,
 	"strasse_kreuzung": 4.2, "strasse_ende": 4.2, "strasse_bruecke": 6.3,
@@ -68,7 +70,7 @@ const FENSTER := [
 ] + ["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
-const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
+const ROTOREN := {"windrad": 1, "windrad_m": 1, "windrad_g": 1, "seerad": 1, "seerad_g": 1, "wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
 	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 	"firma_1", "firma_2", "firma_3", "firma_4",
@@ -418,7 +420,7 @@ func _seile() -> void:
 			continue
 		var punkte: PackedVector3Array = Modelle.SEILPUNKTE[art]
 		var ecken: PackedVector3Array = netz.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var doppelt: bool = art.begins_with("mast_doppel") or art == "mast_misch"
+		var doppelt: bool = art in Modelle.DOPPEL or art.begins_with("mast_doppel") or art == "mast_misch"
 		_pruefe(punkte.size() == SEILE.get(art, 6 if doppelt else 3), art + " hat die falsche Seilzahl")
 		for p: Vector3 in punkte:
 			var abstand: float = INF
