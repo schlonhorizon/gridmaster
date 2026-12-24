@@ -200,6 +200,8 @@ static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
 
 
 static func modernisierungskosten(s: Dictionary, o: Dictionary) -> float:
+	if RegelnParks.ist_park(o):
+		return RegelnParks.modernisierungskosten(s, o)
 	var k: String = String(o["k"])
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	var basis_c: float = baukosten_fuer(s, k)
@@ -259,10 +261,13 @@ static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 
 static func bauarten(s: Dictionary) -> Array[String]:
 	var rw: int = int(s.get("regelwerk", 1))
+	const VERALTET_R2: Array[String] = ["wind", "wind_m", "wind_g", "solar", "solar_m", "solar_g", "off", "off_g", "wasser_m", "wasser_g"]
 	var erg: Array[String] = []
 	for k: String in RegelnDaten.ARTEN:
 		var t: Dictionary = RegelnDaten.ARTEN[k]
 		if t.has("b") and int(t.get("rw", 1)) <= rw:
+			if rw >= 2 and VERALTET_R2.has(k):
+				continue
 			erg.append(k)
 	return erg
 
@@ -537,14 +542,15 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		else:
 			brenn = mwh_tag * f_mc * 0.03
 		var co2_k: float = mwh_tag * c_mc * 0.03
+		var basis_up_g: float = RegelnParks.unterhalt_basis(s, o) if (r2 and RegelnParks.ist_park(o)) else float(t.get("up", 0.0))
 		var kw_up_fak: float = float(schwierigkeit_daten(s).get("kw_up_fak", 1.0)) if r2 else 1.0
 		var off_fak: float = 2.0 if (r2 and String(t.get("modell", "")) == "off" and int(t.get("stufe", 1)) == 1) else 1.0
-		var up_k: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
+		var up_k: float = basis_up_g * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 		var ausgaben: float = brenn + ppa_k + co2_k + up_k
 		var mwh_monat: float = mwh_tag * 30.0
 		var kosten_mwh: float = (ausgaben * 1000.0) / mwh_monat if mwh_monat > 1e-6 else 0.0
 
-		var up_frisch: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak
+		var up_frisch: float = basis_up_g * kw_up_fak * off_fak * up_fak
 		var ersparnis_mod: float = maxf(0.0, up_k - up_frisch)
 		var empfehlung: String = "ok"
 		if r2 and not bool(t.get("priv", 0)):
@@ -614,7 +620,8 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		}
 
 	var z_k: Dictionary = zustand(s, o) if r2 else {"unterhalt_fak": 1.0}
-	var up_n: float = float(t.get("up", 0.0)) * up_fak * float(z_k["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
+	var basis_up_n: float = RegelnParks.unterhalt_basis(s, o) if (r2 and RegelnParks.ist_park(o)) else float(t.get("up", 0.0))
+	var up_n: float = basis_up_n * up_fak * float(z_k["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 	var ausl_tr: float = 0.0
 	if t.has("tr") and (d.get("tr", {}) as Dictionary).has(id):
 		var cap_tr: float = float(t["tr"]) * (1.5 if RegelnDaten.hat_faehigkeit(s, "trafo") else 1.0)

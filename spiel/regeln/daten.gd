@@ -73,7 +73,10 @@ const ARTEN: Dictionary = {
 	"abzw": {"t": "k", "art": "Abzweig", "modell": "abzw", "stufe": 1, "rw": 2, "c": 50.0, "mon": 1, "up": 0.5, "lv": [0, 1, 2], "r": 1.2, "d": "Leitungsabzweig gleicher Spannung."},
 	"uw": {"b": "Netz", "t": "k", "art": "Umspannwerk", "modell": "uw", "stufe": 1, "rw": 1, "c": 450.0, "mon": 1, "up": 4.0, "lv": [0, 1], "tr": 25.0, "r": 4.0, "d": "Verbindet 20 kV mit 110 kV. Schafft 25 MW."},
 	"uw3": {"b": "Netz", "t": "k", "art": "Großumspannwerk", "modell": "uw3", "stufe": 1, "rw": 1, "c": 2300.0, "mon": 3, "up": 22.0, "lv": [1, 2], "tr": 130.0, "r": 5.5, "skill": "hv", "d": "Verbindet 110 kV mit 380 kV. Schafft 130 MW."},
-	# Erneuerbar (Stufe 1 + R2-Groessen)
+	# Erneuerbar (Flaechen-Parks R6 + Stufe 1 + R2-Groessen)
+	"windpark": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark", "modell": "windpark", "flaeche": 1, "stufe": 1, "rw": 2, "mw": 0.0, "c": 220.0, "mon": 1, "up": 6.0, "lv": [0, 1], "r": 2.5, "mc": 0.0, "co2": 0.0, "leben": 240, "d": "Windfläche mit einem Anschluss, Anlage für Anlage ausbaubar."},
+	"solarpark": {"b": "Erneuerbar", "t": "g", "src": "solar", "art": "Solarpark", "modell": "solarpark", "flaeche": 1, "stufe": 1, "rw": 2, "mw": 0.0, "c": 160.0, "mon": 1, "up": 4.0, "lv": [0, 1], "r": 2.5, "mc": 0.0, "co2": 0.0, "leben": 240, "d": "Solarfläche mit einem Anschluss, Feld für Feld ausbaubar."},
+	"seepark": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark auf See", "modell": "seepark", "flaeche": 1, "meer": 1, "stufe": 1, "rw": 2, "mw": 0.0, "c": 1400.0, "mon": 2, "up": 22.0, "lv": [1, 2], "r": 3.5, "mc": 0.0, "co2": 0.0, "leben": 240, "skill": "off", "d": "Windfläche im Meer mit Umspannplattform."},
 	"wind": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Windpark", "modell": "wind", "stufe": 1, "naechste": "wind_m", "rw": 1, "mw": 6.0, "c": 1800.0, "mon": 2, "up": 32.0, "lv": [0], "r": 4.0, "mc": 0.0, "co2": 0.0, "leben": 60, "d": "Kostenloser Strom, wenn Wind weht."},
 	"wind_m": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Mittlerer Windpark", "modell": "wind", "stufe": 2, "naechste": "wind_g", "rw": 2, "mw": 16.0, "c": 4300.0, "mon": 3, "up": 74.0, "lv": [0, 1], "r": 5.2, "mc": 0.0, "co2": 0.0, "leben": 60, "skill": "wind_m", "d": "Mehr Leistung je Fläche, 20 oder 110 kV."},
 	"wind_g": {"b": "Erneuerbar", "t": "g", "src": "wind", "art": "Großer Windpark", "modell": "wind", "stufe": 3, "rw": 2, "mw": 36.0, "c": 8800.0, "mon": 4, "up": 148.0, "lv": [1], "r": 6.8, "mc": 0.0, "co2": 0.0, "leben": 60, "skill": "wind_g", "d": "Großanlage für 110 kV, günstig je MW."},
@@ -110,7 +113,7 @@ const ARTEN: Dictionary = {
 	"pw": {"t": "g", "src": "wind", "art": "fremder Windpark", "modell": "wind", "stufe": 1, "rw": 1, "mw": 8.0, "lv": [0], "r": 4.4, "mc": 58.0, "co2": 0.0, "priv": 1},
 	"ps": {"t": "g", "src": "solar", "art": "fremder Solarpark", "modell": "solar", "stufe": 1, "rw": 1, "mw": 6.0, "lv": [0], "r": 4.4, "mc": 48.0, "co2": 0.0, "priv": 1},
 	# Runde 3: Rohstoffe (Foerderung, Hafen, Lager)
-	"tagebau": {"b": "Rohstoffe", "t": "r", "roh": "braunkohle", "art": "Tagebau", "modell": "tagebau", "stufe": 1, "rw": 2, "foerd": 12000.0, "c": 3200.0, "mon": 3, "up": 95.0, "lv": [], "r": 6.5, "vork": "braunkohle", "umwelt": 18.0, "unzufrieden": 1, "skill": "tagebau_sk", "d": "Fördert Braunkohle. Belastet Luft und Dörfer in der Nähe."},
+	"tagebau": {"b": "Rohstoffe", "t": "r", "roh": "braunkohle", "art": "Tagebau", "modell": "tagebau", "flaeche": 1, "stufe": 1, "rw": 2, "foerd": 12000.0, "c": 900.0, "mon": 3, "up": 45.0, "lv": [], "r": 4.0, "vork": "braunkohle", "umwelt": 18.0, "unzufrieden": 1, "skill": "tagebau_sk", "d": "Fördert Braunkohle Zelle für Zelle. Belastet Luft und Dörfer in der Nähe."},
 	"bergwerk": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "art": "Bergwerk", "modell": "bergwerk", "stufe": 1, "rw": 2, "foerd": 10000.0, "c": 3800.0, "mon": 4, "up": 120.0, "lv": [], "r": 5.5, "vork": "steinkohle", "umwelt": 12.0, "unzufrieden": 1, "skill": "bergwerk_sk", "d": "Fördert Steinkohle unter Tage."},
 	"gasfeld": {"b": "Rohstoffe", "t": "r", "roh": "gas", "art": "Gasförderung", "modell": "gasfeld", "stufe": 1, "rw": 2, "foerd": 9000.0, "c": 3400.0, "mon": 3, "up": 110.0, "lv": [], "r": 4.8, "vork": "gas", "umwelt": 8.0, "unzufrieden": 1, "skill": "gasfeld_sk", "d": "Fördert eigenes Erdgas und schützt vor Preissprüngen."},
 	"bohrinsel": {"b": "Rohstoffe", "t": "r", "roh": "gas_oel", "art": "Bohrinsel", "modell": "bohrinsel", "stufe": 1, "rw": 2, "foerd": 11000.0, "c": 6200.0, "mon": 5, "up": 175.0, "lv": [], "r": 6.5, "meer": 1, "vork": "gas_oel", "umwelt": 14.0, "skill": "bohrinsel_sk", "d": "Fördert Gas oder Öl im Meer."},
@@ -500,7 +503,8 @@ static func fixkosten(s: Dictionary) -> float:
 		var o: Dictionary = sites[id]
 		if String(o["st"]) == "ok":
 			var t: Dictionary = ARTEN[o["k"]]
-			var up_val: float = float(t.get("up", 0.0)) * up_fak
+			var basis_up: float = RegelnParks.unterhalt_basis(s, o) if (r2 and RegelnParks.ist_park(o)) else float(t.get("up", 0.0))
+			var up_val: float = basis_up * up_fak
 			if r2 and up_val > 0.0:
 				if String(t["t"]) == "g":
 					up_val *= kw_up_fak

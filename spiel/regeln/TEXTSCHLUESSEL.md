@@ -11,6 +11,13 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `grund.nur_fluss` | – | Nur direkt am Fluss |
 | `grund.nur_fluss_berg` | – | Nur am Fluss in den Bergen oder im Kessel |
 | `grund.nur_wasserstelle` | – | Nur an den markierten Stellen im Bergfluss |
+| `grund.flaeche_nicht_zusammenhaengend` | – | Alle Zellen einer Fläche müssen zusammenhängen |
+| `grund.park_zu_gross` | `max_zellen` | Höchstens {0} Zellen für diese Ausbaustufe |
+| `grund.nicht_genug_zellen` | `frei` | Nur noch {0} freie Zellen im Park |
+| `grund.kein_park` | – | Kein Flächenpark |
+| `grund.keine_zellen` | – | Keine Zellen ausgewählt |
+| `grund.ungueltige_zelle` | – | Ungültige Zelle |
+| `grund.unbekannte_parkart` | – | Unbekannte Parkart |
 | `grund.nicht_wasser` | – | Nicht im Wasser |
 | `grund.zu_nah_fluss` | – | Zu nah am Fluss |
 | `grund.nur_kohle` | – | Nur im Kohlerevier |

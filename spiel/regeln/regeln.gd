@@ -290,6 +290,26 @@ static func wasserstellen(s: Dictionary) -> Array:
 	return RegelnBauen.wasserstellen(s)
 
 
+static func parkzellen(s: Dictionary, k: String, x: float, z: float, umkreis: float) -> Array:
+	return RegelnParks.parkzellen(s, k, x, z, umkreis)
+
+
+static func park_vorschau(s: Dictionary, k: String, ids: Array) -> Dictionary:
+	return RegelnParks.park_vorschau(s, k, ids)
+
+
+static func lege_park_an(s: Dictionary, k: String, ids: Array) -> Dictionary:
+	return RegelnParks.lege_park_an(s, k, ids)
+
+
+static func erweitere_park(s: Dictionary, ort_id: String, ids: Array) -> String:
+	return RegelnParks.erweitere_park(s, ort_id, ids)
+
+
+static func baue_anlagen(s: Dictionary, ort_id: String, anzahl: int) -> String:
+	return RegelnParks.baue_anlagen(s, ort_id, anzahl)
+
+
 static func firma(s: Dictionary = {}) -> Dictionary:
 	if not s.is_empty() and RegelnR2.ist_r2(s):
 		return RegelnEntwicklung.gruppiert()
