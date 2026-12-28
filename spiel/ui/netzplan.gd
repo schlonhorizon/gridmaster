@@ -29,9 +29,10 @@ var _breit := 0
 var _hoch := 0
 ## Drei Ebenen: Land und Linien, wandernde Punkte, Zeichen und Schilder. Nur die Punkte werden in jedem Bild gezeichnet.
 ## Die beiden anderen stehen, bis sich etwas aendert. Beim Schieben und Zoomen werden sie so lange nur verschoben.
-var _unten := Control.new()
-var _mitte := Control.new()
-var _oben := Control.new()
+## Node2D statt Control: Ein Control ohne Groesse laesst Godot weg, sobald seine Stelle aus dem Bild rutscht.
+var _unten := Node2D.new()
+var _mitte := Node2D.new()
+var _oben := Node2D.new()
 ## Ebene, auf die gerade gezeichnet wird
 var _c: CanvasItem = self
 ## Was auf den Ebenen steht: [Massstab, Stelle des Nullpunkts, Zustand, Zeitpunkt]
@@ -46,8 +47,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Spiel.stand_neu.connect(_rechne)
-	for c: Control in [_unten, _mitte, _oben]:
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for c: Node2D in [_unten, _mitte, _oben]:
 		add_child(c)
 	_unten.draw.connect(_male_unten)
 	_mitte.draw.connect(_male_mitte)
@@ -82,12 +82,12 @@ func _stelle() -> void:
 		if absf(mal - 1.0) > (0.001 if ruht else 0.08) or weg.length() > SAUM or Spiel.tempo > 0 and Time.get_ticks_msec() - int(_steht[3]) > TAKT * 1000.0:
 			frisch = false
 		else:
-			for c: Control in [_unten, _mitte, _oben]:
+			for c: Node2D in [_unten, _mitte, _oben]:
 				c.position = weg
 				c.scale = Vector2(mal, mal)
 	if not frisch:
 		_steht = [px, null_, zustand.hash(), Time.get_ticks_msec()]
-		for c: Control in [_unten, _mitte, _oben]:
+		for c: Node2D in [_unten, _mitte, _oben]:
 			c.position = Vector2.ZERO
 			c.scale = Vector2.ONE
 		queue_redraw()

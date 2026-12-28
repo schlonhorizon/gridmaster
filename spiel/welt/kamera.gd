@@ -35,6 +35,8 @@ var am_rand := false
 
 var _fern := 260.0
 var _grenze := Rect2(-60, -80, 150, 160)
+## Umrisse der Gebiete. Im Netzplan bleibt die Bildmitte darin, sonst zeigt er irgendwann nichts mehr.
+var _gebiete: Array[PackedVector2Array] = []
 var _zieht := false
 var _griff := Vector2.ZERO
 var _tasten := {}
@@ -50,8 +52,13 @@ func _ready() -> void:
 func richte_ein() -> void:
 	var r := Rect2()
 	var erst := true
+	_gebiete.clear()
 	for i: String in Spiel.felder():
 		var f: Dictionary = Spiel.felder()[i]
+		var e := PackedVector2Array()
+		for n in 6:
+			e.append(Vector2(f.x, f.z) + Vector2.from_angle(PI / 3.0 * n + PI / 6.0) * float(Spiel.R.karte().R))
+		_gebiete.append(e)
 		var q := Rect2(f.x, f.z, 0.01, 0.01)
 		r = q if erst else r.merge(q)
 		erst = false
@@ -176,7 +183,23 @@ func lass_los() -> void:
 
 
 func _klemme(p: Vector2) -> Vector2:
-	return p.clamp(_grenze.position, _grenze.end)
+	p = p.clamp(_grenze.position, _grenze.end)
+	return _ins_gebiet(p) if plan_an else p
+
+
+## Die naechste Stelle, die in einem Gebiet liegt
+func _ins_gebiet(p: Vector2) -> Vector2:
+	var nah := p
+	var weg := INF
+	for e in _gebiete:
+		if Geometry2D.is_point_in_polygon(p, e):
+			return p
+		for n in 6:
+			var q := Geometry2D.get_closest_point_to_segment(p, e[n], e[(n + 1) % 6])
+			if q.distance_squared_to(p) < weg:
+				weg = q.distance_squared_to(p)
+				nah = q
+	return nah
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
