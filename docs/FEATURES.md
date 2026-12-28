@@ -11,6 +11,7 @@ Aufträge: `docs/auftraege/runde7-*.md`
 
 | | Wunsch | Wer |
 |---|---|---|
+| 🔵 | Stützmauern fallen nicht mehr als grüne Ringe um Orte auf (Runde 8) | Welt |
 | 🔵 | Aiden erklärt im richtigen Moment: geführt oder sobald man etwas zum ersten Mal anklickt | Welt |
 | 🔵 | Alle Texte im Stil von Portsim, siehe `docs/TEXTE.md` | Claude, Welt, Regeln |
 | 🔵 | Brennstoff kann knapp werden: Vorräte, Herkunft, eigene Förderung oder Einkauf, ohne Strecken zu bauen | Regeln, Welt |
@@ -152,7 +153,8 @@ Vorlage: `docs/entwuerfe/K-strom/`
 | 🔧 | Einführung für die ersten Schritte: zeigt auf die Stelle, statt oben links ein Kästchen | Welt |
 | ⬜ | Karte mit etwa 15 Feldern, später bis 50; kleinere Karten schalten größere frei | |
 | ⬜ | Szenarien, zum Beispiel „nur Erneuerbare“ (Datengrundlage in Runde 3) | Regeln |
-| ⬜ | Musik und Geräusche | |
+| 🔵 | Geräusche für Klicks, Bauen, Werke und Umgebung (Runde 8, `docs/auftraege/runde8-ton.md`) | Modelle, Welt |
+| ⬜ | Musik | |
 
 ## Oberfläche
 | | Wunsch | Wer |
