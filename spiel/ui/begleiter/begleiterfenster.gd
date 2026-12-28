@@ -117,9 +117,11 @@ func _ready() -> void:
 	v.add_child(u)
 	karte.visible = false
 	karte.theme_type_variation = "Ortsfenster"
+	_protokolliert = _verlauf_lang()
 	Spiel.ereignisse.connect(lage.melde)
 	Spiel.spiel_neu.connect(func() -> void:
 		lage.vergiss()
+		_protokolliert = _verlauf_lang()
 		_lief = 0
 		_ruhe = 0.0
 		for d_: Dictionary in [_begonnen, _bei, _seit]:
@@ -185,8 +187,29 @@ func _unterbrich() -> void:
 
 
 func _schreibe_auf(e: Dictionary, art: String, durch: String) -> void:
+	_ins_protokoll()
 	var m := int(Spiel.s.m)
 	(Begleiter.stand().verlauf as Array).append({id = e.id, art = art, durch = durch, aus = int(_seit.get(e.id, {m = m}).m) if durch == "spiel" else m, m = m, h = snappedf(Spiel.zeit, 0.1), sek = 0.0})
+
+
+var _protokolliert := 0
+
+func _verlauf_lang() -> int:
+	return ((Spiel.s.get("begleiter", {}) as Dictionary).get("verlauf", []) as Array).size()
+
+
+## Der vorige Eintrag ist vorbei und kommt mit seiner Dauer ins Spielprotokoll.
+func _ins_protokoll() -> void:
+	var v: Array = Begleiter.stand().verlauf
+	for x: Dictionary in v.slice(_protokolliert):
+		Regeln.protokoll_begleiter(x.art, x.id, int(x.m), float(x.sek))
+	_protokolliert = v.size()
+
+
+func _exit_tree() -> void:
+	if not Spiel.s.is_empty():
+		_ins_protokoll()
+		Regeln.protokoll_speichere()
 
 
 ## Wie lange der Eintrag offen war, steht im Spielprotokoll.

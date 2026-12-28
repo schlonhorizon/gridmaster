@@ -482,7 +482,7 @@ func _ereignisse(liste: Array) -> void:
 				if not (e.orte as Array).is_empty():
 					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
 			"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
-				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(e.reicht_monate))]), "tropfen")
+				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
 			"lieferausfall":
 				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
 			"liefervertrag_ende":
@@ -660,27 +660,6 @@ func willkommen() -> void:
 
 
 ## Das Pausemenue gehoert dem Bereich Regeln, hier wird es nur geoeffnet.
-## Der Begleiter laesst sich im Reiter „Spiel“ der Optionen aus- und wieder einschalten.
-## Uebergang, bis das Menue die Zeilen selbst mitbringt (docs/status/welt.md, Wuensche).
-func _begleiter_in_optionen(p: Node) -> void:
-	for t: TabContainer in p.find_children("*", "TabContainer", true, false):
-		var v := t.get_child(t.get_child_count() - 1) as VBoxContainer
-		if v == null:
-			continue
-		var h := Stil.reihe(12)
-		var l := Stil.text(Begleiterdatei.schalter("an"), "Beschriftung")
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		var s := CheckButton.new()
-		s.button_pressed = not Begleiter.aus()
-		s.toggled.connect(func(an: bool) -> void: Begleiter.schalte(an))
-		h.add_child(s)
-		v.add_child(h)
-		v.add_child(Stil.knopf(Begleiterdatei.schalter("nochmal"), func() -> void:
-			Begleiter.von_vorn()
-			s.set_pressed_no_signal(true)))
-
-
 func menue() -> void:
 	if _fenster_offen() or pause:
 		return
@@ -700,6 +679,5 @@ func menue() -> void:
 		get_tree().reload_current_scene.call_deferred())
 	_abdunkeln.visible = true
 	flaeche.add_child(pause)
-	_begleiter_in_optionen(pause)
 	pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause.tree_exited.connect(func() -> void: _abdunkeln.visible = false)

@@ -137,6 +137,8 @@ func uebernimm_auftrag() -> void:
 		setze_stand(a.s)
 	else:
 		neues_spiel()
+		## Ohne Einfuehrung fallen nur die Schritte weg, die Themen kommen trotzdem.
+		s.einfuehrung = 1 if a.get("einfuehrung", true) else 0
 
 
 ## Alles, was das Menue zum Speichern braucht.
@@ -670,11 +672,8 @@ func abschaltvertrag(id: String, an: bool) -> void:
 		_geaendert()
 
 
-## Darf dieser Betrieb einen Abschaltvertrag haben? An einer Kopie gefragt, die Regeln haben dafuer keine eigene Auskunft.
 func kann_abschaltvertrag(w: Dictionary) -> bool:
-	var k := s.duplicate()
-	k.sites = {w.id: w.duplicate()}
-	return w.get("on", 0) and R.abschaltvertrag(k, w.id, true)
+	return R.darf_abschaltvertrag(s, w.id).is_empty()
 
 
 func setze_gruppen(liste: Array) -> void:
@@ -1087,6 +1086,11 @@ func reihe_linie(id: int) -> Array:
 
 func fluss(l: Dictionary) -> float:
 	return 0.0 if l.st == "bau" or unten(l) else jetzt("linie", int(l.id))
+
+
+## Steht im Plan, der gerade gebaut wird, zum Abriss
+func kommt_weg(id: int) -> bool:
+	return (s.get("plan_abriss", []) as Array).any(func(e: Dictionary) -> bool: return (e.ids as Array).any(func(i: Variant) -> bool: return int(i) == id))
 
 
 func spitze_linie(l: Dictionary) -> float:

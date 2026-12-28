@@ -236,6 +236,10 @@ func _linie(l: Dictionary) -> void:
 	_laufend(satz, func() -> String:
 		var x := Spiel.leitung(id)
 		return Texte.t("ort.von", [Texte.zahl(absf(Spiel.fluss(x))), Texte.mw_rund(Spiel.kapazitaet(x))]) if not x.is_empty() else "")
+	if Spiel.kommt_weg(id):
+		_satz(Texte.t("planen.kommt_weg"), "Fett", Werte.WARN)
+		_abreissen(l)
+		return
 	var m := Spiel.spitze_linie(l) / Spiel.kapazitaet(l)
 	if m > 0.8:
 		_satz(Texte.t("ort.voll" if m > 0.97 else "ort.fast_voll"), "Fett", Werte.ROT if m > 0.97 else Werte.WARN)
@@ -259,6 +263,10 @@ func _linie(l: Dictionary) -> void:
 	var nach := Spiel.auftrag("line_sys2", id)
 	if not nach.is_empty():
 		_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.zweites_system"), bau_satz(nach)]))
+	## Eine zweite Leitung daneben ist eine eigene, sie entlastet erst, wenn sie steht.
+	for x: Dictionary in Spiel.s.lines:
+		if x.st == "bau" and int(x.id) != id and x.a in [l.a, l.b] and x.b in [l.a, l.b]:
+			_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.parallel_leitung"), bau_satz(Spiel.auftrag("line", int(x.id)))]))
 	var vor := Stil.stapel(6)
 	vor.visible = false
 	inhalt.add_child(vor)
@@ -278,11 +286,17 @@ func _linie(l: Dictionary) -> void:
 	_abreissen(l)
 
 
+static func _bestellt(a: String, b: String, v: int) -> bool:
+	return (Spiel.s.lines as Array).any(func(x: Dictionary) -> bool: return x.st == "bau" and int(x.v) == v and x.a in [a, b] and x.b in [a, b])
+
+
 ## Bis zu drei Wege, die Leitung zu entlasten. Dieselbe Nummer steht auf der Karte.
 func _vorschlaege(hin: Control, id: int, liste: Array) -> void:
 	var l := Spiel.leitung(id)
 	## Nachruesten und Verstaerken gehen nur sofort, nicht als Teil eines Plans.
 	liste = liste.filter(func(e: Dictionary) -> bool: return not Spiel.planung.an or not e.art in ["zweites_system", "verstaerken"])
+	## Was schon bestellt ist, wird nicht noch einmal vorgeschlagen.
+	liste = liste.filter(func(e: Dictionary) -> bool: return not (e.get("leitungen", []) as Array).any(func(x: Dictionary) -> bool: return _bestellt(x.a, x.b, int(x.v))))
 	if l.is_empty() or liste.is_empty():
 		return
 	hin.visible = true
@@ -292,6 +306,7 @@ func _vorschlaege(hin: Control, id: int, liste: Array) -> void:
 		var preis := float(e.kosten)
 		var grund := ""
 		var tat: Callable
+		var alle: Array = [{a = e.a, b = e.b}]
 		var danach := Texte.t("entlastung.danach", [roundi(float(e.nachher) * 100.0)])
 		match str(e.art):
 			"zweites_system":
@@ -304,15 +319,24 @@ func _vorschlaege(hin: Control, id: int, liste: Array) -> void:
 				var v := 1 if e.art == "hochspannung_anbinden" else int(l.v) + (1 if e.art == "spannung_hoch" else 0)
 				var q := Spiel.plane(e.a, e.b, v)
 				grund = Spiel.planung.ohne_geld(str(q.get("e", "")))
-				## Die Regeln rechnen mehrere Betriebe zusammen, gebaut wird eine Leitung nach der anderen.
-				var teile: PackedStringArray = str(e.text).split("|")
-				if teile[0] == "entlastung.ring_auf_110kv":
-					danach = Texte.t("entlastung.danach_alle", [teile[1], roundi(float(e.nachher) * 100.0)])
+				## Manchmal braucht es mehrere Leitungen, dann kommen alle zusammen.
+				alle = e.get("leitungen", alle)
+				if alle.size() > 1:
+					if not grund:
+						grund = Spiel.planung.ohne_geld(Spiel.zahlbar(preis))
+				else:
 					preis = float(q.get("c", preis))
-				tat = func() -> void: bed.verbinde(e.a, e.b, v)
+				tat = func() -> void:
+					for x: Dictionary in alle:
+						if not bed.verbinde(x.a, x.b, v):
+							return
 		## Was die Leitung selbst betrifft, ist schon gewaehlt und braucht keinen eigenen Strich.
-		stellen.append([e.a, e.b] if not e.a in [l.a, l.b] or not e.b in [l.a, l.b] else [])
-		var name_ := Texte.t("entlastung." + str(e.art), [Spiel.ort(e.b).get("n", ""), Texte.t("spannung.%d" % mini(2, int(l.v) + 1))])
+		var striche: Array = []
+		for x: Dictionary in alle:
+			if not x.a in [l.a, l.b] or not x.b in [l.a, l.b]:
+				striche.append([x.a, x.b])
+		stellen.append(striche)
+		var name_ := Texte.t("entlastung." + str(e.art), [", ".join(alle.map(func(x: Dictionary) -> String: return Spiel.ort(x.b).get("n", ""))), Texte.t("spannung.%d" % mini(2, int(l.v) + 1))])
 		var b := Stil.knopf(Texte.t("entlastung.knopf", [stellen.size(), name_, Texte.geld(preis), danach]), tat)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

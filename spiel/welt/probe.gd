@@ -206,6 +206,21 @@ func _tu(befehl: String) -> void:
 			var wo: Variant = x.execute([start, Spiel], self)
 			var m: Vector2 = get_viewport().get_final_transform() * ((wo as Control).get_global_rect() if wo is Control else wo as Rect2).get_center()
 			await _tu("klick %f %f" % [m.x, m.y])
+		"triff":
+			## Klick auf einen Ort oder eine Leitung in der Welt: triff b12, triff 66
+			var m := _punkt(w[1])
+			await _tu("klick %f %f" % [m.x, m.y])
+		"knopf":
+			## Klick auf den ersten sichtbaren Knopf, dessen Aufschrift so anfaengt: knopf Fläche erweitern
+			var wie := " ".join(w.slice(1))
+			var alle := get_tree().root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.text.begins_with(wie))
+			if alle.is_empty():
+				print("knopf %s: nicht da" % wie)
+			else:
+				var b: Button = alle[0]
+				print("knopf %s%s" % [b.text.replace("\n", " / "), " (gesperrt: %s)" % b.tooltip_text if b.disabled else ""])
+				var m: Vector2 = get_viewport().get_final_transform() * b.get_global_rect().get_center()
+				await _tu("klick %f %f" % [m.x, m.y])
 		"dauer":
 			## Wie lange braucht ein Aufruf?
 			var x := Expression.new()

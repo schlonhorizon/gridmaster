@@ -55,11 +55,13 @@ func frische_auf() -> void:
 			liegen.append(int(x.id))
 			if not Spiel.reparatur(x).laeuft:
 				offen.append(int(x.id))
+	## Traegt der zweite Stromkreis weiter, liegt der Mangel woanders.
+	var ganz := liegen.any(func(i: int) -> bool: return not Spiel.halb(Spiel.leitung(i)))
 	## Was fehlt, nach Ursache zusammengefasst
 	var nach: Dictionary = {}
 	for p: Dictionary in Spiel.probleme:
 		var k := str(p.grund)
-		if k == "umgestuerzt" and liegen.is_empty():
+		if k == "umgestuerzt" and not ganz:
 			k = "erzeugung"
 		elif k == "leitung_voll":
 			k += ":%d" % int(p.leitung)
@@ -70,7 +72,7 @@ func frische_auf() -> void:
 		nach[k].append(p)
 	if not liegen.is_empty():
 		var dunkel: int = (nach.get("umgestuerzt", []) as Array).size()
-		var e := {schluessel = "liegt", symbol = "umgestuerzt", ton = Werte.ROT, kopf = Texte.t("problem.liegt") if liegen.size() == 1 else Texte.t("problem.liegen", [liegen.size()]),
+		var e := {schluessel = "liegt", symbol = "umgestuerzt", ton = Werte.ROT if ganz else Werte.WARN, kopf = Texte.t("problem.liegt" if ganz else "problem.halb") if liegen.size() == 1 else Texte.t("problem.liegen" if ganz else "problem.halbe", [liegen.size()]),
 			text = _orte(dunkel, "problem.dunkel") if dunkel > 0 else Merkzettel.name_linie(Spiel.leitung(liegen[0])), hin = func() -> void: bed.zeige("linie", liegen[0])}
 		if not offen.is_empty():
 			var c := _summe(offen)
@@ -190,7 +192,7 @@ func _ohne_brennstoff(l: Array) -> void:
 				if not arten.has(Texte.t("rohstoff." + r)):
 					arten.append(Texte.t("rohstoff." + r))
 	if not leer.is_empty():
-		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1", [leer[0][0]]) if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = ", ".join(arten), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
+		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1") if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = leer[0][0] if leer.size() == 1 else ", ".join(arten), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
 
 
 ## Lager, die in den naechsten zwei Monaten leer sind
@@ -199,7 +201,7 @@ func _knapper_vorrat(l: Array) -> void:
 	knapp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.reicht_monate) < float(b.reicht_monate))
 	if not knapp.is_empty():
 		var x: Dictionary = knapp[0]
-		l.append({schluessel = "vorrat", symbol = Brennstoff.ART[x.roh][1], ton = Brennstoff.reicht_ton(float(x.reicht_monate)), kopf = Texte.t("problem.vorrat_1", [x.name]) if knapp.size() == 1 else Texte.t("problem.vorrat_n", [knapp.size()]), text = Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(x.reicht_monate))]),
+		l.append({schluessel = "vorrat", symbol = Brennstoff.ART[x.roh][1], ton = Brennstoff.reicht_ton(float(x.reicht_monate)), kopf = Texte.t("problem.vorrat_1", [x.name]) if knapp.size() == 1 else Texte.t("problem.vorrat_n", [knapp.size()]), text = Brennstoff.reicht_satz(float(x.reicht_monate)),
 			mehr = _kuerze(knapp.map(func(y: Dictionary) -> Array: return [y.name, Brennstoff.reicht_text(float(y.reicht_monate)), Brennstoff.reicht_ton(float(y.reicht_monate))])) if knapp.size() > 1 else [], hin = func() -> void: bed.zeige("ort", x.id)})
 
 

@@ -51,7 +51,7 @@ func _baue() -> void:
 	h.add_child(x)
 	_v.add_child(h)
 	if n == 0:
-		_v.add_child(Stil.text(Texte.t("park.aufziehen"), "Leise", Color.TRANSPARENT, INNEN))
+		_v.add_child(Stil.text(Texte.t("park.aufziehen_neben" if z.ort else "park.aufziehen"), "Leise", Color.TRANSPARENT, INNEN))
 		return
 	var p := z.vorschau()
 	var je := float(p.kosten_je_anlage)

@@ -20,6 +20,7 @@ var _zuletzt := 1
 
 
 func _ready() -> void:
+	Fehlerbuch.richte_ein()
 	var p := Probe.parameter()
 	Spiel.speichern_an = not p.has("stand") and not p.has("tu") or p.has("speichern")
 	if MenueUebergabe.hat_auftrag() or not p.has("stand") and not p.has("tu"):

@@ -168,6 +168,10 @@ static func reicht_text(monate: float) -> String:
 	return Texte.monate(int(monate)) if monate >= 1.0 else Texte.t("vorrat.kein_monat")
 
 
+static func reicht_satz(monate: float) -> String:
+	return Texte.t("vorrat.reicht_kaum") if monate < 1.0 else Texte.t("vorrat.reicht_noch", [reicht_text(monate)])
+
+
 static func reicht_ton(monate: float) -> Color:
 	return Werte.ROT if monate < 1.0 else Werte.WARN if monate < KNAPP else Werte.GUT
 
