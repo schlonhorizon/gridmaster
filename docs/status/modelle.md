@@ -2,17 +2,11 @@
 
 ## Runde 8 · Klänge
 
-**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 7 im Commit `modelle: Oberfläche mit acht kurzen Klängen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 1 im Commit `modelle: Oberfläche mit acht kurzen Klängen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
 
 ### Fertig
 
-- **1. Neun Lager mit sichtbarem Füllstand** `e79e3ab` undefined
-- **2. Zehn Symbole für Vorrat und Versorgung** `8a2208a` undefined
-- **3. Nordland mit zwölf Gebieten und zwei Wahrzeichen** `a519125` undefined
-- **4. Tankwagen, Kohlelaster, kurzer Zug und Gastanker** `482f5eb` undefined
-- **5. Begleiter denkt nach und zeigt nach rechts** `5829f1b` undefined
-- **6. Marschhof, Felder, Waldstück, Feldweg und Schafe** `df17731` undefined
-- **7. Oberfläche mit acht kurzen Klängen** Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
+- **1. Oberfläche mit acht kurzen Klängen** Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
 
 **Offen** Gruppen 2–8 und Hörprobe.
 
