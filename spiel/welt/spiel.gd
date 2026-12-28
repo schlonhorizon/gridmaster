@@ -74,6 +74,8 @@ var _nr := 0
 var _gerechnet := -1
 var _rechnet := -1
 var _nochmal := false
+## Teile des Spielstands, die die Regeln nie anfassen und nach denen niemand neu rechnet
+const NUR_OBERFLAECHE: Array[String] = ["begleiter"]
 var _monat := {nr = -1, fertig = false, erg = {}}
 var _auftraege: Array[int] = []
 var _linie_nr: Dictionary = {}
@@ -448,6 +450,10 @@ func _uhr(schritt: float) -> void:
 		_neben = {d = d, linien = _linie_nr.duplicate(), wind = s.wx.wind}
 		_anteil_start = 1.0 - _anteil if _anteil > 0.0 else 0.5
 		_anteil = _anteil_start
+		## Der neue Monat ist seit einigen Stunden gerechnet. Was nur die Oberflaeche seitdem notiert hat, kommt mit.
+		for k: String in NUR_OBERFLAECHE:
+			if s.has(k):
+				e.s[k] = s[k]
 		s = e.s
 		_uebernimm(e)
 		stand_neu.emit()

@@ -422,7 +422,8 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom", _mehr_ort(e.id))
 			"plan_fertig":
 				meldungen.melde(Texte.t("planen.fertig"), Werte.GUT, Callable(), Texte.t("planen.abgerissen"), "planen")
-			"ask":
+			## Wer schon eine Leitung bekommt, muss nicht mehr fragen.
+			"ask" when not Begleiterlage.hat_leitung(e.id):
 				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
 			"anfrage":
 				var id: String = e.id

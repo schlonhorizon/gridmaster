@@ -19,7 +19,9 @@ var _bau: Dictionary = {}
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Spiel.rechnung_neu.connect(Brennstoff.vergiss)
+	## Statisch, bleibt also beim naechsten Spielstart verbunden
+	if not Spiel.rechnung_neu.is_connected(Brennstoff.vergiss):
+		Spiel.rechnung_neu.connect(Brennstoff.vergiss)
 
 
 func _process(dt: float) -> void:

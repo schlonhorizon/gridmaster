@@ -38,7 +38,11 @@ static func preis(id: String) -> float:
 	return float(Spiel.R.ortsdaten(Spiel.s, id).get("preis", 0.0)) if Spiel.s.sites.has(id) else 0.0
 
 
+## Wird gerade importiert, gilt der Preis dieser Stunde. Er steht auch oben in der Leiste.
 static func importpreis() -> float:
+	var j := Spiel.strom_jetzt()
+	if float(j.import) > 0.05:
+		return float(j.preis_import)
 	return Strombild.summe(Spiel.strom.preise.import) / 24.0
 
 

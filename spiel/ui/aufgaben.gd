@@ -228,7 +228,8 @@ func _stelle(k: float) -> void:
 	_panel.size = Vector2(_breit, _v.get_combined_minimum_size().y + 20.0)
 	_falter.symbol = "weiter" if _schmal() else "zurueck"
 	_falter.position = Vector2(_breit - 40.0 if weit > 0.5 else (_breit - 34.0) * 0.5, oben + 9.0)
-	_falter.visible = not eng and not leer
+	## Steht nur die Fusszeile da, gibt es nichts einzuklappen.
+	_falter.visible = not eng and not leer and _v.get_child_count() > 1
 	if _karte.visible:
 		_karte.modulate.a = lerpf(_karte.modulate.a, 1.0, k)
 		var p: Punkt = _zeilen.get(_wahl)

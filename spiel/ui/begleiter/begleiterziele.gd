@@ -313,7 +313,7 @@ func _zahlen(was: String) -> Array:
 	match was:
 		"preis_kosten":
 			var p := Begleiterworte.preis("alt")
-			return [[Texte.t("begleiter.z_altdorf"), _je(p)], [Texte.t("begleiter.z_werk"), _je(werk)], [], [Texte.t("begleiter.z_bleibt"), _je(p - werk), Werte.GUT if p > werk else Werte.ROT]]
+			return [[Texte.t("begleiter.z_altdorf"), _je(p)], [Texte.t("begleiter.z_werk"), _je(werk)], [], [Texte.t("begleiter.z_bleibt"), _je(roundf(p) - roundf(werk)), Werte.GUT if p > werk else Werte.ROT]]
 		"import_kosten":
 			return [[Texte.t("begleiter.z_import"), _je(Begleiterworte.importpreis()), Werte.WARN], [Texte.t("begleiter.z_werk"), _je(werk)]]
 		"vergleich":

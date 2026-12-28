@@ -293,6 +293,12 @@ func _getan(i: int) -> bool:
 	return ziel.begins_with("ort:") and ui.ist_offen(ziel)
 
 
+## Geht es nur darum, eine Seite zu oeffnen? Wer das zu frueh tut, sieht dort noch nicht, was erklaert wird.
+func _nur_ansehen(i: int) -> bool:
+	var alle := Begleiterdatei.schritte()
+	return i + 1 < alle.size() and str(alle[i].tun.get("ziel", "")).begins_with("ui:") and (alle[i + 1].get("wenn", []) as Array).any(func(b: String) -> bool: return b.begins_with("offen:"))
+
+
 ## Wer das Bauwerk wieder weglegt, bekommt die Aufforderung davor noch einmal.
 func _aufforderung(i: int) -> int:
 	var alle := Begleiterdatei.schritte()
@@ -344,7 +350,7 @@ func _schritt() -> String:
 			continue
 		if not s.gelesen.has(e.id) and not _begonnen.has(e.id):
 			## Was laengst getan ist, wird nicht mehr erklaert.
-			if not int(s.nochmal) and e.has("tun") and _getan(i):
+			if not int(s.nochmal) and e.has("tun") and _getan(i) and (not _nur_ansehen(i) or lage.alle(e)):
 				_fertig(e)
 				continue
 			if not lage.alle(e):
@@ -365,7 +371,16 @@ func _fertig(e: Dictionary) -> void:
 	Begleiter.fertig(e.id)
 	if not _thema and eintrag == e:
 		_leg_weg()
+	_raeume_auf()
 	Spiel.stand_neu.emit()
+
+
+## Wartet der naechste Schritt darauf, dass ein Ortsfenster zugeht, schliesst es sich selbst. Sonst sagt das niemand.
+func _raeume_auf() -> void:
+	var alle := Begleiterdatei.schritte()
+	var n := Begleiter.nummer()
+	if n < alle.size() and (alle[n].get("wenn", []) as Array).any(func(b: String) -> bool: return b.begins_with("zu:ort:") and ui.bed.gewaehlt("ort", b.trim_prefix("zu:ort:"))):
+		ui.bed.waehle("", "")
 
 
 ## Alle Themen, die gerade zutreffen und noch nicht erklaert sind, das Dringendste zuerst.
@@ -427,7 +442,7 @@ func _denke(nur_klick: bool = false) -> void:
 				_gib_frei()
 		elif eintrag != e or not _tun:
 			_nimm(e, false, true, 99)
-	elif not eintrag.is_empty():
+	elif not eintrag.is_empty() or _lief > 0:
 		_gib_frei()
 
 
