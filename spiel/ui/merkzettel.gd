@@ -3,6 +3,7 @@ extends PanelContainer
 ## Kleines Schild neben der Maus: was hier ist, was es kostet, was danach waere oder warum es nicht geht.
 
 var bed: Bedienung
+var boegen: Boegen
 ## Ueber der Leitwarte und der Entwicklung gibt es nichts aus der Welt zu sagen.
 var still := false
 var _v := Stil.stapel(0)
@@ -75,6 +76,19 @@ func _vorkommen(art: String, q: float) -> Array:
 	if q < 0.3:
 		z.append([Texte.t("karten.zu_wenig"), Werte.LEISE])
 	return z
+
+
+## Neben den Boegen: wen ein Lager an dieser Stelle beliefert, wie lange es reicht und was es spart
+static func _lagerplatz(v: Dictionary) -> Array:
+	if v.is_empty():
+		return []
+	var ziele: Array = (v.ziele as Array).map(func(x: Variant) -> String: return Spiel.ort(Brennstoff.id_von(x)).get("n", ""))
+	if ziele.is_empty():
+		return [[Texte.t("lagerplatz.niemand_" + str(v.get("roh", "gas"))), Werte.ROT]]
+	var spart := float(v.get("spart_jahr", 0.0))
+	return [[Texte.t("lagerplatz.fuer", [ziele[0] if ziele.size() == 1 else Texte.t("lagerplatz.werke", [ziele[0], ziele.size() - 1]) if ziele.size() > 2 else Texte.t("lagerplatz.zwei", ziele)])],
+		[Texte.t("lagerplatz.reicht", [Brennstoff.reicht_text(float(v.reicht_monate))]), Werte.LEISE],
+		[Texte.t("lagerplatz.spart", [Texte.geld(spart)]), Werte.GUT] if spart > 0.5 else [Texte.t("lagerplatz.kostet", [Texte.geld(-spart)]), Werte.WARN]]
 
 
 ## Was ein Gebiet bringt, das noch nicht gekauft ist
@@ -158,6 +172,8 @@ func _bau(b: Bauen) -> Array:
 			var v: Dictionary = Spiel.R.vorkommen(b.platz.x, b.platz.y)
 			o = {q = b.guete, roh = t.roh if t.roh != "gas_oel" else "oel" if float(v.oel) > float(v.gas) else "gas"}
 		z.append([LeisteBauen.rohstoffzeile(b.werkzeug, o)])
+		if Brennstoff.da() and Brennstoff.ist_lager(b.werkzeug):
+			z.append_array(_lagerplatz(boegen.bauvorschau()))
 		return z
 	if b.anschluss.is_empty():
 		z.append([Texte.t("leitung.keine"), Werte.WARN])

@@ -18,7 +18,7 @@ func baue() -> void:
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.size_flags_stretch_ratio = 2.2
 	add_child(h)
-	_verlauf(h, b)
+	_verlauf(h, b, netz)
 	_orte(h, b)
 	add_child(Stil.strich())
 	block(self, Texte.t("lw.naechstes"))
@@ -62,7 +62,7 @@ func _bild(tag: String, netz: int) -> Dictionary:
 	return merk.get("bild", {d = Spiel.d, tag = Strombild.form_heute(Spiel.d, Spiel.strom.nicht_an), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
 
 
-func _verlauf(in_: Control, b: Dictionary) -> void:
+func _verlauf(in_: Control, b: Dictionary, netz: int) -> void:
 	var tag: String = merk.get("tag", "")
 	var v := Stil.stapel(10)
 	v.custom_minimum_size.x = BREIT
@@ -73,7 +73,8 @@ func _verlauf(in_: Control, b: Dictionary) -> void:
 			merk.tag = ""
 			lw.zeige_ruhig()))
 	var s := Sechstage.neu(BREIT, b.tage, tag)
-	s.reserve = float(b.reserve.reserve)
+	if Brennstoff.gaswerke() and netz < 0:
+		s.krise = Spiel.strom.krise
 	s.gewaehlt.connect(func(t: String) -> void:
 		merk.tag = "" if t == tag else t
 		lw.zeige_ruhig())
@@ -173,6 +174,9 @@ func _naechstes() -> Array:
 	var b := Spiel.schlimmste
 	if r < -0.05 and float(b.bedarf) > 0.0 and not lw.probleme.liste.any(func(p: Dictionary) -> bool: return p.schluessel == "erzeugung"):
 		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_abend" if Spiel.strom.tage.wib.status == "fehlt" else "lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
+	var krise := float(Spiel.strom.krise.reserve)
+	if Brennstoff.gaswerke() and krise < -0.05 and krise < r - 0.05 and float(b.bedarf) > 0.0:
+		l.append({symbol = "flamme", ton = Werte.WARN, kopf = Texte.t("lw.krise_fehlt", [Texte.mw(-krise)]), text = Texte.t("lw.krise_text"), hin = func() -> void: lw.gehe("rohstoffe", "gas")})
 	var warten: Array = []
 	var genannt := 0
 	for id: String in Spiel.s.sites:

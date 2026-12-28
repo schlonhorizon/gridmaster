@@ -62,6 +62,7 @@ func _ready() -> void:
 	schilder.bed = bed
 	boegen.bed = bed
 	leiste.bauen.boegen = boegen
+	merkzettel.boegen = boegen
 	schilder.fahnen = fahnen
 	probleme.bed = bed
 	add_child(probleme)

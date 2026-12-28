@@ -286,13 +286,13 @@ func _kaufe_sofort(e: Dictionary, lager: String, satz: String) -> void:
 		return
 	e.satz = Texte.t(satz, [Spiel.ort(lager).n, Texte.monat(int(f.ab) + 9)])
 	e.loesung = [Texte.t("knopf.sofort_einkaufen"), func() -> void:
-		Brennstoff.setze(lager, {fuellen = {ab = 1, bis = 12, ziel = float(f.ziel)}})
+		Brennstoff.setze(lager, {fuellen = f.merged({ab = 1, bis = 12}, true)})
 		bed.zeige("ort", lager), true]
 
 
 ## Lager, die in den naechsten zwei Monaten leer sind
 func _knapper_vorrat(l: Array) -> void:
-	var knapp: Array = Brennstoff.lager().filter(func(x: Dictionary) -> bool: return float(x.abgang) > 0.5 and float(x.reicht_monate) < Brennstoff.KNAPP)
+	var knapp: Array = Brennstoff.lager().filter(func(x: Dictionary) -> bool: return float(x.abgang) > 0.5 and float(x.reicht_monate) < Brennstoff.KNAPP and not Brennstoff.leer(x))
 	knapp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.reicht_monate) < float(b.reicht_monate))
 	if not knapp.is_empty():
 		var x: Dictionary = knapp[0]

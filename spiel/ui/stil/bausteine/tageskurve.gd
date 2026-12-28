@@ -73,7 +73,23 @@ func fertig() -> void:
 	if not klein:
 		_lege_legende()
 	custom_minimum_size.y = _hoch + _legende_hoch
+	_erklaere()
 	queue_redraw()
+
+
+## Ueber der Beschriftung einer Linie steht, was sie zaehlt.
+func _erklaere() -> void:
+	for c in get_children():
+		c.queue_free()
+	for m: Dictionary in marken:
+		if klein or not m.get("tipp", ""):
+			continue
+		var c := Control.new()
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		c.mouse_default_cursor_shape = Control.CURSOR_HELP
+		Tipp.an(c, [[m.text, "Fett"], [m.tipp, "Klein"]])
+		m.feld = c
+		add_child(c)
 
 
 func _lege_legende() -> void:
@@ -138,6 +154,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _process(_dt: float) -> void:
+	for m: Dictionary in marken:
+		if m.has("rect") and is_instance_valid(m.get("feld")):
+			m.feld.position = m.rect.position
+			m.feld.size = m.rect.size
 	if mit_jetzt and absf(Spiel.zeit - _alt) > 0.03:
 		_alt = Spiel.zeit
 		queue_redraw()
@@ -197,6 +217,7 @@ func _draw() -> void:
 		if r.position.y < f.position.y - 8.0 or besetzt.any(func(q: Rect2) -> bool: return q.intersects(r)):
 			r.position.y = y + 3.0
 		besetzt.append(r)
+		m.rect = r
 		draw_style_box(Stil.flaeche(Color(Werte.FLAECHE, 0.88), 5.0), r)
 		if m.drueber:
 			var q := r.position + Vector2(11, 9.5)
@@ -394,9 +415,9 @@ func zeige_tag(tag: Dictionary, reserve: Dictionary = {}, alt: Dictionary = {}) 
 	if alt:
 		linien.append({name = Texte.t("kurve.bisher"), werte = alt.last, farbe = Werte.TEXT, strich = true, dick = 2.5})
 	if reserve:
-		marken.append({art = "eigen", wert = reserve.eigen, text = Texte.t("kurve.eigen", [Texte.mw(reserve.eigen)]), farbe = Werte.WARN})
+		marken.append({art = "eigen", wert = reserve.eigen, text = Texte.t("kurve.eigen", [Texte.mw(reserve.eigen)]), farbe = Werte.WARN, tipp = Texte.t("kurve.eigen_tipp")})
 		if float(reserve.import_max) > 0.0:
-			marken.append({wert = float(reserve.eigen) + float(reserve.import_max), text = Texte.t("kurve.mit_import", [Texte.mw(float(reserve.eigen) + float(reserve.import_max))]), farbe = Werte.IMPORT})
+			marken.append({wert = float(reserve.eigen) + float(reserve.import_max), text = Texte.t("kurve.mit_import", [Texte.mw(float(reserve.eigen) + float(reserve.import_max))]), farbe = Werte.IMPORT, tipp = Texte.t("kurve.mit_import_tipp")})
 	dazu.append({name = Texte.t("abnehmer.export"), werte = tag.export, farbe = Werte.EXPORT})
 	dazu.append({name = Texte.t("begriff.laedt"), werte = tag.laden, farbe = Werte.QUELLE.bat})
 	dazu.append({name = Texte.t("begriff.abgeregelt"), werte = tag.abgeregelt, farbe = Werte.STROM})

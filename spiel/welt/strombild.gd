@@ -14,7 +14,7 @@ const NICHTS := 0.05
 ## Alles zum jetzigen Stand. probleme aus Spiel._suche_probleme.
 static func berechne(s: Dictionary, probleme: Array = []) -> Dictionary:
 	var k := _mit_sturm(s)
-	var aus := {tage = R.typtage(k), reserve = reserve(k), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s)}
+	var aus := {tage = R.typtage(k), reserve = reserve(k), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s), krise = R.krisenreserve(k)}
 	aus.merge(heute(s, -1, probleme))
 	return aus
 
@@ -48,15 +48,18 @@ static func heute(s: Dictionary, netz: int = -1, probleme: Array = []) -> Dictio
 static func _nicht_an(k: Dictionary, netz: int, sch: Dictionary, probleme: Array) -> Array[float]:
 	var aus := _nullen()
 	var liegt := not (sch.leitungen as Array).is_empty()
-	if not liegt and not nur_netz(probleme):
+	## Volle Leitungen und fehlende Verbindungen: Die Kraftwerke wuerden reichen.
+	var netzorte: Array = probleme.filter(func(p: Dictionary) -> bool: return str(p.grund) in ["leitung_voll", "trafo_voll", "getrennt"]).map(func(p: Dictionary) -> String: return p.ort)
+	if not liegt and netzorte.is_empty():
 		return aus
 	var d: Dictionary = RegelnNetz.heute(RegelnStromdaten._teilzustand_mit_schaden(k, netz))
-	## Volle Leitungen und fehlende Verbindungen: Die Kraftwerke wuerden reichen.
 	var heil: Dictionary = RegelnNetz.heute(RegelnStromdaten._teilzustand_fuer_netz(RegelnStromdaten._heiler_zustand(k), netz)) if liegt else {}
 	for h in 24:
 		var fehlt := maxf(0.0, float(d.load[h]) - float(d.srv[h]))
 		if not liegt:
-			aus[h] = fehlt
+			for id: String in netzorte:
+				aus[h] += maxf(0.0, float(d.cust[id].l[h]) - float(d.cust[id].s[h])) if d.cust.has(id) else 0.0
+			aus[h] = minf(aus[h], fehlt)
 			continue
 		var ab := 0.0
 		for id: String in sch.abgeschnitten:
@@ -84,10 +87,6 @@ static func _nur_was_steht(s: Dictionary) -> Dictionary:
 		elif int(l.get("sys", 1)) >= 2:
 			k.lines.append(l.merged({st = "ok", sys = 1}, true))
 	return k
-
-
-static func nur_netz(probleme: Array) -> bool:
-	return not probleme.is_empty() and probleme.slice(0, 3).all(func(p: Dictionary) -> bool: return str(p.grund) in ["leitung_voll", "trafo_voll", "getrennt"])
 
 
 ## Regeln.schaden, dazu abgeschnitten: Orte ganz ohne Verbindung, werke: Kraftwerke, die deshalb niemanden mehr erreichen

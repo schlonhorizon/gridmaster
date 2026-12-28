@@ -257,7 +257,6 @@ func _fuelle() -> void:
 	if _tag.is_empty():
 		_tag = Sechstage.schlimmster(tage)
 	_tafel.tage = tage
-	_tafel.reserve = float((_antwort.reserve if da else Spiel.strom.reserve).reserve)
 	_tafel.wahl = _tag
 	if _kurve:
 		_kurve.zeige_tag(tage[_tag], _antwort.reserve if da else Spiel.strom.reserve, Spiel.strom.tage[_tag] if da and _frage.mit.has("ort") else {})
@@ -720,6 +719,9 @@ func _brennstoff(id: String) -> void:
 		return
 	for x: String in l:
 		inhalt.add_child(Klickzeile.neu(Texte.t("vorrat.kommt_aus"), Spiel.ort(x).get("n", ""), bed.zeige.bind("ort", x)))
+	if l.all(func(x: String) -> bool: return Brennstoff.leer(Brennstoff.eines(x))):
+		_satz(Texte.t("vorrat.leer_1"))
+		return
 	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(v.reicht_monate)), Brennstoff.reicht_ton(float(v.reicht_monate)))
 
 
@@ -732,7 +734,13 @@ func _lager(w: Dictionary, l: Dictionary) -> void:
 	v.add_to_group("lager_stand")
 	inhalt.add_child(v)
 	_zeile("vorrat.stand", Texte.t("ort.lagert_wert", [Texte.punkte(l.stand), Texte.tausend(l.kap)]))
-	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
+	var werke_: int = (l.ziele as Array).size()
+	if Brennstoff.leer(l) and werke_ > 0:
+		_satz(Texte.t("vorrat.leer_1" if werke_ == 1 else "vorrat.leer_n"), "Fett", Werte.WARN)
+		if float(l.get("direkt_aufschlag_tsd", 0.0)) > 0.05:
+			_zeile("vorrat.aufschlag", Texte.t("ecke.geld_monat", [Texte.geld(l.direkt_aufschlag_tsd)]), Werte.WARN)
+	else:
+		_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
 	_zeile("vorrat.fluss", Texte.t("vorrat.fluss_wert", [Texte.punkte(l.zugang), Texte.tausend(l.abgang)]))
 	var arten := RegelnRohstoffe.lager_roh_erlaubt(w.k)
 	if arten.size() > 1:
@@ -813,6 +821,10 @@ func _bezug(id: String, l: Dictionary) -> void:
 		n[was] = wert
 		_stelle_lager(id, {fuellen = n})
 	inhalt.add_child(Zaehler.neu(Texte.t("vorrat.fuellen_bis"), 0, 10, roundi(float(f.ziel) * 10.0), func(n: int) -> void: setze.call("ziel", n / 10.0), func(n: int) -> String: return Texte.t("brett.prozent", [n * 10]), 90.0))
+	var not_ := Zaehler.neu(Texte.t("vorrat.notvorrat"), 0, 20, roundi(float(f.get("not", 0.25)) * 20.0), func(n: int) -> void: setze.call("not", n / 20.0), func(n: int) -> String: return Texte.t("brett.prozent", [n * 5]), 90.0)
+	not_.wort.mouse_filter = Control.MOUSE_FILTER_PASS
+	Tipp.an(not_.wort, [[Texte.t("vorrat.notvorrat"), "Fett"], [Texte.t("vorrat.notvorrat_tipp"), "Klein"]])
+	inhalt.add_child(not_)
 	## 1 ist hier der Januar, das Spiel zaehlt seine Monate ab Maerz.
 	for e: Array in [["ab", "vorrat.einkauf_ab"], ["bis", "vorrat.einkauf_bis"]]:
 		inhalt.add_child(Zaehler.neu(Texte.t(e[1]), 1, 12, int(f[e[0]]), func(n: int) -> void: setze.call(e[0], n), func(n: int) -> String: return Texte.monat(n + 9), 90.0))
