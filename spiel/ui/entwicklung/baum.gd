@@ -161,6 +161,8 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		_wahl = _bei((e as InputEventMouseButton).position)
+		if _wahl:
+			Ton.spiele("klick")
 
 
 func _bei(p: Vector2) -> String:

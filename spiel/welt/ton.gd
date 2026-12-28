@@ -196,6 +196,8 @@ func _neuer_knoten(n: Node) -> void:
 			_verbinde((n as Lasche).geklickt, _klick)
 		elif n is Wahlschiene:
 			_verbinde((n as Wahlschiene).gewaehlt, _umschalten_mit)
+		elif n is Sechstage:
+			_verbinde((n as Sechstage).gewaehlt, _klick_mit)
 		elif n is Groessenwahl:
 			_verbinde((n as Groessenwahl).gewaehlt, _umschalten_mit)
 		elif n is Ziehliste:

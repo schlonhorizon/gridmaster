@@ -206,6 +206,7 @@ class Posten:
 		var m := e as InputEventMouseButton
 		if m and m.pressed and m.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
+			Ton.spiele("umschalten")
 			leiste._druecke(sorte, m.double_click)
 
 	func _process(dt: float) -> void:
