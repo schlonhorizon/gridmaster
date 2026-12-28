@@ -24,7 +24,7 @@ const ANGEBOTE: Array = [
 		"risiko": 0.00,
 		"laufzeit": 0,
 		"skill": "",
-		"text": "Günstig, nutzt nur eigene Bautrupps.",
+		"text": "Du baust ohne Aufpreis, kannst aber nur deine eigenen Bautrupps einsetzen.",
 	},
 	{
 		"id": "firma_1",
@@ -40,7 +40,7 @@ const ANGEBOTE: Array = [
 		"risiko": 0.00,
 		"laufzeit": 6,
 		"skill": "",
-		"text": "Familienbetrieb: pünktlich, stark bei Leitungen, eine Baustelle zur Zeit.",
+		"text": "Der Familienbetrieb arbeitet pünktlich und baut Leitungen 15 % günstiger, übernimmt aber nur eine Baustelle gleichzeitig.",
 	},
 	{
 		"id": "rundum",
@@ -56,7 +56,7 @@ const ANGEBOTE: Array = [
 		"risiko": 0.00,
 		"laufzeit": 12,
 		"skill": "baufirmen_sk",
-		"text": "12 Monate Festpreis, pünktlich, stark bei Großkraftwerken, baut ohne eigenen Trupp.",
+		"text": "Baut zwölf Monate lang pünktlich ohne eigenen Trupp und gibt 10 % Rabatt auf Großkraftwerke, verlangt dafür aber einen höheren Grundpreis.",
 	},
 	{
 		"id": "projekt",
@@ -72,7 +72,7 @@ const ANGEBOTE: Array = [
 		"risiko": 0.00,
 		"laufzeit": 1,
 		"skill": "baufirmen_sk",
-		"text": "Spezialist für Wind und Sonne: schneller fertig, baut kein Gas und keine Kohle.",
+		"text": "Der Spezialist für Wind und Sonne stellt Anlagen einen Monat schneller fertig, lehnt aber Gas-, Kohle- und Ölkraftwerke ab.",
 	},
 	{
 		"id": "billig",
@@ -88,7 +88,7 @@ const ANGEBOTE: Array = [
 		"risiko": 0.30,
 		"laufzeit": 6,
 		"skill": "baufirmen_sk",
-		"text": "Günstig, kommt oft später oder fordert manchmal nach.",
+		"text": "Baut 16 % günstiger als eigene Trupps, liefert aber oft verspätet oder stellt nachträgliche Forderungen.",
 	},
 ]
 

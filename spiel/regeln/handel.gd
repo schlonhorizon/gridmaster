@@ -12,7 +12,7 @@ const IMPORTVERTRAEGE: Array = [
 		"grundgebuehr": 12.0,
 		"laufzeit": 12,
 		"skill": "",
-		"text": "3 MW fester Import für 165 €/MWh (12 Monate, +3 MW Kapazität).",
+		"text": "Sichert dir zwölf Monate lang 3 MW zusätzlichen Import zum festen Preis von 165 €/MWh.",
 	},
 	{
 		"id": "landesnetz_mittel",
@@ -22,7 +22,7 @@ const IMPORTVERTRAEGE: Array = [
 		"grundgebuehr": 24.0,
 		"laufzeit": 12,
 		"skill": "boerse",
-		"text": "6 MW fester Import für 155 €/MWh (12 Monate, +6 MW Kapazität).",
+		"text": "Sichert dir zwölf Monate lang 6 MW zusätzlichen Import zum festen Preis von 155 €/MWh.",
 	},
 	{
 		"id": "winter_reserve",
@@ -32,7 +32,7 @@ const IMPORTVERTRAEGE: Array = [
 		"grundgebuehr": 38.0,
 		"laufzeit": 12,
 		"skill": "vertrag",
-		"text": "10 MW feste Importreserve für 175 €/MWh (12 Monate, +10 MW Kapazität).",
+		"text": "Sichert dir zwölf Monate lang 10 MW zusätzliche Importreserve zum festen Preis von 175 €/MWh.",
 	},
 ]
 

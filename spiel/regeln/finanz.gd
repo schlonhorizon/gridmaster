@@ -3,10 +3,10 @@ class_name RegelnFinanz
 extends RefCounted
 
 const ARTEN: Array = [
-	{"id": "bank", "n": "Bankkredit", "d": "Sofort verfügbar, flexibel, kürzer. Die ganze Firma haftet. 24 Monate.", "laufzeit": 24, "basis_zins": 0.10, "endfaellig": false, "braucht_ziel": false},
-	{"id": "projekt", "n": "Projektkredit", "d": "Beim Kraftwerksbau: 25–35 % Eigenanteil, 60 Monate. Nur das Kraftwerk haftet.", "laufzeit": 60, "basis_zins": 0.095, "endfaellig": false, "braucht_ziel": true},
-	{"id": "anleihe", "n": "Anleihe", "d": "6.000 Tsd. € für 60 Monate. Laufend nur Zinsen, volle Rückzahlung am Ende.", "laufzeit": 60, "basis_zins": 0.06, "endfaellig": true, "braucht_ziel": false},
-	{"id": "foerderung", "n": "Förderkredit", "d": "Für Erneuerbare & Speicher: 2 % Basiszins und 10 % Tilgungszuschuss. 48 Monate.", "laufzeit": 48, "basis_zins": 0.02, "endfaellig": false, "braucht_ziel": true},
+	{"id": "bank", "n": "Bankkredit", "d": "Ist sofort verfügbar und läuft über 24 Monate, wobei die gesamte Firma haftet.", "laufzeit": 24, "basis_zins": 0.10, "endfaellig": false, "braucht_ziel": false},
+	{"id": "projekt", "n": "Projektkredit", "d": "Finanziert ein neues Kraftwerk über 60 Monate bei 25 bis 35 % Eigenanteil, und nur das Kraftwerk haftet.", "laufzeit": 60, "basis_zins": 0.095, "endfaellig": false, "braucht_ziel": true},
+	{"id": "anleihe", "n": "Anleihe", "d": "Bringt 6.000 Tsd. € für 60 Monate, während der Laufzeit fallen nur Zinsen an und am Ende wird alles zurückgezahlt.", "laufzeit": 60, "basis_zins": 0.06, "endfaellig": true, "braucht_ziel": false},
+	{"id": "foerderung", "n": "Förderkredit", "d": "Für Erneuerbare und Speicher über 48 Monate mit 2 % Basiszins und 10 % Tilgungszuschuss.", "laufzeit": 48, "basis_zins": 0.02, "endfaellig": false, "braucht_ziel": true},
 ]
 
 const PROJEKT_LAUFZEIT: int = 60

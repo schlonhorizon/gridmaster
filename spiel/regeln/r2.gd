@@ -6,7 +6,7 @@ extends RefCounted
 const SCHWIERIGKEITEN: Dictionary = {
 	"entspannt": {
 		"n": "Entspannt",
-		"d": "Mehr Startgeld, faire Preise, milde Zinsen und längere Fristen.",
+		"d": "Du startest mit mehr Geld, zahlst niedrigere Zinsen und hast keinen CO₂-Grenzwert.",
 		"start_cash": 5800.0,
 		"preis_fak": 1.06,
 		"zins_fak": 0.70,
@@ -23,7 +23,7 @@ const SCHWIERIGKEITEN: Dictionary = {
 	},
 	"normal": {
 		"n": "Normal",
-		"d": "Fordernde Wirtschaft mit spürbarem Kostendruck, CO₂-Preis und Alterung.",
+		"d": "Die Kosten steigen mit den Jahren, Kraftwerke altern und der CO₂-Grenzwert wird strenger.",
 		"start_cash": 5200.0,
 		"preis_fak": 1.00,
 		"zins_fak": 0.92,
@@ -40,7 +40,7 @@ const SCHWIERIGKEITEN: Dictionary = {
 	},
 	"hart": {
 		"n": "Hart",
-		"d": "Knappes Kapital, hohe Zinsen, strenge Ausfallstrafen und kurze Fristen.",
+		"d": "Du beginnst mit knappem Geld, höheren Zinsen, strengen Ausfallstrafen und kurzen Fristen.",
 		"start_cash": 4200.0,
 		"preis_fak": 0.94,
 		"zins_fak": 1.15,

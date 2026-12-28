@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–4 (`nordland12`, Brennstoff & Lager, R6-Restpunkte, Menü & Protokoll) bereit: ja** (145 Prüfungen, 0 Fehler; Modellprüfung 206 Modelle, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–5 (`nordland12`, Brennstoff & Lager, R6-Restpunkte, Menü & Protokoll, Texte) bereit: ja** (145 Prüfungen, 0 Fehler; Modellprüfung 206 Modelle, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
@@ -20,16 +20,18 @@
   - `spiel/regeln/notfall.gd` & `regeln.gd`: `Regeln.darf_abschaltvertrag(s, ort_id) -> String` ergänzt; `spiel/regeln/netzwerk.gd`: `entlastung()` liefert bei `hochspannung_anbinden` zusätzlich alle Leitungen als Liste unter `leitungen: [{a, b, v, d}]`.
   - `spiel/regeln/daten.gd`: `tagebau`-Radius auf `6.5` (sowie `lager_k = 4.0`, `lager_g = 4.2`) an die Modelle angeglichen — `pruefe_modelle.gd` meldet **206 Modelle, 0 Fehler**.
   - `spiel/regeln/finanzlage.gd` & `ablauf.gd`: Monatsschnitt der Spitzenstunden-Auslastung je Leitung (`line_spitze_mix`); ab 80 % erscheint das Ereignis `leitung_knapp` (`{id, a, b, belegt, platz, auslastung}`).
-- **Abschnitt 4 (Menü und Testfassung) — bereit: ja:**
+- **Abschnitt 4 (Menü und Testfassung) — bereit: ja (`71c93bd`):**
   - `spiel/menue/neues_spiel_panel.gd` & `uebergabe.gd`: Neues Spiel mit Karte (`Buchtal` / `Nordland`), Schwierigkeit und **Einführung An / Aus** (Standard: An), übergeben als `auftrag["einfuehrung"]`.
   - `spiel/menue/optionen.gd` & `optionen_panel.gd`: Aiden-Zeilen („Aiden erklärt Neues“ + „Einführung neu starten“) fest im Reiter „Spiel“ der Optionen — sowohl im Hauptmenü als auch im Pausemenü (`spiel.begleiter_aktiv` in `user://optionen.cfg`).
   - `spiel/regeln/protokoll.gd` (`RegelnProtokoll`, Schalter `"spielprotokoll": true` in `spiel/daten/ideen.json`): schreibt lokal nach `user://spielstaende/protokoll_<zeit>.json` (Begleiter-Schritte/-Themen + Dauer, Jahreswerte Kasse/Ausfälle/Gebautes, Spieldauer, Fehler; nichts verschickt, kein Benutzer-/Rechnername). Knopf **„Protokoll öffnen“** im Hauptmenü, Pausemenü und in den Optionen.
   - `spiel/menue/hauptmenue.gd`: dezente Versionsnummer (`Demo 0.7`) rechts unten.
   - `spiel/export_presets.cfg` & `.github/workflows/windows.yml`: eigenständige `Gridmaster.exe` (`embed_pck=true`, `export_console_wrapper=0`, `include_filter="*.json"`), mit zusätzlichem `windows-latest`-Prüfjob in CI, der die exportierte `Gridmaster.exe --headless --quit-after 3` ohne Godot startet.
+- **Abschnitt 5 (Texte nach `docs/TEXTE.md`) — bereit: ja:**
+  - Alle 50 Entwicklungs-Beschreibungen (`d` und `wirkung`) in `spiel/regeln/entwicklung.gd`, alle Bauwerks-Beschreibungen in `spiel/regeln/daten.gd`, Schwierigkeiten in `r2.gd`, Kreditarten in `finanz.gd`, Baufirmen in `baufirmen.gd`, Importverträge in `handel.gd` sowie Karten- und Schwierigkeitsbeschreibungen in `spiel/menue/menue_texte_standard.json` auf vollständige, natürlich lesbare Sätze umgestellt.
+  - Alle Gedankenstriche als Pausen (`—`), abgehackten Fragmente und Werbewörter (`Effizienz`, `ideal`, `Rückgrat` u. a.) entfernt; alle Zahlen und Wirkungen gegen den Code geprüft und berichtigt (u. a. `boerse` +14 Import / +7 Export / +2 MW, `hafenhandel` +6 Export / +2 MW, `wasser_m`/`wasser_g` schalten 24/48 MW frei, `geo_sk`/`psw_sk` gelten im Gebirge für Buchtal und Nordland, `vertrag` −8 % auf Lieferverträge).
 
 ## Runde 7 – Offen
-- Abschnitt 5: Texte in `entwicklung.gd`, `daten.gd` und Menü nach `docs/TEXTE.md`
-- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt), abschließender Welt-Merge & CI
+- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt, Lager-Rentabilität, reine Wind- und Sonnenpartie), Doku, abschließender Welt-Merge & CI
 
 ## Wünsche an andere (Runde 7)
 - **An `agent/welt` (Claude Code):**
