@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 komplett bereit: ja** (alle Abschnitte 1–6 fertig, Balancing für Buchtal & Nordland dokumentiert, 145 Prüfungen / 0 Fehler, 206 Modelle / 0 Fehler, 76 Stil-Dateien / 0 Verstöße, Windows-Export & CI grün) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 komplett & abgeschlossen (`origin/agent/welt` `ce13d52` enthalten, Windows-Datei `Gridmaster.exe` gebaut und auf Windows geprüft aus Commit `3ec2e4d`):** 148 Prüfungen / 0 Fehler, 226 Modelle / 0 Fehler, 77 Stil-Dateien / 0 Verstöße, 15 Schritte & 54 Themen Begleiter / 0 Fehler, CI grün · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
@@ -37,10 +37,18 @@
     - **Nordland (`nordland12`, 20 Jahre, Normal):** `standard` **0 / 5 Pleiten**, **4,80 Gebiete** in Jahr 8 (bis 8 Gebiete in J20, `planlos` **6,00** in J8, `mensch` bis **8 Gebiete** inkl. Meer 3/5), längste Ruhephase **3 Monate** (`planlos` 6 Monate, Ziel < 24 Monate), **94,6 Aktionen** in Jahr 13–20.
     - **Lager-Vergleich (`--lager-test`, 5 Seeds × 24 Mon., 2× Gas):** **`+3.397 Tsd. €`** (**`+1.698 Tsd. €/Jahr`**) realer Nettovorteil mit `lager_g_m`, Eigen-Reserve **16,1 → 26,5 MW**.
   - `spiel/regeln/REGELWERK2.md` (Abschnitt 15) und `spiel/regeln/TEXTSCHLUESSEL.md` für Runde 7 aktualisiert.
-  - Abschließender Check auf `origin/agent/welt` (`825ecad`): dort meldet `docs/status/welt.md` für Runde 7 noch „nein, Abschnitte 5 und 6 fehlen noch“ — daher wurde `origin/agent/welt` nicht verfrüht gemergt (der Spielstand-Stand aus Schritt 0 ist bereits drin).
+- **Runde 7 Abschluss (`3ec2e4d`, nach Merge von `origin/agent/welt` `ce13d52`) — bereit: ja:**
+  - `origin/agent/welt` (`ce13d52`, neue Oberfläche, neue Einführung, Modelle & `main`) sauber in `agent/regeln` gemergt.
+  - **1. Protokoll nach Fortsetzen & Laden:** `RegelnProtokoll.fortsetzen_oder_starte(...)` setzt die im Spielstand (`paket["protokoll"]` & `s["protokoll"]`) gemerkte Protokolldatei nach „Fortsetzen“ (Hauptmenü) und nach „Laden“ (Haupt- & Pausemenü) fort; fehlt die Datei, wird sauber eine neue angelegt. Die Spieldauer (`spieldauer_sek`) zählt über alle Sitzungen weiter (`_basis_dauer_sek`).
+  - **2. Monatliches Speichern des Protokolls:** `RegelnProtokoll.notiere_monat` (sowie `notiere_begleiter` und `Spielstaende.speichere`) schreiben die Protokolldatei jeden Monat sofort auf Platte, nicht erst am Jahresende oder beim Verlassen.
+  - **3. Firmenname für Nordland:** `NeuesSpielPanel` schlägt beim Wechsel auf Nordland „Nordland Stromwerke“ (`menue.firma_nordland`) vor und wechselt zurück auf „Buchtaler Stromwerke“, solange niemand selbst etwas eingetippt hat.
+  - **4. Lagerradien an Modelle angepasst:** `lager_k_m/g`, `lager_g_m/g` und `lager_o/_m/_g` in `spiel/regeln/daten.gd` auf die Modellradien (`4.0 / 5.0 / 6.0`) übernommen — `pruefe_modelle.gd` meldet **226 Modelle, 319 Varianten, 19 Seilsätze, 62 Symbole. 0 Fehler.**
+  - **5. Windows-Bau & Prüfung in CI:** `.github/workflows/windows.yml` baut nun auch `agent/welt` und prüft in der exportierten `Gridmaster.exe` sowohl `nordland12` als auch `Schon erklärt` (neue Einführung) sowie den eigenständigen Start auf `windows-latest`.
+  - **Windows-Datei (`Gridmaster-Windows` / `Gridmaster.exe`):** Gebaut und auf `windows-latest` erfolgreich gestartet aus Commit **`3ec2e4d`** (Workflow-Run `52301561636`, `windows` 44 s + `testen` 9 s; `pruefen.yml` Run `52301561882` grün).
+  - Neue Prüfungen `R7.A1`, `R7.A2` und `R7.A3` in `spiel/tests/pruefe.gd`: **148 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`), `pruefe_stil.gd` **77 Dateien, 0 Verstöße**, `pruefe_begleiter.gd` **15 Schritte & 54 Themen, 0 Fehler**.
 
 ## Runde 7 – Offen
-- Nichts (alle Abschnitte 1–6 von Runde 7 sind fertig, geprüft, dokumentiert und gepusht; ein späterer Merge von `origin/agent/welt` erfolgt, sobald dort „Runde 7 bereit: ja“ gemeldet wird).
+- Nichts (Runde 7 inkl. `origin/agent/welt`-Merge, Abschlussarbeiten, Prüfungen und Windows-Datei ist vollständig fertig und grün).
 
 ## Wünsche an andere (Runde 7)
 - **An `agent/welt` (Claude Code):**
@@ -311,6 +319,5 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - Bereich Welt (`spiel/welt/spiel.gd`): Nach Merge von `agent/regeln` können `Regeln.wasserstellen(s)`, `Regeln.parkzellen/park_vorschau/lege_park_an/erweitere_park/baue_anlagen`, `Regeln.setze_vorsorge/mangel/abschaltvertrag`, `Regeln.altern/plane_modernisierung`, `Regeln.zweites_system/entlastung/netzansicht/plan_*`, `Regeln.strom_jetzt(...).moeglich` und `Regeln.setze_gruppen/gruppenbild` direkt angebunden werden.
 
 ## Nicht getestet
-- Grafische Darstellung und interaktive Bedienung von `spiel/menue/` (inkl. neuer Einführung-Wahl, Aiden-Optionen, Protokoll-Knopf, Nordland-Kartenbild) sowie der 3D-Welt auf einem echten Bildschirm (geprüft wurden Headless `--import`, `--quit-after 5`, `pruefe.gd`, `pruefe_modelle.gd`, `pruefe_stil.gd`, Windows-CI-Start `Gridmaster.exe --headless --quit-after 3` und die 13-/20-Jahres-Balancing-Läufe mit `spieler.gd`).
+- Grafische Darstellung und interaktive Bedienung von `spiel/menue/` (inkl. neuer Einführung-Wahl, Aiden-Optionen, Protokoll-Knopf, Nordland-Firmenname und -Kartenbild) sowie der 3D-Welt auf einem echten Bildschirm (geprüft wurden Headless `--import`, `--quit-after 5`, `pruefe.gd`, `pruefe_modelle.gd`, `pruefe_stil.gd`, `pruefe_begleiter.gd`, Windows-CI-Start `Gridmaster.exe --headless --quit-after 3` samt Prüfung auf `nordland12` & `Schon erklärt` und die 13-/20-Jahres-Balancing-Läufe mit `spieler.gd`).
 - `nordland12` auf den Schwierigkeiten `Entspannt` und `Hart` (auf `nordland12` wurden alle drei Spielstile auf `Normal` über 20 Jahre geprüft).
-- Zusammengemergter Endstand mit `origin/agent/welt` für Runde 7 (dort meldet `docs/status/welt.md` zum Zeitpunkt des Abschlusses noch „Runde 7 nein, Abschnitte 5 und 6 fehlen noch“).
