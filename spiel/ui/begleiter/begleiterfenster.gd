@@ -160,6 +160,7 @@ func _passende(e: Dictionary) -> Array:
 
 func _nimm(e: Dictionary, thema: bool, mit_tun: bool, ab: int) -> void:
 	_unterbrich()
+	Ton.spiele("aiden")
 	eintrag = e
 	_blaetter = _passende(e)
 	_thema = thema

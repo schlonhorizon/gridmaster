@@ -28,6 +28,11 @@ func leere() -> void:
 	_neues.clear()
 
 
+## Zaehlt mit jeder neuen Meldung hoch.
+func anzahl() -> int:
+	return _nr
+
+
 func melde(kopf: String, ton: Color = Werte.GUT, hin: Callable = Callable(), text: String = "", symbol: String = "", mehr: Array = []) -> void:
 	_neues = _neues.filter(func(e: Dictionary) -> bool: return e.kopf != kopf)
 	_nr += 1

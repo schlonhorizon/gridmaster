@@ -110,6 +110,7 @@ func _spalte(q: Dictionary, t: Dictionary, i: int) -> PanelContainer:
 		k.gui_input.connect(func(e: InputEvent) -> void:
 			if e is InputEventMouseButton and e.is_pressed() and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				k.accept_event()
+				Ton.spiele("umschalten")
 				_zeig_platz(i))
 	var v := Stil.stapel(2)
 	k.add_child(v)

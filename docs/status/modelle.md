@@ -1,5 +1,36 @@
 # Status der Modelle
 
+## Runde 8 · Klänge
+
+**Bereit zum Einbauen** Ja, alle acht Gruppen bis `c46a578` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+
+### Fertig
+
+- **1. Oberfläche mit acht kurzen Klängen** `b3e7fee` Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
+- **2. Fünf Baugeräusche** `d556d02` Leitungsbeginn bei −12 dBTP, Abschluss, Auftrag, Fertigstellung und Abriss bei −23,5 bis −22 LUFS.
+- **3. Sieben Ereignisse** `d5887f3` FFmpeg misst −20,1 bis −19,9 LUFS, bei Punkt und Geld −12 und −12,1 dBTP. Notfall hat zwei Schläge.
+- **4. Sieben Kraftwerkschleifen** `1a4e6ef` 12–18 s mit Überblendung, −28,1 bis −28 LUFS. Übergänge nach Dekodierung geprüft. Windrad und Trafo selbst berechnet.
+- **5. Acht Kundenschleifen** `5333b42` 12–19 s, jeweils −28 LUFS. Steinimpulse im Tagebau zurückgenommen, alle acht Übergänge rechnerisch geprüft.
+- **6. Baustelle mit Werkzeug und Schlägen** `290ca6b` 19 s bei −28 LUFS, Übergang bei −60 dBFS. Baustellenaufnahme auf mögliche Hintergrundstimmen anhören.
+- **7. Sieben Umgebungsschleifen** `a566c0f` 16–19 s, jeweils −28 LUFS. Regen ohne Donnerschlag. Alle sieben Übergänge rechnerisch geprüft.
+- **8. Drei Donner, Kirchglocke und Schiffshorn** `c46a578` −24,4 bis −24 LUFS. Für die Glocke verlangsamte Aufnahmen mit Nachhall, für das Horn berechneter Klang mit Generatoranteil.
+
+### [Hörprobe](../hoerprobe/index.html)
+
+Lokal öffnen. Chrome hat ohne Internet und stumm alle 48 Einzelknöpfe, die Wiederholung am Trafo und den beschleunigten Gesamtdurchlauf mit 48 Wiedergabeenden bestanden. „Alle abspielen“ spielt jede Schleife einmal.
+
+- Alle 48 Namen mit der Auftragstabelle abgeglichen. Ogg Vorbis, Mono, 44,1 kHz, zusammen 3 585 993 Byte. Höchste gemessene Spitze −3,5 dBTP.
+- Alle 23 Schleifen sind 12–19 s lang und liegen bei −28,1 bis −28 LUFS. Zwei Sekunden überblendet. Nach Vorbis-Dekodierung beträgt der größte Sprung zwischen letztem und erstem Sample −41 dBFS. Keine fehlenden Samples.
+- Godot 4.8 hat alle Dateien importiert und geladen. Jede Schleife hat im Wiedergabetest die Grenze einmal durchlaufen. Projektstart fehlerfrei.
+
+**Offen** Hörurteil und Einbau durch Claude Code.
+
+**Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
+
+**Wünsche an andere** Welt übernimmt Busse, Abstand und Überblendungen. Leon beurteilt Lautheit und Charakter im Spiel.
+
+**Nicht getestet** Keine akustische Abnahme. Besonders unsicher sind die wiederholten Klicks, der Hinweis für den Begleiter, Alarmwirkung, Maschinen im Zusammenspiel, mögliche verständliche Worte auf Baustelle, im Verkehr und in Naturaufnahmen sowie Glocke und Horn.
+
 ## Runde 7
 
 **Bereit zum Einbauen** Ja, bis Punkt 6 einschließlich im Commit `modelle: Marschhof, Felder, Waldstück, Feldweg und Schafe` auf `agent/modelle`.

@@ -26,9 +26,11 @@ func _ready() -> void:
 	if MenueUebergabe.hat_auftrag() or not p.has("stand") and not p.has("tu"):
 		Spiel.uebernimm_auftrag()
 	else:
-		Spiel.karte_id = p.get("karte", Spiel.beste_karte())
+		## --stand=<Datei> laedt nur die Welt oder einen ganzen Spielstand. Der kennt seine Karte, sonst sagt --karte=nordland12, welches Gelaende dazugehoert.
+		var datei: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else {}
+		Spiel.karte_id = p.get("karte", datei.get("karte", Spiel.beste_karte()))
 		Spiel.bereite_vor()
-		var stand: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK)
+		var stand: Dictionary = datei.get("s", datei) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK)
 		RegelnHandel.stelle_netzanschluss_sicher(stand)
 		Spiel.setze_stand(stand)
 	if not InputMap.has_action("netzplan"):
@@ -72,6 +74,7 @@ func _ready() -> void:
 	ui.land = land
 	ui.start = self
 	add_child(ui)
+	Ton.welt.betrete(land, kamera, wetter)
 	Spiel.spiel_neu.connect(_alles_neu)
 	Spiel.tempo_neu.connect(func() -> void:
 		if Spiel.tempo > 0:

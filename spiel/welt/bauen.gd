@@ -423,6 +423,7 @@ func fass_an(von: String) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
+	Ton.spiele("leitung_ansetzen")
 	zug = {von = von, nach = "", wunsch = w0, wie = wie, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
 	var weit := 0.0
@@ -450,6 +451,7 @@ func fass_linie(id: int, stelle: Vector2) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
+	Ton.spiele("leitung_ansetzen")
 	zug = {von = "", nach = "", wunsch = w0, wie = Leitungsart.EINFACH, plan = {}, punkt = stelle, linie = id, stelle = stelle}
 	reichweite = Spiel.spannungen[int(Spiel.leitung(id).v)].max
 	moeglich.clear()

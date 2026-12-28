@@ -1,8 +1,77 @@
 # Status: welt
 
-**Runde 7 ist fertig.** Runde 6 bis 1 stehen unten.
+**Runde 8 ist fertig.** Runde 7 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 7 ja (letzter Commit auf `agent/welt`), Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 8 ja (letzter Commit auf `agent/welt`), Runde 7 ja (Commit `ce13d52`), Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 8
+
+**Bereit zum Einbauen:** ja, letzter Commit auf `agent/welt`. Netzplan (`cfe99fb`) und Mauern (`874d97f`) sind eigene Commits. Enthalten sind `main` bis `4be8299`, `agent/regeln` bis `6c5d78d` und `agent/modelle` bis `19cdc04` mit allen 48 Klängen.
+
+Geprüft auf dem letzten Stand: Regeln 148 OK, 0 Fehler. Stil 77 Dateien, 0 Verstöße. Begleiter 15 Schritte und 54 Themen, 0 Fehler. Start ohne Fehlermeldung.
+
+### Fertig
+- **Netzplan bleibt stehen** `cfe99fb`
+  - Die drei Ebenen sind jetzt `Node2D`. Andere `Control` ohne Größe liegen fest auf dem Bildschirm und sind nicht betroffen.
+  - Die Bildmitte bleibt im Netzplan in den Gebieten.
+  - Gemessen in 14 Ansichten, in Pause und im Zeitraffer, mit Zoom, bei 1600 × 900, während der Bewegung:
+
+| Plan leer in | vorher | nachher |
+|---|---|---|
+| Fahren mit Tasten | 505 von 672 Bildern | 0 von 672 |
+| Ziehen mit der Maus | 134 von 448 | 0 von 448 |
+| Stand | 2 von 28 | 0 von 28 |
+| Kartenrand, acht Richtungen | 5 von 8 | 0 von 8 |
+
+- **Mauern um Orte** `874d97f`
+  - Mauern stehen nur noch oben am Hang, als ein kurzer Bogen an der steilsten Stelle, höchstens 22 % des Umfangs. Sonst läuft der Hang aus.
+  - Die Oberseite hat die Farbe des Bodens. In fremden Gebieten verblassen sie, im Winter liegt Schnee darauf.
+  - Bilder von Waldheim, fremd und eigen, Sommer und Winter, in `docs/bilder/godot/r8/`. Auch Steinbruch, Seeburg, Hochalm und Kesselstadt angesehen. Kesselstadt hat auf Nordland keine Mauer mehr.
+  - `--karte=nordland12` lädt das richtige Gelände. Bei einem ganzen Spielstand erkennt `--stand` die Karte selbst.
+- **Ton**
+  - `welt/ton.gd` ist die eine Stelle: `Ton.spiele(name)` für Klicks und Handgriffe, `Ton.meldung(name)` für Nachrichten. Fehlende Dateien bleiben still. Was in der Welt klingt, steht in `welt/klangwelt.gd`.
+  - Knöpfe, Reiter, Schalter, Listen und Fenster bekommen ihren Klang zentral. Gesperrte Knöpfe antworten mit `geht_nicht`. Löst ein Klick mehreres aus, klingt nur das Wichtigste.
+  - Höchstens sechs Bauwerke gleichzeitig, von ihrem Ort aus, je näher desto lauter. Still sind Fremdes, Kaputtes und alles, was gerade nicht läuft.
+  - Vögel am Tag und Grillen in der Nacht je nach Jahreszeit, Wind nach Wetter, Sturm mit Regen und Donner, Meer und Fluss in der Nähe.
+  - Selten eine Kirchglocke am Mittag (nur in der ersten Tempostufe, höchstens alle drei Minuten) und ein Schiffshorn am Hafen.
+  - In der Pause werden Werke und Baustellen leise. Liegt das Fenster im Hintergrund, ist es still. Im Hauptmenü gibt es Umgebung und Klicks.
+  - Effekte starten mit 70 %, Umgebung mit 50 %. Der Musikregler ist ausgeblendet.
+  - Der Griff der Tonregler blieb nach dem Loslassen an der Maus hängen. Das ist behoben.
+
+**Mitgeschnitten und gemessen** (`--write-movie`, echte Klänge, Regler auf Startwerten)
+
+| Ablauf | Ergebnis |
+|---|---|
+| Übersteuern | nein, höchste Spitze −8,6 dB |
+| Tempo 1, 2 und 3 am selben Ort, ohne Meldungen | −37 dB, −34 bis −35 dB, −36 bis −37 dB |
+| Pause am selben Ort | 3 bis 4 dB leiser |
+| Abbrüche oder Sprünge in Werken, Wasser und Wetter | keine |
+| Fünf Meldungen im selben Moment, 0,5 Sekunden später noch einmal | ein Klang, der wichtigste |
+| Kirchglocke am Mittag, Schiffshorn am Hafen | klingen am richtigen Ort (Horn von Hand ausgelöst) |
+| Bilder je Sekunde bei 80 Orten, 1920 × 1080, ohne VSync | 82, von nah im Zeitraffer 141 |
+| Rechenzeit für den Ton | 0,015 ms je Bild, dazu viermal je Sekunde 0,35 ms |
+
+### Offen
+- Leon hört sich an, ob Klang und Lautstärke passen. Ohne Meldungen liegt der Ton mit den Startwerten bei etwa −34 bis −44 dB und ist damit eher leise.
+
+### Selbst entschieden
+- Werke und Baustellen hängen am Regler Umgebung, nicht an Effekte. Wer Ruhe will, dreht einen Regler herunter und behält die Klicks.
+- Im Zeitraffer folgen Tag und Nacht dem Mittelwert, sonst würden sie alle fünf Sekunden wechseln.
+- Hinweise ohne Handlungsbedarf, etwa das Ende einer Gaskrise, kommen ohne Klang.
+- Solar ist still. Speicher, Umspannwerke und Netzanschlüsse brummen leise. Stahlwerk klingt wie Fabrik, Kühlhaus wie Rechenzentrum, Öl und Gasfeld wie Gas, Geothermie wie Biomasse. Der Flughafen ist still, dafür gibt es keinen Klang.
+- Die neuen Startwerte ersetzen beim ersten Start einmal die gespeicherten Werte für Effekte und Umgebung. Bisher gab es nichts zu hören.
+- Ein Begrenzer auf der Summe hält alles unter −1 dB.
+
+### Wünsche an andere
+- **regeln (Menü):** `Optionen.standard()` auf Effekte 0.7 und Umgebung 0.5 setzen und den Musikregler weglassen. Bis dahin macht das `ton.gd` von außen.
+- **regeln (Menü):** `OptionenPanel` ruft bei jeder Reglerbewegung `Optionen.wende_an` auf und stellt damit auch das Fenster neu. Dabei geht das Loslassen der Maus verloren. Die Tonregler sind von außen umgangen, die Regler für Größe der Oberfläche und Kameratempo dürften denselben Fehler haben (nicht getestet).
+- Der Wunsch zum Firmennamen auf Nordland aus Runde 7 ist erledigt, danke.
+
+### Nicht getestet
+- Wie es klingt. Gemessen sind nur Pegel, Zeitpunkte und Verlauf.
+- Stummschalten im Hintergrund ist nur mit der nachgestellten Nachricht des Systems geprüft, nicht durch echtes Wechseln des Fensters.
+- Eine lange Partie mit Ton, also ob nach zwei Stunden etwas nervt.
+- Hochalm fremd und im Winter aus der Nähe.
 
 ## Runde 7
 

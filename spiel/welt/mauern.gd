@@ -1,11 +1,13 @@
 class_name Mauern
 extends Node3D
-## Stuetzmauern an steilen Bauplaetzen: oben am Hang gegen das Gelaende, unten unter der Kante des Platzes.
+## Stuetzmauern an steilen Bauplaetzen: ein kurzer Bogen dort, wo der Hang am steilsten ist.
 
 const FORMEN := ["terrasse_gerade_1", "terrasse_gerade_2", "terrasse_ende_1", "terrasse_ende_2"]
-const HOCH := [0.72, 1.44]
 ## Ab diesem Hoehenunterschied zwischen Platz und Hang steht eine Mauer.
 const AB := 1.45
+## Kuerzer ist es nur ein Klotz, laenger als dieser Anteil des Umfangs wird es ein Ring.
+const KURZ := 3
+const ANTEIL := 0.22
 
 var land: Land
 var verkehr: Verkehr
@@ -15,13 +17,17 @@ var _nr := -1
 
 
 func _ready() -> void:
+	var stoff := ShaderMaterial.new()
+	stoff.shader = preload("res://welt/shader/mauer.gdshader")
 	for f: String in FORMEN:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.use_custom_data = true
 		m.mesh = Modelle.netz(f)
 		_mengen.append(m)
 		var k := MultiMeshInstance3D.new()
 		k.multimesh = m
+		k.material_override = stoff
 		add_child(k)
 
 
@@ -35,43 +41,53 @@ func gleiche_ab() -> void:
 	for i in FORMEN.size():
 		_mengen[i].instance_count = liste[i].size()
 		for k in liste[i].size():
-			_mengen[i].set_instance_transform(k, liste[i][k])
+			_mengen[i].set_instance_transform(k, liste[i][k][0])
+			_mengen[i].set_instance_custom_data(k, liste[i][k][1])
 
 
+## Eine Mauer steht nur oben am Hang. Unter der Kante laeuft der Boden weich aus.
 func _um_platz(p: Dictionary, id: String, liste: Array) -> void:
 	var r: float = float(p.r) + 0.7
 	var n := maxi(6, floori(TAU * r / 1.96))
-	var art := PackedInt32Array()
-	var hoehen := PackedFloat32Array()
+	var steil := PackedFloat32Array()
 	for i in n:
 		var u := Vector2.from_angle(TAU * i / n)
 		var q: Vector2 = p.m + u * r
-		var y := land._platz_y(p, u * float(p.r))
 		var weit: Vector2 = p.m + u * (r + 2.3)
-		var d := land.hoehe(weit.x, weit.y) - y
-		var a := 0
-		if absf(d) > AB and not verkehr.belegt(Vector3(q.x, 0, q.y)) and not verkehr.belegt(Vector3(weit.x, 0, weit.y)) and not _besetzt(q, id) and minf(land.hoehe(weit.x, weit.y), y) > Land.SPIEGEL + 0.1:
-			a = (2 if absf(d) > 2.0 else 1) * (1 if d > 0.0 else -1)
-		art.append(a)
-		hoehen.append(y)
+		var d := land.hoehe(weit.x, weit.y) - _platz(p, i, n)
+		var frei := d > AB and not verkehr.belegt(Vector3(q.x, 0, q.y)) and not verkehr.belegt(Vector3(weit.x, 0, weit.y)) and not _besetzt(q, id)
+		steil.append(d if frei else 0.0)
+	var bogen := _bogen(steil, maxi(KURZ, floori(n * ANTEIL)))
+	for a in bogen.y:
+		var i := (bogen.x + a) % n
+		var u := Vector2.from_angle(TAU * i / n)
+		var stufe := 1 if steil[i] > 2.0 else 0
+		## +Z zeigt zur Schauseite, also zum Platz. +X laeuft mit dem Winkel, das Ende faellt dorthin ab.
+		var b := Basis(Vector3.UP, atan2(-u.x, -u.y))
+		var mitte: Vector2 = p.m + u * (r + 0.75)
+		var hinten: Vector2 = p.m + u * (r + 1.2)
+		(liste[stufe + (2 if a == bogen.y - 1 else 0)] as Array).append([Transform3D(b, Vector3(mitte.x, _platz(p, i, n) - 0.08, mitte.y)), land.farbe_bei(hinten.x, hinten.y)])
+
+
+func _platz(p: Dictionary, i: int, n: int) -> float:
+	return land._platz_y(p, Vector2.from_angle(TAU * i / n) * float(p.r))
+
+
+## Das steilste zusammenhaengende Stueck: Anfang und Laenge, hoechstens so viele Abschnitte. Laenge 0, wenn keines lang genug ist.
+static func _bogen(steil: PackedFloat32Array, laengstens: int) -> Vector2i:
+	var n := steil.size()
+	var best := Vector2i.ZERO
+	var wert := 0.0
 	for i in n:
-		var a := art[i]
-		var links := signi(art[(i + n - 1) % n]) == signi(a)
-		var rechts := signi(art[(i + 1) % n]) == signi(a)
-		## Ein einzelner Klotz ist keine Mauer.
-		if a == 0 or not links and not rechts:
-			continue
-		var w := TAU * i / n
-		var u := Vector2.from_angle(w)
-		var stufe := absi(a) - 1
-		## +Z zeigt zur Schauseite: am Hang zum Platz hin, unter der Kante nach draussen.
-		var vorn := -u if a > 0 else u
-		var b := Basis(Vector3.UP, atan2(vorn.x, vorn.y))
-		## +X laeuft bei der Mauer am Hang mit dem Winkel, unter der Kante dagegen.
-		var ende := not rechts if a > 0 else not links
-		var mitte: Vector2 = p.m + u * (r + (0.75 if a > 0 else -0.55))
-		var y: float = hoehen[i] - (0.08 if a > 0 else HOCH[stufe] - 0.03)
-		(liste[stufe + (2 if ende else 0)] as Array).append(Transform3D(b, Vector3(mitte.x, y, mitte.y)))
+		var summe := 0.0
+		for a in laengstens:
+			if steil[(i + a) % n] <= 0.0:
+				break
+			summe += steil[(i + a) % n]
+			if a + 1 >= KURZ and summe > wert:
+				wert = summe
+				best = Vector2i(i, a + 1)
+	return best
 
 
 func _besetzt(q: Vector2, id: String) -> bool:
