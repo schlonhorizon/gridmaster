@@ -223,6 +223,22 @@ func kairichtung(x: float, z: float, kante: float, halb: float) -> float:
 	return aus
 
 
+## Trockene Punkte dicht am Meer, auf Hundertstel gerundet wie in den Regeln
+func uferpunkte() -> Array[Vector2]:
+	var aus: Array[Vector2] = []
+	var weit := ceili(5.0 / SCHRITT)
+	for j in range(weit, nz - weit):
+		for i in range(weit, nx - weit):
+			var k := j * nx + i
+			if _roh[k] < SPIEGEL or _roh[k] > SPIEGEL + 3.5 or _fluss[k] < 6.0:
+				continue
+			for q: int in [weit, -weit, weit * nx, -weit * nx, weit * (nx + 1), -weit * (nx + 1), weit * (nx - 1), -weit * (nx - 1)]:
+				if _roh[k + q] < SPIEGEL - 0.1 and _fluss[k + q] > 5.0:
+					aus.append(Vector2(snappedf(_px[k], 0.01), snappedf(_pz[k], 0.01)))
+					break
+	return aus
+
+
 ## Wie hoehe, aber nie unter dem Wasserspiegel.
 func boden(x: float, z: float) -> float:
 	return maxf(SPIEGEL, hoehe(x, z))

@@ -103,6 +103,8 @@ func nimm(k: String) -> void:
 		_lade_karte(_soll_karte())
 		zellen.oeffne(k)
 		return
+	if Spiel.arten[k].get("kueste", 0):
+		Kueste.beginne(land)
 	_baue_geist(k)
 	_geist.visible = false
 	_lade_karte(_soll_karte())
@@ -394,6 +396,11 @@ func ziele(boden: Vector2) -> void:
 			_geist.free()
 			_baue_geist(gezeigt)
 			platz = Vector2.INF
+	elif Spiel.arten[werkzeug].get("kueste", 0):
+		## Rueckt an die naechste Stelle am Meer. Gibt es keine, bleibt er rot unter der Maus.
+		var am_meer := Kueste.naechste(Spiel.planung.stand(), werkzeug, boden, 26.0)
+		if am_meer.is_finite():
+			p = am_meer
 	RenderingServer.global_shader_parameter_set("raster_maus", boden)
 	if p == platz:
 		return

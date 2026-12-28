@@ -276,8 +276,16 @@ func _pruefe_arten(karte: String, ziel: String) -> void:
 				if w.frei and str(w.groesse) == k and neu.size() < 5:
 					_baue(k, w.x, w.z, neu)
 		else:
-			for art: String in ["hang", "fluss", "kueste", "rand", "beliebig"]:
-				_baue_dort(k, stellen[art], neu)
+			if spiel.arten[k].get("kueste", 0):
+				## Dieselben Stellen, an die die Vorschau einrastet
+				var ab := Time.get_ticks_msec()
+				var am_meer: Array = load("res://welt/kueste.gd").stellen(land)
+				print("  %s: %d Stellen fuer %s, gesucht in %d ms" % [karte, am_meer.size(), k, Time.get_ticks_msec() - ab])
+				for i in 5:
+					_baue_dort(k, am_meer.slice(i * am_meer.size() / 5).map(func(p: Vector2) -> Dictionary: return {x = p.x, z = p.y}), neu)
+			else:
+				for art: String in ["hang", "fluss", "kueste", "rand", "beliebig"]:
+					_baue_dort(k, stellen[art], neu)
 		var soll := 5
 		if _groessen.ist_staumauer(k):
 			soll = (Regeln.wasserstellen(spiel.s) as Array).filter(func(w: Dictionary) -> bool: return str(w.groesse) == k).size()
@@ -333,12 +341,6 @@ func _baue_dort(k: String, liste: Array, neu: Array[String]) -> void:
 	for p: Dictionary in liste:
 		var x := float(p.x)
 		var z := float(p.z)
-		if k == "kohlehafen":
-			var e := Regeln.kohlehafen_platz(x, z)
-			if not e.ok:
-				continue
-			x = e.x
-			z = e.z
 		if _groessen.darf_bauen(spiel.s, k, x, z).is_empty() and _baue(k, x, z, neu):
 			return
 
