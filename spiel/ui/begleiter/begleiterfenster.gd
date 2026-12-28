@@ -177,7 +177,16 @@ func _nimm_thema(e: Dictionary, durch: String) -> void:
 	_durch = durch
 	if not _begonnen.has(e.id):
 		_schreibe_auf(e, "thema", durch)
+		if e.id == "sturm":
+			_schicke_trupp()
 	_nimm(e, true, false, int(_bei.get(e.id, 0)))
+
+
+## Aiden sagt beim ersten Sturmschaden, dass der Bautrupp unterwegs ist. Dann muss das auch so sein.
+func _schicke_trupp() -> void:
+	var vorher := float(Spiel.s.cash)
+	if Spiel.repariere(lage.umgestuerzt().map(func(l: Dictionary) -> int: return int(l.id))):
+		ui.meldungen.melde(Texte.t("meldung.repariere"), Werte.GUT, Callable(), Texte.geld_vz(float(Spiel.s.cash) - vorher), "werkzeug")
 
 
 ## Mitten drin kommt etwas anderes: Die Seite bleibt gemerkt.
@@ -401,7 +410,7 @@ func _sammle_themen() -> Array:
 		if not _seit.has(e.id):
 			_seit[e.id] = {m = int(Spiel.s.m), nr = _seit_nr}
 			_seit_nr += 1
-		var eilt := (e.get("wenn", []) as Array).any(func(b: String) -> bool: return b.begins_with("ereignis:"))
+		var eilt: bool = (e.get("wenn", []) as Array).any(func(b: String) -> bool: return b.begins_with("ereignis:")) or e.id in Begleiterlage.NUR_IM_HERBST
 		l.append({e = e, wie = wie, prio = int(e.prio), nr = int(_seit[e.id].nr) - (100000 if eilt else 0)})
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.nr < b.nr if a.prio == b.prio else a.prio < b.prio)
 	return l

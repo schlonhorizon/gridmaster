@@ -3,6 +3,8 @@ extends RefCounted
 ## Die eine Stelle, die Bedingungen aus begleiter.json prueft. Eine neue Art von Bedingung ist hier eine neue Funktion:
 ## b_NAME fuer „name:wert“, z_NAME fuer „name>=zahl“, e_NAME fuer „ereignis:name“, m_NAME fuer „moeglich:name“.
 
+## „Bald beginnt der Winter“ stimmt nur von September bis November.
+const NUR_IM_HERBST := ["vorsorge"]
 const LEITUNGSARTEN := ["kabel", "zweites_system", "leitung110"]
 const LAGER := ["lager_k", "lager_g", "lager_o"]
 const ORTSARTEN := ["kraftwerk", "lager"]
@@ -52,6 +54,8 @@ static func ist_klick(b: String) -> bool:
 
 ## Trifft ein Thema gerade zu? "klick", weil jemand es selbst aufgemacht hat, "spiel" durch das Spiel, sonst leer.
 func anlass(e: Dictionary) -> String:
+	if e.id in NUR_IM_HERBST and RegelnDaten.jahreszeit(int(Spiel.s.m)) != 2:
+		return ""
 	var wie := ""
 	var wenn: Array = e.get("wenn", [])
 	if not wenn.is_empty() and wenn.all(_jetzt):

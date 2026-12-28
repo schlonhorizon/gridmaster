@@ -30,10 +30,14 @@ func zeige() -> void:
 	_frage()
 
 
-## Fehlt Kraftwerken der Brennstoff, ist das der Grund. Die Regeln nennen dann einen Engpass im Netz.
+## Steht ein Kraftwerk still oder fehlt Brennstoff, ist das der Grund. Die Regeln nennen dann Flaute oder einen Engpass im Netz.
 static func ursache(n: Dictionary) -> String:
 	var u := str(n.ursache)
-	return "brennstoff" if u != "sturm" and Brennstoff.fehlt() else u
+	if u == "sturm":
+		return u
+	if (Spiel.s.sites as Dictionary).values().any(func(w: Dictionary) -> bool: return str(w.get("st", "")) == "defekt" and Spiel.art(w).t == "g" and Spiel.meins(w)):
+		return "ausfall"
+	return "brennstoff" if Brennstoff.fehlt() else u
 
 
 # ---------- Die Frage ----------

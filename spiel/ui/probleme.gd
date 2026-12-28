@@ -308,7 +308,7 @@ func _notfall(l: Array) -> void:
 			lehre.erase("notfall")
 			return
 		## Fuer Leitungen steht der Grund schon als eigener Eintrag da.
-		if grund in ["sturm", "engpass", "brennstoff"]:
+		if grund in ["sturm", "engpass", "brennstoff", "ausfall"]:
 			return
 	var n: Dictionary = Spiel.s.notfall if jetzt else {}
 	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + (Notfallfenster.ursache(n) if jetzt else grund)), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
