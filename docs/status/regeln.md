@@ -1,6 +1,27 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 komplett & abgeschlossen (`origin/agent/welt` `ce13d52` enthalten, Windows-Datei `Gridmaster.exe` gebaut und auf Windows geprüft aus Commit `3ec2e4d`):** 148 Prüfungen / 0 Fehler, 226 Modelle / 0 Fehler, 77 Stil-Dateien / 0 Verstöße, 15 Schritte & 54 Themen Begleiter / 0 Fehler, CI grün · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** Runde 9 Schnittstellen bereit (Feintuning & Abschnitte 4, 5, 6, 7, 2, 10 folgen sofort) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+
+## Runde 9 – Fertig
+- **Schritt 0 (Merge `origin/main` + `origin/agent/welt`) & Schnittstellen-Vorab-Push — bereit für `agent/welt`:**
+  - `Regeln.schaden(s, netz_id = -1) -> {mw, leitungen: [{id, a, b, fertig_im}], orte: [id], erzeugung_mw}`
+  - `Regeln.krisenreserve(s, netz_id = -1) -> {reserve, fehlt_mwh, lager_reicht_monate}`
+  - `Regeln.lager(s)` / `setze_lager`: neues Feld `fuellen.not` (Standard `0.25`) sowie `direkt_aufschlag_tsd`; `lager_vorschau` ergänzt `spart_jahr`
+  - `Regeln.lieferanten(s, roh)`: ergänzt `laufzeiten: [{jahre, preis}]` sowie im Vertrag `ende_monat`, `jahre`, `verlaengern`
+  - `Regeln.schliesse_liefervertrag(s, lieferant, roh, menge, jahre = 1, verlaengern = true)`
+  - `Regeln.setze_vertrag(s, id, {verlaengern})`
+  - `Regeln.vertrag_vorschau(s, lieferant, roh, menge, jahre = 1) -> {kosten_jahr, tagespreis_jahr, krise_jahr, gebuehr_monat, menge_rat}`
+  - `Regeln.kuendigungskosten(s, id) -> float`
+  - `Regeln.strom_jetzt(s, h, netz_id)`: ergänzt `kommt_nicht_an` sowie je Quelle `moeglich`, `abgeregelt`, `abregeln_grund`
+  - `Regeln.kohlehafen_platz(x, z, radius = 16.0) -> {ok, x, z, winkel}`
+
+## Runde 9 – Offen
+- Abschnitt 4: Vollständige Trennung Schaden vs. Erzeugungsmangel (`reserve`, `typtage`, `schaden`, `strom_jetzt`) + Prüfungen
+- Abschnitt 5: Lager-Reserve, Sommerfüllung, Notvorrat `fuellen.not`, `krisenreserve` + Prüfungen
+- Abschnitt 6: Lieferverträge (Verlängerung, `liefervertrag_bald`, Kündigungskosten, Vertrag ohne Lager, `vertrag_vorschau`, `menge_rat`) + Prüfungen
+- Abschnitt 7: Quellen `moeglich`/`abgeregelt`/`abregeln_grund` & sinnvoller Batterie-Einsatz über Spitzenstunden
+- Abschnitt 2: Strenge Küstenregel & Einrasten für `kohlehafen`
+- Abschnitt 10: Doppeltes Jahr im Protokoll beheben, Versionsnummer `Demo 0.8`, Balancing auf beiden Karten & finaler Welt-Merge
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
