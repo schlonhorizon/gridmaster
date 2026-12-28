@@ -1,10 +1,17 @@
-# Runde 8: Geräusche und Mauern
+# Runde 8: Geräusche, Netzplan und Mauern
 
 Leon will Geräusche beim Klicken und eigene Geräusche für Fabriken, Kraftwerke und Umgebung. **Noch keine Musik.** Das Spiel soll dadurch lebendiger wirken, aber nach zwei Stunden nicht nerven. Im Zweifel leiser und seltener.
 
 Klänge liefert Codex, eingebaut werden sie von Claude Code. Die Regler Gesamt, Effekte und Umgebung in den Optionen gibt es schon (Busse `Effekte` und `Umgebung`).
 
-## Mauern um Orte (Claude Code, zuerst)
+## Netzplan wird beim Bewegen leer (Claude Code, zuerst)
+Bewegt man sich im Netzplan, verschwindet oft der ganze Plan und nur die graue Fläche bleibt. Manchmal bleibt er auch im Stand leer. Nachgestellt und Lösung ausprobiert.
+- **Ursache:** `_unten`, `_mitte` und `_oben` in `ui/netzplan.gd` sind `Control` mit Größe null. Godot prüft bei einem `Control` dessen Rechteck. Wird die Ebene nach links oder oben verschoben, liegt es außerhalb des Bilds, und alles darauf wird weggelassen.
+- **Lösung:** Die drei Ebenen als `Node2D` anlegen und `mouse_filter` dort streichen. Danach bleibt der Plan in alle Richtungen stehen. Nachsehen, ob es anderswo verschobene `Control` ohne Größe gibt.
+- **Kartenrand:** Im Netzplan kann man so weit über die Karte hinausfahren, dass nichts mehr zu sehen ist. Die Bildmitte bleibt künftig innerhalb der Gebiete.
+- **Prüfen:** Mit Tasten, gedrückter Maus und am Bildrand in alle acht Richtungen fahren, dabei zoomen, in Pause und im Zeitraffer, in jeder Ansicht. Bilder während der Bewegung auswerten, nicht nur danach.
+
+## Mauern um Orte (Claude Code, danach)
 Um Orte am Hang liegen auffällige grüne Ringe, siehe `docs/bilder/runde8/ringe.png`. Das sind die Stützmauern aus `welt/mauern.gd`.
 - **Ursache:** Die `MultiMeshInstance3D` dort haben kein `material_override`. Deshalb verblassen sie in fremden Gebieten nicht, bekommen keinen Schnee und haben ein anderes Grün. Mit `bau_menge.gdshader` wie in `welt/orte.gd` verblassen sie richtig, das ist ausprobiert.
 - **Im eigenen Gebiet** sollen sie auch nicht als Ring auffallen: Die Oberseite hat die Farbe des Bodens darunter, der grüne Streifen ist schmal, nichts steht als Klotz aus dem Hang, und um einen Ort läuft nie ein fast geschlossener Kreis. Wo es geht, den Hang weich auslaufen lassen, statt eine Mauer zu setzen.

@@ -11,6 +11,7 @@ Aufträge: `docs/auftraege/runde7-*.md`
 
 | | Wunsch | Wer |
 |---|---|---|
+| 🔵 | Netzplan bleibt beim Bewegen sichtbar (Runde 8) | Welt |
 | 🔵 | Stützmauern fallen nicht mehr als grüne Ringe um Orte auf (Runde 8) | Welt |
 | 🔵 | Aiden erklärt im richtigen Moment: geführt oder sobald man etwas zum ersten Mal anklickt | Welt |
 | 🔵 | Alle Texte im Stil von Portsim, siehe `docs/TEXTE.md` | Claude, Welt, Regeln |
