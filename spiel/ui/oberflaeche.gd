@@ -672,7 +672,7 @@ func _pleite() -> void:
 	fenster.weg_klickbar = false
 	var lizenz: bool = Spiel.s.get("over_grund", "") == "lizenz_verlust"
 	fenster.titel(Texte.t("fenster.lizenz" if lizenz else "fenster.pleite"), "", false)
-	fenster.satz(Texte.t("fenster.lizenz_text" if lizenz else "fenster.pleite_text"))
+	fenster.satz(Texte.t("fenster.lizenz_text" if lizenz else "fenster.pleite_text", [Texte.geld(-RegelnR2.pleite_grenze(Spiel.s))]))
 	var r := _rettung()
 	var liste: Array = [[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, r.is_empty()]]
 	if not r.is_empty():

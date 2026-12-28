@@ -180,8 +180,6 @@ func _mangel(l: Array) -> void:
 		text = mangel_dann(m) if a.size() == 1 else "%s: %s" % [Spiel.ort(m.ort).n, Texte.t("mangel.kurz_" + str(m.naechste_folge), [Texte.monaten(int(m.in_monaten))])], mehr = mehr, hin = func() -> void: bed.zeige("ort", m.ort)})
 
 
-## Bei weniger als -1500 Tsd. Euro ist das Spiel verloren.
-const PLEITE := -1500.0
 const GELDNOT_AB := 6
 
 
@@ -190,7 +188,7 @@ static func monate_bis_pleite() -> int:
 	var e := float(Spiel.geld.get("erwartet", Spiel.ergebnis))
 	if e >= 0.0 or Spiel.s.get("over", 0):
 		return -1
-	var n := floori((float(Spiel.s.cash) - PLEITE) / -e) + 1
+	var n := floori((float(Spiel.s.cash) - RegelnR2.pleite_grenze(Spiel.s)) / -e) + 1
 	return n if n <= GELDNOT_AB else -1
 
 
@@ -200,7 +198,7 @@ func _geldnot(l: Array) -> void:
 		return
 	var e := float(Spiel.geld.get("erwartet", Spiel.ergebnis))
 	l.push_front({schluessel = "geldnot", symbol = "geld", ton = Werte.ROT, kopf = Texte.t("problem.pleite", [Texte.monaten(n)]), text = Texte.t("ecke.geld_monat", [Texte.geld_vz(e)]),
-		satz = Texte.t("problem.pleite_satz", [Texte.geld(-PLEITE)]), loesung = [Texte.t("knopf.ausgaben"), func() -> void: seite_auf.emit("geld", null), true]})
+		satz = Texte.t("problem.pleite_satz", [Texte.geld(-RegelnR2.pleite_grenze(Spiel.s))]), loesung = [Texte.t("knopf.ausgaben"), func() -> void: seite_auf.emit("geld", null), true]})
 
 
 ## Kraftwerke, denen Brennstoff fehlt. Steht vor dem fehlenden Strom, denn es ist oft die Ursache.

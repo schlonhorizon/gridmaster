@@ -826,7 +826,7 @@
 	"fenster.krise": "Gaskrise",
 	"fenster.krise_text": "Gas kostet {0} € je MWh und steigt weiter. Kohle und Import werden ebenfalls teurer.",
 	"fenster.pleite": "Insolvenz",
-	"fenster.pleite_text": "Du bist mit mehr als 1,5 Mio. € im Minus.",
+	"fenster.pleite_text": "Du bist mit mehr als {0} im Minus.",
 	"fenster.werke_ansehen": "Kraftwerke ansehen",
 	"fenster.gefahr_zeigen": "Gefährdete Leitungen",
 	"fenster.liegt": "Leitung umgestürzt",

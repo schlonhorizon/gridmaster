@@ -1,12 +1,14 @@
 # Status: welt
 
-**Runde 7 läuft.** Runde 6 bis 1 stehen unten.
+**Runde 7 ist fertig.** Runde 6 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 7 nein, Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 7 ja (letzter Commit auf `agent/welt`), Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
 
 ## Runde 7
 
-**Bereit zum Einbauen:** nein, Abschnitte 5 und 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
+**Bereit zum Einbauen:** ja, letzter Commit auf `agent/welt`. `agent/regeln` ist bis `5ef7ea0` (Balancing) enthalten, `agent/modelle` und `main` auch. Bilder in `docs/bilder/godot/r7/`.
+
+Geprüft auf dem letzten Stand: Regeln 145 OK, 0 Fehler. Stil 77 Dateien, 0 Verstöße. Begleiter 15 Schritte und 54 Themen, 0 Fehler. Start ohne Fehlermeldung.
 
 ### Fertig
 - **1. Aiden im richtigen Moment**
@@ -52,7 +54,37 @@
 | Aiden in den Optionen aus und wieder an | geht, er macht beim selben Schritt weiter | |
 
 - **Neue Regeln eingebaut** (`0dc2188`): Einführung an oder aus aus dem Menü, Aiden-Zeilen kommen aus den Optionen der Regeln, Spielprotokoll mit Schritten, Themen, Dauer und Fehlern, `darf_abschaltvertrag`, `entlastung().leitungen`.
-- **5. Texte, erster Teil:** Alte Fassungen in `texte.json` überdeckten die überarbeiteten Menü- und Entwicklungstexte der Regeln. 197 doppelte Einträge entfernt, der Entwicklungsbaum zeigt jetzt die Sätze der Regeln.
+- **5. Texte:** `texte.json` nach `docs/TEXTE.md` überarbeitet. 197 doppelte Einträge entfernt, die überarbeitete Menü- und Entwicklungstexte der Regeln überdeckt hatten. Hauptmenü und Optionen danach angesehen, aber nicht jeden Reiter.
+- **6. Als Fremder gespielt:** Nordland, Normal, vom Hauptmenü bis April Jahr 8, mit Mausklicks per Skript bei 2560 × 1440. Eine Pleite war dabei, danach ging es vom letzten Stand weiter. Die Partie lief vor dem Merge des Balancings. Danach habe ich ein neues Spiel bis Dezember Jahr 3 gespielt und den alten Stand von Jahr 8 bis 9.
+
+**Was unklar war und jetzt behoben ist**
+
+| Bereich | Vorher | Jetzt |
+|---|---|---|
+| Einführung | Blieb an einer Stelle hängen, Notizen gingen beim Monatswechsel verloren | Läuft in einem Zug durch |
+| Einführung | Nicht zu sehen, wohin der Windpark soll | Sechs Felder sind weiß markiert, die Zahl der Windräder passt zum Bedarf |
+| Einführung | Schilder lagen über Aidens Fenster | Sein Fenster bleibt frei |
+| Aiden | Erklärte Export, Abregeln oder Flaute, wenn sie gerade nicht stattfanden | Kommt nur, während es geschieht, und vor anderen Themen |
+| Aiden | „Bald beginnt der Winter“ im Januar | Nur von September bis November |
+| Aiden | „Der Bautrupp ist schon auf dem Weg“, aber die Leitung lag acht Monate | Beim ersten Sturmschaden beauftragt das Spiel die Reparatur wirklich und meldet den Preis |
+| Geld | Pleite ohne Vorwarnung | „Insolvenz in 5 Monaten“ in der Problemliste, das Spiel hält einmal an, danach geht es zurück zum letzten Stand |
+| Geld | „Umlage 0 € im Monat“ | „Bleibt es so, zahlst du eine Umlage“ |
+| Lieferverträge | Vorgeschlagene Menge lag über dem Bedarf, die Kosten standen nirgends | Nie mehr als der Bedarf, mit Kosten im Monat |
+| Brennstoff | „Kraftwerk fehlt Brennstoff“ ohne Grund und Ausweg | Grund steht dabei, dazu „Lager bauen“ oder „Lager zeigen“ |
+| Brennstoff | Leeres Lager kaufte erst im April wieder ein | „Sofort einkaufen“ stellt auf das ganze Jahr |
+| Brennstoff | „Kein Brennstoff“ neben „reicht noch 6 Monate“ | Beides sagt dasselbe |
+| Reserve | Nicht zu sehen, warum ein Gaskraftwerk nicht zählt | Der Hinweis nennt die MW, die wegen unsicherem Brennstoff fehlen |
+| Kopfleiste | „Ausgeglichen“, obwohl Strom fehlte | „Zu wenig Strom“ |
+| Tagestafel | „Genug“ bei negativer Reserve | „Vorrat fehlt“ |
+| Notfall | Nannte Leitung oder Flaute, wenn Brennstoff fehlte oder ein Kraftwerk ausgefallen war | Nennt den wirklichen Grund |
+| Leitungen | „Leitung voll“ blieb während der Verstärkung stehen und führte zum doppelten Bau | Zählt nicht mehr als Problem, Bestelltes wird nicht noch einmal angeboten |
+| Teilnetze | Als Fließtext schwer zu lesen | Als Liste |
+| Bauen | Flaches Aufziehen über zwei Felder wählte nur eines | Alle überfahrenen Felder zählen |
+| Bauen | „Zurücknehmen“ ließ einen leeren Park mit Pacht stehen | Der Park verschwindet mit |
+| Bauen | Batterie hieß in der Vorschau „Neues Kraftwerk“ | „Neuer Speicher“ |
+| Aufträge | Anfrage nannte nicht den höchsten Verbrauch, Auftragskarte blieb offen | Höchster Verbrauch steht da, die Karte schließt sich |
+| Gebiete | Kaufkarte erschien weit weg vom Klick | Direkt an der Stelle, Knopf „Gebiet kaufen“ |
+| Karte | Zeitung und Begrüßung nannten auf Nordland „Buchtal“ | „Nordland-Anzeiger“ und „Nordland“ |
 
 ### Wann kam welches Thema?
 Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
@@ -78,8 +110,7 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 | Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
 
 ### Offen
-- **5. Texte, angefangen:** `texte.json` einmal ganz gelesen, aber noch nicht überarbeitet. Zu prüfen sind vor allem: „Felder“ und „Gebiete“ stehen nebeneinander (`bedingung.felder`, `ziel.f*`, `knopf.feld`, `grund.feld_fremd`), Tooltips und Beschreibungen ohne vollständigen Satz (`rolle.*`, `kredit.*.d`, `leitungsart.*_tipp`, `lw.verkauf_*_tipp`, `oeko.gruen_tipp`, `ort.vertrag_tipp`), nicht mehr benutzte Schlüssel.
-- **6. Als Fremder bis Jahr 8 spielen:** nicht begonnen. Auch die Bilder für `docs/bilder/godot/r7/` fehlen.
+- In kleinen Diagrammen liegt „Eigener Strom, bei jedem Wetter“ über der Kurve.
 - Beim Monatswechsel bleibt auf Nordland ein Ruckler von 136 bis 185 ms.
 
 ### Selbst entschieden
@@ -93,9 +124,21 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - Nach 18 Monaten endet die Einführung, auch wenn jemand sie nie zu Ende gemacht hat.
 - Zwei Seiten entfallen, wenn ihr Satz nicht stimmt: „Diese Leitung ist schon stark ausgelastet“ ohne knappe Leitung und „Wir haben einen Entwicklungspunkt bekommen“ ohne Punkt.
 - Flaute und Abregeln kommen nur mit eigenen Windrädern, die Gaskrise nur, wenn sie etwas kostet. Das alte Dorfkraftwerk ist erst ab Monat 8 ein Thema.
+- Beim ersten Sturmschaden schickt das Spiel den Bautrupp von selbst, weil Aiden es so sagt. Ab dem zweiten entscheidet der Spieler.
+- Bei drohender Insolvenz (3 Monate oder weniger) hält das Spiel einmal an.
+- „Sofort einkaufen“ stellt den Einkauf dauerhaft auf das ganze Jahr. Im Lagerfenster lässt sich das zurückstellen.
+- Der Importpreis in der Kopfleiste gilt für die aktuelle Stunde, die Kosten je MWh im Kraftwerksfenster sind über vier Tage gemittelt.
 - Bei der ersten Gaskrise spricht nur Aiden, das eigene Fenster dazu kommt ab der zweiten.
 
 ### Wünsche an andere
+- **regeln, wichtig:** Ein Lager füllt sich im Sommer nicht, wenn seine Kraftwerke viel verbrauchen. `max_monat_kauf = maxf(erw_abg_l, kap * 0.35)` in `rohstoffe.gd` deckt dann nur den Verbrauch. Gemessen mit kleinem Gaslager (16.000 MWh gesamt, Ziel 90 %) und 11.071 MWh Verbrauch: Der Vorrat stand von April bis Oktober unverändert bei 9.229 MWh und war im Januar leer. Vermutlich gehört der Aufbau dazu: `erw_abg_l + kap * 0.35`.
+- **regeln, wichtig:** `vorrat_verlauf` rechnet noch mit dem alten Einkauf (`kl * 0.55`). Im selben Fall sagte es den Vorrat für Mai mit etwa 3.000 MWh und „leer im Oktober“ voraus. Tatsächlich blieb er bei 9.229 MWh. Darum stimmen „reicht bis“ und die gestrichelte Linie nicht.
+- **regeln:** Zurücknehmen eines neuen Parks erstattet den Anschluss nicht (280 Tsd. €).
+- **regeln:** „Abgeregelt“ zählt Windparks ohne fertige Leitung mit. Der Wunsch nach Ökostrom misst den Fortschritt schon beim Anlegen.
+- **regeln:** Die Notfall-Ursache ist `engpass` bei fehlendem Brennstoff und Flaute bei einem ausgefallenen Kraftwerk. Die Oberfläche gleicht das aus, besser wäre ein eigener Wert.
+- **regeln:** Ein 6-MW-Speicher senkte die Reserve von −2,6 auf −3,5 MW, weil er schon morgens entlädt.
+- **regeln (Menü):** Der vorgeschlagene Firmenname ist auch auf Nordland „Buchtaler Stromwerke“.
+- **Leon (Texte von Aiden):** Schritt `muehl` sagt „Das schafft unser Kraftwerk noch“, abends reicht es aber nicht (3,6 MW gegen 2,7 MW). Thema `alter` sagt „In ungefähr zwei Jahren“, im Spiel sind es oft nur Monate, ein Platzhalter `{monate}` würde helfen. Thema `punkt` nennt den Zweig „Erzeugung“, im Baum heißen sie „Erneuerbar“ und „Klassisch“.
 - **regeln:** Die Welt rechnet `RegelnFinanzlage.monatsmix` nebenher und legt das Ergebnis in `_cache_mix_sig` und `_cache_mix_erg`. Bitte eine eigene Funktion dafür, damit niemand von außen in den Zwischenspeicher greift.
 - **regeln:** `reicht_monate` teilt nur den Vorrat durch den Verbrauch, ohne Zugang. Die Oberfläche nimmt darum `vorrat_verlauf().leer_im`. `vorrat_knapp` kommt aus demselben Grund auch bei Lagern, die gut versorgt sind.
 - **regeln:** `anteil` bei `foerderung` und `vertrag` wirkt nicht: Schritt c und d in `_berechne_lager_zugaenge` geben den Rest sofort demselben Lager, das erste nach Kennung bekommt alles. Wenn Leon Verträge auf Lager aufteilen soll, müsste der Rest erst nach allen Anteilen verteilt werden. Dann baue ich die Prozente ein.
@@ -104,12 +147,14 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - **Leon:** Die Themen haben in der Datei keine Überschrift. Für „Schon erklärt“ stehen sie in `texte.json` unter `thema.ID`. Ein freiwilliges Feld `name` in `begleiter.json` geht vor, ohne beides steht dort der erste Satz.
 
 ### Nicht getestet
-- Hauptmenü und Optionen nach dem Entfernen der doppelten Texte nicht angesehen, im Entwicklungsbaum nur eine Karte.
+- Eine ganze Partie bis Jahr 8 mit dem neuen Balancing aus `5ef7ea0`.
 - „Einführung aus“ nur mit einem vorbereiteten Spielstand, nicht über das Hauptmenü.
-- Inhalt des Spielprotokolls nach einer Partie und das Mitschreiben von Fehlern.
+- Das Mitschreiben von Fehlern im Spielprotokoll. Schritte und Themen stehen nach einer Partie richtig darin.
+- „Sofort einkaufen“ bei „fast leer“ und die Vorschau „Neuer Speicher“ laufen ohne Fehler, das Bild dazu habe ich nicht angesehen.
+- Ob die Warnung vor der Insolvenz mit der neuen Grenze im richtigen Monat kommt. Das Insolvenzfenster zeigt die neue Grenze.
 - Tankwagen, Kohlelaster und kurzer Kohlezug in Bewegung nicht aus der Nähe angesehen, der Gastanker schon.
 - Lager mit eigener Förderung und mit Kohlehafen.
-- Themen, die in den beiden Partien nicht vorkamen, liefen nur durch die Prüfung.
+- Themen, die in den Partien nicht vorkamen, liefen nur durch die Prüfung.
 
 ## Runde 6
 
