@@ -196,3 +196,68 @@ static func _mauer(b: B, mitte: float, w: float, lagen: int, quer: bool) -> void
 			var t: float = 0.24 if decke else 0.21
 			b.quader(kante if quer else p, i * 0.24, p if quer else kante,
 					t if quer else l, 0.24, l if quer else t, farbe)
+
+
+## Kleine Gruppen für MultiMesh. Graugrünes Laub und wenig Kontrast zum Land.
+static func nordflur(b: B, art: String) -> void:
+	var gras: Color = P.LAUB.lerp(P.KIES, 0.32)
+	match art:
+		"marschhof":
+			b.platte(0, 0, 0, 5.79, 0.07, 3.91, 0.65, P.ERDE.lerp(gras, 0.5))
+			b.quader(0, 0.07, -0.5, 4.52, 1.05, 2.13, P.KLINKER.lerp(P.STEIN, 0.48))
+			b.walmdach(0, 1.12, -0.5, 4.96, 1.31, 2.58, 2.79, P.SCHIEFER.lerp(P.HOLZ, 0.28))
+			b.quader(-1.04, 0.07, 0.59, 1.35, 1, 0.11, P.HOLZ)
+			b.fensterband(Vector3(0.08, 0.45, 0.59), Vector3(2.07, 0.45, 0.59), 0.44, 3, 0.19)
+			b.quader(1.13, 1.82, -0.47, 0.24, 0.87, 0.29, P.ROTBRAUN)
+			b.quader(-1.04, 0.07, 1.26, 1.41, 0.017, 1.38, P.SCHOTTER)
+			for i: int in 3:
+				_krone(b, Vector3(0.52 + i * 0.67, 0.43, 1.45), Vector3(0.53, 0.42, 0.48), P.MOOS, i)
+		"weide", "saatfeld":
+			var weide: bool = art == "weide"
+			var farbe: Color = gras if weide else P.SAND.lerp(P.MOOS, 0.4)
+			b.platte(0, 0, 0, 7.3, 0.049, 5.3, 0.38, farbe)
+			if weide:
+				for i: int in 8:
+					b.quader(-3.15 + i * 0.9, 0.049, -2.31, 0.091, 0.54, 0.09, P.HOLZ)
+				b.quader(0, 0.39, -2.31, 6.32, 0.1, 0.071, P.BRETTER)
+				var herde := B.new()
+				nordflur(herde, "schafherde")
+				b.einsetzen(herde, Vector3(0, 0.049, 0.23), 0, 0.84)
+			else:
+				for i: int in 5:
+					b.quader(0, 0.049, -2 + i, 6.97, 0.024, 0.48, farbe.darkened(0.064))
+				for p: Vector2 in [Vector2(-2, 1.07), Vector2(0.45, -1.32), Vector2(2.13, 0.7)]:
+					b.rohr(Vector3(p.x, 0.45, p.y - 0.36), Vector3(p.x, 0.45, p.y + 0.36), 0.39, P.SAND, 8)
+		"waldstueck":
+			for i: int in 11:
+				var p: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, 2.4 * i) * sqrt(i) * 0.82
+				var h: float = 1.97 + 0.36 * (i * 3 % 5)
+				var farbe: Color = P.FICHTE.lerp(P.MOOS, (i % 4) * 0.22).lerp(P.STEIN, 0.18)
+				b.zylinder(p.x, 0, p.z, 0.13, 0.09, 1.12, P.HOLZ, 4)
+				if i % 3 == 0:
+					_krone(b, p + Vector3.UP * 1.54, Vector3(1, 1.11, 0.93), farbe, i)
+				else:
+					b.zylinder(p.x, 0.46, p.z, 0.91, 0, h, farbe, 6)
+					b.zylinder(p.x, 1.21, p.z, 0.72, 0, h - 0.3, farbe.lightened(0.046), 6)
+		"feldweg":
+			b.quader(0, 0, 0, 1.23, 0.042, 8, gras)
+			for s: float in [-1, 1]:
+				b.quader(0.32 * s, 0.042, 0, 0.35, 0.019, 8, P.KIES.lerp(P.ERDE, 0.43))
+		"schaf":
+			_schaf(b)
+		"schafherde":
+			var schaf := B.new()
+			_schaf(schaf)
+			var orte: Array[Vector2] = [Vector2(-2.04, 0.13), Vector2(-0.67, -1.16),
+					Vector2(0, 0.56), Vector2(1.42, 1.21), Vector2(2.06, -0.87)]
+			for i: int in orte.size():
+				b.einsetzen(schaf, Vector3(orte[i].x, 0, orte[i].y), i * 1.38, 0.69 if i == 2 else 1.0)
+
+
+static func _schaf(b: B) -> void:
+	_krone(b, Vector3(0, 0.46, 0), Vector3(0.39, 0.37, 0.58), P.KALK, 0.43)
+	b.quader(0, 0.39, 0.49, 0.34, 0.35, 0.32, P.EISEN)
+	b.quader(0, 0.62, 0.43, 0.56, 0.086, 0.15, P.SCHIEFER)
+	for x: float in [-0.16, 0.16]:
+		for z: float in [-0.25, 0.25]:
+			b.quader(x, 0, z, 0.091, 0.35, 0.099, P.SCHIEFER)

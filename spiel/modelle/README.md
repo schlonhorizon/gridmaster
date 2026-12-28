@@ -256,3 +256,11 @@ Menübild neu erzeugen mit --headless --path spiel --script res://modelle/menue/
 Auf nordland12 im Zentrum von kessel und seestadt jeweils "wahrzeichen_" + o.id
 anstelle des Rathauses einsetzen. Beide passen in die zentrale Freifläche.
 Kartenprobe mit --karte=nordland12 --ort=kessel --reihe=wahrzeichen_kessel --weite=58.
+
+## Landschaft für Nordland
+
+marschhof ergänzt einzelhof. saatfeld und weide haben je 7,3 × 5,3 Einheiten.
+weide enthält Zaun und Herde, schaf und schafherde sind auch einzeln verfügbar.
+waldstueck fasst elf Bäume zusammen. feldweg läuft 8 Einheiten entlang Z.
+Alle sieben Schlüssel liefern mit Modelle.netz einen gemeinsamen Mesh pro Art
+für MultiMesh. Auf flachen Flächen setzen, gegenüberliegende Höfe drehen.

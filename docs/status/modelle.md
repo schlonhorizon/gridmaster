@@ -2,7 +2,7 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen** Ja, bis Punkt 5 einschließlich im Commit `modelle: Begleiter denkt nach und zeigt nach rechts` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis Punkt 6 einschließlich im Commit `modelle: Marschhof, Felder, Waldstück, Feldweg und Schafe` auf `agent/modelle`.
 
 ### Fertig
 
@@ -10,15 +10,16 @@
 - **2. Zehn Symbole für Vorrat und Versorgung** `8a2208a` [Kartenprobe bei 18, 32 und 48 px](../bilder/modelle/r7/symbole.png). Alle 62 Symbolprüfungen bestanden.
 - **3. Nordland mit zwölf Gebieten und zwei Wahrzeichen** `a519125` [Menübild](../../spiel/modelle/menue/karte_nordland.png), [Kesselstadt](../bilder/modelle/r7/kessel.png), [Seestadt](../bilder/modelle/r7/seestadt.png), [Chemiepark](../bilder/modelle/r7/chem.png), [Rechenzentrum](../bilder/modelle/r7/rz.png) in Nordland12 mit Regeln 98ff050.
 - **4. Tankwagen, Kohlelaster, kurzer Zug und Gastanker** `482f5eb` [Laster](../bilder/modelle/r7/laster.png), [Zug](../bilder/modelle/r7/zug.png), [Tanker in der Nordbucht](../bilder/modelle/r7/tanker.png).
-- **5. Begleiter denkt nach und zeigt nach rechts** [Vergleich mit neutral und erklärt](../bilder/modelle/r7/begleiter.png) auf Nordland und dunklem Grund bei 150 × 168. Alle sieben PNGs auf Größe und Alpha geprüft.
+- **5. Begleiter denkt nach und zeigt nach rechts** `5829f1b` [Vergleich mit neutral und erklärt](../bilder/modelle/r7/begleiter.png) auf Nordland und dunklem Grund bei 150 × 168. Alle sieben PNGs auf Größe und Alpha geprüft.
+- **6. Marschhof, Felder, Waldstück, Feldweg und Schafe** [Nordland](../bilder/modelle/r7/flur.png) und [Schafe am Feldweg](../bilder/modelle/r7/schafe.png). Godot 4.8 Import und Start fehlerfrei. 226 Modelle, 319 Varianten, 19 Seilsätze und 62 Symbole geprüft.
 
-**Offen** 6. Tagebauradius weicht weiter ab.
+**Offen** Alle sechs Modellpunkte bereit. Ein bestehender Prüffehler bei `tagebau` (Regeln 4,0, Modellvorgabe 6,5).
 
-**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG. Rechenzentrum als Anfrage bei (105, 8) platziert. Kupferkuppel und Leuchtturm als Ortsmitten. `tankwagen`, `kohlelaster`, `kohlezug_kurz` mit zwei Wagen und `gastanker` fahren nach +Z. `nachdenklich` und `zeigt` mit Imagegen nach den vorhandenen Porträts erstellt. Zeigegeste nach rechts.
+**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG. Rechenzentrum als Anfrage bei (105, 8) platziert. Kupferkuppel und Leuchtturm als Ortsmitten. `tankwagen`, `kohlelaster`, `kohlezug_kurz` mit zwei Wagen und `gastanker` fahren nach +Z. `nachdenklich` und `zeigt` mit Imagegen nach den vorhandenen Porträts erstellt. Zeigegeste nach rechts. Gruppen für MultiMesh, auch ein einzelnes Schaf.
 
 **Wünsche an andere** Welt ruft `Modelle.fuellstand(knoten, anteil, roh)` auf. Regeln gleicht den Tagebauradius ab. Welt nutzt auf nordland12 für `kessel` und `seestadt` die Schlüssel `wahrzeichen_kessel` und `wahrzeichen_seestadt` anstelle von `rathaus`.
 
-**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster. Automatischer Austausch im Spiel. Fahrten im Verkehrsnetz. Mienenwechsel im Dialogfenster.
+**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster. Automatischer Austausch im Spiel. Fahrten im Verkehrsnetz. Mienenwechsel im Dialogfenster. Bildrate bei großflächiger Verteilung und vollständige Demopartie.
 
 ## Runde 6
 

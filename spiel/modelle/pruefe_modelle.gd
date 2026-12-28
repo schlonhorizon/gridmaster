@@ -17,6 +17,7 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"marschhof": 3.6, "weide": 4.6, "saatfeld": 4.6, "waldstueck": 3.8, "feldweg": 4.1, "schaf": 0.8, "schafherde": 3.3,
 	"tankwagen": 2.2, "kohlelaster": 2.2, "kohlezug_kurz": 6.2, "gastanker": 4.3,
 	"wahrzeichen_kessel": 2.8, "wahrzeichen_seestadt": 2.8,
 	"lager_k_m": 5, "lager_k_g": 6, "lager_g_m": 5, "lager_g_g": 6, "lager_o": 4, "lager_o_m": 5, "lager_o_g": 6,
@@ -65,6 +66,7 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"marschhof",
 	"tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker",
 	"wahrzeichen_kessel", "wahrzeichen_seestadt",
 	"lager_k_m", "lager_k_g",

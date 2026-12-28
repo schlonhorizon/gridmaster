@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"nordflur": [["marschhof", "weide", "saatfeld"],["waldstueck", "feldweg", "schaf", "schafherde"]],
 	"versorgung": [["tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker"]],
 	"wahrzeichen": [["wahrzeichen_kessel", "wahrzeichen_seestadt"]],
 	"lager": [["lager_k_m", "lager_k_g"],["lager_g_m", "lager_g_g"],["lager_o", "lager_o_m", "lager_o_g"]],
