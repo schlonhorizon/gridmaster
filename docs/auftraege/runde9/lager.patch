@@ -1,0 +1,43 @@
+diff --git a/spiel/regeln/rohstoffe.gd b/spiel/regeln/rohstoffe.gd
+index 3510b53..82cf8fe 100644
+--- a/spiel/regeln/rohstoffe.gd
++++ b/spiel/regeln/rohstoffe.gd
+@@ -823,7 +823,7 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
+ 			for b_v: Variant in bezug_liste:
+ 				if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+ 					tages_anteil = maxf(tages_anteil, clampf(float((b_v as Dictionary).get("anteil", 1.0)), 0.0, 1.0))
+-			var max_monat_kauf: float = maxf(erw_abg_l, kap * 0.35) * tages_anteil
++			var max_monat_kauf: float = (erw_abg_l + kap * 0.35) * tages_anteil
+ 			var ist_engpass: bool = (roh == "gas" and int(s.get("kris", 0)) > 0) or hat_lieferausfall(s, roh)
+ 			if ist_engpass:
+ 				max_monat_kauf *= 0.50
+@@ -1038,9 +1038,12 @@ static func reserve_faktoren(s: Dictionary) -> Dictionary:
+ 			gedeckt_res[kw_id] = float(gedeckt_res.get(kw_id, 0.0)) + gib
+ 			stand -= gib
+ 
+-	# 2. Kraftwerke ohne Lager: nur bis zur krisensicheren Direktgrenze (kleine / alt zuerst)
++	# 2. Direktkauf im normalen Rahmen fuer alles, was das Lager nicht deckt
+ 	for roh: String in LISTE:
+-		var liste: Array = kw_ohne_lager[roh]
++		var liste: Array = []
++		for kid: String in winter_bedarf:
++			if kraftwerk_roh(sites[kid]) == roh:
++				liste.append(kid)
+ 		if liste.is_empty():
+ 			continue
+ 		liste.sort_custom(func(a: String, b: String) -> bool:
+@@ -1050,11 +1053,11 @@ static func reserve_faktoren(s: Dictionary) -> Dictionary:
+ 				return ba < bb
+ 			return a < b
+ 		)
+-		var sicher_pool: float = _direkt_grenze_krise_fuer(s, roh)
++		var sicher_pool: float = _direkt_grenze_normal_fuer(s, roh)
+ 		for kw_id: String in liste:
+ 			var wb: float = float(winter_bedarf[kw_id])
+-			var gib_s: float = minf(wb, sicher_pool)
+-			gedeckt_res[kw_id] = gib_s
++			var gib_s: float = minf(maxf(0.0, wb - float(gedeckt_res[kw_id])), sicher_pool)
++			gedeckt_res[kw_id] = float(gedeckt_res[kw_id]) + gib_s
+ 			sicher_pool = maxf(0.0, sicher_pool - gib_s)
+ 
+ 	for kw_id: String in winter_bedarf:
