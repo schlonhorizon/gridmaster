@@ -3,7 +3,7 @@
 class_name NeuesSpielPanel
 extends PanelContainer
 
-signal starten_gewaehlt(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int)
+signal starten_gewaehlt(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int, einfuehrung: bool)
 signal zurueck_gewaehlt
 
 const KARTEN_BILDER: Dictionary = {
@@ -15,9 +15,11 @@ const KARTEN_BILDER: Dictionary = {
 
 var _karte: String = "buchtal2"
 var _schwierigkeit: String = "normal"
+var _einfuehrung: bool = true
 var _firma_edit: LineEdit
 var _schw_desc: Label
 var _karte_desc: Label
+var _einf_desc: Label
 var _karte_bild: TextureRect
 
 
@@ -120,6 +122,43 @@ func _baue_ui() -> void:
 	_schw_desc.text = MenueTexte.t("menue.schwierigkeit." + _schwierigkeit + "_d")
 	box.add_child(_schw_desc)
 
+	# Einfuehrung (An / Aus)
+	var e_lbl: Label = Label.new()
+	e_lbl.theme_type_variation = &"Beschriftung"
+	e_lbl.text = MenueTexte.t("menue.einfuehrung")
+	box.add_child(e_lbl)
+
+	var e_row: HBoxContainer = HBoxContainer.new()
+	e_row.add_theme_constant_override(&"separation", 8)
+	box.add_child(e_row)
+
+	var e_gruppe: ButtonGroup = ButtonGroup.new()
+	var b_einf_an: Button = Button.new()
+	b_einf_an.toggle_mode = true
+	b_einf_an.button_group = e_gruppe
+	b_einf_an.button_pressed = _einfuehrung
+	b_einf_an.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_einf_an.theme_type_variation = &"KnopfWahl"
+	b_einf_an.text = MenueTexte.t("menue.an")
+	b_einf_an.pressed.connect(func() -> void: _waehle_einfuehrung(true))
+	e_row.add_child(b_einf_an)
+
+	var b_einf_aus: Button = Button.new()
+	b_einf_aus.toggle_mode = true
+	b_einf_aus.button_group = e_gruppe
+	b_einf_aus.button_pressed = not _einfuehrung
+	b_einf_aus.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_einf_aus.theme_type_variation = &"KnopfWahl"
+	b_einf_aus.text = MenueTexte.t("menue.aus")
+	b_einf_aus.pressed.connect(func() -> void: _waehle_einfuehrung(false))
+	e_row.add_child(b_einf_aus)
+
+	_einf_desc = Label.new()
+	_einf_desc.theme_type_variation = &"Klein"
+	_einf_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_einf_desc.text = MenueTexte.t("menue.einfuehrung_an_d")
+	box.add_child(_einf_desc)
+
 	# Aktionen
 	var akt_row: HBoxContainer = HBoxContainer.new()
 	akt_row.add_theme_constant_override(&"separation", 8)
@@ -142,7 +181,7 @@ func _baue_ui() -> void:
 		var fn: String = _firma_edit.text.strip_edges()
 		if fn.is_empty():
 			fn = MenueTexte.t("menue.firma_standard")
-		starten_gewaehlt.emit(_karte, fn, _schwierigkeit, 2)
+		starten_gewaehlt.emit(_karte, fn, _schwierigkeit, 2, _einfuehrung)
 	)
 	akt_row.add_child(b_start)
 
@@ -156,6 +195,11 @@ func _waehle_karte(id: String) -> void:
 func _waehle_schwierigkeit(sch: String) -> void:
 	_schwierigkeit = sch
 	_schw_desc.text = MenueTexte.t("menue.schwierigkeit." + sch + "_d")
+
+
+func _waehle_einfuehrung(an: bool) -> void:
+	_einfuehrung = an
+	_einf_desc.text = MenueTexte.t("menue.einfuehrung_an_d" if an else "menue.einfuehrung_aus_d")
 
 
 func _lade_oder_erzeuge_kartenbild(id: String) -> Texture2D:

@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_pruefe_r7_abschnitt1()
 	_pruefe_r7_abschnitt2()
 	_pruefe_r7_abschnitt3()
+	_pruefe_r7_abschnitt4()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -4048,4 +4049,51 @@ func _pruefe_r7_abschnitt3() -> void:
 		"R7.3 tagebau-Radius (6.5) & Ereignis leitung_knapp ab 80 % im Monatsschnitt",
 		tb_r_ok and hat_knapp_ev and knapp_ausl >= 0.80,
 		"tagebau_r=%.1f leitung_knapp=%s ausl=%.2f" % [float(RegelnDaten.ARTEN["tagebau"]["r"]), str(hat_knapp_ev), knapp_ausl]
+	)
+
+
+func _pruefe_r7_abschnitt4() -> void:
+	# 1. MenueUebergabe traegt einfuehrung (An/Aus), Optionen hat begleiter_aktiv
+	MenueUebergabe.setze_neues_spiel("nordland12", "Nordwerk", "normal", 2, false)
+	var auftr: Dictionary = MenueUebergabe.hole_auftrag(true)
+	var ueberg_ok: bool = String(auftr.get("karte", "")) == "nordland12" and auftr.has("einfuehrung") and not bool(auftr["einfuehrung"])
+	var opt_std: Dictionary = Optionen.standard()
+	var opt_ok: bool = (opt_std["spiel"] as Dictionary).has("begleiter_aktiv") and bool((opt_std["spiel"] as Dictionary)["begleiter_aktiv"])
+
+	# 2. Spielprotokoll: lokal im Spielstaende-Ordner, abschaltbar ueber ideen.json, keine Rechnernamen
+	RegelnIdeen.setze_test_schalter({"spielprotokoll": true})
+	var test_ordner: String = ProjectSettings.globalize_path("res://.godot/test_protokoll")
+	var p_datei: String = RegelnProtokoll.starte_partie("nordland12", "normal", true, Hauptmenue.VERSION, test_ordner)
+	RegelnProtokoll.notiere_begleiter("schritt", "altdorf", 0, 14.5)
+	RegelnProtokoll.notiere_begleiter("thema", "lager", 6, 8.2)
+	RegelnProtokoll.notiere_fehler("test", "Pruefhinweis", 6)
+	Regeln.lade_karte("buchtal2")
+	var s_pr: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_pr["m"] = 11
+	Regeln.monat_weiter(s_pr) # Monat 12 -> schreibt Jahres-Snapshot
+	var gespeichert: String = RegelnProtokoll.speichere()
+	var p_daten: Dictionary = RegelnProtokoll.daten()
+	var text_raw: String = FileAccess.get_file_as_string(gespeichert) if FileAccess.file_exists(gespeichert) else ""
+	var prot_ok: bool = (
+		not p_datei.is_empty()
+		and FileAccess.file_exists(gespeichert)
+		and (p_daten["begleiter"] as Array).size() == 2
+		and (p_daten["jahre"] as Array).size() == 1
+		and (p_daten["fehler"] as Array).size() == 1
+		and String(p_daten["version"]) == Hauptmenue.VERSION
+		and not text_raw.is_empty()
+	)
+	# Abschaltbar pruefen
+	RegelnIdeen.setze_test_schalter({"spielprotokoll": false})
+	var p_aus: String = RegelnProtokoll.starte_partie("buchtal2", "normal", false, Hauptmenue.VERSION, test_ordner)
+	var aus_ok: bool = p_aus.is_empty() and not RegelnProtokoll.aktiv()
+	RegelnIdeen.setze_test_schalter({})
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	if not gespeichert.is_empty() and FileAccess.file_exists(gespeichert):
+		DirAccess.remove_absolute(gespeichert)
+
+	_bericht(
+		"R7.4 Menue & Spielprotokoll: Einfuehrung-Wahl, Aiden-Option, Version & lokales Protokoll (abschaltbar)",
+		ueberg_ok and opt_ok and prot_ok and aus_ok,
+		"ueberg=%s opt=%s prot=%s aus=%s ver=%s" % [str(ueberg_ok), str(opt_ok), str(prot_ok), str(aus_ok), Hauptmenue.VERSION]
 	)

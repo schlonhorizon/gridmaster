@@ -674,6 +674,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	if bool((s["wx"] as Dictionary).get("hitze", 0)):
 		ev.append({"t": "hitze"})
 	if RegelnR2.ist_r2(s):
+		RegelnProtokoll.notiere_monat(s, ev)
 		var nf_vor: Variant = s.get("notfall", null)
 		if not RegelnNotfall.sturm_notfall_fortsetzen(s, nf_vor, sm):
 			s["notfall"] = null

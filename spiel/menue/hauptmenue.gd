@@ -2,6 +2,7 @@
 class_name Hauptmenue
 extends Control
 
+const VERSION: String = "Demo 0.7"
 const LOGO_PFADE: Array[String] = [
 	"res://modelle/menue/schriftzug.png",
 	"res://modelle/menue/schriftzug.svg",
@@ -109,6 +110,14 @@ func _ready() -> void:
 	b_opt.pressed.connect(func() -> void: _zeige_panel(_optionen_panel))
 	_haupt_box.add_child(b_opt)
 
+	if RegelnProtokoll.aktiv():
+		var b_prot: Button = Button.new()
+		b_prot.theme_type_variation = &"KnopfLeise"
+		b_prot.custom_minimum_size = Vector2(0, 36)
+		b_prot.text = MenueTexte.t("menue.protokoll_oeffnen")
+		b_prot.pressed.connect(func() -> void: RegelnProtokoll.oeffne_protokoll())
+		_haupt_box.add_child(b_prot)
+
 	var trenn: Control = Control.new()
 	trenn.custom_minimum_size = Vector2(0, 8)
 	_haupt_box.add_child(trenn)
@@ -142,6 +151,19 @@ func _ready() -> void:
 	_optionen_panel.visible = false
 	_optionen_panel.zurueck_gewaehlt.connect(_schliesse_panels)
 	rechts.add_child(_optionen_panel)
+
+	# Versionsnummer dezent rechts unten
+	var version_lbl: Label = Label.new()
+	version_lbl.name = "VersionLabel"
+	version_lbl.theme_type_variation = &"Klein"
+	version_lbl.text = MenueTexte.t("menue.version")
+	version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	version_lbl.offset_left = -220
+	version_lbl.offset_top = -36
+	version_lbl.offset_right = -24
+	version_lbl.offset_bottom = -16
+	flaeche.add_child(version_lbl)
 
 	_aktualisiere_fortsetzen()
 
@@ -236,8 +258,11 @@ func _fortsetzen() -> void:
 		_lade_stand(id, daten)
 
 
-func _starte_neu(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int) -> void:
-	MenueUebergabe.setze_neues_spiel(karte, firmenname, schwierigkeit, regelwerk)
+func _starte_neu(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int, einfuehrung: bool = true) -> void:
+	Optionen.setze("spiel", "begleiter_aktiv", einfuehrung)
+	Optionen.speichere()
+	RegelnProtokoll.starte_partie(karte, schwierigkeit, einfuehrung, VERSION)
+	MenueUebergabe.setze_neues_spiel(karte, firmenname, schwierigkeit, regelwerk, einfuehrung)
 	_wechsel_ins_spiel()
 
 
