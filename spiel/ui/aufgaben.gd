@@ -13,8 +13,6 @@ const NEBEN := 14.0
 
 var bed: Bedienung
 var probleme: Problemliste
-## Liefert den naechsten Schritt der Einfuehrung: {schluessel, symbol, kopf, text, stand, blatt = Callable(VBoxContainer)} oder leer
-var schritt: Callable = func() -> Dictionary: return {}
 ## Oberkante, haengt an der Leiste darueber
 var oben := 76.0
 ## Wenn der grosse Bereich keinen Platz laesst
@@ -28,6 +26,7 @@ var _karte := Stil.panel()
 var _blatt := Auftragsblatt.new()
 var _wahl := ""
 var _muster := ""
+var _blatt_fuer: Array = []
 var _takt := 0.0
 var _zeilen: Dictionary = {}
 var _daten: Dictionary = {}
@@ -71,20 +70,17 @@ func _schmal() -> bool:
 # ---------- Inhalt ----------
 ## [{kopf, dazu, zeilen}]
 func _sammle() -> Array:
-	var erst: Dictionary = schritt.call()
 	var auftraege: Array = []
-	var alle: Array = Auftragsblatt.alle() if Einfuehrung.frei("auftraege") else []
+	var alle: Array = Auftragsblatt.alle() if Begleiter.frei("auftraege") else []
 	for a: Dictionary in alle:
 		## Kunden ohne Zusage stehen auf der Seite Auftraege, hier nur, was eine Frist hat.
 		if a.status == "laeuft" or a.status == "neu" and a.art != "anschluss":
 			auftraege.append(a)
 	auftraege.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (0 if a.status == "laeuft" else 1000) + int(a.bis) < (0 if b.status == "laeuft" else 1000) + int(b.bis))
-	var platz := HOECHSTENS - (0 if erst.is_empty() else 1)
+	var platz := HOECHSTENS
 	var n_p := mini(probleme.liste.size(), maxi(2, platz - auftraege.size()))
 	var n_a := mini(auftraege.size(), platz - n_p)
 	var l: Array = []
-	if not erst.is_empty():
-		l.append({kopf = Texte.t("liste.schritt"), dazu = "", zeilen = [{schluessel = "schritt:" + str(erst.schluessel), symbol = erst.symbol, ton = Werte.STROM, kopf = erst.kopf, text = erst.text, rechts = erst.stand, blatt = erst.blatt}]})
 	if n_a > 0:
 		l.append({kopf = Texte.t("liste.auftraege"), dazu = Texte.t("liste.weitere", [auftraege.size() - n_a]) if auftraege.size() > n_a else "", zeilen = auftraege.slice(0, n_a).map(_auftrag)})
 	if n_p > 0:
@@ -141,7 +137,7 @@ func _baue() -> void:
 	var teile := _sammle()
 	var alle := Auftragsblatt.alle().filter(Auftragsblatt.offen)
 	var frisch := alle.filter(func(a: Dictionary) -> bool: return a.status == "neu").size()
-	var muster := str([alle.size(), frisch, Einfuehrung.frei("auftraege")])
+	var muster := str([alle.size(), frisch, Begleiter.frei("auftraege")])
 	for t: Dictionary in teile:
 		muster += str([t.kopf, t.dazu])
 		for z: Dictionary in t.zeilen:
@@ -165,12 +161,16 @@ func _baue() -> void:
 		f.pressed.connect(func() -> void:
 			schliesse()
 			mach.emit("seite", "auftraege"))
-		f.visible = Einfuehrung.frei("auftraege")
+		f.visible = Begleiter.frei("auftraege")
 		_v.add_child(f)
 	if _wahl:
 		if _daten.has(_wahl):
-			(_daten[_wahl].blatt as Callable).call(_blatt)
-			_karte.reset_size()
+			## Nur neu bauen, wenn sich etwas getan hat, sonst verschwindet der Knopf zwischen Druecken und Loslassen.
+			var fuer := [_wahl, _muster, Spiel.stand_nummer(), Spiel.rechnet()]
+			if fuer != _blatt_fuer:
+				_blatt_fuer = fuer
+				(_daten[_wahl].blatt as Callable).call(_blatt)
+				_karte.reset_size()
 		else:
 			schliesse()
 
@@ -182,6 +182,7 @@ func _klick(s: String) -> void:
 	mach.emit("frei", null)
 	bed.waehle("", "")
 	_wahl = s
+	_blatt_fuer = []
 	(_daten[s].blatt as Callable).call(_blatt)
 	_karte.reset_size()
 	_karte.visible = true
@@ -194,6 +195,10 @@ func schliesse() -> void:
 	_karte.visible = false
 
 
+func offen() -> bool:
+	return not _wahl.is_empty()
+
+
 func zurueck() -> bool:
 	if _wahl.is_empty():
 		return false
@@ -204,7 +209,7 @@ func zurueck() -> bool:
 # ---------- Platz ----------
 func _process(dt: float) -> void:
 	_takt -= dt
-	if _takt <= 0.0 and not Spiel.s.is_empty() and not Spiel.d.is_empty():
+	if _takt <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Spiel.s.is_empty() and not Spiel.d.is_empty():
 		_takt = 0.5
 		_baue()
 	_stelle(Stil.weich(dt))
@@ -216,11 +221,14 @@ func _stelle(k: float) -> void:
 	var weit := clampf((_breit - SCHMAL) / (BREIT - SCHMAL), 0.0, 1.0)
 	for c in _v.get_children():
 		c.set("weit", weit)
+	## Ohne Eintraege und Fusszeile gibt es nichts zu zeigen.
+	var leer := _v.get_children().all(func(c: Node) -> bool: return not (c as Control).visible)
+	_panel.visible = not leer
 	_panel.position = Vector2(0, oben)
 	_panel.size = Vector2(_breit, _v.get_combined_minimum_size().y + 20.0)
 	_falter.symbol = "weiter" if _schmal() else "zurueck"
 	_falter.position = Vector2(_breit - 40.0 if weit > 0.5 else (_breit - 34.0) * 0.5, oben + 9.0)
-	_falter.visible = not eng
+	_falter.visible = not eng and not leer
 	if _karte.visible:
 		_karte.modulate.a = lerpf(_karte.modulate.a, 1.0, k)
 		var p: Punkt = _zeilen.get(_wahl)
@@ -233,13 +241,15 @@ func _stelle(k: float) -> void:
 ## Rechteck der ersten Zeile dieser Art, fuer die Einfuehrung.
 func stelle(art: String) -> Rect2:
 	for s: String in _zeilen:
-		if s.begins_with(art + ":"):
+		if s == art or s.begins_with(art + ":"):
 			return (_zeilen[s] as Punkt).get_global_rect().intersection(_panel.get_global_rect())
 	return Rect2()
 
 
 func flaechen() -> Array[Rect2]:
-	var l: Array[Rect2] = [_panel.get_global_rect()]
+	var l: Array[Rect2] = []
+	if _panel.visible:
+		l.append(_panel.get_global_rect())
 	if _karte.visible:
 		l.append(_karte.get_global_rect())
 	return l

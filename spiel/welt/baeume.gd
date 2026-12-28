@@ -9,6 +9,7 @@ var land: Land
 var leitungen: Leitungen
 var verkehr: Verkehr
 var _wegstand := -1
+var _boden := -1
 var _alle: Array[Array] = []
 var _mengen: Array[MultiMesh] = []
 ## Was gerade steht und wofuer schon Platz gemacht ist
@@ -49,7 +50,8 @@ func _streue() -> void:
 	z.seed = 7
 	var n := 0
 	var versuche := 0
-	while n < ANZAHL and versuche < 40000:
+	var soll := roundi(ANZAHL * pow(float(Spiel.R.karte().R) / 32.0, 2.0))
+	while n < soll and versuche < soll * 24:
 		versuche += 1
 		var x := land.x0 + z.randf() * land.nx * Land.SCHRITT
 		var y := land.z0 + z.randf() * land.nz * Land.SCHRITT
@@ -79,11 +81,19 @@ func _streue() -> void:
 ## Kommt nur etwas dazu, muessen die stehenden Baeume nur gegen das Neue geprueft werden.
 func pflanze() -> void:
 	var frei: Dictionary = {}
-	for id: String in Spiel.s.sites:
-		var o: Dictionary = Spiel.s.sites[id]
+	var alle := (Spiel.s.sites as Dictionary).merged(Spiel.planung.orte() if Spiel.planung.an else {})
+	for id: String in alle:
+		var o: Dictionary = alle[id]
 		var r: float = Spiel.arten[o.k].r
 		if Orte.STADT.has(o.k):
 			r = Orte.STADT[o.k][0]
+		if o.has("zellen"):
+			for z: Dictionary in o.zellen:
+				if z.st != "frei":
+					frei["z%s,%s,%s" % [id, z.x, z.z]] = Vector3(z.x, 1.9 if o.k == "windpark" else 3.3, z.z)
+			var p := Parkbild.anschluss(o)
+			frei["o%s,%s" % [id, p]] = Vector3(p.x, 2.4, p.y)
+			continue
 		frei["o%s,%s,%s" % [id, o.x, o.z]] = Vector3(o.x, r + 1.2, o.z)
 	for l: Dictionary in Spiel.s.lines:
 		var w := leitungen.trassen.weg(int(l.id))
@@ -108,7 +118,12 @@ func pflanze() -> void:
 				trassen.append(frei[k])
 	## Strassen aendern sich selten, ihr Platz wird erst beim Setzen ausgespart.
 	var wege := verkehr.nr if verkehr else 0
-	weg = weg or _wegstand != wege
+	weg = weg or _wegstand != wege or _boden != land.nr
+	if _boden != land.nr:
+		_boden = land.nr
+		for l in _alle:
+			for b: Array in l:
+				b[0].y = land.hoehe(b[0].x, b[0].z) - 0.12
 	_wegstand = wege
 	if orte_.is_empty() and trassen.is_empty() and not weg:
 		return

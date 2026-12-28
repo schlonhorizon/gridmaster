@@ -35,7 +35,7 @@ static func _haus(b: B, x: float, y: float, z: float, w: float, farbe: Color) ->
 			Vector3(x + w * 0.5 + 0.015, y + 0.827, z - 0.755), 0.551, 3, 0.092)
 
 
-static func _rad(plan: Bauplan, mitte: Vector3, bagger: bool) -> void:
+static func _rad(plan: Bauplan, mitte: Vector3, bagger: bool, mass: float = 1.0) -> void:
 	var rad := B.new()
 	var r: float = 1.197 if bagger else 0.986
 	rad.rohr(Vector3.FORWARD * 0.223, Vector3.BACK * 0.286, 0.281, P.STAHL, 10)
@@ -46,7 +46,9 @@ static func _rad(plan: Bauplan, mitte: Vector3, bagger: bool) -> void:
 		rad.balken(a, c, 0.245, 0.157, P.ORANGE if bagger else P.ROT)
 		if bagger:
 			rad.balken(a, a * 1.366, 0.56, 0.305, P.SCHIEFER)
-	plan.teil("Schaufelrad" if bagger else "Rad", rad.netz(), mitte)
+	var teil := B.new()
+	teil.einsetzen(rad, Vector3.ZERO, 0, mass)
+	plan.teil("Schaufelrad" if bagger else "Rad", teil.netz(), mitte)
 
 
 static func _tagebau(b: B, plan: Bauplan) -> void:
@@ -66,22 +68,7 @@ static func _tagebau(b: B, plan: Bauplan) -> void:
 						Vector3(s * 3.416, 0.438 + h * 0.5, 0.22 + k * (rand - 1.003)), 0.438, h, farbe)
 	b.platte(-2.656, 0.438, -3.251, 3.632, 0.864, 2.207, 0.573, P.STEIN)
 	_haus(b, -2.656, 1.302, -3.251, 3.121, P.ZIEGEL)
-	for z: float in [0.147, 1.681]:
-		b.platte(-1.397, 0.438, z, 3.449, 0.742, 0.866, 0.226, P.EISEN)
-		for j: int in 6:
-			b.quader(-2.744 + 0.534 * j, 0.492, z, 0.177, 0.557, 0.917, P.STAHL)
-	b.zylinder(-1.397, 1.18, 0.914, 1.146, 1.146, 0.521, P.STAHL)
-	b.quader(-1.432, 1.701, 0.914, 3.64, 0.61, 1.831, P.GELB)
-	b.quader(-2.286, 2.311, 0.914, 1.516, 1.113, 1.533, P.ORANGE)
-	b.fenster(-2.286, 2.617, 1.694, 1.312, 0.589)
-	var spitze := Vector3(-0.946, 5.052, 0.951)
-	for x: float in [-1.76, -0.126]:
-		b.balken(Vector3(x, 2.248, 0.951), spitze, 0.223, 0.253, P.GELB)
-	for z: float in [0.708, 1.255]:
-		b.balken(Vector3(-3.827, 3.18, z), Vector3(2.85, 2.153, z), 0.269, 0.481, P.ORANGE)
-		b.rohr(spitze, Vector3(2.85, 2.153, z), 0.054, P.SCHIEFER)
-		b.rohr(spitze, Vector3(-3.827, 3.18, z), 0.054, P.SCHIEFER)
-	b.rohr(Vector3(2.85, 2.153, 0.781), Vector3(2.85, 2.153, 2.21), 0.212, P.STAHL)
+	_fahrwerk(b)
 	_rad(plan, Vector3(2.85, 2.153, 2.014), true)
 	for i: int in 4:
 		Landschaft.haufen(b, Vector3(0.332 + i, 0.438, -1.886), Vector3(0.89, 0.765, 1.064), P.BRAUNKOHLE, i)
@@ -230,3 +217,66 @@ static func _gas(b: B) -> void:
 	b.rohr(Vector3(-2.514, 0.718, 2.061), Vector3(2.514, 0.718, 2.061), 0.206, P.PETROL)
 	for x: float in [-2.143, 0, 2.143]:
 		b.quader(x, 0.15, 2.061, 0.291, 0.533, 0.565, P.STAHL)
+
+
+static func _fahrwerk(b: B) -> void:
+	for z: float in [0.147, 1.681]:
+		b.platte(-1.397, 0.438, z, 3.449, 0.742, 0.866, 0.226, P.EISEN)
+		for j: int in 6:
+			b.quader(-2.744 + 0.534 * j, 0.492, z, 0.177, 0.557, 0.917, P.STAHL)
+	b.zylinder(-1.397, 1.18, 0.914, 1.146, 1.146, 0.521, P.STAHL)
+	b.quader(-1.432, 1.701, 0.914, 3.64, 0.61, 1.831, P.GELB)
+	b.quader(-2.286, 2.311, 0.914, 1.516, 1.113, 1.533, P.ORANGE)
+	b.fenster(-2.286, 2.617, 1.694, 1.312, 0.589)
+	var spitze := Vector3(-0.946, 5.052, 0.951)
+	for x: float in [-1.76, -0.126]:
+		b.balken(Vector3(x, 2.248, 0.951), spitze, 0.223, 0.253, P.GELB)
+	for z: float in [0.708, 1.255]:
+		b.balken(Vector3(-3.827, 3.18, z), Vector3(2.85, 2.153, z), 0.269, 0.481, P.ORANGE)
+		b.rohr(spitze, Vector3(2.85, 2.153, z), 0.054, P.SCHIEFER)
+		b.rohr(spitze, Vector3(-3.827, 3.18, z), 0.054, P.SCHIEFER)
+	b.rohr(Vector3(2.85, 2.153, 0.781), Vector3(2.85, 2.153, 2.21), 0.212, P.STAHL)
+
+
+static func zelle(b: B, plan: Bauplan, art: String) -> void:
+	if art == "bagger":
+		var teil := B.new()
+		_fahrwerk(teil)
+		var mass: float = 0.41
+		var ursprung := Vector3(0, 0.438, 0.914)
+		b.einsetzen(teil, -ursprung * mass, 0, mass)
+		_rad(plan, (Vector3(2.85, 2.153, 2.014) - ursprung) * mass, true, mass)
+		return
+	var abbau: bool = art == "tagebau_abbau"
+	var leer: bool = art == "tagebau_leer"
+	var frei: bool = art == "tagebau_frei"
+	var grund: Color = P.WIESE if frei else P.LAUB
+	if leer or abbau:
+		grund = P.SCHOTTER if leer else P.BRAUNKOHLE
+	# Die Sohle bleibt oberhalb des Kartenbodens.
+	for i: int in 6:
+		var a: Vector3 = Vector3.BACK.rotated(Vector3.UP, i * TAU / 6)
+		var c: Vector3 = a.rotated(Vector3.UP, TAU / 6)
+		var h := Vector3.UP * 0.08
+		b.dreieck(h, a * 2.5 + h, c * 2.5 + h, grund)
+		b.flaeche(a * 2.5, c * 2.5, c * 2.5 + h, a * 2.5 + h, P.ERDE)
+		if leer or abbau:
+			for j: int in 3:
+				var r: float = 2.5 - j * 0.25
+				var oben := Vector3.UP * (0.08 + (3 - j) * (0.17 if abbau else 0.105))
+				var innen: float = r - 0.25
+				var f: Color = [P.ERDE, P.BRETTER, P.KOHLE][j] if abbau else [P.STEIN, P.KIES, P.GRANIT][j]
+				b.flaeche(a * r + oben, c * r + oben, c * innen + oben, a * innen + oben, f)
+				b.flaeche(a * innen + oben, c * innen + oben, c * innen + h, a * innen + h, f.darkened(0.18))
+				b.flaeche(a * r + h, c * r + h, c * r + oben, a * r + oben, f)
+	if leer:
+		b.zylinder(-0.45, 0.08, 0.12, 0.96, 0.94, 0.026, P.WASSER)
+		Landschaft.haufen(b, Vector3(0.89, 0.08, -0.5), Vector3(0.47, 0.36, 0.62), P.STEIN, 0.8)
+	elif not abbau:
+		for i: int in (3 if frei else 8):
+			var p := Vector3(1.37, 0.08, 0).rotated(Vector3.UP, i * 2.4)
+			Landschaft.busch(b, p, 0.42 if frei else 0.67)
+			if not frei and i % 2 == 0:
+				b.zylinder(p.x, 0.08, p.z, 0.51, 0.04, 1.37 + i * 0.08, P.FICHTE, 6)
+		if not frei:
+			b.zylinder(0, 0.08, 0, 0.81, 0.8, 0.04, P.WASSER)

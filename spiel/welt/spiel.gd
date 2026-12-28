@@ -22,7 +22,7 @@ signal sturm_los(ids: Array)
 ## Die Antwort auf eine Frage mit auskunft() liegt bereit.
 signal auskunft_neu
 
-var karte_id := "buchtal"
+var karte_id := "buchtal2"
 var firmenname := ""
 var schwierigkeit := "normal"
 var regelwerk := REGELWERK
@@ -48,6 +48,9 @@ var wetter: Array = []
 var geld: Dictionary = {}
 ## Oekostrom: was da ist und wer ihn bekommt, siehe Regeln.gruenstrom
 var oeko: Dictionary = {}
+## Orte, denen schon laenger Strom fehlt, siehe Regeln.mangel, und Kraftwerke am Ende ihrer Laufzeit, siehe Regeln.altern
+var mangel: Array = []
+var alter: Array = []
 ## Die sechs Tage, Reserve, Netzanschluss und Preise, siehe Strombild.berechne
 var strom: Dictionary = {}
 var arten: Dictionary = {}
@@ -61,6 +64,9 @@ var tempo := 0:
 ## Offene Fenster halten die Zeit an.
 var halt := 0
 var speichern_an := true
+
+## Planungsmodus
+var planung := Planung.new()
 
 var _nr := 0
 var _rechnet := -1
@@ -83,6 +89,11 @@ var _handel_m := -1
 
 
 # ---------- Anfangen, laden, speichern ----------
+## Neue Spiele beginnen auf der grossen Karte, sobald es sie gibt.
+static func beste_karte() -> String:
+	return "buchtal2" if FileAccess.file_exists("res://daten/karten/buchtal2.json") else "buchtal"
+
+
 func bereite_vor() -> void:
 	R.lade_karte(karte_id)
 	arten = R.arten()
@@ -92,10 +103,12 @@ func bereite_vor() -> void:
 func setze_stand(neu: Dictionary) -> void:
 	_nr += 1
 	s = neu
+	spannungen = R.spannungen(s)
 	zeit = float(s.get("h", 7.0))
 	_neben = {}
 	_anteil = 0.0
 	_uebernimm(_rechne(s.duplicate(true)))
+	planung.an = false
 	spiel_neu.emit()
 	stand_neu.emit()
 	rechnung_neu.emit()
@@ -109,10 +122,12 @@ func neues_spiel(saat: int = -1) -> void:
 ## Was im Hauptmenue gewaehlt wurde. Ohne Auftrag ein neues Spiel mit den ueblichen Werten.
 func uebernimm_auftrag() -> void:
 	var a := MenueUebergabe.hole_auftrag(true)
-	karte_id = a.get("karte", "buchtal")
+	karte_id = a.get("karte", beste_karte())
 	firmenname = a.get("firmenname", "")
 	schwierigkeit = a.get("schwierigkeit", "normal")
 	regelwerk = int(a.get("regelwerk", REGELWERK))
+	if a.get("art") != "laden" and karte_id == "buchtal" and regelwerk >= 2:
+		karte_id = beste_karte()
 	bereite_vor()
 	tempo = 0
 	if a.get("art") == "laden" and a.get("s") is Dictionary:
@@ -165,7 +180,51 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	if not notfall_entschieden(kopie):
 		kopie.notfall = null
 		RegelnNotfall.pruefe(kopie, tag)
-	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie)}
+	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
+
+
+## Alles, was von hier aus zu erreichen ist. Zwischen zwei Spannungen kommt Strom nur im Umspannwerk hinueber.
+static func _verbunden(k: Dictionary, von: String, ueberall: bool) -> Dictionary:
+	var da: Dictionary = {}
+	var offen: Array = (R.arten()[k.sites[von].k].lv as Array).map(func(v: Variant) -> Array: return [von, int(v)])
+	while not offen.is_empty():
+		var x: Array = offen.pop_back()
+		if da.has(x):
+			continue
+		da[x] = true
+		if ueberall or x[0] != von and R.arten()[k.sites[x[0]].k].has("tr"):
+			for v: Variant in R.arten()[k.sites[x[0]].k].lv:
+				offen.append([x[0], int(v)])
+		for l: Dictionary in k.lines:
+			if l.st == "ok" and int(l.v) == x[1] and (l.a == x[0] or l.b == x[0]):
+				offen.append([l.b if l.a == x[0] else l.a, x[1]])
+	var orte: Dictionary = {}
+	for x: Array in da:
+		orte[x[0]] = true
+	return orte
+
+
+## Anderswo waere genug Strom, er kommt nur nicht her. uebergang: Es fehlt bloss ein Umspannwerk.
+static func _getrennt(k: Dictionary, tag: Dictionary, id: String, h: int, luecke: float) -> Dictionary:
+	var hier := _verbunden(k, id, false)
+	var frei := 0.0
+	var quellen: Array = []
+	var fern: Array = []
+	for g: String in tag.gen:
+		var t: Dictionary = R.arten()[k.sites[g].k]
+		if t.t != "g":
+			continue
+		if hier.has(g):
+			quellen.append(g)
+		elif not str(t.src) in ["wind", "solar"]:
+			var uebrig := float(k.sites[g].get("mw", t.mw)) - float(tag.gen[g][h])
+			if uebrig > 0.5:
+				frei += uebrig
+				fern.append(g)
+	if quellen.is_empty() or frei < luecke:
+		return {}
+	var alles := _verbunden(k, id, true)
+	return {grund = "getrennt", quellen = quellen, uebergang = fern.any(func(g: String) -> bool: return alles.has(g))}
 
 
 ## Warum fehlt Strom? Gegenprobe: Hilft es, genau diese volle Leitung zu verdoppeln?
@@ -192,7 +251,7 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 		var geprueft := 0
 		for n in (k.lines as Array).size():
 			var l: Dictionary = k.lines[n]
-			if l.st != "ok" or absf(tag.line[n][h]) < float(R.spannungen()[int(l.v)].cap) * 0.98 or geprueft >= 6:
+			if l.st != "ok" or absf(tag.line[n][h]) < float(R.spannungen(k)[int(l.v)].cap) * 0.98 or geprueft >= 6:
 				continue
 			geprueft += 1
 			var probe := k.duplicate()
@@ -218,6 +277,10 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 				break
 		if p.grund != "erzeugung":
 			continue
+		var g := _getrennt(k, tag, p.ort, h, luecke)
+		if not g.is_empty():
+			p.merge(g, true)
+			continue
 		for l: Dictionary in k.lines:
 			if l.st == "aus" or (k.get("hit") is Dictionary and h >= int(k.hit.h) and _in(k.hit.ids, int(l.id))):
 				p.grund = "umgestuerzt"
@@ -237,6 +300,8 @@ func _uebernimm(e: Dictionary) -> void:
 	wetter = e.wetter
 	geld = e.geld
 	oeko = e.oeko
+	mangel = e.mangel
+	alter = e.alter
 	strom = e.strom
 	netz_bilanz = e.netz
 	stromhandel = e.handel
@@ -380,12 +445,15 @@ func _uhr(schritt: float) -> void:
 # ---------- Aktionen ----------
 func _geaendert() -> void:
 	_nr += 1
+	planung.pruefe()
 	stand_neu.emit()
 	rechne_neu()
 
 
 ## bezahlen: "kasse" oder "projekt"
 func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
+	if planung.an:
+		return planung.bauwerk(k, x, z)
 	var n: Dictionary = R.baue(s, k, x, z, {bezahlen = bezahlen})
 	if n.is_empty():
 		return ""
@@ -393,8 +461,36 @@ func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
 	return n.id
 
 
-func baue_leitung(a: String, b: String, wunsch: int = -1) -> int:
-	var l: Dictionary = R.baue_leitung(s, a, b, wunsch)
+## Flaeche pachten und gleich die ersten Anlagen bauen. Gibt den Ort, leer wenn es nicht geht.
+func lege_park_an(k: String, ids: Array, anzahl: int) -> String:
+	var n: Dictionary = R.lege_park_an(s, k, ids)
+	if n.is_empty():
+		return ""
+	if anzahl > 0:
+		R.baue_anlagen(s, n.id, anzahl)
+	_geaendert()
+	return n.id
+
+
+## Leer, wenn es geklappt hat, sonst der Grund
+func erweitere_park(id: String, ids: Array, anzahl: int) -> String:
+	var g: String = R.erweitere_park(s, id, ids)
+	if g.is_empty():
+		if anzahl > 0:
+			g = R.baue_anlagen(s, id, anzahl)
+		_geaendert()
+	return g
+
+
+func baue_anlagen(id: String, anzahl: int) -> String:
+	var g: String = R.baue_anlagen(s, id, anzahl)
+	if g.is_empty():
+		_geaendert()
+	return g
+
+
+func baue_leitung(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> int:
+	var l: Dictionary = R.baue_leitung(s, a, b, wunsch, Leitungsart.werte(wie))
 	if l.is_empty():
 		return -1
 	_geaendert()
@@ -442,7 +538,7 @@ func reisse_ab(was: Dictionary) -> void:
 	var vorher := (s.proj as Array).duplicate()
 	R.reisse_ab(s, was)
 	s.proj = vorher.filter(func(p: Dictionary) -> bool:
-		if str(p.t) in ["mod", "ausbau"]:
+		if str(p.t) in ["mod", "ausbau", "park_bau"]:
 			return (s.sites as Dictionary).has(str(p.id))
 		return p in (s.proj as Array))
 	_geaendert()
@@ -537,6 +633,36 @@ func modernisiere(w: Dictionary) -> bool:
 	return true
 
 
+## monat: ab wann gebaut wird, -1 loescht den Termin. Gibt den Grund zurueck, wenn es nicht geht.
+func plane_modernisierung(id: String, monat: int) -> String:
+	var g: String = R.plane_modernisierung(s, id, monat)
+	if g.is_empty():
+		_geaendert()
+	return g
+
+
+func setze_vorsorge(werte: Dictionary) -> void:
+	R.setze_vorsorge(s, werte)
+	_geaendert()
+
+
+func abschaltvertrag(id: String, an: bool) -> void:
+	if R.abschaltvertrag(s, id, an):
+		_geaendert()
+
+
+## Darf dieser Betrieb einen Abschaltvertrag haben? An einer Kopie gefragt, die Regeln haben dafuer keine eigene Auskunft.
+func kann_abschaltvertrag(w: Dictionary) -> bool:
+	var k := s.duplicate()
+	k.sites = {w.id: w.duplicate()}
+	return w.get("on", 0) and R.abschaltvertrag(k, w.id, true)
+
+
+func setze_gruppen(liste: Array) -> void:
+	R.setze_gruppen(s, liste)
+	stand_neu.emit()
+
+
 func verstaerke(id: int) -> bool:
 	if not R.verstaerke_leitung(s, leitung(id)):
 		return false
@@ -599,8 +725,9 @@ func am_rand(feld: String) -> bool:
 	return false
 
 
+## Auch geplante Bauwerke, siehe Planung
 func ort(id: String) -> Dictionary:
-	return s.sites.get(id, {})
+	return planung.ort(id) if Planung.ist(id) else s.sites.get(id, {})
 
 
 func art(w: Dictionary) -> Dictionary:
@@ -620,7 +747,7 @@ func leitungen_von(id: String) -> Array:
 
 func auftrag(was: String, id: Variant) -> Dictionary:
 	for p: Dictionary in s.proj:
-		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix"] and p.t == was and int(p.id) == int(id)):
+		if p.t == was and str(p.id) == str(id) or (was in ["line", "fix", "line_sys2"] and p.t == was and int(p.id) == int(id)):
 			return p
 	return {}
 
@@ -653,7 +780,7 @@ func am_kraftwerk(id: String) -> bool:
 
 
 func kapazitaet(l: Dictionary) -> float:
-	return float(spannungen[int(l.v)].cap)
+	return RegelnNetzwerk.leitungs_kapazitaet(s, l, false) * (0.5 if halb(l) else 1.0)
 
 
 func trafo_kapazitaet(w: Dictionary) -> float:
@@ -819,7 +946,7 @@ func strom_jetzt() -> Dictionary:
 	var i := clampi(int(zeit), 0, 23)
 	return {quellen = quellen, abnehmer = [{gruppe = "staedte", mw = st}, {gruppe = "industrie", mw = ind}, {gruppe = "speicher", mw = laden}, {gruppe = "export", mw = ex}],
 		import = maxf(0.0, jetzt("imp")), export = ex, laden = laden, fehlt = fehlt if fehlt > Strombild.NICHTS else 0.0, abgeregelt = maxf(0.0, jetzt("lost")),
-		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i]}
+		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i], moeglich = zur_zeit(strom.moeglich)}
 
 
 ## Dasselbe nach Orten: {quellen: [{id, mw, hoechst}], abnehmer: [{id, mw}]}, das Groesste zuerst
@@ -940,7 +1067,7 @@ func reihe_linie(id: int) -> Array:
 
 
 func fluss(l: Dictionary) -> float:
-	return 0.0 if l.st != "ok" or liegt(l) else jetzt("linie", int(l.id))
+	return 0.0 if l.st == "bau" or unten(l) else jetzt("linie", int(l.id))
 
 
 func spitze_linie(l: Dictionary) -> float:
@@ -951,6 +1078,16 @@ func spitze_linie(l: Dictionary) -> float:
 
 
 ## Umgestuerzt, auch wenn der Sturm gerade erst zugeschlagen hat.
+## Zwei Stromkreise auf einem Mast: Einer ist ausgefallen, der andere traegt weiter.
+func halb(l: Dictionary) -> bool:
+	return int(l.get("sys", 1)) == 2 and liegt(l)
+
+
+## Steht gar nicht mehr und leitet nichts
+func unten(l: Dictionary) -> bool:
+	return liegt(l) and not halb(l)
+
+
 func liegt(l: Dictionary) -> bool:
 	if l.st == "aus":
 		return true
@@ -1061,8 +1198,8 @@ func baufortschritt_i(i: int) -> float:
 
 
 # ---------- Planen, ohne etwas zu aendern ----------
-func plane(a: String, b: String, wunsch: int = -1) -> Dictionary:
-	return R.plane_leitung(s, a, b, wunsch)
+func plane(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> Dictionary:
+	return R.plane_leitung(planung.stand(), a, b, wunsch, Leitungsart.werte(wie))
 
 
 func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
@@ -1081,8 +1218,8 @@ func umwandlungen(id: String) -> Array:
 
 ## Spielstand mit einem gedachten Bauwerk "?", um Leitungen dorthin zu planen.
 func mit_gedacht(k: String, x: float, z: float) -> Dictionary:
-	var t := s.duplicate()
-	t.sites = (s.sites as Dictionary).duplicate()
+	var t := planung.stand().duplicate()
+	t.sites = (t.sites as Dictionary).duplicate()
 	t.sites["?"] = {id = "?", k = k, x = x, z = z, f = feld_bei(x, z), n = "", st = "bau"}
 	return t
 
@@ -1126,6 +1263,17 @@ func frage_kritisch(nur: Array, danach: Callable) -> void:
 func rechne_tagesbild(wann: String, netz: int, danach: Callable) -> void:
 	var kopie := s.duplicate(true)
 	_auftraege.append(WorkerThreadPool.add_task(func() -> void: danach.call_deferred(Strombild.tagesbild(kopie, wann, netz))))
+
+
+## Etwas im Hintergrund auf einer Kopie des Stands rechnen, danach mit dem Ergebnis weiter
+func nebenher(rechne: Callable, danach: Callable) -> void:
+	var kopie := s.duplicate(true)
+	_auftraege.append(WorkerThreadPool.add_task(func() -> void: danach.call_deferred(rechne.call(kopie))))
+
+
+func ruste_nach(l: Dictionary) -> void:
+	R.zweites_system(s, l)
+	_geaendert()
 
 
 func rechne_monat(m: int, danach: Callable) -> void:

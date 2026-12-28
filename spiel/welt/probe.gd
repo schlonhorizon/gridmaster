@@ -36,12 +36,26 @@ func laufe(p: Dictionary) -> void:
 		await _tu(b.strip_edges())
 
 
-func _maus(p: Vector2, taste: int, unten: bool) -> void:
+func _schritte(vor: String) -> void:
+	var war := ""
+	while true:
+		var b: Begleiterfenster = start.ui.begleiter
+		var jetzt := "%s_%d" % [b.eintrag.get("id", ""), b.seite + 1]
+		if b.visible and jetzt != war and not b.eintrag.is_empty():
+			await get_tree().create_timer(0.45).timeout
+			if b.visible and jetzt == "%s_%d" % [b.eintrag.get("id", ""), b.seite + 1]:
+				war = jetzt
+				await _tu("bild %s_%s.jpg" % [vor, jetzt])
+		await get_tree().process_frame
+
+
+func _maus(p: Vector2, taste: int, unten: bool, doppelt: bool = false) -> void:
 	var e := InputEventMouseButton.new()
 	e.position = p
 	e.global_position = p
 	e.button_index = taste as MouseButton
 	e.pressed = unten
+	e.double_click = doppelt
 	Input.parse_input_event(e)
 
 
@@ -117,6 +131,16 @@ func _tu(befehl: String) -> void:
 			await _bilder(2)
 			_maus(p, t, false)
 			await _bilder(3)
+		"doppelklick":
+			var p := Vector2(z.call(1), z.call(2))
+			_zeige(p)
+			await _bilder(2)
+			for i in 2:
+				_maus(p, MOUSE_BUTTON_LEFT, true, i == 1)
+				await _bilder(1)
+				_maus(p, MOUSE_BUTTON_LEFT, false)
+				await _bilder(1)
+			await _bilder(3)
 		"zieh", "ziehe":
 			## zieh x y x y im Bild. ziehe a b mit Orten oder Leitungen (Nummer), Leitungen fasst es in der Mitte an.
 			var a := Vector2(z.call(1), z.call(2)) if w[0] == "zieh" else _punkt(w[1])
@@ -161,6 +185,27 @@ func _tu(befehl: String) -> void:
 			var a := Expression.new()
 			a.parse(" ".join(w.slice(1)), ["start", "Spiel"])
 			print("%s = %s" % [" ".join(w.slice(1)), a.execute([start, Spiel], self)])
+		"bis":
+			## Warten, bis der Begleiter bei diesem Eintrag ist, hoechstens 40 Sekunden: bis licht
+			var t0 := Time.get_ticks_msec()
+			while str(start.ui.begleiter.eintrag.get("id", "-")) != w[1] and Time.get_ticks_msec() - t0 < int(z.call(2) if w.size() > 2 else 40.0) * 1000:
+				await _bilder(2)
+			print("bis %s: %s nach %.1f s, Monat %d" % [w[1], str(start.ui.begleiter.eintrag.get("id", "-")), (Time.get_ticks_msec() - t0) / 1000.0, int(Spiel.s.m)])
+			await get_tree().create_timer(0.9).timeout
+		"schritte":
+			## schritte <Vorsatz>: ab jetzt ein Bild von jeder Seite des Begleiters
+			_schritte(" ".join(w.slice(1)))
+		"sichere":
+			var d := FileAccess.open(" ".join(w.slice(1)), FileAccess.WRITE)
+			d.store_string(JSON.stringify(Spiel.s))
+			d.close()
+		"druecke":
+			## Klick mit der Maus auf ein Bedienelement oder Rechteck: druecke start.ui.begleiter._weiter
+			var x := Expression.new()
+			x.parse(" ".join(w.slice(1)), ["start", "Spiel"])
+			var wo: Variant = x.execute([start, Spiel], self)
+			var m: Vector2 = get_viewport().get_final_transform() * ((wo as Control).get_global_rect() if wo is Control else wo as Rect2).get_center()
+			await _tu("klick %f %f" % [m.x, m.y])
 		"dauer":
 			## Wie lange braucht ein Aufruf?
 			var x := Expression.new()
@@ -183,9 +228,9 @@ func _tu(befehl: String) -> void:
 
 func _punkt(was: String) -> Vector2:
 	if not was.is_valid_int():
-		return start.bed.ort_im_bild(Spiel.ort(was))
+		return get_viewport().get_final_transform() * start.bed.ort_im_bild(Spiel.ort(was))
 	var p: PackedVector2Array = start.bed.linie_im_bild(Spiel.leitung(int(was)))
-	return p[p.size() >> 1]
+	return get_viewport().get_final_transform() * p[p.size() >> 1]
 
 
 func _fuelle(n: int) -> void:

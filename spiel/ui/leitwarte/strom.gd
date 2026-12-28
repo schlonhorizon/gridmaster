@@ -4,9 +4,11 @@ extends Seite
 ## Umgeschaltet das Jahr, der Tag und die Stunde mit allen, die dann laufen.
 
 const FOLGE := Werte.FOLGE
+const ANSICHTEN: Array[String] = ["handel", "verlauf", "vorsorge", "vergleich"]
 
 var _tage: Dictionary = {}
 var _tage_nr := -1
+var _vergleich := Vergleichsblatt.new()
 
 
 ## Erzeugung gestapelt, der Bedarf als Linie darueber
@@ -32,17 +34,24 @@ func baue() -> void:
 	var b := Spiel.schlimmste
 	var r := Spiel.reserve()
 	var o := kopf(Texte.t("lw.strom"), Texte.t("ecke.kein_kunde") if float(b.bedarf) <= 0.0 else Texte.t("lw.strom_fehlt" if r < -0.05 else "lw.strom_reicht", [Texte.mw(absf(r))]), Werte.WARN if r < -0.05 else Color.TRANSPARENT)
-	var verlauf: bool = merk.get("verlauf", false)
-	if not verlauf:
+	var ansicht: String = merk.get("ansicht", ANSICHTEN[0])
+	if ansicht == "handel":
 		netzwahl(o)
-	var wahl := Wahlschiene.neu([[Texte.t("lw.strom_handel"), "", true], [Texte.t("lw.strom_verlauf"), "", true]], func(i: int) -> void:
-		merk.verlauf = i == 1
+	var wahl := Wahlschiene.neu(ANSICHTEN.map(func(a: String) -> Array: return [Texte.t("lw.strom_" + a), "", true]), func(i: int) -> void:
+		merk.ansicht = ANSICHTEN[i]
 		lw.zeige_ruhig(), false)
-	wahl.wahl = 1 if verlauf else 0
+	wahl.wahl = ANSICHTEN.find(ansicht)
 	wahl._wo = wahl.wahl
 	o.add_child(wahl)
 	var sp := spalten()
-	if not verlauf:
+	if ansicht == "vorsorge":
+		sp[0].get_parent().add_to_group("vorsorge")
+		Vorsorgeblatt.baue(self, sp)
+		return
+	if ansicht == "vergleich":
+		_vergleich.baue(self, sp)
+		return
+	if ansicht == "handel":
 		_handel(sp[0])
 		_abregeln(sp[0])
 		_anschluss(sp[1])

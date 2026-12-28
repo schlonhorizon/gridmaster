@@ -18,6 +18,12 @@ var werkzeug := ""
 var platz := Vector2.INF
 var grund := ""
 var guete := 0.0
+## Was dort wirklich entsteht: Bei Staumauern gibt die Stelle die Groesse vor.
+var gezeigt := ""
+## Flaeche eines Parks, solange einer geplant wird
+var zellen := Zellenwahl.new()
+## Freie Stellen fuer Staumauern
+var _stellen: Array = []
 ## "kasse" oder "projekt"
 var zahlen := "kasse"
 ## Angebot der Bank fuer die Stelle unter der Maus, leer ohne Projektkredit
@@ -26,6 +32,8 @@ var anschluss: Dictionary = {}
 
 ## In der Leiste gewaehlte Spannung, -1 = was passt
 var wunsch := -1
+## In der Leiste gewaehlte Leitungsart, siehe Leitungsart
+var wie := Leitungsart.EINFACH
 
 ## Leitung, die gerade gezogen wird: von, nach, wunsch, plan, linie, stelle.
 ## linie ist eine bestehende Leitung, von der abgezweigt wird, oder -1. Zieht man aus ihr heraus, ist von leer.
@@ -47,6 +55,7 @@ var _raster_an := 0.0
 var ansicht := ""
 var _ansicht_an := 0.0
 var _werte: Dictionary = {}
+var _bilder: Dictionary = {}
 var _offen: Array[Vector2i] = []
 var _zellen: Dictionary = {}
 var _geist: Node3D
@@ -77,6 +86,10 @@ func _ready() -> void:
 		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		k.visible = false
 		add_child(k)
+	zellen.land = land
+	zellen.orte = orte
+	zellen.kamera = kamera
+	add_child(zellen)
 
 
 # ---------- Bauwerk setzen ----------
@@ -84,11 +97,41 @@ func nimm(k: String) -> void:
 	lege_weg()
 	lass_leitung()
 	werkzeug = k
+	gezeigt = k
 	platz = Vector2.INF
+	if ist_park(k):
+		_lade_karte(_soll_karte())
+		zellen.oeffne(k)
+		return
 	_baue_geist(k)
 	_geist.visible = false
 	_lade_karte(_soll_karte())
 	erneuere()
+
+
+static func ist_park(k: String) -> bool:
+	return bool(Spiel.arten.get(k, {}).get("flaeche", 0))
+
+
+## Einem Park weitere Zellen geben
+func erweitere(id: String) -> void:
+	lege_weg()
+	lass_leitung()
+	werkzeug = Spiel.ort(id).k
+	gezeigt = werkzeug
+	platz = Vector2.INF
+	zellen.oeffne(werkzeug, id)
+
+
+## Freie Stelle fuer eine Staumauer in der Naehe, sonst leer
+static func wasserstelle(p: Vector2, weit: float) -> Dictionary:
+	var best: Dictionary = {}
+	for w: Dictionary in Spiel.R.wasserstellen(Spiel.s):
+		var d := p.distance_to(Vector2(w.x, w.z))
+		if w.frei and d < weit:
+			weit = d
+			best = w
+	return best
 
 
 func _baue_geist(k: String) -> void:
@@ -119,14 +162,23 @@ func probe(k: String, p: Vector2) -> void:
 	if k.is_empty():
 		return
 	_baue_geist(k)
-	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
-	_geist.rotation.y = orte.drehung(k, p.x, p.y)
+	_stelle_geist(k, p)
 	_faerbe_geist(Color(FARBE_JA, 0.28))
+
+
+func _stelle_geist(k: String, p: Vector2) -> void:
+	_geist.position = Vector3(p.x, Land.SPIEGEL if Groessen.ist_staumauer(k) else orte.standhoehe(p.x, p.y, Spiel.arten[k].r, k) + 0.15, p.y)
+	_geist.rotation.y = orte.drehung(k, p.x, p.y)
 
 
 func lege_weg() -> void:
 	angebot = {}
+	if _stellen.size() > 0:
+		_stellen = []
+		lass_leitung()
 	werkzeug = ""
+	gezeigt = ""
+	zellen.schliesse()
 	_lade_karte(ansicht)
 	wunsch = -1
 	grund = ""
@@ -144,6 +196,12 @@ func erneuere() -> void:
 	platz = Vector2.INF
 	_offen.clear()
 	_zellen.clear()
+	if ist_park(werkzeug):
+		zellen.erneuere()
+		return
+	_zeige_stellen()
+	if nur_stellen():
+		return
 	var r: float = float(Spiel.R.karte().R)
 	for f: String in Spiel.s.own:
 		var m := Vector2(Spiel.felder()[f].x, Spiel.felder()[f].z)
@@ -177,6 +235,21 @@ func erneuere() -> void:
 	_raster.fill(Color.TRANSPARENT)
 	_raster_bild.update(_raster)
 	RenderingServer.global_shader_parameter_set("raster_rahmen", Vector4(von.x, von.y, gr.x, gr.y))
+
+
+## Staumauern gehen nur an festen Stellen. Alte Karten haben keine, dort gilt das Raster.
+func nur_stellen() -> bool:
+	return Groessen.ist_staumauer(werkzeug) and not (Spiel.R.wasserstellen(Spiel.s) as Array).is_empty()
+
+
+func _zeige_stellen() -> void:
+	if not nur_stellen():
+		return
+	_stellen = (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei)
+	for i in _stellen.size():
+		_ring(i, _ring_ja, {x = _stellen[i].x, z = _stellen[i].z, k = _stellen[i].groesse}, 0.4)
+	for i in range(_stellen.size(), _ringe.size()):
+		_ringe[i].visible = false
 
 
 static func _ort(z: Vector2i) -> Vector2:
@@ -230,7 +303,7 @@ func _fuelle_raster() -> void:
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
 		var z: Vector2i = _offen.pop_back()
 		var p := _ort(z)
-		if Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y).is_empty():
+		if Spiel.R.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
 			_raster.set_pixelv(z - _raster_ecke, farbe_guete(1.05 + 0.35 * _guete(p) if Spiel.arten[werkzeug].has("vork") else _guete(p)))
 	_raster_bild.update(_raster)
 
@@ -274,6 +347,20 @@ func _rechne_werte(art: String) -> ImageTexture:
 	return ImageTexture.create_from_image(bild)
 
 
+## Dieselbe Karte fuer den Netzplan
+func karte_als_bild(art: String) -> ImageTexture:
+	if not _bilder.has(art):
+		if not _werte.has(art):
+			_werte[art] = _rechne_werte(art)
+		var b := (_werte[art] as ImageTexture).get_image()
+		for j in b.get_height():
+			for i in b.get_width():
+				b.set_pixel(i, j, Color(b.get_pixel(i, j).linear_to_srgb(), 1.0))
+		b.convert(Image.FORMAT_RGB8)
+		_bilder[art] = ImageTexture.create_from_image(b)
+	return _bilder[art]
+
+
 static func guete_bei(art: String, p: Vector2) -> float:
 	return vorkommen(art, p) if VORKOMMEN.has(art) else Spiel.R.wind(p.x, p.y) if art == "wind" else Spiel.R.sonne(p.x, p.y)
 
@@ -293,22 +380,34 @@ func ziele(boden: Vector2) -> void:
 		return
 	var e: Array = Spiel.R.einrasten(boden.x, boden.y)
 	var p := Vector2(e[0], e[1])
+	if nur_stellen():
+		var w := wasserstelle(boden, 16.0)
+		if w.is_empty():
+			platz = boden
+			grund = "grund.nur_wasserstelle"
+			_geist.visible = false
+			return
+		p = Vector2(w.x, w.z)
+		if gezeigt != str(w.groesse):
+			gezeigt = w.groesse
+			_geist.free()
+			_baue_geist(gezeigt)
+			platz = Vector2.INF
 	RenderingServer.global_shader_parameter_set("raster_maus", boden)
 	if p == platz:
 		return
 	platz = p
-	grund = Spiel.R.darf_bauen(Spiel.s, werkzeug, p.x, p.y)
-	angebot = Spiel.R.projektangebot(Spiel.s, werkzeug, p.x, p.y) if als_projekt(werkzeug) else {}
+	grund = Spiel.R.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
+	angebot = Spiel.R.projektangebot(Spiel.s, gezeigt, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
 		if angebot.is_empty():
-			grund = Spiel.zahlbar(Spiel.kosten(werkzeug))
+			grund = Spiel.planung.ohne_geld(Spiel.zahlbar(Spiel.kosten(gezeigt)))
 		else:
 			grund = Spiel.zahlbar(angebot.eigenanteil) if angebot.moeglich else angebot.grund
 	guete = _guete(p)
-	anschluss = Spiel.naechster_anschluss(werkzeug, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
+	anschluss = Spiel.naechster_anschluss(gezeigt, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true
-	_geist.position = Vector3(p.x, orte.standhoehe(p.x, p.y, Spiel.arten[werkzeug].r, werkzeug) + 0.15, p.y)
-	_geist.rotation.y = orte.drehung(werkzeug, p.x, p.y)
+	_stelle_geist(gezeigt, p)
 	_faerbe_geist(Color(FARBE_JA, 0.28) if grund.is_empty() else Color(FARBE_NEIN, 0.6))
 
 
@@ -320,7 +419,7 @@ func fass_an(von: String) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = von, nach = "", wunsch = w0, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
+	zug = {von = von, nach = "", wunsch = w0, wie = wie, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
 	var weit := 0.0
 	for v: Variant in Spiel.art(a).lv:
@@ -330,7 +429,7 @@ func fass_an(von: String) -> void:
 	reichweite = weit
 	moeglich.clear()
 	var n := 0
-	for id: String in Spiel.s.sites:
+	for id: String in Bedienung._alle_orte():
 		if id == von or not Spiel.meins(Spiel.ort(id)):
 			continue
 		var p := Spiel.plane(von, id)
@@ -347,7 +446,7 @@ func fass_linie(id: int, stelle: Vector2) -> void:
 	var w0 := wunsch
 	lege_weg()
 	wunsch = w0
-	zug = {von = "", nach = "", wunsch = w0, plan = {}, punkt = stelle, linie = id, stelle = stelle}
+	zug = {von = "", nach = "", wunsch = w0, wie = Leitungsart.EINFACH, plan = {}, punkt = stelle, linie = id, stelle = stelle}
 	reichweite = Spiel.spannungen[int(Spiel.leitung(id).v)].max
 	moeglich.clear()
 	var n := 0
@@ -459,7 +558,9 @@ func plane_neu() -> void:
 		var ort: String = zug.nach if zug.nach else zug.von
 		zug.plan = Spiel.plane_abzweig(zug.linie, zug.stelle, ort) if ort else {}
 	else:
-		zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch) if zug.nach else {}
+		zug.plan = Spiel.plane(zug.von, zug.nach, zug.wunsch, zug.wie) if zug.nach else {}
+		if zug.plan.has("e"):
+			zug.plan.e = Spiel.planung.ohne_geld(zug.plan.e)
 
 
 ## Naechste moegliche Spannung waehlen.
@@ -468,6 +569,15 @@ func wechsle_spannung() -> void:
 		return
 	var o: Array = zug.plan.opts
 	zug.wunsch = o[(o.find(zug.plan.v) + 1) % o.size()]
+	plane_neu()
+
+
+## Einzelleitung, zwei Stromkreise, Erdkabel: was bei dieser Spannung geht
+func wechsle_art() -> void:
+	if zug.is_empty() or zug.linie >= 0:
+		return
+	var l := Leitungsart.moeglich(int(zug.plan.get("v", -1)))
+	zug.wie = l[(l.find(zug.wie) + 1) % l.size()]
 	plane_neu()
 
 
@@ -490,6 +600,7 @@ func zeige_wahl(id: String) -> void:
 	_wahl.visible = not id.is_empty()
 	if id:
 		var w := Spiel.ort(id)
+		_wahl.visible = not w.has("zellen")
 		_wahl.mesh = band(_kreislinie(Vector2(w.x, w.z), float(Spiel.art(w).r) + 0.9), 0.16, 0.5)
 
 
@@ -514,7 +625,7 @@ func band(punkte: PackedVector2Array, halb: float, hoch: float) -> Mesh:
 func _process(dt: float) -> void:
 	if not werkzeug.is_empty() and not _offen.is_empty():
 		_fuelle_raster()
-	var an := move_toward(_raster_an, 0.0 if werkzeug.is_empty() else 1.0, dt / 0.18)
+	var an := move_toward(_raster_an, 0.0 if werkzeug.is_empty() or ist_park(werkzeug) or not _stellen.is_empty() else 1.0, dt / 0.18)
 	if an != _raster_an:
 		_raster_an = an
 		RenderingServer.global_shader_parameter_set("raster_an", an)

@@ -4,6 +4,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 instance uniform vec4 farbe : source_color = vec4(0.25, 0.30, 0.35, 1.0);
 // Mindestbreite in Bildpunkten
 instance uniform float mindest = 1.25;
+// Laenge eines Strichs mit Luecke, 0 = durchgezogen
+instance uniform float strich = 0.0;
 varying vec3 ort;
 
 void vertex() {
@@ -14,6 +16,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (strich > 0.0 && fract(UV.y / strich) > 0.58) {
+		discard;
+	}
 	vec3 f = farbe.rgb * mix(1.0, 0.75, nacht);
 	vec3 l = vec3(0.0);
 	float r = 1.0;

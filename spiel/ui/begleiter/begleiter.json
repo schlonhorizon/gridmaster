@@ -1,0 +1,948 @@
+{
+ "name": "Aiden",
+ "rolle": "Dein Assistent",
+ "kapitel": {
+  "ankommen": "Altdorf",
+  "kunden": "Mehr Kunden",
+  "wind": "Der erste Windpark",
+  "flaute": "Tage ohne Wind",
+  "netz": "Stärkere Leitungen",
+  "winter": "Der erste Winter"
+ },
+ "einfuehrung": [
+  {
+   "id": "willkommen",
+   "kapitel": "ankommen",
+   "wenn": [
+    "spielbeginn"
+   ],
+   "seiten": [
+    {
+     "t": "Hallo, ich bin {begleiter}. Ich habe hier in letzter Zeit so ziemlich alles gemacht. Ab heute bist du der Boss, und ich bin ehrlich gesagt erleichtert."
+    },
+    {
+     "t": "Das ist unser Kraftwerk. Alt, laut, läuft mit Gas. Aber es läuft.",
+     "zeige": "ort:akw"
+    },
+    {
+     "t": "Und das ist Altdorf. {einwohner} Leute, und keiner davon bekommt bisher Strom von uns. Das ändern wir jetzt.",
+     "zeige": "ort:alt"
+    }
+   ]
+  },
+  {
+   "id": "leitung",
+   "kapitel": "ankommen",
+   "wenn": [],
+   "seiten": [],
+   "tun": {
+    "t": "Klick auf das Kraftwerk, halt die Maustaste gedrückt und zieh rüber nach Altdorf.",
+    "ziel": "leitung:akw>alt"
+   }
+  },
+  {
+   "id": "zeit",
+   "kapitel": "ankommen",
+   "wenn": [
+    "geplant:leitung"
+   ],
+   "seiten": [
+    {
+     "t": "Der Bautrupp ist unterwegs. Eine Sache noch: Ein Tag hier im Spiel steht für einen ganzen Monat."
+    }
+   ],
+   "tun": {
+    "t": "Drück die Leertaste, dann läuft die Zeit.",
+    "ziel": "ui:tempo"
+   }
+  },
+  {
+   "id": "licht",
+   "kapitel": "ankommen",
+   "wenn": [
+    "versorgt:alt",
+    "uhr>=8"
+   ],
+   "seiten": [
+    {
+     "t": "Altdorf hat Strom. Der Bürgermeister hat schon angerufen. Er klang gerührt.",
+     "zeige": "ort:alt"
+    },
+    {
+     "t": "Für jede Megawattstunde zahlt Altdorf uns {preis} €. Unser Kraftwerk braucht dafür {kosten} €. Von dem, was übrig bleibt, leben wir.",
+     "zeige": "werte:preis_kosten"
+    }
+   ]
+  },
+  {
+   "id": "kurve",
+   "kapitel": "kunden",
+   "wenn": [],
+   "seiten": [],
+   "tun": {
+    "t": "Klick mal auf Altdorf. Ich will dir was zeigen.",
+    "ziel": "ort:alt"
+   }
+  },
+  {
+   "id": "kurve_lesen",
+   "kapitel": "kunden",
+   "wenn": [
+    "offen:ort:alt"
+   ],
+   "seiten": [
+    {
+     "t": "So sieht ein Tag in Altdorf aus. Links Mitternacht, rechts wieder Mitternacht. Je höher die Kurve, desto mehr Strom brauchen sie.",
+     "zeige": "kurve:last"
+    },
+    {
+     "t": "Morgens stehen alle auf, abends kochen alle gleichzeitig. Diese Spitze müssen wir schaffen, sonst wird es irgendwo dunkel.",
+     "zeige": "kurve:spitze"
+    },
+    {
+     "t": "{spitze} brauchen sie um {uhrzeit}. Unser Kraftwerk schafft {hoechst}. Da geht also noch was.",
+     "zeige": "kurve:hoechst"
+    }
+   ]
+  },
+  {
+   "id": "muehl",
+   "kapitel": "kunden",
+   "wenn": [
+    "zu:ort:alt"
+   ],
+   "seiten": [
+    {
+     "t": "Mühlbach liegt gleich nebenan und hat auch schon gefragt.",
+     "zeige": "ort:muehl"
+    }
+   ],
+   "tun": {
+    "t": "Zieh eine Leitung von Altdorf nach Mühlbach.",
+    "ziel": "leitung:alt>muehl"
+   }
+  },
+  {
+   "id": "saege",
+   "kapitel": "kunden",
+   "wenn": [
+    "verbunden:muehl"
+   ],
+   "seiten": [
+    {
+     "t": "Das Sägewerk will auch dazu. Gutes Geld, aber die Maschinen fressen Strom.",
+     "zeige": "ort:saege"
+    },
+    {
+     "t": "Schau auf die Kurve, bevor du baust. Die gelbe Linie ist das, was wir selbst schaffen. Der Verbrauch geht drüber.",
+     "zeige": "kurve:eigen"
+    },
+    {
+     "t": "Den Rest holen wir uns über den Netzanschluss aus dem Landesnetz. Das nennt sich Import. Klappt immer, ist aber teuer.",
+     "zeige": "ort:netz"
+    }
+   ],
+   "tun": {
+    "t": "Schließ das Sägewerk trotzdem an. Um den Rest kümmern wir uns gleich.",
+    "ziel": "leitung:alt>saege"
+   }
+  },
+  {
+   "id": "leitwarte",
+   "kapitel": "kunden",
+   "wenn": [
+    "versorgt:saege",
+    "uhr>=8"
+   ],
+   "seiten": [],
+   "tun": {
+    "t": "Alle drei hängen am Netz. Mach mal die Leitwarte auf, da siehst du alles auf einmal.",
+    "ziel": "ui:leitwarte"
+   }
+  },
+  {
+   "id": "leitwarte_lesen",
+   "kapitel": "kunden",
+   "wenn": [
+    "offen:leitwarte"
+   ],
+   "seiten": [
+    {
+     "t": "Das ist der ganze Tag für alle zusammen. Die weiße Linie ist der Verbrauch, die Farben sind unser Strom.",
+     "zeige": "kurve:gesamt"
+    },
+    {
+     "t": "Orange kommt aus unserem Kraftwerk. Lila ist Import.",
+     "zeige": "kurve:import"
+    },
+    {
+     "t": "Import kostet uns gerade {import} € je MWh, unser eigener Strom {kosten} €. Jede lila Stunde ist also verschenktes Geld.",
+     "zeige": "werte:import_kosten"
+    },
+    {
+     "t": "Wir brauchen eigenen Strom, der nicht am Gaspreis hängt. Ich hätte da eine Idee."
+    }
+   ]
+  },
+  {
+   "id": "wind_karte",
+   "kapitel": "wind",
+   "wenn": [
+    "zu:leitwarte"
+   ],
+   "seiten": [
+    {
+     "t": "Wind. Kostet nur beim Bauen, danach weht er umsonst."
+    }
+   ],
+   "tun": {
+    "t": "Öffne das Baumenü und nimm den Windpark. Die Karte zeigt dir dann, wo es sich lohnt.",
+    "ziel": "ui:bauen"
+   }
+  },
+  {
+   "id": "wind_flaeche",
+   "kapitel": "wind",
+   "wenn": [
+    "gewaehlt:windpark"
+   ],
+   "seiten": [
+    {
+     "t": "Erst suchst du die Fläche aus, dann kommen die Windräder. Du musst nicht alles sofort bauen."
+    },
+    {
+     "t": "Die Fläche kostet nur ein bisschen Pacht. Nimm ruhig etwas mehr, dann kannst du später nachlegen."
+    }
+   ],
+   "tun": {
+    "t": "Zieh mit gedrückter Maustaste über die hellen Felder.",
+    "ziel": "karte:wind"
+   }
+  },
+  {
+   "id": "wind_anlagen",
+   "kapitel": "wind",
+   "wenn": [
+    "markiert:windpark"
+   ],
+   "seiten": [
+    {
+     "t": "Alle Windräder in dieser Fläche teilen sich einen Anschluss. Die Kabel dazwischen liegen unter der Erde."
+    }
+   ],
+   "tun": {
+    "t": "Bau für den Anfang {anzahl} Windräder.",
+    "ziel": "ui:park_anlagen"
+   }
+  },
+  {
+   "id": "wind_netz",
+   "kapitel": "wind",
+   "wenn": [
+    "beauftragt:windpark"
+   ],
+   "seiten": [],
+   "tun": {
+    "t": "Jetzt fehlt nur die Leitung vom Windpark zum nächsten Ort.",
+    "ziel": "leitung:park>nahe"
+   }
+  },
+  {
+   "id": "wind_vergleich",
+   "kapitel": "wind",
+   "wenn": [
+    "liefert:windpark",
+    "uhr>=8"
+   ],
+   "seiten": [
+    {
+     "t": "Guck dir das an. Das hier war unser Tag ohne den Windpark.",
+     "zeige": "kurve:vorher"
+    },
+    {
+     "t": "Und das ist er jetzt. Das Lila ist fast weg.",
+     "zeige": "kurve:nachher"
+    },
+    {
+     "t": "Im Schnitt kostet uns der Strom jetzt {nachher} € statt {vorher} €. Gute Entscheidung.",
+     "zeige": "werte:vergleich"
+    }
+   ]
+  },
+  {
+   "id": "reserve",
+   "kapitel": "flaute",
+   "wenn": [],
+   "seiten": [
+    {
+     "t": "Bevor wir uns zu sehr freuen: Siehst du die Reserve da oben?",
+     "zeige": "ui:reserve"
+    },
+    {
+     "t": "Sie sagt, wie viel wir noch übrig haben, wenn es richtig ungemütlich wird: Winterabend, dunkel, kein Lüftchen."
+    },
+    {
+     "t": "Darum zählen Windräder da nicht mit. Ist die Zahl im Minus, sitzt an so einem Abend irgendwer im Dunkeln."
+    }
+   ]
+  },
+  {
+   "id": "flaute",
+   "kapitel": "flaute",
+   "wenn": [
+    "ereignis:flaute",
+    "uhr>=8"
+   ],
+   "seiten": [
+    {
+     "t": "Tja. Da haben wir den Salat. Kein Wind, die Räder stehen.",
+     "zeige": "park:erster"
+    },
+    {
+     "t": "Der Import springt ein und kostet heute {import} € je MWh.",
+     "zeige": "kurve:import"
+    },
+    {
+     "t": "Es gibt zwei Wege. Ein Speicher hebt Strom für den Abend auf, aber nur, wenn vorher welcher übrig war."
+    },
+    {
+     "t": "Ein Gaskraftwerk läuft immer, dafür zahlst du jede Stunde fürs Gas. Beides ist in Ordnung."
+    }
+   ],
+   "tun": {
+    "t": "Such dir eins aus und bau es.",
+    "ziel": "ui:bauen"
+   }
+  },
+  {
+   "id": "spannung",
+   "kapitel": "netz",
+   "wenn": [
+    "liefert:bat|gas"
+   ],
+   "seiten": [
+    {
+     "t": "Kleine Bitte: Schau dir mal diese Leitung an. {belegt} von {platz}, da passt nicht mehr viel durch.",
+     "zeige": "leitung:vollste"
+    },
+    {
+     "t": "Holzmasten schaffen 8 MW. Die großen Stahlmasten schaffen 40. Dazwischen braucht es ein Umspannwerk, das ist so etwas wie die Auffahrt zur Autobahn."
+    },
+    {
+     "t": "Mein Rat: Bau früh eine kräftige Strecke und zweige davon ab. Sonst hast du hier bald Drahtsalat."
+    }
+   ]
+  },
+  {
+   "id": "netzplan",
+   "kapitel": "netz",
+   "wenn": [],
+   "seiten": [],
+   "tun": {
+    "t": "Öffne den Netzplan. Da ist das alles viel leichter zu erkennen.",
+    "ziel": "ui:netzplan"
+   }
+  },
+  {
+   "id": "netzplan_lesen",
+   "kapitel": "netz",
+   "wenn": [
+    "offen:netzplan"
+   ],
+   "seiten": [
+    {
+     "t": "Dicke Linie, viel Platz. Orange heißt, es wird eng. Rot heißt voll."
+    },
+    {
+     "t": "Rechts kannst du umschalten. Diese Ansicht zeigt zum Beispiel, wo es im Winter klemmt, bevor es klemmt.",
+     "zeige": "ui:netzansichten"
+    }
+   ]
+  },
+  {
+   "id": "punkt",
+   "kapitel": "netz",
+   "wenn": [
+    "punkte>=1"
+   ],
+   "seiten": [
+    {
+     "t": "Wir haben einen Entwicklungspunkt. Damit kannst du etwas Neues freischalten."
+    }
+   ],
+   "tun": {
+    "t": "Schau dich in Ruhe um und nimm, was dich weiterbringt.",
+    "ziel": "ui:entwicklung"
+   }
+  },
+  {
+   "id": "vorsorge",
+   "kapitel": "winter",
+   "wenn": [
+    "monat>=8"
+   ],
+   "seiten": [
+    {
+     "t": "Der Winter kommt. Lass uns vorher etwas klären, damit du mich nicht jedes Mal anrufen musst."
+    },
+    {
+     "t": "Wenn der Strom mal nicht reicht: Wie viel darf Notstrom im Monat kosten? Und wer geht zuerst vom Netz?",
+     "zeige": "ui:vorsorge"
+    },
+    {
+     "t": "Stell es einmal ein, dann halte ich mich daran. Ich melde mich nur, wenn es ernst wird."
+    }
+   ]
+  },
+  {
+   "id": "winter",
+   "kapitel": "winter",
+   "wenn": [
+    "monat>=9",
+    "uhr>=8"
+   ],
+   "seiten": [
+    {
+     "t": "Jetzt brauchen alle am meisten. Unsere Reserve steht bei {reserve}.",
+     "zeige": "ui:reserve"
+    }
+   ]
+  },
+  {
+   "id": "auftrag",
+   "kapitel": "winter",
+   "wenn": [
+    "ereignis:anfrage"
+   ],
+   "seiten": [
+    {
+     "t": "Post für dich! {name} möchte sich hier ansiedeln und fragt nach Strom.",
+     "zeige": "ui:auftraege"
+    },
+    {
+     "t": "Schau erst, ob es reicht, dann sag zu. Absagen ist keine Schande. Zusagen und nicht liefern schon."
+    },
+    {
+     "t": "Den Rest findest du selbst heraus. Wenn etwas Neues kommt, melde ich mich. Und sonst findest du mich in der Leitwarte."
+    }
+   ]
+  }
+ ],
+ "erstmals": [
+  {
+   "id": "solar",
+   "wenn": [
+    "gewaehlt:solarpark"
+   ],
+   "seiten": [
+    {
+     "t": "Solarzellen auf dem Feld, ich mag das. Mittags im Sommer liefern sie richtig viel."
+    },
+    {
+     "t": "Im Winter um sechs Uhr abends liefern sie nichts. Und genau dann brauchen alle Strom. Plan sie nicht als Reserve ein."
+    }
+   ]
+  },
+  {
+   "id": "wasser",
+   "wenn": [
+    "gewaehlt:wasser|wasser_m|wasser_g"
+   ],
+   "seiten": [
+    {
+     "t": "Wasserkraft geht nur an bestimmten Stellen im Bergfluss. Die Karte zeigt sie dir."
+    },
+    {
+     "t": "Wie groß die Staumauer wird, gibt der Fluss vor. Dafür läuft sie Tag und Nacht."
+    }
+   ]
+  },
+  {
+   "id": "bio",
+   "wenn": [
+    "gewaehlt:bio"
+   ],
+   "seiten": [
+    {
+     "t": "Unsere erste Biogasanlage. Mist und Mais rein, Strom raus."
+    },
+    {
+     "t": "Klein, aber sie liefert rund um die Uhr und zählt voll zur Reserve. Der Geruch gehört dazu."
+    }
+   ]
+  },
+  {
+   "id": "geo",
+   "wenn": [
+    "gewaehlt:geo"
+   ],
+   "seiten": [
+    {
+     "t": "Hier ist es tief unten heiß genug. Wir pumpen Wasser runter, es kommt heiß wieder hoch und treibt die Turbine an."
+    },
+    {
+     "t": "Teuer beim Bauen, danach sehr zuverlässig."
+    }
+   ]
+  },
+  {
+   "id": "off",
+   "wenn": [
+    "gewaehlt:seepark"
+   ],
+   "seiten": [
+    {
+     "t": "Wind auf See. Da draußen weht es fast immer, und keinen Nachbarn stört es."
+    },
+    {
+     "t": "Bau, Kabel und Wartung kosten mehr als an Land. Und das Kabel muss die ganze Menge erst mal wegbekommen."
+    }
+   ]
+  },
+  {
+   "id": "gas",
+   "wenn": [
+    "gewaehlt:gas"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Gaskraftwerk ist unser Feuerwehrmann. Es springt an, wenn Wind und Sonne schlappmachen."
+    },
+    {
+     "t": "Es verdient nur, wenn Gas bezahlbar ist. Behalt den Preis im Auge."
+    }
+   ]
+  },
+  {
+   "id": "kohle",
+   "wenn": [
+    "gewaehlt:kohle"
+   ],
+   "seiten": [
+    {
+     "t": "Steinkohle braucht Wasser zum Kühlen, darum muss sie an den Fluss oder ans Meer."
+    },
+    {
+     "t": "Sie liefert viel und zuverlässig. Dafür zahlen wir ordentlich für CO₂, und das wird jedes Jahr mehr."
+    }
+   ]
+  },
+  {
+   "id": "braun",
+   "wenn": [
+    "gewaehlt:braun"
+   ],
+   "seiten": [
+    {
+     "t": "Braunkohle ist billig, wenn der Tagebau nebenan liegt."
+    },
+    {
+     "t": "Bei der Umwelt ist sie das Schlimmste, was wir bauen können. Die Leute hier werden das nicht vergessen."
+    }
+   ]
+  },
+  {
+   "id": "oel",
+   "wenn": [
+    "gewaehlt:oel"
+   ],
+   "seiten": [
+    {
+     "t": "Öl ist unser Notnagel. Schnell gebaut, sofort da, wahnsinnig teuer im Betrieb."
+    },
+    {
+     "t": "Als Reserve für ein paar Abende im Jahr ist das in Ordnung. Dauerhaft würde ich es lassen."
+    }
+   ]
+  },
+  {
+   "id": "atom",
+   "wenn": [
+    "gewaehlt:atom"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Kernkraftwerk. Jetzt spielen wir in einer anderen Liga."
+    },
+    {
+     "t": "Es liefert riesige Mengen, immer gleich viel. Fällt es aus, fehlt auf einen Schlag alles. Bau die Leitungen doppelt."
+    }
+   ]
+  },
+  {
+   "id": "bat",
+   "wenn": [
+    "gewaehlt:bat"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Batteriespeicher. Mittags voll, abends leer, so ist der Plan."
+    },
+    {
+     "t": "Bei voller Leistung ist er nach etwa {stunden} Stunden leer. Über eine Woche Flaute hilft er uns nicht."
+    }
+   ]
+  },
+  {
+   "id": "psw",
+   "wenn": [
+    "gewaehlt:psw"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Pumpspeicher. Ist Strom übrig, pumpen wir Wasser den Berg hoch. Fehlt welcher, lassen wir es wieder runter."
+    },
+    {
+     "t": "Hält länger durch als jede Batterie."
+    }
+   ]
+  },
+  {
+   "id": "uw",
+   "wenn": [
+    "gewaehlt:uw"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Umspannwerk verbindet kleine und große Leitungen."
+    },
+    {
+     "t": "Eins pro Gebiet reicht meistens. Stell es in die Mitte, dann werden die Wege kurz."
+    }
+   ]
+  },
+  {
+   "id": "uw3",
+   "wenn": [
+    "gewaehlt:uw3"
+   ],
+   "seiten": [
+    {
+     "t": "Damit kommen wir auf 380 kV. Das ist die Autobahn."
+    },
+    {
+     "t": "Eine Strecke quer durchs Land, und die 110er zweigen davon ab. Danach können viele alte Leitungen weg."
+    }
+   ]
+  },
+  {
+   "id": "kabel",
+   "wenn": [
+    "gewaehlt:kabel"
+   ],
+   "seiten": [
+    {
+     "t": "Ein Erdkabel. Kein Mast, kein Draht, und dem Sturm ist es egal."
+    },
+    {
+     "t": "Es kostet deutlich mehr als eine Freileitung und lohnt sich vor allem in den Orten."
+    }
+   ]
+  },
+  {
+   "id": "zweites_system",
+   "wenn": [
+    "gewaehlt:zweites_system"
+   ],
+   "seiten": [
+    {
+     "t": "Zwei Stromkreise auf denselben Masten. Fällt einer aus, läuft der andere weiter."
+    },
+    {
+     "t": "Das spart uns eine zweite Leitung quer durch die Landschaft."
+    }
+   ]
+  },
+  {
+   "id": "planung",
+   "wenn": [
+    "offen:planung"
+   ],
+   "seiten": [
+    {
+     "t": "Im Planungsmodus kannst du in Ruhe zeichnen. Es kostet nichts, bis du auf Bauen drückst."
+    },
+    {
+     "t": "Die alten Leitungen verschwinden erst, wenn die neuen laufen. Es geht also keinem das Licht aus."
+    }
+   ]
+  },
+  {
+   "id": "feld",
+   "wenn": [
+    "kaufbar:feld"
+   ],
+   "seiten": [
+    {
+     "t": "Wir können uns das Nachbargebiet leisten."
+    },
+    {
+     "t": "Neue Kunden, neue Bauplätze. Aber der Strom muss da erst mal hinkommen, also plan die Leitung gleich mit."
+    }
+   ]
+  },
+  {
+   "id": "export",
+   "wenn": [
+    "ereignis:export"
+   ],
+   "seiten": [
+    {
+     "t": "Heute haben wir mehr Strom, als alle brauchen. Der Rest geht ins Landesnetz."
+    },
+    {
+     "t": "Das bringt {export} € je MWh, unsere Kunden zahlen {preis} €. Verbrauchen ist besser als verschicken."
+    }
+   ]
+  },
+  {
+   "id": "abregeln",
+   "wenn": [
+    "ereignis:abregeln"
+   ],
+   "seiten": [
+    {
+     "t": "Zu viel Wind, und keiner nimmt uns den Strom ab. Also müssen wir Windräder abschalten."
+    },
+    {
+     "t": "Schade drum. Ein Speicher, neue Kunden oder ein stärkerer Netzanschluss würden helfen."
+    }
+   ]
+  },
+  {
+   "id": "voll",
+   "wenn": [
+    "ereignis:leitung_voll"
+   ],
+   "seiten": [
+    {
+     "t": "Hier ist Stau. Durch diese Leitung passt nichts mehr."
+    },
+    {
+     "t": "Klick sie an, ich habe dir aufgeschrieben, was die Strecke entlasten würde."
+    }
+   ]
+  },
+  {
+   "id": "mangel",
+   "wenn": [
+    "mangel>=2"
+   ],
+   "seiten": [
+    {
+     "t": "Das ist jetzt schon der {monate}. Monat, in dem Strom fehlt. Da stimmt etwas mit unserem Netz nicht."
+    },
+    {
+     "t": "{ort} wird ungeduldig. Wenn wir nichts tun, sind die bald weg."
+    }
+   ]
+  },
+  {
+   "id": "sturm",
+   "wenn": [
+    "ereignis:sturmschaden"
+   ],
+   "seiten": [
+    {
+     "t": "Heftige Nacht. {anzahl} umgestürzt, der Trupp ist schon unterwegs."
+    },
+    {
+     "t": "Es trifft vor allem alte und überlastete Leitungen. Im Netzplan siehst du, welche als Nächstes dran sein könnten."
+    }
+   ]
+  },
+  {
+   "id": "alter",
+   "wenn": [
+    "ereignis:alter"
+   ],
+   "seiten": [
+    {
+     "t": "{name} kommt in die Jahre. Noch ungefähr zwei, dann wird es unzuverlässig."
+    },
+    {
+     "t": "Such dir einen ruhigen Monat für die Modernisierung aus. Am besten nicht den Januar."
+    }
+   ]
+  },
+  {
+   "id": "hitze",
+   "wenn": [
+    "ereignis:hitze"
+   ],
+   "seiten": [
+    {
+     "t": "Es ist brütend heiß, und der Fluss ist zu warm zum Kühlen."
+    },
+    {
+     "t": "Kraftwerke am Wasser liefern jetzt weniger. Dafür freut sich die Solaranlage."
+    }
+   ]
+  },
+  {
+   "id": "kaelte",
+   "wenn": [
+    "ereignis:kaelte"
+   ],
+   "seiten": [
+    {
+     "t": "Es ist bitterkalt. Alle heizen, der Verbrauch geht durch die Decke."
+    },
+    {
+     "t": "So ein Monat zeigt uns, ob die Reserve wirklich reicht."
+    }
+   ]
+  },
+  {
+   "id": "krise",
+   "wenn": [
+    "ereignis:krise"
+   ],
+   "seiten": [
+    {
+     "t": "Gas ist gerade richtig teuer geworden. Das kostet uns ungefähr {wirkung} im Monat."
+    },
+    {
+     "t": "Alles, was ohne Gas läuft, ist jetzt Gold wert. In der Leitwarte kannst du Preise auch für ein Jahr festschreiben, sobald du das freigeschaltet hast."
+    }
+   ]
+  },
+  {
+   "id": "oekotarif",
+   "wenn": [
+    "moeglich:oekotarif"
+   ],
+   "seiten": [
+    {
+     "t": "Ein paar Orte wollen Ökostrom und zahlen dafür mehr."
+    },
+    {
+     "t": "Versprich nur, was wir wirklich erzeugen. Neben dem Schalter steht, wie viel noch frei ist."
+    }
+   ]
+  },
+  {
+   "id": "abschaltvertrag",
+   "wenn": [
+    "moeglich:abschaltvertrag"
+   ],
+   "seiten": [
+    {
+     "t": "{name} macht uns ein Angebot. Sie zahlen weniger, dafür dürfen wir sie abschalten, wenn es eng wird."
+    },
+    {
+     "t": "Für große Verbraucher ist das ein fairer Deal. So bleibt in den Dörfern das Licht an."
+    }
+   ]
+  },
+  {
+   "id": "projekt",
+   "wenn": [
+    "offen:projektkredit"
+   ],
+   "seiten": [
+    {
+     "t": "Die Bank bezahlt den größten Teil, und das Kraftwerk zahlt es selbst ab."
+    },
+    {
+     "t": "Läuft es schlecht, nehmen sie uns nur dieses eine Kraftwerk weg. Der Rest der Firma ist sicher."
+    }
+   ]
+  },
+  {
+   "id": "anleihe",
+   "wenn": [
+    "offen:anleihe"
+   ],
+   "seiten": [
+    {
+     "t": "Eine Anleihe ist viel Geld auf einmal."
+    },
+    {
+     "t": "Wir zahlen erst mal nur Zinsen und am Ende alles zurück. Trag dir das Datum ein."
+    }
+   ]
+  },
+  {
+   "id": "baufirma",
+   "wenn": [
+    "offen:baufirma"
+   ],
+   "seiten": [
+    {
+     "t": "Du musst nicht alles mit unserem Trupp bauen. Andere Firmen können das auch."
+    },
+    {
+     "t": "Manche sind schneller, manche billiger. Beides zusammen habe ich noch nie erlebt."
+    }
+   ]
+  },
+  {
+   "id": "rohstoffe",
+   "wenn": [
+    "offen:karte:rohstoffe"
+   ],
+   "seiten": [
+    {
+     "t": "Hier liegt etwas im Boden, das wir gebrauchen können."
+    },
+    {
+     "t": "Eigene Förderung macht uns unabhängig vom Markt. Die Nachbarn finden den Lärm meistens weniger gut."
+    }
+   ]
+  },
+  {
+   "id": "tagebau",
+   "wenn": [
+    "gewaehlt:tagebau"
+   ],
+   "seiten": [
+    {
+     "t": "Beim Tagebau markierst du die ganze Fläche, gegraben wird Stück für Stück."
+    },
+    {
+     "t": "Wo die Bagger durch sind, bleibt ein Loch. Überleg dir gut, wo das sein darf."
+    }
+   ]
+  },
+  {
+   "id": "umwelt",
+   "wenn": [
+    "ereignis:umwelt"
+   ],
+   "seiten": [
+    {
+     "t": "Wir stoßen zu viel CO₂ aus. Das Amt hat sich gemeldet."
+    },
+    {
+     "t": "In der Leitwarte unter Umwelt siehst du, wer den größten Anteil daran hat."
+    }
+   ]
+  },
+  {
+   "id": "gruppen",
+   "wenn": [
+    "orte>=12"
+   ],
+   "seiten": [
+    {
+     "t": "Langsam werden es viele Orte. In der Leitwarte kannst du sie zu Gruppen zusammenfassen."
+    },
+    {
+     "t": "Dann siehst du zum Beispiel, ob ein Kraftwerk für genau diese Dörfer reicht."
+    }
+   ]
+  }
+ ],
+ "schalter": {
+  "an": "{begleiter} meldet sich bei Neuem",
+  "aus": "{begleiter} ausblenden",
+  "nochmal": "Einführung neu starten"
+ },
+ "knoepfe": {
+  "weiter": "Weiter",
+  "zurueck": "Zurück",
+  "fertig": "Alles klar",
+  "seite": "{0} von {1}"
+ }
+}

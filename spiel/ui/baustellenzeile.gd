@@ -11,14 +11,16 @@ var _symbol := ""
 static func neu_auftrag(p: Dictionary) -> Array:
 	## [Name, Bild, Symbol, was gemacht wird]
 	match str(p.t):
-		"line", "fix":
+		"line", "fix", "line_sys2":
 			var l := Spiel.leitung(int(p.id))
-			return [Merkzettel.name_linie(l) if not l.is_empty() else "", null, "mast" if p.t == "line" else "umgestuerzt", Texte.t("spannung.%d" % int(l.get("v", 0))) if p.t == "line" else Texte.t("baustellen.reparatur")]
+			return [Merkzettel.name_linie(l) if not l.is_empty() else "", null, "umgestuerzt" if p.t == "fix" else "mast", Texte.t("spannung.%d" % int(l.get("v", 0))) if p.t == "line" else Texte.t("entlastung.zweites_system") if p.t == "line_sys2" else Texte.t("baustellen.reparatur")]
 	var w := Spiel.ort(str(p.id))
 	if w.is_empty():
 		return ["", null, "baustellen", ""]
 	var was := {"mod": "baustellen.modernisieren", "ausbau": "baustellen.ausbau"}.get(str(p.t), "") as String
-	return [w.n, Modellbilder.bild(Spiel.arten[w.k].modell), "", Texte.t(was) if was else ""]
+	if p.t == "park_bau":
+		was = "-"
+	return [w.n, Modellbilder.bild(Groessen.form(w)), "", Parktafel.anlage(w.k, (p.zellen as Array).size()) if was == "-" else Texte.t(was) if was else ""]
 
 
 static func fuer(p: Dictionary, i: int, bed: Bedienung) -> Baustellenzeile:
@@ -34,7 +36,7 @@ static func fuer(p: Dictionary, i: int, bed: Bedienung) -> Baustellenzeile:
 	z.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	z.pressed.connect(func() -> void:
-		if str(p.t) in ["line", "fix"]:
+		if str(p.t) in ["line", "fix", "line_sys2"]:
 			bed.zeige("linie", int(p.id))
 		else:
 			bed.zeige("ort", str(p.id)))

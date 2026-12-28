@@ -157,3 +157,42 @@ static func flur(b: B, art: String) -> void:
 				b.quader(s * 0.47, 0.19, 0, 0.14, 0.18, 5.66, P.HOLZ)
 				for z: float in [-2.46, 0, 2.46]:
 					b.zylinder(s * (1.39 if z > 1 else 0.58), 0, z, 0.111, 0.12, 0.79, P.HOLZ, 6)
+
+
+# Raster 2 × 2. Die Sichtseite liegt bei +Z, die Außenecke zusätzlich bei +X.
+static func terrasse(b: B, art: String) -> void:
+	var lagen: int = 3 if art.ends_with("_1") else 6
+	var ecke: bool = "_ecke_" in art
+	var ende: bool = "_ende_" in art
+	for i: int in (4 if ende else 1):
+		var w: float = 0.5 if ende else 2
+		var x: float = -1 + w * (i + 0.5)
+		var n: int = ceili(lagen * (4 - i) / 4.0)
+		var h: float = n * 0.24
+		b.quader(x, 0, -0.07, w, h - 0.08, 1.86, P.STEIN)
+		var abzug: float = 0.235 if ecke else 0.0
+		b.quader(x - abzug * 0.5, h - 0.08, -0.12, w - abzug, 0.08, 1.76, P.MOOS)
+		_mauer(b, x, w, n, false)
+		if ende and i > 0:
+			busch(b, Vector3(x, h, 0.21 - 0.29 * (i % 2)), 0.25)
+	if ecke:
+		_mauer(b, -0.125, 1.75, lagen, true)
+
+
+static func _mauer(b: B, mitte: float, w: float, lagen: int, quer: bool) -> void:
+	for i: int in lagen:
+		var decke: bool = i == lagen - 1
+		var anzahl: int = ceili(w / 0.7)
+		var kante: float = 0.86 + (0.011 if decke else 0.0)
+		for j: int in anzahl:
+			var a: float = w * j / anzahl
+			var c: float = w * (j + 1) / anzahl
+			if i % 2 == 1:
+				a += 0.17 if j > 0 else 0.0
+				c += 0.17 if j < anzahl - 1 else 0.0
+			var p: float = mitte - w / 2 + (a + c) / 2
+			var farbe: Color = P.BETON if decke else P.GRANIT.lerp(P.STEIN, 0.24 * ((i + j) % 4))
+			var l: float = c - a - 0.012
+			var t: float = 0.24 if decke else 0.21
+			b.quader(kante if quer else p, i * 0.24, p if quer else kante,
+					t if quer else l, 0.24, l if quer else t, farbe)

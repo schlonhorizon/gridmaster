@@ -32,3 +32,21 @@ func stelle(zeit: float) -> void:
 				teil.scale.y = 0.88 + 0.13 * sin(11 * _zeit) + 0.09 * cos(17 * _zeit)
 			&"Wippe":
 				teil.rotation.z = sin(_zeit * 1.6) * 0.226
+
+
+var _fahrt: Tween
+
+
+## Ziel im lokalen Koordinatensystem des gemeinsamen Elternknotens.
+func wandere(ziel: Vector3, dauer: float = 1.5) -> void:
+	if _fahrt != null and _fahrt.is_valid():
+		_fahrt.kill()
+	if dauer <= 0 or not is_inside_tree():
+		position = ziel
+		return
+	_fahrt = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var start: Vector3 = position
+	_fahrt.tween_method(func(t: float) -> void:
+		var rand: float = smoothstep(0.10, 0.41, t) * (1.0 - smoothstep(0.59, 0.90, t))
+		position = start.lerp(ziel, t) + Vector3.UP * 0.51 * rand
+	, 0.0, 1.0, dauer)

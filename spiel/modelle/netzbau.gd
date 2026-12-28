@@ -16,7 +16,7 @@ static func mast(b: B, art: String, punkte: PackedVector3Array) -> void:
 			b.quader(punkt.x, h - 0.08, 0, 0.23, 0.12, 0.22, P.KALK)
 	elif art == "mast_20":
 		b.zylinder(0, 0, 0, 0.21, 0.18, 0.52, P.BETON, 6)
-		b.zylinder(0, 0.52, 0, 0.14, 0.1, 2.45, P.HOLZ, 6)
+		b.zylinder(0, 0.52, 0, 0.12, 0.09, 2.45, P.HOLZ, 6)
 		b.quader(0, 2.5, 0, 1.86, 0.17, 0.18, P.HOLZ)
 		for p: Vector3 in punkte:
 			b.zylinder(p.x, p.y - 0.24, 0, 0.105, 0.08, 0.24, P.PETROL, 6)
@@ -26,7 +26,7 @@ static func mast(b: B, art: String, punkte: PackedVector3Array) -> void:
 	else:
 		var gross: bool = art == "mast_380"
 		var hoehe: float = punkte[-1].y + 0.56
-		b.gittermast(hoehe, 1.12 if gross else 0.74, 0.2 if gross else 0.16)
+		b.gittermast(hoehe, 0.98 if gross else 0.64, 0.2 if gross else 0.16)
 		for p: Vector3 in punkte:
 			if p.x > 0.0:
 				b.quader(0, p.y + 0.38, 0, 2.0 * p.x + 0.42, 0.18, 0.23, P.STAHL)
@@ -41,7 +41,7 @@ static func _portal(b: B, z: float, h: float, halbe: float, y: float, fachwerk: 
 	for seite: int in [-1, 1]:
 		var x: float = seite * halbe
 		b.quader(x, y, z, 0.42, 0.35, 0.46, P.BETON)
-		b.quader(x, y + 0.35, z, 0.2, h - y - 0.35, 0.22, P.STAHL)
+		b.quader(x, y + 0.35, z, 0.17, h - y - 0.35, 0.18, P.STAHL)
 		b.balken(Vector3(x, h - 0.67, z), Vector3(x * 0.64, h, z), 0.12, 0.105, P.ASPHALT)
 		if fachwerk:
 			b.quader(x, y + 0.2, z - 0.27, 0.12, h - y - 0.2, 0.12, P.ASPHALT)
@@ -187,7 +187,7 @@ static func gemeinsam(b: B, art: String, punkte: PackedVector3Array) -> void:
 		b.zylinder(0, 0, 0, 0.325, 0.253, 0.513, P.BETON)
 		b.zylinder(0, 0.513, 0, 0.192, 0.119, h - 0.513, P.HOLZ)
 	else:
-		b.gittermast(h, 1.073 if hoch else 0.768, 0.176)
+		b.gittermast(h, 0.96 if hoch else 0.65, 0.176)
 	var farbe: Color = P.HOLZ if klein else P.STAHL
 	for i: int in punkte.size():
 		var p: Vector3 = punkte[i]
@@ -195,7 +195,24 @@ static func gemeinsam(b: B, art: String, punkte: PackedVector3Array) -> void:
 		var mitte := Vector3(0, oben.y, 0)
 		b.rohr(mitte, oben, 0.132, farbe, 3, false)
 		b.rohr(mitte - Vector3.UP * 0.611, oben, 0.063, P.SCHIEFER, 3, false)
-		b.rohr(p, oben, 0.124, P.PETROL, 3, false)
+		var farbe_isolator: Color = P.PETROL
+		if art.begins_with("mast_doppel"):
+			farbe_isolator = P.GELB if i < 3 else P.KALK
+		b.rohr(p, oben, 0.146, farbe_isolator, 4, false)
 		b.dreieck(p, p + Vector3(0.113, 0, -0.084), p + Vector3(-0.113, 0, -0.084), P.KALK)
 		if i == 2:
 			b.quader(0, oben.y + 0.086, 0, 0.409, 0.176, 0.416, P.GELB if zweig or art == "mast_misch" else P.BLAU)
+
+
+static func kabelende(b: B, punkte: PackedVector3Array) -> void:
+	mast(b, "mast_20", punkte)
+	b.platte(0, 0, 0.39, 1.48, 0.15, 1.22, 0.16, P.BETON)
+	b.quader(0, 0.15, 0.55, 1.18, 0.87, 0.67, P.PETROL)
+	b.quader(0, 1.02, 0.55, 1.24, 0.1, 0.74, P.SILBER)
+	b.quader(0, 0.48, 0.89, 0.34, 0.27, 0.03, P.GELB)
+	for p: Vector3 in punkte:
+		var ende := Vector3(p.x * 0.47, 1.12, 0.55)
+		var knick := Vector3(ende.x, 2.19, 0.42)
+		b.rohr(p, knick, 0.053, P.EISEN, 4, false)
+		b.rohr(knick, ende, 0.062, P.EISEN, 4, false)
+		b.zylinder(ende.x, ende.y, ende.z, 0.13, 0.08, 0.31, P.KLINKER, 5)

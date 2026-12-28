@@ -35,6 +35,16 @@ static var _kann: Dictionary = {}
 static var _felder: Dictionary = {}
 
 
+static var _mass := 0.0
+
+
+## Masten sollen etwa 30 % kleiner sein. Bis die Modelle das selbst sind, werden sie hier verkleinert.
+static func mass() -> float:
+	if _mass == 0.0:
+		_mass = 0.7 if Modelle.netz("mast_110").get_aabb().size.y > 6.6 else 1.0
+	return _mass
+
+
 static func modelle() -> GDScript:
 	return load("res://modelle/modelle.gd")
 
@@ -75,7 +85,7 @@ static func sitze_fuer(art: String, v: int, links: bool) -> PackedVector3Array:
 		var liste := Array(alle)
 		liste.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
 		return PackedVector3Array(liste.slice(0, 4) if v == 1 else liste.slice(4))
-	if not art.begins_with("mast_doppel"):
+	if not art.begins_with("mast_doppel") and not art.ends_with("_2"):
 		return alle
 	var halb := alle.size() >> 1
 	var eins := alle.slice(0, halb)
@@ -155,7 +165,7 @@ static func anschluss_punkte(p: Vector3, u: Vector2, v: int) -> PackedVector3Arr
 	if Modelle.SEILPUNKTE.has(art):
 		liste = Array(Modelle.SEILPUNKTE[art]).map(func(q: Vector3) -> Vector2: return Vector2(q.x, q.y))
 	for q: Vector2 in liste:
-		aus.append(p + Vector3(n.x * q.x, q.y, n.y * q.x))
+		aus.append(p + Vector3(n.x * q.x, q.y, n.y * q.x) * mass())
 	return aus if not Modelle.SEILPUNKTE.has(art) else ordne(aus, u)
 
 

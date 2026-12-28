@@ -85,8 +85,18 @@ func monate(n: int) -> String:
 	return t("zeit.monat_1" if n == 1 else "zeit.monat_n", [n])
 
 
+## Nach „in“ und „seit“
+func monaten(n: int) -> String:
+	return t("zeit.monaten_1" if n == 1 else "zeit.monaten_n", [n])
+
+
 func km(d: float) -> String:
 	return t("einheit.km", [roundi(d)])
+
+
+## Monat und Jahr eines Spielmonats
+func datum(m: int) -> String:
+	return t("auftrag.datum", [monat(m % 12), floori(m / 12.0) + 1])
 
 
 func monat(m: int) -> String:

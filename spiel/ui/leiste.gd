@@ -63,9 +63,14 @@ func _ready() -> void:
 	for c: Control in [bauen, karten, baustellen]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_form.add_child(c)
-	_knopf.pressed.connect(func() -> void: oeffne("" if _fertig() else "bauen"))
+	_knopf.pressed.connect(func() -> void:
+		if bereich.is_empty() and bed.kamera.plan_an:
+			netzplan.emit()
+		else:
+			oeffne("" if _fertig() else "bauen"))
 	add_child(_knopf)
 	Spiel.stand_neu.connect(frische_auf)
+	bed.kamera.plan_neu.connect(frische_auf)
 	frische_auf()
 	_stelle()
 
@@ -80,8 +85,8 @@ func melde_gross(name_: String, c: Control) -> void:
 func _tipp(n: String) -> Variant:
 	if n == bereich:
 		return ""
-	if not Einfuehrung.frei(n):
-		return [[Texte.t("leiste." + n), "Fett"], [Texte.t("lehre.spaeter"), "Klein"]]
+	if not Begleiter.frei(n):
+		return [[Texte.t("leiste." + n), "Fett"], [Texte.t("begleiter.spaeter"), "Klein"]]
 	match n:
 		"entwicklung":
 			var p := int(Spiel.s.pt)
@@ -97,7 +102,7 @@ func _tipp(n: String) -> Variant:
 func _druecke(n: String) -> void:
 	match n:
 		"netzplan":
-			if Einfuehrung.frei(n):
+			if Begleiter.frei(n):
 				netzplan.emit()
 		"menue":
 			menue.emit()
@@ -106,7 +111,7 @@ func _druecke(n: String) -> void:
 
 
 func oeffne(b: String) -> void:
-	if b == bereich or b and not Einfuehrung.frei(b):
+	if b == bereich or b and not Begleiter.frei(b):
 		return
 	var alt := bereich
 	bereich = b
@@ -137,9 +142,9 @@ func zurueck() -> bool:
 	return true
 
 
-## Der Knopf beendet nur das Bauen und die grossen Bereiche. Neben den kleinen Fluegeln heisst er weiter „Bauen“.
+## Der Knopf beendet das Bauen, die grossen Bereiche und den Netzplan. Neben den kleinen Fluegeln heisst er weiter „Bauen“.
 func _fertig() -> bool:
-	return bereich == "bauen" or gross_offen()
+	return bereich == "bauen" or gross_offen() or bed.kamera.plan_an
 
 
 ## Rechteck eines Symbols oder des Knopfs, fuer die Einfuehrung.
@@ -153,11 +158,11 @@ func gross_offen() -> bool:
 
 func frische_auf() -> void:
 	for n: String in _k:
-		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Einfuehrung.frei(n)
-	_knopf.gesperrt = not Einfuehrung.frei("bauen")
+		(_k[n] as Symbolknopf).gesperrt = n != "menue" and not Begleiter.frei(n)
+	_knopf.gesperrt = not Begleiter.frei("bauen") and not _fertig()
 	_k.entwicklung.marke = "." if int(Spiel.s.pt) > 0 else ""
 	var n := (Spiel.s.proj as Array).size()
-	_k.baustellen.marke = str(n) if n > 0 and Einfuehrung.frei("baustellen") else ""
+	_k.baustellen.marke = str(n) if n > 0 and Begleiter.frei("baustellen") else ""
 	bauen.frische_auf()
 	var weit := _fertig()
 	_knopf.symbol = "haken" if weit else "schaufel"

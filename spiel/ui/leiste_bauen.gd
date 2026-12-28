@@ -3,13 +3,14 @@ extends Control
 ## Inhalt der Leiste beim Bauen: Kategorien unten, Bauwerke darueber, Einzelheiten im Fluegel.
 
 ## Name, Platz, Symbol
-const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 178.0, "werk"], ["speicher", 290.0, "speicher"], ["rohstoffe", 402.0, "lore"]]
+const KATEGORIEN := [["leitungen", -402.0, "leitungen"], ["umspannwerke", -290.0, "umspannwerke"], ["erneuerbar", -178.0, "blatt"], ["klassisch", 158.0, "werk"], ["speicher", 250.0, "speicher"], ["rohstoffe", 342.0, "lore"]]
+const PLANEN := 454.0
 const PLAETZE := [-462.0, -366.0, -270.0, -174.0, 78.0, 174.0, 270.0, 366.0]
 ## Was in welcher Kategorie an welchem Platz liegt. Zahlen sind Spannungen.
 const INHALT := {
 	leitungen = [0, 1, 2],
 	umspannwerke = ["sp", "uw", "uw3"],
-	erneuerbar = [null, "wind", "solar", "wasser", "off", "bio", "geo"],
+	erneuerbar = [null, "windpark", "solarpark", "wasser", "seepark", "bio", "geo"],
 	klassisch = [null, "gas", "kohle", "braun", "oel", "atom"],
 	speicher = [null, null, null, null, "bat", "psw"],
 	rohstoffe = ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g"],
@@ -23,8 +24,10 @@ var kategorie := "erneuerbar"
 ## Gewaehlter Eintrag, null = keiner
 var wahl: Variant = null
 ## Zuletzt gezeigter Eintrag, bleibt beim Zuklappen stehen
-var _letzt: Variant = "wind"
+var _letzt: Variant = "windpark"
 var _seite := -1
+## Links steht der Begleiter, dann geht der Fluegel rechts auf.
+var links_zu := false
 ## Gemerkte Groesse je Bauwerk
 var _groesse: Dictionary = {}
 var _kat: Dictionary = {}
@@ -37,6 +40,8 @@ var _preis := ""
 var _preis_ton := Werte.TEXT
 var _hin := Button.new()
 var _zahlung: Wahlschiene
+var _art: Wahlschiene
+var _planen: Symbolknopf
 var _angebot := ""
 
 
@@ -68,6 +73,19 @@ func _ready() -> void:
 		_beschreibe(), true, 34.0)
 	_fluegel.add_child(_zahlung)
 	_zahlung.size = Vector2(BREIT - 20.0, 34)
+	_art = Wahlschiene.neu([], func(i: int) -> void:
+		bed.bauen.wie = Leitungsart.moeglich(int(_letzt))[i]
+		_beschreibe(), false, 34.0)
+	_fluegel.add_child(_art)
+	_art.position = Vector2(12, 74)
+	_planen = Symbolknopf.neu("planen", func() -> Variant: return Texte.t("planen.aus" if Spiel.planung.an else "planen.an"), func() -> void: Spiel.planung.an = not Spiel.planung.an, Vector2(66, 58), 28.0)
+	_planen.position = Vector2(PLANEN - 33.0, -59.0)
+	add_child(_planen)
+	Spiel.planung.neu.connect(func() -> void:
+		_planen.gewaehlt = Spiel.planung.an
+		_planen.marke = "." if not Spiel.planung.leer() else ""
+		if Spiel.planung.an and Bauen.ist_park(bed.bauen.werkzeug):
+			lege_weg())
 	_hin.theme_type_variation = "KnopfFlach"
 	_hin.focus_mode = Control.FOCUS_NONE
 	_hin.text = Texte.t("leiste.freischalten")
@@ -80,7 +98,7 @@ func _eintrag(i: int) -> Variant:
 	var l: Array = INHALT[kategorie]
 	var e: Variant = l[i] if i < l.size() else null
 	## Was es im gewaehlten Regelwerk nicht gibt oder in der Einfuehrung noch nicht dran ist, bleibt weg.
-	return null if e is String and _groessen(e).is_empty() or e != null and not Einfuehrung.frei(e) else e
+	return null if e is String and _groessen(e).is_empty() or e != null and not Begleiter.frei(e) else e
 
 
 func _ist(e: Variant) -> bool:
@@ -105,7 +123,7 @@ static func alle() -> Array[String]:
 	var l: Array[String] = []
 	for k: String in INHALT:
 		for e: Variant in INHALT[k]:
-			if e is String and not _groessen(e).is_empty() and Einfuehrung.frei(e):
+			if e is String and not _groessen(e).is_empty() and Begleiter.frei(e):
 				l.append(e)
 	return l
 
@@ -132,6 +150,18 @@ func _tipp(e: Variant) -> Variant:
 	if gesperrt(e):
 		z.append([Texte.t("bauen.lernen", [Texte.koennen(faehigkeit(e))]), "Klein"])
 	return z
+
+
+## Kachel dieses Bauwerks, oder die Kategorie, in der es liegt
+func stelle_von(k: String) -> Rect2:
+	for i in _kacheln.size():
+		var e: Variant = _eintrag(i)
+		if e is String and e == k and _kacheln[i].visible:
+			return _kacheln[i].get_global_rect()
+	for n: String in INHALT:
+		if (INHALT[n] as Array).has(k):
+			return (_kat[n] as Control).get_global_rect()
+	return Rect2()
 
 
 # ---------- Waehlen ----------
@@ -172,6 +202,11 @@ func _nimm() -> void:
 	if wahl is int:
 		if not gesperrt(wahl):
 			bed.bauen.wunsch = wahl
+			if not Leitungsart.moeglich(wahl).has(bed.bauen.wie):
+				bed.bauen.wie = Leitungsart.EINFACH
+	elif Spiel.planung.an and Bauen.ist_park(bauart(wahl)):
+		bed.meldung.emit(Texte.t("planen.kein_park"), Werte.WARN)
+		wahl = null
 	elif not gesperrt(bauart(wahl)):
 		bed.waehle("", "")
 		bed.kamera.plan_an = false
@@ -181,6 +216,7 @@ func _nimm() -> void:
 
 func lege_weg() -> void:
 	wahl = null
+	bed.bauen.wie = Leitungsart.EINFACH
 	bed.brich_ab()
 	frische_auf()
 
@@ -195,7 +231,7 @@ func zurueck() -> bool:
 
 ## -1 links, 1 rechts, 0 keiner
 func fluegel() -> int:
-	return 0 if wahl == null else _seite
+	return 0 if wahl == null else 1 if links_zu else _seite
 
 
 func fluegel_hoch() -> float:
@@ -203,7 +239,7 @@ func fluegel_hoch() -> float:
 
 
 func _grund_hoch() -> float:
-	return 206.0 if _schiene.visible else 80.0
+	return 206.0 if _schiene.visible else 124.0 if _art.visible else 80.0
 
 
 # ---------- Anzeige ----------
@@ -212,7 +248,7 @@ func frische_auf() -> void:
 		return
 	for n: String in _kat:
 		_kat[n].gewaehlt = n == kategorie
-		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Einfuehrung.frei(e))
+		(_kat[n] as Symbolknopf).visible = (INHALT[n] as Array).any(func(e: Variant) -> bool: return e != null and Begleiter.frei(e))
 	for i in _kacheln.size():
 		var e: Variant = _eintrag(i)
 		var k := _kacheln[i]
@@ -222,6 +258,7 @@ func frische_auf() -> void:
 		k.bild = Modellbilder.bild(e if e is String else "leitung_%d" % e)
 		k.gesperrt = gesperrt(e)
 		k.gewaehlt = _ist(e)
+	_planen.visible = Ideen.an("planungsmodus") and not Begleiter.fuehrt()
 	_beschreibe()
 
 
@@ -231,24 +268,42 @@ func _beschreibe() -> void:
 	_preis_ton = Werte.TEXT
 	var fehlt := ""
 	var g: Array[String] = []
+	var arten: Array[int] = []
 	if e is int:
 		var sp: Dictionary = Spiel.spannungen[e]
 		fehlt = faehigkeit(e)
-		_preis = Texte.t("leiste.je_km", [Texte.geld((RegelnBauen.leitungskosten(101.0, e, Spiel.s) - RegelnBauen.leitungskosten(1.0, e, Spiel.s)) / 100.0)])
-		_zeile = Texte.t("leiste.leitung", [Texte.mw_rund(sp.cap), int(sp.max)]) if float(sp.max) < 100.0 else Texte.t("leiste.leitung_weit", [Texte.mw_rund(sp.cap)])
+		arten = Leitungsart.moeglich(e)
+		if not arten.has(bed.bauen.wie):
+			bed.bauen.wie = Leitungsart.EINFACH
+		var wie := Leitungsart.werte(bed.bauen.wie)
+		_preis = Texte.t("leiste.je_km", [Texte.geld((RegelnBauen.leitungskosten(101.0, e, Spiel.s, wie) - RegelnBauen.leitungskosten(1.0, e, Spiel.s, wie)) / 100.0)])
+		_zeile = Texte.t("leiste.kabel" if wie.kabel else "leiste.leitung", [Texte.mw_rund(float(sp.cap) * wie.sys), int(sp.max)])
 	else:
 		g = _groessen(e)
 		var k := bauart(e)
 		fehlt = faehigkeit(k)
 		var c := Spiel.kosten(k)
 		_preis = Texte.geld(c)
+		if Bauen.ist_park(k):
+			c = RegelnParks.kosten_je_anlage(Spiel.s, k)
+			_preis = Texte.t("park.preis_" + k, [Texte.geld(c)])
+		elif Groessen.ist_staumauer(k):
+			var st: Array = (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei)
+			if not st.is_empty():
+				c = st.map(func(w: Dictionary) -> float: return float(w.kosten)).min()
+				_preis = Texte.t("leiste.ab", [Texte.geld(c)])
 		if fehlt.is_empty() and Spiel.zahlbar(c):
 			_preis_ton = Werte.ROT
 		_zeile = kennzahlen(k)
 	if fehlt:
 		_zeile = Texte.t("bauen.lernen", [Texte.koennen(fehlt)])
 	_hin.visible = not fehlt.is_empty()
-	_zahlung.visible = e is String and fehlt.is_empty() and Bauen.projektfaehig(bauart(e))
+	_art.visible = arten.size() > 1 and fehlt.is_empty()
+	if _art.visible:
+		_art.eintraege = arten.map(func(i: int) -> Array: return [Texte.t("leitungsart.%d" % i), "", true, Texte.t("leitungsart.%d_tipp" % i)])
+		_art.wahl = arten.find(bed.bauen.wie)
+		_art.size = Vector2(BREIT - 20.0, 34)
+	_zahlung.visible = e is String and fehlt.is_empty() and not Bauen.ist_park(e) and Bauen.projektfaehig(bauart(e))
 	_zahlung.wahl = 1 if bed.bauen.zahlen == "projekt" else 0
 	_schiene.visible = g.size() > 1
 	if g.size() > 1:
@@ -271,8 +326,15 @@ static func kennzahlen(k: String) -> String:
 		return Texte.t("leiste.trafo", [Texte.t("spannung.%d" % int(t.lv[0])).trim_suffix(" kV"), Texte.t("spannung.%d" % int(t.lv[1])), Texte.mw_rund(Spiel.trafo_kapazitaet({k = k}))])
 	if k == "sp":
 		return Texte.t("leiste.schaltpunkt")
-	if t.t == "r":
+	if t.t == "r" and not Bauen.ist_park(k):
 		return rohstoffzeile(k)
+	if Bauen.ist_park(k):
+		var w := RegelnParks.park_werte(Spiel.s, k)
+		return Texte.t("park.kennzahl_tagebau", [int(w.max_zellen)]) if k == "tagebau" else Texte.t("park.kennzahl", [Texte.mw(w.mw), int(w.max_zellen)])
+	if Groessen.ist_staumauer(k):
+		var frei := (Spiel.R.wasserstellen(Spiel.s) as Array).filter(func(w: Dictionary) -> bool: return w.frei).size()
+		if not (Spiel.R.wasserstellen(Spiel.s) as Array).is_empty():
+			return Texte.t("leiste.stellen_1" if frei == 1 else "leiste.stellen", [frei])
 	if t.get("src", "") in ["bat", "psw"]:
 		return Texte.t("leiste.speicher_abend", [Texte.mw_rund(t.mw)])
 	var vorher := Spiel.bilanz()
@@ -321,14 +383,15 @@ func _male_fluegel() -> void:
 
 func stelle(da: Dictionary) -> void:
 	var t: float = da.bauen
+	var rechts := _seite > 0 or links_zu
 	modulate.a = t
 	visible = t > 0.02
 	for i in _kacheln.size():
 		_kacheln[i].position = Vector2(PLAETZE[i], -(66.0 + 20.0 * (t - 1.0)) - 78.0)
-	var l: float = da.fluegel_l if _seite < 0 else da.fluegel_r
+	var l: float = da.fluegel_l if not rechts else da.fluegel_r
 	_fluegel.modulate.a = clampf(l * 1.6 - 0.6, 0.0, 1.0)
 	_fluegel.visible = l > 0.35
-	_fluegel.position = Vector2(-494.0 if _seite < 0 else 116.0, -146.0 - fluegel_hoch())
+	_fluegel.position = Vector2(-494.0 if not rechts else 116.0, -146.0 - fluegel_hoch())
 	_zahlung.position = Vector2(12, _grund_hoch() - 6.0)
 	_hin.position = Vector2(BREIT - 6.0 - _hin.size.x, 164.0 if _schiene.visible else 36.0)
 

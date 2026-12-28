@@ -17,6 +17,11 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"molkerei_2": 4, "baeckerei_2": 4, "papier_2": 5, "moebel_2": 5, "fahrrad_2": 5,
+	"tagebau_frei": 2.5, "tagebau_abbau": 2.5, "tagebau_leer": 2.5, "tagebau_gruen": 2.5, "bagger": 2.5,
+	"terrasse_gerade_1": 1.5, "terrasse_ecke_1": 1.5, "terrasse_ende_1": 1.5, "terrasse_gerade_2": 1.5, "terrasse_ecke_2": 1.5, "terrasse_ende_2": 1.5,
+	"mast_20_2": 2.5, "mast_110_2": 2.5, "mast_380_2": 2.5, "kabelende_20": 2.5,
+	"windrad": 2.5, "windrad_m": 2.5, "windrad_g": 2.5, "parkanschluss": 2.5, "solarfeld_1": 2.5, "solarfeld_2": 2.5, "solarfeld_3": 2.5, "seerad": 2.5, "seerad_g": 2.5, "seeplattform": 2.5,
 	"acker": 4.7, "kornfeld": 4.7, "hecke": 3.3, "einzelhof": 3.3, "bootssteg": 3.5,
 	"strasse_gerade": 4.2, "strasse_kurve": 4.2, "strasse_abzweig": 4.2,
 	"strasse_kreuzung": 4.2, "strasse_ende": 4.2, "strasse_bruecke": 6.3,
@@ -57,6 +62,7 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"einzelhof",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
 	"stadt_1", "stadt_2", "stadt_3", "stadt_4",
@@ -65,10 +71,10 @@ const FENSTER := [
 	"strassendorf_5", "strassendorf_6", "strassendorf_7", "strassendorf_8",
 	"uferdorf_1", "uferdorf_2", "uferdorf_3", "uferdorf_4",
 	"uferdorf_5", "uferdorf_6", "uferdorf_7", "uferdorf_8",
-] + ["dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
+] + ["bagger", "dorf_1", "dorf_2", "dorf_3", "dorf_4", "dorf_5", "dorf_6", "dorf_7", "dorf_8", "netz", "netz_m", "netz_g", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter", "oel", "oel_g", "psw", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "geo", "geo_g", "bio", "bio_m", "umbau", "umbau_see", "atom_g", "kohle_g", "braun_g", "gas_m", "gas_g", "wasser_m", "wasser_g", "grenz", "alt", "wasser", "gas", "kohle", "braun", "atom", "kirche", "rathaus", "baustelle", "baustelle_1", "baustelle_3"]
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
-const ROTOREN := {"wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
+const ROTOREN := {"windrad": 1, "windrad_m": 1, "windrad_g": 1, "seerad": 1, "seerad_g": 1, "wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
 const SYMBOLE := [
 	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 	"firma_1", "firma_2", "firma_3", "firma_4",
@@ -118,6 +124,13 @@ func _init() -> void:
 			_pruefe(is_equal_approx(NEU[art], RegelnDaten.ARTEN[art].r), art + " hat einen anderen Spielradius")
 		_modell(art)
 	_pruefe(arten.size() == pflicht.size() + NEU.size(), "Ungeprüfte Einträge in arten()")
+	for betrieb: String in ["molkerei", "baeckerei", "papier", "moebel", "fahrrad"]:
+		var variante: Node3D = Modelle.erzeuge(betrieb, 2)
+		var form: Mesh = variante.get_node("Koerper").mesh
+		_pruefe(form != Modelle.netz(betrieb) and form.get_aabb().size != Modelle.netz(betrieb).get_aabb().size,
+				betrieb + " hat keine zweite Bauform")
+		_pruefe(form.get_aabb().is_equal_approx(Modelle.netz(betrieb + "_2").get_aabb()), betrieb + " zweite Form weicht ab")
+		variante.free()
 	for park: String in ["pw", "ps"]:
 		var vorbild: String = "wind" if park == "pw" else "solar"
 		var ort: Node3D = Modelle.erzeuge(park)
@@ -303,7 +316,7 @@ func _bewegung(ort: Node3D, art: String) -> void:
 
 func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) -> void:
 	var erwartet: Array[String] = ["Koerper"]
-	var antriebe := {"tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
+	var antriebe := {"bagger": ["Schaufelrad"], "tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
 			"bohrinsel": ["Flamme"], "kohlehafen": ["Ausleger"]}
 	for teil: String in antriebe.get(art, []):
 		erwartet.append(teil)
@@ -418,7 +431,7 @@ func _seile() -> void:
 			continue
 		var punkte: PackedVector3Array = Modelle.SEILPUNKTE[art]
 		var ecken: PackedVector3Array = netz.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var doppelt: bool = art.begins_with("mast_doppel") or art == "mast_misch"
+		var doppelt: bool = art in Modelle.DOPPEL or art.begins_with("mast_doppel") or art == "mast_misch"
 		_pruefe(punkte.size() == SEILE.get(art, 6 if doppelt else 3), art + " hat die falsche Seilzahl")
 		for p: Vector3 in punkte:
 			var abstand: float = INF

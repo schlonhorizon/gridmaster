@@ -33,7 +33,7 @@ static func baue(b: B, plan: Bauplan, art: String, variante: int) -> void:
 		"chemie":
 			Chemie.baue(b, plan, akzent)
 		_:
-			Betriebe.baue(b, art, akzent)
+			Betriebe.baue(b, art, akzent, variante >= 2)
 
 
 static func _saege(b: B, akzent: Color) -> void:

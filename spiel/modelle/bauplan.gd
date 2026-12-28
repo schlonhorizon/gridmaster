@@ -25,7 +25,7 @@ func teil(name: String, mesh: Mesh, ort: Vector3, winkel: float = 0.0) -> void:
 
 
 func instanz(art: String) -> Node3D:
-	var bewegt: bool = art in ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen"]
+	var bewegt: bool = art in ["bagger", "tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen"]
 	var wurzel: Node3D = preload("res://modelle/antrieb.gd").new() if bewegt else Node3D.new()
 	wurzel.name = art
 	var koerper := MeshInstance3D.new()

@@ -137,8 +137,7 @@ static func _schalthof(b: B, z: float, gross: bool) -> void:
 		b.quader(x - 0.384, 0.736 + 0.15 * i, z + 0.599, 0.633, 0.081, 0.049, P.STAHL)
 
 
-static func _plattform(b: B) -> void:
-	var z: float = 5.784
+static func _plattform(b: B, z: float = 5.784) -> void:
 	for x: float in [-1.537, 1.537]:
 		for t: float in [z - 1.133, z + 1.133]:
 			b.zylinder(x, 0, t, 0.267, 0.267, 1.872, P.GELB, 6)
@@ -201,3 +200,71 @@ static func _rotor(s: float, serie: bool = false) -> Mesh:
 			alt = neu
 		b.flaeche(alt[3], alt[2], alt[1], alt[0], P.ROT)
 	return b.netz()
+
+
+static func zelle(b: B, plan: Bauplan, art: String) -> void:
+	if art in ["seeplattform", "parkanschluss"]:
+		var hof := B.new()
+		if art == "seeplattform":
+			_plattform(hof, 0)
+			for i: int in 3:
+				hof.zylinder(-1.04 + i * 0.48, 4.557, 0, 0.14, 0.1, 0.52, P.KLINKER, 6)
+			b.einsetzen(hof, Vector3.ZERO, 0, 0.88)
+		else:
+			_schalthof(b, 0, true)
+		return
+	var see: bool = art.begins_with("seerad")
+	var s: float = 0.80 if art.ends_with("_g") else (0.72 if see or art.ends_with("_m") else 0.62)
+	if see:
+		b.zylinder(0, 0, 0, 0.53, 0.43, 1.27, P.GELB)
+		b.zylinder(0, 1.27, 0, 0.76, 0.76, 0.14, P.EISEN)
+		b.zylinder(0, 1.41, 0, 0.36, 0.3, 0.39, P.GELB)
+		for x: float in [-0.14, 0.14]:
+			b.quader(x, 0.08, 0.56, 0.05, 1.2, 0.06, P.EISEN)
+		for i: int in 5:
+			b.quader(0, 0.15 + i * 0.24, 0.56, 0.29, 0.04, 0.05, P.SILBER)
+	else:
+		b.quader(0, 0, 1.34, 0.43, 0.08, 1.62, P.KIES)
+		b.zylinder(0, 0, 0, 0.75, 0.63, 0.13, P.KIES)
+		b.zylinder(0, 0.13, 0, 0.48, 0.39, 0.16, P.BETON)
+		b.zylinder(0, 0.29, 0, 0.32, 0.25, 0.76, P.PETROL)
+		b.quader(0, 0.29, 0.29, 0.19, 0.52, 0.09, P.EISEN)
+	var y: float = 1.8 if see else 1.05
+	var ringe: int = 2 if art.ends_with("_g") else (1 if art.ends_with("_m") else 0)
+	for i: int in ringe:
+		b.zylinder(0, y + (4.52 - i * 0.63) * s, 0, 0.26 * s, 0.255 * s, 0.29 * s, P.ROT)
+	_turbine(b, plan, _rotor(s, true), 0, Vector2.ZERO, y + 6.7 * s, y, s, 0.38)
+
+
+# Spitze nach ±Z. Die Knicke der Sechseckkante liegen genau auf Reihengrenzen.
+static func solar(b: B, art: String, boden: Callable) -> void:
+	var stufe: int = art.right(1).to_int()
+	var anzahl: int = stufe + 1
+	var schritt: float = 1.25 / anzahl
+	for i: int in 4 * anzahl:
+		var z: float = i * schritt - 2.5
+		var hinten: float = minf(1.25, 2.5 - absf(z)) * sqrt(3.0)
+		var vorn: float = minf(1.25, 2.5 - absf(z + schritt)) * sqrt(3.0)
+		var spalten: int = ceili(maxf(hinten, vorn) * 2)
+		for j: int in spalten:
+			var a: float = 2.0 * j / spalten - 1
+			var c: float = 2.0 * (j + 1) / spalten - 1
+			var x: float = (a + c) * (hinten + vorn) * 0.25
+			var mitte: float = z + schritt * 0.5
+			var y: float = boden.call(x, mitte) if boden.is_valid() else 0.0
+			b.quader(x, y, mitte, 0.065, 0.29, 0.07, P.STAHL)
+			var ecken := PackedVector3Array()
+			for t: float in [0.035, 0.94]:
+				var r: float = lerpf(hinten, vorn, t)
+				for u: float in [a, c]:
+					var p := Vector3(r * u, 0.32 + (0.5 - t) * schritt * 0.36, z + schritt * t)
+					if boden.is_valid():
+						p.y += float(boden.call(p.x, p.z))
+					ecken.append(p)
+			var glas: Color = P.MODUL.lerp(P.BLAU, 0.38 + 0.12 * ((i + j) % 2 + 3 - stufe))
+			b.dreieck(ecken[0], ecken[2], ecken[3], glas)
+			b.dreieck(ecken[0], ecken[3], ecken[1], glas)
+			var versatz := Vector3.UP * 0.006
+			b.flaeche(ecken[0] + versatz, ecken[0].lerp(ecken[2], 0.08) + versatz,
+					ecken[1].lerp(ecken[3], 0.08) + versatz, ecken[1] + versatz, P.SILBER)
+			b.flaeche(ecken[2], ecken[2] + Vector3.DOWN * 0.035, ecken[3] + Vector3.DOWN * 0.035, ecken[3], P.STAHL)
