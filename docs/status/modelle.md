@@ -2,7 +2,7 @@
 
 ## Runde 8 · Klänge
 
-**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 5 im Commit `modelle: Acht Kundenschleifen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 6 im Commit `modelle: Baustelle mit Werkzeug und Schlägen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
 
 ### Fertig
 
@@ -10,9 +10,10 @@
 - **2. Fünf Baugeräusche** `d556d02` Leitungsbeginn bei −12 dBTP, Abschluss, Auftrag, Fertigstellung und Abriss bei −23,5 bis −22 LUFS.
 - **3. Sieben Ereignisse** `d5887f3` FFmpeg misst −20,1 bis −19,9 LUFS, bei Punkt und Geld −12 und −12,1 dBTP. Notfall hat zwei Schläge.
 - **4. Sieben Kraftwerkschleifen** `1a4e6ef` 12–18 s mit Überblendung, −28,1 bis −28 LUFS. Übergänge nach Dekodierung geprüft. Windrad und Trafo selbst berechnet.
-- **5. Acht Kundenschleifen** 12–19 s, jeweils −28 LUFS. Steinimpulse im Tagebau zurückgenommen, alle acht Übergänge rechnerisch geprüft.
+- **5. Acht Kundenschleifen** `5333b42` 12–19 s, jeweils −28 LUFS. Steinimpulse im Tagebau zurückgenommen, alle acht Übergänge rechnerisch geprüft.
+- **6. Baustelle mit Werkzeug und Schlägen** 19 s bei −28 LUFS, Übergang bei −60 dBFS. Baustellenaufnahme auf mögliche Hintergrundstimmen anhören.
 
-**Offen** Gruppen 6–8 und Hörprobe.
+**Offen** Gruppen 7–8 und Hörprobe.
 
 **Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
 

@@ -61,3 +61,9 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | [tagebau.ogg](./tagebau.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_01.ogg`<br>[YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_02.ogg` | CC0 |
 | [dorf.ogg](./dorf.ogg) | [isaiah658](https://opengameart.org/content/ambient-bird-sounds) · `birds-isaiah658_0.ogg`<br>[Eigensynthese](./dorf.ogg) · Luftströmung<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_highway.ogg` | CC0 |
 | [stadt.ogg](./stadt.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_highway.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[Eigensynthese](./stadt.ogg) · Luftströmung | CC0 |
+
+## Arbeit
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [baustelle.ogg](./baustelle.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_construction_site.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `tools_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_01.ogg` | CC0 |
