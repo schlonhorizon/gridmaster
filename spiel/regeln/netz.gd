@@ -757,6 +757,74 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			brenn_fak_map = opt["brenn_fak"]
 		else:
 			brenn_fak_map = RegelnRohstoffe.kraftwerk_faktoren(s)
+
+	# R2: Restlast-Profil fuer sinnvollen Batterie-/PSW-Einsatz vorberechnen
+	# (laedt nur aus Wind-/Sonnen-Ueberschuss, nie aus Gas; entlaedt verteilt ueber die hoechsten Restlast-Stunden)
+	var r2_ee_24: PackedFloat64Array = PackedFloat64Array()
+	var r2_ueb_24: PackedFloat64Array = PackedFloat64Array()
+	var r2_rest_24: PackedFloat64Array = PackedFloat64Array()
+	var r2_entl_gew: PackedFloat64Array = PackedFloat64Array()
+	var r2_rem_gew: PackedFloat64Array = PackedFloat64Array()
+	var r2_cap_ohne_bat: PackedFloat64Array = PackedFloat64Array()
+	var r2_min_fossil_mc: float = 999.0
+	var r2_min_gas_mc: float = 999.0
+	if r2 and n_bat > 0:
+		r2_ee_24.resize(24)
+		r2_ueb_24.resize(24)
+		r2_rest_24.resize(24)
+		r2_entl_gew.resize(24)
+		r2_rem_gew.resize(24)
+		r2_cap_ohne_bat.resize(24)
+		var imp_sum_cap: float = 0.0
+		for ni_c: int in range(n_ns):
+			imp_sum_cap += ns_imp_cap[ni_c]
+		for vi_c: int in range(n_vc):
+			imp_sum_cap += vc_mw[vi_c]
+		for gi_m: int in range(n_gs):
+			var src_m: String = gs_src[gi_m]
+			if src_m == "gas" or src_m == "kohle" or src_m == "braun" or src_m == "oel" or src_m == "bio":
+				r2_min_fossil_mc = minf(r2_min_fossil_mc, gs_mc[gi_m])
+			if src_m == "gas":
+				r2_min_gas_mc = minf(r2_min_gas_mc, gs_mc[gi_m])
+		var max_rl: float = 0.0
+		var sum_rl: float = 0.0
+		for hh: int in range(24):
+			var sg_f: float = 0.94 if (hat_smartgrid and hh >= 17 and hh <= 21) else 1.0
+			var l_hh: float = 0.0
+			for ci_h: int in range(n_cs):
+				l_hh += RegelnDaten.bedarf(s, cs[ci_h], m, hh, kaelte) * sg_f
+			var ee_hh: float = 0.0
+			var cap_hh: float = imp_sum_cap
+			for gi_h: int in range(n_gs):
+				var src_h: String = gs_src[gi_h]
+				if src_h == "bat" or src_h == "psw":
+					continue
+				var p_gh: float = RegelnDaten.leistung(s, gs[gi_h], hh, m, wx)
+				if brenn_fak_map.has(gs_id[gi_h]):
+					p_gh *= float(brenn_fak_map[gs_id[gi_h]])
+				cap_hh += p_gh
+				if src_h == "wind" or src_h == "solar":
+					ee_hh += p_gh
+			var rl_hh: float = maxf(0.0, l_hh - ee_hh)
+			r2_ee_24[hh] = ee_hh
+			r2_ueb_24[hh] = maxf(0.0, ee_hh - l_hh)
+			r2_rest_24[hh] = rl_hh
+			r2_cap_ohne_bat[hh] = cap_hh
+			max_rl = maxf(max_rl, rl_hh)
+			sum_rl += rl_hh
+		var avg_rl: float = sum_rl / 24.0
+		if max_rl > 0.05:
+			var schwelle: float = maxf(avg_rl * 1.12, max_rl * 0.88)
+			for hh: int in range(24):
+				var ist_abend_spitze: bool = hh >= 17 and hh <= 21 and r2_rest_24[hh] > 0.05
+				var ist_sonst_spitze: bool = r2_rest_24[hh] >= schwelle
+				if ist_abend_spitze or ist_sonst_spitze:
+					r2_entl_gew[hh] = maxf(0.15, r2_rest_24[hh] - avg_rl * 0.50)
+			var akk: float = 0.0
+			for hh_rev: int in range(23, -1, -1):
+				akk += r2_entl_gew[hh_rev]
+				r2_rem_gew[hh_rev] = akk
+
 	var gen_c_buf: PackedFloat64Array = PackedFloat64Array()
 	gen_c_buf.resize(n_gen)
 	var gen_w_buf: PackedFloat64Array = PackedFloat64Array()
@@ -780,10 +848,26 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			var c_val: float
 			var w_val: float
 			if src == "bat" or src == "psw":
-				c_val = minf(gs_bat_mw[gi], float(soc[gs_id[gi]]))
+				var soc_akt: float = float(soc[gs_id[gi]])
+				var max_entl: float = minf(gs_bat_mw[gi], soc_akt)
 				if r2:
-					w_val = (minf(pi - 5.0, 95.0) if abend else minf(pi - 5.0, 155.0)) if rule_bat else 600.0
+					if not rule_bat:
+						c_val = max_entl
+						w_val = 600.0
+					elif r2_entl_gew.size() == 24 and r2_entl_gew[h] > 0.0 and r2_rem_gew[h] > 0.0:
+						var ist_knapp: bool = r2_rest_24[h] > r2_cap_ohne_bat[h] - 0.5
+						var budget_h: float = soc_akt * (r2_entl_gew[h] / r2_rem_gew[h])
+						c_val = max_entl if ist_knapp else minf(max_entl, budget_h)
+						var ziel_w: float = minf(pi - 5.0, 95.0)
+						if r2_min_gas_mc < 900.0:
+							ziel_w = minf(ziel_w, r2_min_gas_mc - 4.0)
+						w_val = maxf(25.0, ziel_w)
+					else:
+						# Ausserhalb der Spitzenstunden nicht entladen (nur bei drohendem Ausfall)
+						c_val = max_entl
+						w_val = 600.0
 				else:
+					c_val = max_entl
 					w_val = 75.0 if (abend and rule_bat) else 600.0
 			else:
 				c_val = RegelnDaten.leistung(s, gs[gi], h, m, wx)
@@ -830,9 +914,29 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 			co_arr[e ^ 1] = 1500.0
 		var v_exp_grenze: float = minf(pi - 3.0, min_vc_preis - 10.0) if (r2 and n_vc > 0) else (pi - 3.0)
 		var v_exp: float = minf(pe, v_exp_grenze)
-		var bat_lade_wert: float = maxf(v_exp + 15.0, 95.0) if r2 else 58.0
+		var bat_lade_wert: float = 58.0
+		var bat_lade_skal: float = 1.0
+		if r2:
+			if n_bat > 0 and r2_ee_24.size() == 24 and r2_ee_24[h] > 0.05:
+				var ueb_h: float = r2_ueb_24[h]
+				if ueb_h > 0.05:
+					# Laden aus Wind/Sonne-Ueberschuss vor billigem Export oder Abregelung, aber strikt unter Fossil/Import
+					var obergrenze: float = minf(pi - 3.0, minf(r2_min_fossil_mc - 5.0, 52.0))
+					var wunsch_lade: float = (v_exp + 8.0) if v_exp <= 50.0 else 12.0
+					bat_lade_wert = clampf(minf(wunsch_lade, obergrenze), 8.0, maxf(8.0, obergrenze))
+					var sum_bat_mw: float = 0.0
+					for bi_s: int in range(n_bat):
+						sum_bat_mw += minf(bat_mw_arr[bi_s], (bat_mwh_arr[bi_s] - float(soc[bat_id[bi_s]])) / bat_eta)
+					if sum_bat_mw > ueb_h + 0.01:
+						bat_lade_skal = ueb_h / sum_bat_mw
+				else:
+					# Kein globaler EE-Ueberschuss: nur lokal abgeregelten 0-EUR-Wind/Solar aufnehmen, nie Fossil/Atom/Import
+					bat_lade_wert = 8.0
+			else:
+				bat_lade_wert = 0.0
+				bat_lade_skal = 0.0
 		for bi: int in range(n_bat):
-			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / bat_eta)
+			var bc: float = minf(bat_mw_arr[bi], (bat_mwh_arr[bi] - float(soc[bat_id[bi]])) / bat_eta) * bat_lade_skal
 			var e: int = de[nc + bi]
 			cp_arr[e] = bc
 			co_arr[e] = -bat_lade_wert

@@ -53,6 +53,8 @@ func _initialize() -> void:
 	_pruefe_r9_abschnitt4()
 	_pruefe_r9_abschnitt5()
 	_pruefe_r9_abschnitt6()
+	_pruefe_r9_abschnitt7()
+	_pruefe_r9_abschnitt2()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -4751,4 +4753,248 @@ func _pruefe_r9_abschnitt6() -> void:
 			float(vor7["kosten_jahr"]), float(vor7["tagespreis_jahr"]), float(vor7["krise_jahr"]),
 			echt_vt_tsd, echt_tp_tsd, rel_err_vt * 100.0, rel_err_tp * 100.0,
 		]
+	)
+
+
+func _pruefe_r9_abschnitt7() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Quellen-Tooltip-Werte: Wind nachts (mw == moeglich < hoechst, abgeregelt == 0) & Solar nachts (0, 0, hoechst > 0)
+	var s1: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s1["cash"] = 120000.0
+	s1["m"] = 5 # August
+	var w_arr1: Array[float] = []
+	for _h1: int in range(24):
+		w_arr1.append(0.55)
+	s1["wx"] = {"wind": w_arr1, "sun": 0.8, "cold": 1.0}
+	var ax: float = float(s1["sites"]["alt"]["x"])
+	var az: float = float(s1["sites"]["alt"]["z"])
+	var uw1: Dictionary = RegelnBauen.ort_setzen(s1, "uw", ax + 6.0, az, {"f": "alt"})
+	var st1: Dictionary = RegelnBauen.ort_setzen(s1, "stadt", ax - 10.0, az, {"f": "alt", "mw": 22.0, "on": 1})
+	var wp1: Dictionary = RegelnBauen.ort_setzen(s1, "wind_g", ax + 14.0, az - 8.0, {"f": "alt", "mw": 20.0, "q": 0.90})
+	var sp1: Dictionary = RegelnBauen.ort_setzen(s1, "solar_g", ax + 14.0, az + 8.0, {"f": "alt", "mw": 12.0, "q": 0.95})
+	for paar1: Array in [[String(wp1["id"]), String(uw1["id"]), 1], [String(sp1["id"]), String(uw1["id"]), 1], [String(uw1["id"]), String(st1["id"]), 1]]:
+		s1["proj"] = []
+		var l1: Dictionary = Regeln.baue_leitung(s1, String(paar1[0]), String(paar1[1]), int(paar1[2]))
+		l1["st"] = "ok"
+	s1["proj"] = []
+	var sj23: Dictionary = Regeln.strom_jetzt(s1, 23.0)
+	var q_wind: Dictionary = {}
+	var q_solar: Dictionary = {}
+	for q_e: Dictionary in sj23["quellen"]:
+		if String(q_e["art"]) == "wind":
+			q_wind = q_e
+		elif String(q_e["art"]) == "solar":
+			q_solar = q_e
+	var w_ok: bool = (
+		not q_wind.is_empty()
+		and float(q_wind["mw"]) > 3.0
+		and absf(float(q_wind["mw"]) - float(q_wind["moeglich"])) < 0.1
+		and float(q_wind["moeglich"]) < float(q_wind["hoechst"]) - 2.0
+		and float(q_wind["abgeregelt"]) < 0.05
+	)
+	var s_ok: bool = (
+		not q_solar.is_empty()
+		and float(q_solar["mw"]) < 0.05
+		and float(q_solar["moeglich"]) < 0.05
+		and float(q_solar["hoechst"]) >= 11.5
+		and float(q_solar["abgeregelt"]) < 0.05
+	)
+	_bericht(
+		"R9.7.1 Quellen nachts: Wind (mw==moeglich<hoechst, abg=0) & Solar (0, 0, hoechst>0)",
+		w_ok and s_ok,
+		"wind=(%.1f/%.1f/%.1f abg=%.1f) solar=(%.1f/%.1f/%.1f)" % [
+			float(q_wind.get("mw", 0.0)), float(q_wind.get("moeglich", 0.0)), float(q_wind.get("hoechst", 0.0)), float(q_wind.get("abgeregelt", 0.0)),
+			float(q_solar.get("mw", 0.0)), float(q_solar.get("moeglich", 0.0)), float(q_solar.get("hoechst", 0.0)),
+		]
+	)
+
+	# 2. Echte Abregelung mit Grund: "leitung" (20-kV-Leitung voll) vs. "ueberschuss" (mehr Wind als Last+Export)
+	var s2_l: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2_l["cash"] = 120000.0
+	var w_stark: Array[float] = []
+	for _h2: int in range(24):
+		w_stark.append(0.95)
+	s2_l["wx"] = {"wind": w_stark, "sun": 0.5, "cold": 1.0}
+	var uw2: Dictionary = RegelnBauen.ort_setzen(s2_l, "uw", ax + 4.0, az, {"f": "alt"})
+	var st2: Dictionary = RegelnBauen.ort_setzen(s2_l, "stadt", ax - 10.0, az, {"f": "alt", "mw": 25.0, "on": 1})
+	var wp2: Dictionary = RegelnBauen.ort_setzen(s2_l, "wind", ax + 12.0, az, {"f": "alt", "mw": 20.0, "q": 1.0})
+	# Nur eine 20-kV-Leitung (cap 8 MW) vom 20-MW-Windpark zum UW -> Leitung voll!
+	for paar2l: Array in [[String(wp2["id"]), String(uw2["id"]), 0], [String(uw2["id"]), String(st2["id"]), 1]]:
+		s2_l["proj"] = []
+		var l2_eng: Dictionary = Regeln.baue_leitung(s2_l, String(paar2l[0]), String(paar2l[1]), int(paar2l[2]))
+		l2_eng["st"] = "ok"
+	s2_l["proj"] = []
+	var sj2_l: Dictionary = Regeln.strom_jetzt(s2_l, 12.0)
+	var abg_l_mw: float = 0.0
+	var abg_l_gr: String = ""
+	for q_e2: Dictionary in sj2_l["quellen"]:
+		if String(q_e2["art"]) == "wind":
+			abg_l_mw = float(q_e2["abgeregelt"])
+			abg_l_gr = String(q_e2["abregeln_grund"])
+
+	# Ueberschuss-Fall: riesiger Windpark ueber dicke 110-kV-Leitung an kleines Dorf ohne Netzanschluss
+	var s2_u: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s2_u["cash"] = 120000.0
+	s2_u["wx"] = {"wind": w_stark, "sun": 0.5, "cold": 1.0}
+	s2_u["sites"]["alt"]["on"] = 1
+	var uw2u: Dictionary = RegelnBauen.ort_setzen(s2_u, "uw", ax + 6.0, az, {"f": "alt"})
+	var wp2u: Dictionary = RegelnBauen.ort_setzen(s2_u, "wind", ax + 14.0, az, {"f": "alt", "mw": 22.0, "q": 1.0})
+	# Kein Netzanschluss angeschlossen -> nur alt (~2 MW Last) -> Ueberschuss abgeregelt!
+	for paar_u: Array in [[String(wp2u["id"]), String(uw2u["id"]), 1], [String(uw2u["id"]), "alt", 0]]:
+		s2_u["proj"] = []
+		var lu: Dictionary = Regeln.baue_leitung(s2_u, String(paar_u[0]), String(paar_u[1]), int(paar_u[2]))
+		lu["st"] = "ok"
+	s2_u["proj"] = []
+	var sj2_u: Dictionary = Regeln.strom_jetzt(s2_u, 12.0)
+	var abg_u_mw: float = 0.0
+	var abg_u_gr: String = ""
+	for q_e3: Dictionary in sj2_u["quellen"]:
+		if String(q_e3["art"]) == "wind":
+			abg_u_mw = float(q_e3["abgeregelt"])
+			abg_u_gr = String(q_e3["abregeln_grund"])
+	_bericht(
+		"R9.7.2 Abregelung mit Grund: Leitung voll ('leitung') vs. Ueberschuss ('ueberschuss')",
+		abg_l_mw > 5.0 and abg_l_gr == "leitung" and abg_u_mw > 5.0 and abg_u_gr == "ueberschuss",
+		"leitung=%.1f(%s) ueberschuss=%.1f(%s)" % [abg_l_mw, abg_l_gr, abg_u_mw, abg_u_gr]
+	)
+
+	# 3. Batterie laedt NIE aus Gas (weder ohne Wind/Sonne noch wenn Gas im Sommer mitlaeuft)
+	var s3: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s3["cash"] = 120000.0
+	s3["m"] = 5 # August (billiger Sommer-Gaspreis)
+	var w_null: Array[float] = []
+	for _h3: int in range(24):
+		w_null.append(0.0)
+	s3["wx"] = {"wind": w_null, "sun": 0.0, "cold": 1.0}
+	var uw3: Dictionary = RegelnBauen.ort_setzen(s3, "uw", ax + 6.0, az, {"f": "alt"})
+	var g3: Dictionary = RegelnBauen.ort_setzen(s3, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var bat3: Dictionary = RegelnBauen.ort_setzen(s3, "bat_m", ax + 14.0, az + 6.0, {"f": "alt"})
+	var st3: Dictionary = RegelnBauen.ort_setzen(s3, "stadt", ax - 10.0, az, {"f": "alt", "mw": 8.0, "on": 1})
+	for paar3: Array in [[String(g3["id"]), String(uw3["id"]), 1], [String(bat3["id"]), String(uw3["id"]), 1], [String(uw3["id"]), String(st3["id"]), 1]]:
+		s3["proj"] = []
+		var l3: Dictionary = Regeln.baue_leitung(s3, String(paar3[0]), String(paar3[1]), int(paar3[2]))
+		l3["st"] = "ok"
+	s3["proj"] = []
+	var d3: Dictionary = RegelnNetz.rechne_tag(s3, 5, s3["wx"], {"soc": 0.0})
+	var chg_aus_gas: float = 0.0
+	for v_c3: float in d3["chg"]:
+		chg_aus_gas += v_c3
+	_bericht(
+		"R9.7.3 Batterie laedt nie aus Gas (auch im Sommer bei niedrigem Gaspreis)",
+		chg_aus_gas < 0.001,
+		"chg_sum=%.4f" % chg_aus_gas
+	)
+
+	# 4. Batterie laedt aus Wind/Sonne-Ueberschuss & verteilt Entladung ueber Abendspitze (17-21h statt 16h-Zacke)
+	var s4: Dictionary = s3.duplicate(true)
+	var w_nacht: Array[float] = []
+	for h4: int in range(24):
+		# Nachts & mittags starker Wind, abends (16-22h) wenig Wind -> klassischer August-Abend!
+		w_nacht.append(0.95 if (h4 < 15 or h4 >= 22) else 0.10)
+	s4["wx"] = {"wind": w_nacht, "sun": 0.85, "cold": 1.0}
+	var wp4: Dictionary = RegelnBauen.ort_setzen(s4, "wind", ax + 20.0, az, {"f": "alt", "mw": 18.0, "q": 1.0})
+	var l4_w: Dictionary = Regeln.baue_leitung(s4, String(wp4["id"]), String(uw3["id"]), 1)
+	l4_w["st"] = "ok"
+	s4["proj"] = []
+	var d4: Dictionary = RegelnNetz.rechne_tag(s4, 5, s4["wx"], {"soc": 0.0})
+	var chg_sum4: float = 0.0
+	for v_c4: float in d4["chg"]:
+		chg_sum4 += v_c4
+	var bat_16: float = float((d4["bat"] as Array)[16])
+	var abend_stunden: int = 0
+	var abend_sum: float = 0.0
+	var abend_max: float = 0.0
+	for h_ab: int in range(17, 22):
+		var bv: float = float((d4["bat"] as Array)[h_ab])
+		if bv > 0.2:
+			abend_stunden += 1
+		abend_sum += bv
+		abend_max = maxf(abend_max, bv)
+	# Auch Batterie-"moeglich" in strom_jetzt pruefen (um 15 Uhr voll geladen)
+	var sj15: Dictionary = Regeln.strom_jetzt(s4, 15.0)
+	var bat_moeg15: float = 0.0
+	for q_b: Dictionary in sj15["quellen"]:
+		if String(q_b["art"]) == "bat":
+			bat_moeg15 = float(q_b["moeglich"])
+	_bericht(
+		"R9.7.4 Batterie laedt aus Wind/Sonne & verteilt Entladung ueber Abendspitze (17-21h, keine 16h-Zacke)",
+		chg_sum4 > 10.0 and bat_16 < 0.05 and abend_stunden >= 4 and abend_sum > 8.0 and abend_max < abend_sum * 0.50 and bat_moeg15 > 4.0,
+		"chg=%.1f b16=%.2f abend_h=%d sum=%.1f max=%.1f moeg15=%.1f" % [chg_sum4, bat_16, abend_stunden, abend_sum, abend_max, bat_moeg15]
+	)
+
+
+func _pruefe_r9_abschnitt2() -> void:
+	# Kohlehafen-Kuestenregel auf beiden spielbaren Karten (buchtal2 & nordland12):
+	# 1. Keine Flussufer-Stellen erlaubt, jeder erlaubte Punkt hat echtes Meer an der Kaikante & trockenes Land dahinter
+	for karte_name: String in ["buchtal2", "nordland12"]:
+		Regeln.lade_karte(karte_name)
+		var s_k: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+		s_k["cash"] = 80000.0
+		s_k["own"] = RegelnLand.feld_ids()
+		s_k["sk"]["hafenhandel"] = 1
+		var erlaubt: int = 0
+		var fehler_kai: int = 0
+		var fehler_land: int = 0
+		var fehler_fluss: int = 0
+		var snap_ok: bool = false
+		var bau_gleich: bool = false
+		var felder_k: Dictionary = RegelnLand.karte()["felder"]
+		for fid: String in felder_k:
+			var fx: float = float(felder_k[fid]["x"])
+			var fz: float = float(felder_k[fid]["z"])
+			for ox: int in range(-44, 48, 4):
+				for oz: int in range(-44, 48, 4):
+					var px: float = fx + float(ox)
+					var pz: float = fz + float(oz)
+					if Regeln.darf_bauen(s_k, "kohlehafen", px, pz).is_empty():
+						erlaubt += 1
+						var pr: Dictionary = RegelnLand.kuesten_pruefung(px, pz)
+						var w: float = float(pr["winkel"])
+						var dx: float = sin(w)
+						var dz: float = cos(w)
+						if RegelnLand._meer_hoehe(px + dx * 4.0, pz + dz * 4.0) >= RegelnLand.MEER_SPIEGEL:
+							fehler_kai += 1
+						if RegelnLand.hoehe(px - dx * 3.5, pz - dz * 3.5) <= RegelnLand.MEER_SPIEGEL:
+							fehler_land += 1
+						if RegelnLand.fluss_abstand(px, pz) < 7.0:
+							fehler_fluss += 1
+						if not bau_gleich:
+							var inland_x: float = px - dx * 6.0
+							var inland_z: float = pz - dz * 6.0
+							var p1: Dictionary = Regeln.kohlehafen_platz(inland_x, inland_z, 16.0)
+							if bool(p1["ok"]) and Regeln.darf_bauen(s_k, "kohlehafen", float(p1["x"]), float(p1["z"])).is_empty():
+								var p2: Dictionary = Regeln.kohlehafen_platz(float(p1["x"]), float(p1["z"]), 16.0)
+								snap_ok = (
+									RegelnLand.ist_kueste(float(p1["x"]), float(p1["z"]))
+									and absf(float(p1["x"]) - float(p2["x"])) < 0.001
+									and absf(float(p1["z"]) - float(p2["z"])) < 0.001
+									and absf(float(p1["winkel"]) - float(p2["winkel"])) < 0.001
+								)
+								var gebaut: Dictionary = Regeln.baue(s_k, "kohlehafen", float(p1["x"]), float(p1["z"]))
+								bau_gleich = (
+									not gebaut.is_empty()
+									and absf(float(gebaut["x"]) - float(p1["x"])) < 0.001
+									and absf(float(gebaut["z"]) - float(p1["z"])) < 0.001
+									and absf(float(gebaut.get("winkel", -99.0)) - float(p1["winkel"])) < 0.001
+								)
+		_bericht(
+			"R9.2 Kohlehafen (%s): Kaikante im Meer, Land trocken, kein Flussufer, Einrasten == Bauwerk" % karte_name,
+			erlaubt >= 8 and fehler_kai == 0 and fehler_land == 0 and fehler_fluss == 0 and snap_ok and bau_gleich,
+			"erlaubt=%d kai_f=%d land_f=%d fluss_f=%d snap=%s gleich=%s" % [erlaubt, fehler_kai, fehler_land, fehler_fluss, str(snap_ok), str(bau_gleich)]
+		)
+
+	# Buchtal-Flussufer explizit verbieten (Proben entlang des Binnenflusses in alt/berg)
+	Regeln.lade_karte("buchtal2")
+	var fluss_punkte: Array = RegelnLand.karte().get("fluss", [])
+	var fluss_erlaubt: int = 0
+	for i_f: int in range(2, fluss_punkte.size()): # ab Punkt 2 im Binnenland (weg von der Muendung)
+		var fp: Array = fluss_punkte[i_f]
+		for dx_f: float in [-4.0, 0.0, 4.0]:
+			if RegelnLand.ist_kueste(float(fp[0]) + dx_f, float(fp[1])):
+				fluss_erlaubt += 1
+	_bericht(
+		"R9.2 Kohlehafen: Buchtal-Flussufer strikt verboten",
+		fluss_erlaubt == 0,
+		"fluss_erlaubt=%d" % fluss_erlaubt
 	)

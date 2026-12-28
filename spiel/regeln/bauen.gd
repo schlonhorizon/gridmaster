@@ -267,6 +267,13 @@ static func baue(s: Dictionary, k: String, x: float, z: float, opt: Dictionary =
 			eff_k = "wasser"
 		extra_bau["wasserstelle"] = String(ws.get("id", ""))
 		extra_bau["winkel"] = float(ws.get("winkel", 0.0))
+	elif bool(RegelnDaten.ARTEN[k].get("kueste", 0)):
+		var kp: Dictionary = RegelnLand.kohlehafen_platz(x, z, 16.0)
+		if not bool(kp.get("ok", false)):
+			return {}
+		rx = float(kp["x"])
+		rz = float(kp["z"])
+		extra_bau["winkel"] = float(kp.get("winkel", 0.0))
 	else:
 		var pos: Array = RegelnLand.einrasten(x, z)
 		rx = float(pos[0])
