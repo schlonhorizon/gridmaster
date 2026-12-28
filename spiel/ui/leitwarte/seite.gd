@@ -64,10 +64,24 @@ func netzwahl(in_: Control) -> int:
 		return -1
 	if not n.any(func(x: Dictionary) -> bool: return int(x.id) == lw.netz):
 		lw.netz = -1
-	var w := Wahlschiene.neu([[Texte.t("lw.alle_netze"), "", true]] + n.slice(0, 4).map(func(x: Dictionary) -> Array: return [Texte.t("lw.netz_name", [_groesster(x.orte)]), "", true]), func(i: int) -> void:
+	## Mehr als zwei Teilnetze passen nicht nebeneinander, dann als Liste zum Aufklappen.
+	if n.size() > 2:
+		var q := OptionButton.new()
+		q.focus_mode = Control.FOCUS_NONE
+		q.add_item(Texte.t("lw.alle_netze"))
+		for i in n.size():
+			q.add_item(Texte.t("lw.netz_name", [_groesster(n[i].orte)]))
+			if int(n[i].id) == lw.netz:
+				q.select(i + 1)
+		q.item_selected.connect(func(i: int) -> void:
+			lw.netz = -1 if i == 0 else int(n[i - 1].id)
+			lw.zeige_ruhig())
+		in_.add_child(q)
+		return lw.netz
+	var w := Wahlschiene.neu([[Texte.t("lw.alle_netze"), "", true]] + n.map(func(x: Dictionary) -> Array: return [Texte.t("lw.netz_name", [_groesster(x.orte)]), "", true]), func(i: int) -> void:
 		lw.netz = -1 if i == 0 else int(n[i - 1].id)
 		lw.zeige_ruhig(), false)
-	for i in mini(4, n.size()):
+	for i in n.size():
 		if int(n[i].id) == lw.netz:
 			w.wahl = i + 1
 	w._wo = w.wahl

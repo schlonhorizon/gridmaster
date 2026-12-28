@@ -86,7 +86,10 @@ func _vertrag(v: VBoxContainer, w: Dictionary) -> void:
 	if rest > 0:
 		zeile(v, "ort.vertrag", Texte.t("ort.vertrag_bis", [Texte.monate(rest)]), Werte.GUT, Texte.t("ort.vertrag_tipp"))
 	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, w.id) as String).is_empty():
-		zeile(v, "ort.vertrag", Texte.t("ort.vertrag_tipp"))
+		block(v, Texte.t("ort.vertrag"))
+		var l := Stil.text(Texte.t("ort.vertrag_tipp"), "Leise")
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
 		knopf(v, Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(w.id))
 	abschaltvertrag(v, w)
 
