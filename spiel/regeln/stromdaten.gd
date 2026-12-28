@@ -731,7 +731,8 @@ static func typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s_heil, netz_id), mit)
 	var schnell: bool = (s_eff.get("sites", {}) as Dictionary).size() > 30 and not _hat_speicher(s_eff)
 	var erg: Dictionary = {}
-	var opt_tag: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN} if schnell else {"soc": 0.45}
+	var brenn_norm: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if RegelnR2.ist_r2(s_eff) else {}
+	var opt_tag: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN, "brenn_fak": brenn_norm} if schnell else {"soc": 0.45, "brenn_fak": brenn_norm}
 	for schluessel: String in TYPTAGE_SCHLUESSEL:
 		var tw: Dictionary = _typtag_wetter(schluessel)
 		var d: Dictionary = RegelnNetz.rechne_tag(s_eff, int(tw["m"]), tw["wx"], opt_tag)
@@ -751,27 +752,17 @@ static func typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 # rechnet aber so, als waeren umgestuerzte Leitungen bereits repariert (Schaden steht in schaden(s)).
 # Speicher zaehlen nur soweit, wie sie ueber den Winterabend (5 Spitzenstunden) wirklich halten.
 
-static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
-	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
-	var s_heil: Dictionary = _heiler_zustand(s)
-	var sig: String = _cache_signatur(s_heil, mit, netz_id) if haupt else ""
-	if haupt and sig == _cache_res_sig and not _cache_res_erg.is_empty():
-		return _cache_res_erg
-
-	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s_heil, netz_id), mit)
+static func _berechne_reserve_kern(s_eff: Dictionary, fak_map: Dictionary, d_wia_cache: Dictionary = {}) -> Dictionary:
 	var tw_wia: Dictionary = _typtag_wetter("wia")
 	var m_wi: int = int(tw_wia["m"])
 	var wx_wi: Dictionary = tw_wia["wx"]
 	var d_wia: Dictionary
-	if haupt and sig == _cache_wia_sig and not _cache_wia_d.is_empty():
-		d_wia = _cache_wia_d
+	if not d_wia_cache.is_empty():
+		d_wia = d_wia_cache
 	else:
 		var schnell_r: bool = (s_eff.get("sites", {}) as Dictionary).size() > 30 and not _hat_speicher(s_eff)
-		var opt_r: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN} if schnell_r else {"soc": 0.45}
+		var opt_r: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN, "brenn_fak": fak_map} if schnell_r else {"soc": 0.45, "brenn_fak": fak_map}
 		d_wia = RegelnNetz.rechne_tag(s_eff, m_wi, wx_wi, opt_r)
-		if haupt:
-			_cache_wia_sig = sig
-			_cache_wia_d = d_wia
 
 	var verbrauch_max: float = 0.0
 	var spitzen_h: int = 19
@@ -809,7 +800,6 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 		for vt: Dictionary in RegelnHandel.aktive_importvertraege(s_eff):
 			vt_sum += float(vt["mw"])
 
-	var res_fak_map: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if r2 else {}
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var ost_r: String = String(o.get("st", ""))
@@ -831,7 +821,7 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 				var haltbar_mw: float = minf(b_mw, (b_mwh * 0.55) / 5.0)
 				cap_mw = haltbar_mw
 			else:
-				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi) * float(res_fak_map.get(id, 1.0))
+				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi) * float(fak_map.get(id, 1.0))
 			if cap_mw > 0.001:
 				gen_eigen.append({"o": o, "c": cap_mw, "w": 10.0})
 				raw_eigen += cap_mw
@@ -871,18 +861,36 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 		imp_ankommend = maxf(0.0, mit_imp_eff - eigen_eff)
 
 	var res_val: float = -max_fehlt if max_fehlt > 0.02 else (mit_imp_eff - verbrauch_max)
-	var erg: Dictionary = {
+	return {
 		"eigen": RegelnLand.runde_stellen(eigen_eff, 2),
 		"import_max": RegelnLand.runde_stellen(import_max, 2),
 		"import_ankommend": RegelnLand.runde_stellen(imp_ankommend, 2),
 		"export_max": RegelnLand.runde_stellen(export_max, 2),
 		"verbrauch_max": RegelnLand.runde_stellen(verbrauch_max, 2),
 		"reserve": RegelnLand.runde_stellen(res_val, 2),
+		"_d_wia": d_wia,
 	}
+
+
+static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var sig: String = _cache_signatur(s_heil, mit, netz_id) if haupt else ""
+	if haupt and sig == _cache_res_sig and not _cache_res_erg.is_empty():
+		return _cache_res_erg
+
+	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s_heil, netz_id), mit)
+	var res_fak_map: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if RegelnR2.ist_r2(s_eff) else {}
+	var d_cache: Dictionary = _cache_wia_d if (haupt and sig == _cache_wia_sig and not _cache_wia_d.is_empty()) else {}
+	var kern: Dictionary = _berechne_reserve_kern(s_eff, res_fak_map, d_cache)
+	if haupt and d_cache.is_empty():
+		_cache_wia_sig = sig
+		_cache_wia_d = kern["_d_wia"]
+	kern.erase("_d_wia")
 	if haupt:
 		_cache_res_sig = sig
-		_cache_res_erg = erg
-	return erg
+		_cache_res_erg = kern
+	return kern
 
 
 # --- 4. anschlussvorschau(s, ort_id, netz_id) ---
@@ -1597,9 +1605,20 @@ static func schaden(s: Dictionary, netz_id: int = -1) -> Dictionary:
 
 
 static func krisenreserve(s: Dictionary, netz_id: int = -1) -> Dictionary:
-	var res_norm: Dictionary = reserve(s, {}, netz_id)
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var s_eff: Dictionary = _teilzustand_fuer_netz(s_heil, netz_id)
+	if not RegelnR2.ist_r2(s_eff):
+		var res_r1: Dictionary = reserve(s, {}, netz_id)
+		return {
+			"reserve": float(res_r1.get("reserve", 0.0)),
+			"fehlt_mwh": 0.0,
+			"lager_reicht_monate": 0.0,
+		}
+	var kr_info: Dictionary = RegelnRohstoffe.krisenreserve_info(s_eff)
+	var kr_fak: Dictionary = kr_info["faktoren"]
+	var kern: Dictionary = _berechne_reserve_kern(s_eff, kr_fak)
 	return {
-		"reserve": float(res_norm.get("reserve", 0.0)),
-		"fehlt_mwh": 0.0,
-		"lager_reicht_monate": 0.0,
+		"reserve": float(kern.get("reserve", 0.0)),
+		"fehlt_mwh": RegelnLand.runde_stellen(float(kr_info["fehlt_mwh"]), 1),
+		"lager_reicht_monate": RegelnLand.runde_stellen(float(kr_info["lager_reicht_monate"]), 1),
 	}

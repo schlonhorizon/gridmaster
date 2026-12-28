@@ -51,6 +51,7 @@ func _initialize() -> void:
 	_pruefe_r7_abschnitt3()
 	_pruefe_r7_abschnitt4()
 	_pruefe_r9_abschnitt4()
+	_pruefe_r9_abschnitt5()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -3824,7 +3825,7 @@ func _pruefe_r7_abschnitt2() -> void:
 	s_p["proj"] = []
 	var lg_p: Dictionary = RegelnBauen.ort_setzen(s_p, "lager_g", ax + 22.0, az, {"f": "alt"})
 	lg_p["stand"] = 4200.0 # Reicht fuer kw_a (ca. 3888 MWh), NICHT fuer kw_b!
-	Regeln.setze_lager(s_p, String(lg_p["id"]), {"ziele": [String(kw_a["id"]), String(kw_b["id"])], "bezug": [], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10}})
+	Regeln.setze_lager(s_p, String(lg_p["id"]), {"ziele": [String(kw_a["id"]), String(kw_b["id"])], "bezug": [], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.0}})
 	var fak_a: float = RegelnRohstoffe.kraftwerk_faktor(s_p, kw_a)
 	var fak_b: float = RegelnRohstoffe.kraftwerk_faktor(s_p, kw_b)
 	# Jetzt Lager komplett leeren -> beide Kraftwerke ohne Brennstoff -> Leistung 0 & Ereignis
@@ -3923,7 +3924,7 @@ func _pruefe_r7_abschnitt2() -> void:
 		"lief=%d stand=%.0f ausf_zug=%.1f" % [lief_g.size(), stand_nach_lief, zugang_ausfall]
 	)
 
-	# 6. Reserve mit und ohne Vorrat (2 Gaskraftwerke)
+	# 6. Reserve mit und ohne Vorrat (Runde 9: leeres Lager nie schlechter als gar keines; Krise getrennt in krisenreserve)
 	var s_rv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
 	s_rv["cash"] = 80000.0
 	var uw_rv: Dictionary = RegelnBauen.ort_setzen(s_rv, "uw", ax + 6.0, az, {"f": "alt"})
@@ -3936,15 +3937,25 @@ func _pruefe_r7_abschnitt2() -> void:
 		lr["st"] = "ok"
 	s_rv["proj"] = []
 	var res_ohne_vorrat: Dictionary = Regeln.reserve(s_rv)
+	var kr_ohne: Dictionary = Regeln.krisenreserve(s_rv)
 	var lg_rv: Dictionary = RegelnBauen.ort_setzen(s_rv, "lager_g", ax + 22.0, az, {"f": "alt"})
 	lg_rv["stand"] = 0.0
 	var res_leer_vorrat: Dictionary = Regeln.reserve(s_rv)
+	var kr_leer: Dictionary = Regeln.krisenreserve(s_rv)
 	lg_rv["stand"] = 12000.0
 	var res_mit_vorrat: Dictionary = Regeln.reserve(s_rv)
+	var kr_mit: Dictionary = Regeln.krisenreserve(s_rv)
 	_bericht(
-		"R7.2 Reserve mit und ohne Vorrat: volle Winterreserve erst mit gefuelltem Lager",
-		float(res_ohne_vorrat["eigen"]) < 20.0 and float(res_leer_vorrat["eigen"]) < 1.0 and float(res_mit_vorrat["eigen"]) >= 23.5,
-		"ohne=%.1f leer=%.1f voll=%.1f" % [float(res_ohne_vorrat["eigen"]), float(res_leer_vorrat["eigen"]), float(res_mit_vorrat["eigen"])]
+		"R9.5 Reserve mit und ohne Vorrat: leeres Lager nie schlechter, Krise in krisenreserve",
+		absf(float(res_ohne_vorrat["eigen"]) - float(res_leer_vorrat["eigen"])) < 0.05
+		and float(res_mit_vorrat["eigen"]) >= float(res_leer_vorrat["eigen"]) - 0.05
+		and float(res_leer_vorrat["eigen"]) >= 23.5
+		and absf(float(kr_ohne["reserve"]) - float(kr_leer["reserve"])) < 0.05
+		and float(kr_mit["reserve"]) > float(kr_leer["reserve"]) + 5.0,
+		"norm=(%.1f,%.1f,%.1f) krise=(%.1f,%.1f,%.1f)" % [
+			float(res_ohne_vorrat["eigen"]), float(res_leer_vorrat["eigen"]), float(res_mit_vorrat["eigen"]),
+			float(kr_ohne["reserve"]), float(kr_leer["reserve"]), float(kr_mit["reserve"]),
+		]
 	)
 
 
@@ -4381,4 +4392,168 @@ func _pruefe_r9_abschnitt4() -> void:
 		"R9.4.7 Schaden: Zwei getrennte Netze isoliert",
 		c7_ok,
 		"n_alt=%.1f n_gi=%.1f" % [float(sch_n_alt["mw"]), float(sch_n_gi["mw"])]
+	)
+
+
+func _pruefe_r9_abschnitt5() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Leeres Lager nie schlechter als keines (Reserve, 6 Typtag-Felder, Krisenreserve & Direktaufschlag sichtbar)
+	var s1: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s1["cash"] = 80000.0
+	s1["m"] = 9 # Dezember (ausserhalb Fuellfenster 4..10)
+	var ax: float = float(s1["sites"]["alt"]["x"])
+	var az: float = float(s1["sites"]["alt"]["z"])
+	var uw1: Dictionary = RegelnBauen.ort_setzen(s1, "uw", ax + 6.0, az, {"f": "alt"})
+	var g1a: Dictionary = RegelnBauen.ort_setzen(s1, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var g1b: Dictionary = RegelnBauen.ort_setzen(s1, "gas", ax + 14.0, az + 6.0, {"f": "alt"})
+	var st1: Dictionary = RegelnBauen.ort_setzen(s1, "stadt", ax - 10.0, az, {"f": "alt", "mw": 18.0, "on": 1})
+	for paar1: Array in [[String(g1a["id"]), String(uw1["id"]), 1], [String(g1b["id"]), String(uw1["id"]), 1], [String(uw1["id"]), String(st1["id"]), 1]]:
+		s1["proj"] = []
+		var l1: Dictionary = Regeln.baue_leitung(s1, String(paar1[0]), String(paar1[1]), int(paar1[2]))
+		l1["st"] = "ok"
+	s1["proj"] = []
+	var res_ohne: Dictionary = Regeln.reserve(s1)
+	var tt_ohne: Dictionary = Regeln.typtage(s1)
+	var kr_ohne: Dictionary = Regeln.krisenreserve(s1)
+	var lg1: Dictionary = RegelnBauen.ort_setzen(s1, "lager_g_m", ax + 22.0, az, {"f": "alt"})
+	lg1["stand"] = 0.0
+	var res_leer: Dictionary = Regeln.reserve(s1)
+	var tt_leer: Dictionary = Regeln.typtage(s1)
+	var kr_leer: Dictionary = Regeln.krisenreserve(s1)
+	var lg1_info: Dictionary = Regeln.lager(s1)[0]
+	var tt_gleich: bool = true
+	for k_t: String in RegelnStromdaten.TYPTAGE_SCHLUESSEL:
+		if String(tt_ohne[k_t]["status"]) != String(tt_leer[k_t]["status"]):
+			tt_gleich = false
+	_bericht(
+		"R9.5.1 Leeres Lager nie schlechter als gar kein Lager (Reserve, Typtage, Krise & Aufschlag)",
+		absf(float(res_ohne["reserve"]) - float(res_leer["reserve"])) < 0.05
+		and tt_gleich
+		and absf(float(kr_ohne["reserve"]) - float(kr_leer["reserve"])) < 0.05
+		and float(lg1_info["direkt_aufschlag_tsd"]) > 1.0,
+		"res=%.1f->%.1f kr=%.1f->%.1f auf=%.1f" % [
+			float(res_ohne["reserve"]), float(res_leer["reserve"]),
+			float(kr_ohne["reserve"]), float(kr_leer["reserve"]),
+			float(lg1_info["direkt_aufschlag_tsd"]),
+		]
+	)
+
+	# 2. Sommerfuellung erreicht >= 85 % mit kleinem UND grossem Gaskraftwerk sowie bei tagespreis-Anteil < 100 %
+	var sommer_ok_klein: bool = false
+	var sommer_ok_gross: bool = false
+	var ant_klein: float = 0.0
+	var ant_gross: float = 0.0
+	for fall_idx: int in range(2):
+		var s2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+		s2["cash"] = 200000.0
+		s2["m"] = 1 # April (Start Sommerfenster 4..10)
+		var uw2: Dictionary = RegelnBauen.ort_setzen(s2, "uw", ax + 6.0, az, {"f": "alt"})
+		var kw_art: String = "gas" if fall_idx == 0 else "gas_g"
+		var kw2: Dictionary = RegelnBauen.ort_setzen(s2, kw_art, ax + 14.0, az - 6.0, {"f": "alt"})
+		var st2: Dictionary = RegelnBauen.ort_setzen(s2, "stadt", ax - 10.0, az, {"f": "alt", "mw": 10.0 if fall_idx == 0 else 28.0, "on": 1})
+		var lv_k: int = 1
+		for paar2: Array in [[String(kw2["id"]), String(uw2["id"]), lv_k], [String(uw2["id"]), String(st2["id"]), 1]]:
+			s2["proj"] = []
+			var l2: Dictionary = Regeln.baue_leitung(s2, String(paar2[0]), String(paar2[1]), int(paar2[2]))
+			l2["st"] = "ok"
+		s2["proj"] = []
+		var lg2: Dictionary = RegelnBauen.ort_setzen(s2, "lager_g_m", ax + 22.0, az, {"f": "alt"})
+		lg2["stand"] = 0.0
+		# Auch mit Anteil 0.5 bei alleinigem Tagespreis darf das Fuellen nicht ausgebremst werden!
+		Regeln.setze_lager(s2, String(lg2["id"]), {
+			"bezug": [{"art": "tagespreis", "id": "", "anteil": 0.5}],
+			"fuellen": {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.25},
+		})
+		for _ms: int in range(7): # April..Oktober (7 Monate)
+			Regeln.monat_weiter(s2)
+		var kap2: float = float(RegelnDaten.ARTEN["lager_g_m"]["kap"])
+		var f_ant: float = float(lg2["stand"]) / kap2
+		if fall_idx == 0:
+			ant_klein = f_ant
+			sommer_ok_klein = f_ant >= 0.85
+		else:
+			ant_gross = f_ant
+			sommer_ok_gross = f_ant >= 0.85
+	_bericht(
+		"R9.5.2 Sommerfuellung >= 85 % bei kleinem & grossem Kraftwerk (auch bei Tagespreis-Anteil < 100 %)",
+		sommer_ok_klein and sommer_ok_gross,
+		"klein=%.1f%% gross=%.1f%%" % [ant_klein * 100.0, ant_gross * 100.0]
+	)
+
+	# 3. Notvorrat (Standard 25 %): bleibt im normalen Winter liegen, hilft in Gaskrise, auf 0 stellbar
+	var s3: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s3["cash"] = 120000.0
+	s3["m"] = 9 # Dezember (Winter, ausserhalb Fuellfenster)
+	var uw3: Dictionary = RegelnBauen.ort_setzen(s3, "uw", ax + 6.0, az, {"f": "alt"})
+	var kw3: Dictionary = RegelnBauen.ort_setzen(s3, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var st3: Dictionary = RegelnBauen.ort_setzen(s3, "stadt", ax - 10.0, az, {"f": "alt", "mw": 14.0, "on": 1})
+	for paar3: Array in [[String(kw3["id"]), String(uw3["id"]), 1], [String(uw3["id"]), String(st3["id"]), 1]]:
+		s3["proj"] = []
+		var l3: Dictionary = Regeln.baue_leitung(s3, String(paar3[0]), String(paar3[1]), int(paar3[2]))
+		l3["st"] = "ok"
+	s3["proj"] = []
+	var lg3: Dictionary = RegelnBauen.ort_setzen(s3, "lager_g", ax + 22.0, az, {"f": "alt"})
+	var kap3: float = float(RegelnDaten.ARTEN["lager_g"]["kap"]) # 16000 -> 25 % = 4000
+	lg3["stand"] = kap3 * 0.30 # 4800 MWh (knapp ueber 25 % Notvorrat)
+	Regeln.monat_weiter(s3)
+	var stand_normal: float = float(lg3["stand"])
+	# Weiterer Normalmonat: Notvorrat bleibt exakt bei 25 % (4000) stehen
+	Regeln.monat_weiter(s3)
+	var stand_normal2: float = float(lg3["stand"])
+	# Jetzt Gaskrise: Notvorrat wird freigegeben und sinkt deutlich!
+	s3["kris"] = 4
+	s3["px"]["gas"] = 180.0
+	Regeln.monat_weiter(s3)
+	var stand_krise: float = float(lg3["stand"])
+	# Gegenprobe mit not = 0.0 im normalen Winter: Lager entleert sich komplett
+	s3["kris"] = 0
+	s3["m"] = 9
+	lg3["stand"] = 2500.0
+	Regeln.setze_lager(s3, String(lg3["id"]), {"fuellen": {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.0}})
+	Regeln.monat_weiter(s3)
+	var stand_not0: float = float(lg3["stand"])
+	_bericht(
+		"R9.5.3 Notvorrat (25 %): im Normalwinter geschuetzt, in Gaskrise aktiv, auf 0 stellbar",
+		absf(stand_normal - kap3 * 0.25) < 5.0
+		and absf(stand_normal2 - kap3 * 0.25) < 5.0
+		and stand_krise < kap3 * 0.15
+		and stand_not0 < 100.0,
+		"norm1=%.0f norm2=%.0f krise=%.0f not0=%.0f" % [stand_normal, stand_normal2, stand_krise, stand_not0]
+	)
+
+	# 4. Lager ohne passendes Kraftwerk in Reichweite
+	var s4: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s4["cash"] = 80000.0
+	var vor_kein: Dictionary = Regeln.lager_vorschau(s4, "lager_o", ax, az) # kein Oelkraftwerk auf Karte
+	_bericht(
+		"R9.5.4 Lager ohne passendes Kraftwerk in Reichweite",
+		(vor_kein["ziele"] as Array).is_empty() and float(vor_kein["reicht_monate"]) == 0.0 and float(vor_kein["spart_jahr"]) == 0.0,
+		"ziele=%s reicht=%.1f spart_j=%.1f" % [str(vor_kein["ziele"]), float(vor_kein["reicht_monate"]), float(vor_kein["spart_jahr"])]
+	)
+
+	# 5. krisenreserve() trennt Krisenrisiko sauber von der normalen Reserve
+	var s5: Dictionary = s1.duplicate(true)
+	# s1 hatte 2x gas + lager_g_m (leer)
+	var lg5_id: String = String(lg1["id"])
+	s5["sites"][lg5_id]["stand"] = 0.0
+	var res5_leer: Dictionary = Regeln.reserve(s5)
+	var kr5_leer: Dictionary = Regeln.krisenreserve(s5)
+	s5["sites"][lg5_id]["stand"] = 24000.0
+	var res5_voll: Dictionary = Regeln.reserve(s5)
+	var kr5_voll: Dictionary = Regeln.krisenreserve(s5)
+	_bericht(
+		"R9.5.5 krisenreserve() zeigt Gaskrisen-Luecke ohne Vorrat und volle Deckung mit Vorrat",
+		float(res5_leer["reserve"]) > 0.0
+		and float(kr5_leer["reserve"]) < float(res5_leer["reserve"]) - 5.0
+		and float(kr5_leer["fehlt_mwh"]) > 1000.0
+		and float(kr5_leer["lager_reicht_monate"]) == 0.0
+		and absf(float(res5_voll["reserve"]) - float(res5_leer["reserve"])) < 0.05
+		and float(kr5_voll["fehlt_mwh"]) < 1.0
+		and float(kr5_voll["lager_reicht_monate"]) > 2.0
+		and absf(float(kr5_voll["reserve"]) - float(res5_voll["reserve"])) < 0.05,
+		"norm=%.1f kr_leer=%.1f(fehlt=%.0f) kr_voll=%.1f(mon=%.1f)" % [
+			float(res5_leer["reserve"]), float(kr5_leer["reserve"]), float(kr5_leer["fehlt_mwh"]),
+			float(kr5_voll["reserve"]), float(kr5_voll["lager_reicht_monate"]),
+		]
 	)

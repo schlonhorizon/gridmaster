@@ -19,9 +19,15 @@
   - `Regeln.schaden(s, netz_id)` liefert ausgefallene MW (inkl. physisch abgeschnittener Kunden auch bei gleichzeitigem Erzeugungsmangel), betroffene Leitungen samt Reparaturmonat `fertig_im`, betroffene Orte und abgeschnittene/gedrosselte `erzeugung_mw` (inkl. Doppelleitung `sys == 2`).
   - `Regeln.strom_jetzt(s, h, netz_id)` trennt `kommt_nicht_an` (Leitungsschaden) sauber von `fehlt` (Erzeugungsmangel), bei unveränderter Summen-Invariante `sum(quellen) + fehlt + kommt_nicht_an == sum(abnehmer)`. Geld, Strafen und Notfälle bleiben unverändert.
   - 7 neue Prüfungen `R9.4.1`–`R9.4.7` in `spiel/tests/pruefe.gd`: **155 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Abschnitt 5 (Brennstoff — ein leeres Lager schadet nie) — bereit: ja:**
+  - `spiel/regeln/rohstoffe.gd`, `stromdaten.gd`, `netz.gd`: `reserve_faktoren()` und die normalen `typtage()`/`reserve()`-Rechnungen zählen immer Lagerbestand plus normalen Direktkauf (für alle Kraftwerke mit und ohne Lager). Ein leeres Lager macht die Reserve nie schlechter als gar kein Lager; „Vorrat fehlt“ tritt bei normalem Direktkauf nicht mehr auf.
+  - `Regeln.krisenreserve(s, netz_id)` getrennt mit Krisengrenzen, vorhandenem Lagerbestand (inkl. Notvorrat) und aktiven Lieferverträgen (`{reserve, fehlt_mwh, lager_reicht_monate}`).
+  - Sommerfüllung (`_berechne_lager_zugaenge`): leeres Lager füllt sich bei genug Geld in einem Sommer zuverlässig auf `>= 85 %` (90 %) — auch bei großem Kraftwerk (`gas_g`) und wenn Tagespreis die einzige aktive Quelle ist (`anteil < 1.0` bremst nicht mehr).
+  - Notvorrat `fuellen.not` (Standard `25 %`, bis `0 %` einstellbar): bleibt im normalen Winter geschützt (Kraftwerk kauft Rest direkt), wird in einer Gaskrise oder bei Lieferausfall freigegeben.
+  - `lager().direkt_aufschlag_tsd` weist den tatsächlichen Direktkauf-Aufschlag der zugeordneten Kraftwerke aus; `lager_vorschau()` rechnet mit Winterbedarf, realistischer Jahresersparnis `spart_jahr` und `0.0` bei fehlenden Kraftwerken in Reichweite.
+  - Alte Prüfung `R7.2 Reserve mit und ohne Vorrat` ersetzt + 5 neue Prüfungen `R9.5.1`–`R9.5.5`: **160 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
 
 ## Runde 9 – Offen
-- Abschnitt 5: Lager-Reserve, Sommerfüllung, Notvorrat `fuellen.not`, `krisenreserve` + Prüfungen
 - Abschnitt 6: Lieferverträge (Verlängerung, `liefervertrag_bald`, Kündigungskosten, Vertrag ohne Lager, `vertrag_vorschau`, `menge_rat`) + Prüfungen
 - Abschnitt 7: Quellen `moeglich`/`abgeregelt`/`abregeln_grund` & sinnvoller Batterie-Einsatz über Spitzenstunden
 - Abschnitt 2: Strenge Küstenregel & Einrasten für `kohlehafen`
