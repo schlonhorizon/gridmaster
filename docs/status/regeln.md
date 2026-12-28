@@ -56,14 +56,21 @@
     - **Lager-Vergleich (`--lager-test`, 5 Seeds × 24 Mon., 2× Gas):** **`+2.923 Tsd. €`** (`+1.462 Tsd. €/Jahr` netto mit `lager_g_m`), normale Eigen-Reserve unverändert `26,5 → 26,5 MW`.
     - **Buchtal (`buchtal2`, 13 J.):** `Normal standard` **0/10 Pleiten** (`J13 Med. 2.211`), `Normal mensch` **0/10** (`Meer 4/10`), `Normal planlos` **2/10** (Ziel ≤ 3/10), `Entspannt planlos` **0/10** (Ziel 0/10), `Nur Wind+Solar` **1/5**.
     - **Nordland (`nordland12`, 20 J., Normal):** `standard` **2/5 Pleiten** (`J8 5,20` Felder, Max 8, `J20 Med. 3.080`), `mensch` **1/5** (`J8 6,20`, Max 10, **4/5 Meer**), `planlos` **1/5** (`J8 6,40`, alle Überl. 7 Felder, `J20 Med. 4.596`), längste Ruhephase **3–6 Monate**.
+- **Finaler Merge von `origin/agent/welt` (`4420019`, Runde 9 bereit) — vollständig spielbar:**
+  - `origin/agent/welt` (`4420019`) konfliktfrei in `agent/regeln` gemergt und komplett geprüft:
+    - `--import` & `--quit-after 5`: **OK (0 Fehler)**
+    - `spiel/tests/pruefe.gd`: **180 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`)
+    - `spiel/tests/pruefe_orte.gd`: **2200 OK, 0 Fehler** (`buchtal2`: 40 Arten / 182 Stellen, `nordland12`: 40 Arten / 179 Stellen)
+    - `spiel/modelle/pruefe_modelle.gd`: **226 Modelle, 319 Varianten, 19 Seilsätze, 62 Symbole. 0 Fehler.**
+    - `spiel/ui/stil/pruefe_stil.gd`: **77 Dateien geprüft, 0 Verstöße**
+    - `spiel/ui/begleiter/pruefe_begleiter.gd`: **15 Schritte und 54 Themen geprüft, 0 Fehler**
 
 ## Runde 9 – Offen
-- **Finaler Merge von `origin/agent/welt`:** Zum Abschlusszeitpunkt stand `origin/agent/welt` (`0844ebb`) in `docs/status/welt.md` noch auf Runde 8 (Runde 9 noch nicht als „bereit“ gemeldet) und wurde daher regelkonform nicht unfertig gemergt. Sobald `agent/welt` Runde 9 als „bereit“ meldet, kann `origin/agent/welt` sauber in `agent/regeln` gemergt werden.
+- Nichts (alle Abschnitte 2, 4, 5, 6, 7, 10, 11, 12, Balancing, Doku, `origin/agent/welt`-Merge und CI sind vollständig fertig und grün).
 
 ## Runde 9 – Nicht getestet
 - `buchtal2` auf `Entspannt standard` und `Hart`, sowie `nordland12` auf `Entspannt` und `Hart`.
-- Visuelles Probespiel in der 3D-Oberfläche nach den noch ausstehenden `agent/welt`-UI-Änderungen für Runde 9 (übernimmt Claude Code).
-- `spiel/ui/begleiter/pruefe_begleiter.gd` meldet auf `agent/regeln` erwartungsgemäß noch 1 Abweichung, weil `origin/main` bereits `docs/texte/begleiter.json` für Runde 9 aktualisiert hat, `spiel/ui/begleiter/texte.json` jedoch im Bereich von `agent/welt` liegt.
+- Interaktives Klicken im sichtbaren 3D-Fenster auf diesem Windows-Rechner (Headless-Start, alle 6 Prüfläufe, Windows-CI-Export samt `Gridmaster.exe`-Start sowie Claude Codes 3D-Prüfungen und Bilder sind grün).
 
 ## Wünsche an andere (Runde 9)
 - **An `agent/welt` (Claude Code):**
