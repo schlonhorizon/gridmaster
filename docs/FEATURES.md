@@ -1,34 +1,50 @@
 # Feature-Liste
 
-Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-24, 5 Uhr, nach Leons Probespiel der Runde 5 bis Jahr 13.
+Alles, was Leon sich gewünscht hat, plus gekennzeichnete Ideen der Agenten. Stand 2026-12-28, nach Leons Probespiel der Runde 6.
 
-**Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 in Arbeit (Runde 6) · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
+**Zeichen:** ✅ im Spiel · 🔧 im Spiel, muss besser werden · 🔵 in Arbeit (Runde 7) · ⬜ später · 💡 Idee eines Agenten, Leon entscheidet
 
 **Pflege:** Jeder Agent meldet erledigte Punkte in seiner Statusdatei. Eigene Ideen kommen dort unter „💡 Eigene Ideen“: was, warum, wie man es abschaltet. In diese Liste trägt sie ein, wer zusammenführt.
+
+## Neu aus Leons Probespiel (Runde 7): Demo für Freunde
+Aufträge: `docs/auftraege/runde7-*.md`
+
+| | Wunsch | Wer |
+|---|---|---|
+| 🔵 | Aiden erklärt im richtigen Moment: geführt oder sobald man etwas zum ersten Mal anklickt | Welt |
+| 🔵 | Alle Texte im Stil von Portsim, siehe `docs/TEXTE.md` | Claude, Welt, Regeln |
+| 🔵 | Brennstoff kann knapp werden: Vorräte, Herkunft, eigene Förderung oder Einkauf, ohne Strecken zu bauen | Regeln, Welt |
+| 🔵 | Lager als Bauwerke, denen man Kraftwerke und Bezugsquellen zuordnet | Regeln, Welt, Modelle |
+| 🔵 | Größere Karte mit zwölf Gebieten für eine längere Partie | Regeln, Welt, Modelle |
+| 🔵 | Testfassung für zwei Freunde, startet ohne Godot | Regeln |
+| 🔵 | Einführung beim neuen Spiel an oder aus | Regeln |
+| 🔵 | 💡 Lieferanten mit Verträgen, die auch einmal ausfallen | Regeln, Welt |
+| 🔵 | 💡 Spielprotokoll, das Testspieler an Leon schicken können | Regeln |
+| 🔵 | 💡 Lager zeigen in der Welt, wie voll sie sind | Modelle, Welt |
+| ⬜ | 💡 Wasserstoff aus überschüssigem Windstrom | Regeln |
 
 ## Neu aus Leons Probespiel (Runde 6): Platz, Netz, Ruhe
 Aufträge: `docs/auftraege/runde6-*.md`, Entwurf von Claude: `docs/entwuerfe/L-netz/`
 
 | | Wunsch | Wer |
 |---|---|---|
-| 🔵 | Karte mit rund 2,4-facher Fläche je Gebiet, kleinere Masten | Regeln, Welt, Modelle |
-| 🔵 | Wind, Solar, Wind auf See und Tagebau als Fläche mit einem Anschluss, nach und nach ausbauen | Regeln, Welt, Modelle |
-| 🔵 | Wasserkraft nur an passenden Stellen, Größe gibt der Fluss vor, Staumauer im Fluss | Regeln, Welt, Modelle |
-| 🔵 | Bauwerke und Häuser passen sich dem Hang an, keine Klötze, nichts schwebt | Welt, Modelle |
-| 🔵 | Leitungen umschaltbar zwischen genau und vereinfacht | Welt |
-| 🔵 | Netzplan: Legende rechts, Klick blendet aus, Doppelklick zeigt nur dieses, „Fertig“-Knopf, ruhige Namen | Welt |
-| 🔵 | Netzplan: mehrere Ansichten wie Auslastung, Engpässe, Stromfluss | Regeln, Welt |
-| 🔵 | Weniger Ausfälle, Stürme und Fenster, dafür Folgen bei dauerhaftem Mangel | Regeln, Welt |
-| 🔵 | Kraftwerke halten 15 bis 30 Jahre, Warnung zwei Jahre vorher | Regeln, Welt |
-| 🔵 | Entwicklungspunkte gleichmäßiger | Regeln |
-| 🔵 | Orte gruppieren, eigene Gruppen, Kurven zusammenstellen und vergleichen | Regeln, Welt |
-| 🔵 | Einführung mit Aiden: mehrere Seiten, erst ansehen und verstehen, dann bauen; meldet sich auch später bei Neuem, abschaltbar | Welt, Modelle, Texte von Claude |
-| 🔵 | Einführung und Hinweise beliebig erweiterbar, neue Einträge ohne Programmieren | Welt |
-| 🔵 | 💡 Planungsmodus für den Umbau des Netzes | Regeln, Welt |
-| 🔵 | 💡 Zwei Stromkreise auf einem Mast, Erdkabel in Orten. Leon ist unsicher, ob es ihm gefällt | Regeln, Welt, Modelle |
-| 🔵 | 💡 Vorsorge: einmal festlegen, wer zuerst vom Netz geht. Abschaltverträge für Großbetriebe | Regeln, Welt |
-| 🔵 | 💡 Volle Leitungen schlagen selbst vor, was sie entlastet | Regeln, Welt |
-| ⬜ | Rohstoffe sichtbar per Schiff, Zug und Lastwagen (Runde 7, braucht die neue Karte) | Regeln, Welt |
+| ✅ | Karte mit rund 2,4-facher Fläche je Gebiet, kleinere Masten | Regeln, Welt, Modelle |
+| ✅ | Wind, Solar, Wind auf See und Tagebau als Fläche mit einem Anschluss, nach und nach ausbauen | Regeln, Welt, Modelle |
+| ✅ | Wasserkraft nur an passenden Stellen, Größe gibt der Fluss vor, Staumauer im Fluss | Regeln, Welt, Modelle |
+| ✅ | Bauwerke und Häuser passen sich dem Hang an, keine Klötze, nichts schwebt | Welt, Modelle |
+| ✅ | Leitungen umschaltbar zwischen genau und vereinfacht | Welt |
+| ✅ | Netzplan: Legende rechts, Klick blendet aus, Doppelklick zeigt nur dieses, „Fertig“-Knopf, ruhige Namen | Welt |
+| ✅ | Netzplan: mehrere Ansichten wie Auslastung, Engpässe, Stromfluss | Regeln, Welt |
+| ✅ | Weniger Ausfälle, Stürme und Fenster, dafür Folgen bei dauerhaftem Mangel | Regeln, Welt |
+| ✅ | Kraftwerke halten 15 bis 30 Jahre, Warnung zwei Jahre vorher | Regeln, Welt |
+| ✅ | Entwicklungspunkte gleichmäßiger | Regeln |
+| ✅ | Orte gruppieren, eigene Gruppen, Kurven zusammenstellen und vergleichen | Regeln, Welt |
+| 🔧 | Einführung mit Aiden: mehrere Seiten, erst ansehen und verstehen, dann bauen; meldet sich auch später bei Neuem, abschaltbar – kam oft viel zu spät, Texte klingen nach KI | Welt, Modelle, Texte von Claude |
+| ✅ | Einführung und Hinweise beliebig erweiterbar, neue Einträge ohne Programmieren | Welt |
+| ✅ | 💡 Planungsmodus für den Umbau des Netzes | Regeln, Welt |
+| ✅ | 💡 Zwei Stromkreise auf einem Mast, Erdkabel in Orten. Leon ist unsicher, ob es ihm gefällt | Regeln, Welt, Modelle |
+| ✅ | 💡 Vorsorge: einmal festlegen, wer zuerst vom Netz geht. Abschaltverträge für Großbetriebe | Regeln, Welt |
+| ✅ | 💡 Volle Leitungen schlagen selbst vor, was sie entlastet | Regeln, Welt |
 | ⬜ | Kleine Details, die nur schön sind | Welt, Modelle |
 | ⬜ | Durchgang durch alle Texte zusammen mit Leon | Leon, Claude |
 
