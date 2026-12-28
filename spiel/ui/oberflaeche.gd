@@ -558,7 +558,7 @@ func _melde_ereignis(e: Dictionary) -> void:
 			_zeige_bald(_pleite)
 	## Was still bleibt, macht auch keinen Ton.
 	if meldungen.anzahl() + _warten.size() != bisher:
-		Ton.meldung(Ton.EREIGNIS.get(str(e.t), ""))
+		Ton.meldung(Ton.fertig(e.p) if e.t == "done" else Ton.EREIGNIS.get(str(e.t), ""))
 
 
 static func _firmenname(id: String) -> String:

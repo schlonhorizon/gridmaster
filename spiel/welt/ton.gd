@@ -5,11 +5,15 @@ extends Node
 const ORDNER := "res://modelle/ton/"
 ## Diese Klaenge laufen in einer Schleife.
 const SCHLEIFEN: Array[String] = ["gas", "kohle", "kernkraft", "bio", "wind", "wasser", "trafo", "saegewerk", "fabrik", "chemie", "rechenzentrum", "hafen", "tagebau", "dorf", "stadt", "baustelle", "wiese", "nacht", "wind_leicht", "sturm", "regen", "meer", "fluss"]
-const EINZELN: Array[String] = ["klick", "umschalten", "oeffnen", "schliessen", "geht_nicht", "aiden", "leitung_ansetzen", "leitung_fertig", "auftrag", "fertig", "abriss", "anfrage", "vertrag", "punkt", "strom_an", "warnung", "notfall", "geld", "donner", "kirchglocke", "schiffshorn"]
+const EINZELN: Array[String] = ["klick", "umschalten", "oeffnen", "schliessen", "geht_nicht", "aiden", "leitung_ansetzen", "leitung_fertig", "auftrag", "fertig", "abriss", "anfrage", "vertrag", "punkt", "strom_an", "leitung_an", "kraftwerk_an", "warnung", "notfall", "geld", "donner", "kirchglocke", "schiffshorn"]
 ## Ein Klick loest oft mehreres aus. Es klingt nur das Wichtigste.
 const VORRANG := {klick = 0, umschalten = 1, schliessen = 2, oeffnen = 3, aiden = 4, geht_nicht = 6}
 const HANDGRIFF := 5
-const RANG := {fertig = 1, anfrage = 2, geld = 2, vertrag = 2, punkt = 3, strom_an = 4, warnung = 5, notfall = 6}
+const RANG := {fertig = 1, anfrage = 2, geld = 2, vertrag = 2, punkt = 3, strom_an = 4, leitung_an = 5, kraftwerk_an = 6, warnung = 7, notfall = 8}
+## Geht mit einer Leitung ein Ort ans Netz, hoert man erst die Leitung und so viel spaeter den Ort.
+const DANACH := 1.15
+## So lange nach einem Handgriff beim Bauen bleibt Aiden still.
+const BAURUHE := 2.0
 ## Ab diesem Rang wartet eine Meldung, bis sie an der Reihe ist, wenn sie wichtiger ist als die davor. Alles andere faellt weg.
 const WARTET := 4
 const SPERRE := 0.15
@@ -18,7 +22,7 @@ const SCHWANKT := 0.04
 const STIMMEN := 8
 ## Welche Nachricht wie klingt. Was hier fehlt, kommt still.
 const EREIGNIS := {
-	done = "fertig", feed = "fertig", join = "strom_an", ziel = "punkt",
+	feed = "fertig", join = "strom_an", ziel = "punkt",
 	ask = "anfrage", anfrage = "anfrage", wunsch_neu = "anfrage", vertrag = "anfrage", liefervertrag_ende = "anfrage", bauvertrag_ende = "anfrage",
 	wunsch_erfuellt = "geld", umwelt_strafe = "geld", bau_nachforderung = "geld",
 	weg = "warnung", defekt = "warnung", mangel_warnung = "warnung", kunde_kuendigt = "warnung", projekt_verwertet = "warnung", reserve_knapp = "warnung",
@@ -37,6 +41,10 @@ var _uhr := 0.0
 var _griff := ""
 var _griff_alt := false
 var _nachricht := ""
+## Klingt kurz nach der Leitung, und ab wann
+var _folgt := ""
+var _folgt_ab := INF
+var _gebaut := -9.0
 var _nachricht_ab := 0.0
 var _nachricht_rang := 0
 var _blende := AudioEffectAmplify.new()
@@ -124,8 +132,28 @@ func _vorrang(k: String) -> int:
 
 ## Nachricht am Bildrand: hoechstens alle zwei Sekunden eine
 func meldung(k: String) -> void:
+	if k == "strom_an" and _nachricht == "leitung_an" or k == "leitung_an" and _nachricht == "strom_an":
+		_folgt = "strom_an"
 	if k and int(RANG.get(k, 0)) > int(RANG.get(_nachricht, 0)):
 		_nachricht = k
+
+
+## Was fertig geworden ist, klingt nach dem, was es ist: Leitung, Kraftwerk oder alles andere.
+static func fertig(p: Dictionary) -> String:
+	match str(p.t):
+		"line", "line_sys2":
+			var l := Spiel.leitung(int(p.id))
+			return "leitung_an" if not l.is_empty() and Spiel.am_kraftwerk(l.a) and Spiel.am_kraftwerk(l.b) else "fertig"
+		"site", "park_bau":
+			var k: String = Spiel.ort(str(p.id)).get("k", "")
+			if k.is_empty():
+				return "fertig"
+			var a: Dictionary = Spiel.arten[k]
+			if k.begins_with("solar") or k.begins_with("bat") or a.has("tr"):
+				return "leitung_an"
+			if a.t == "g" or k.begins_with("psw"):
+				return "kraftwerk_an"
+	return "fertig"
 
 
 ## Einzelnes Geraeusch der Umgebung wie Donner oder Glocke
@@ -156,17 +184,29 @@ func _process(dt: float) -> void:
 	## Ein Bild warten: Das Fenster zu einem Klick geht oft erst danach auf.
 	if _griff:
 		if _griff_alt:
-			_los(_griff, &"Effekte", 1.0, SCHWANKT)
+			if _vorrang(_griff) == HANDGRIFF:
+				_gebaut = _uhr
+			if _griff != "aiden" or _uhr - _gebaut > BAURUHE:
+				_los(_griff, &"Effekte", 1.0, SCHWANKT)
 			_griff = ""
 		_griff_alt = not _griff_alt
 	if _nachricht:
 		if _uhr >= _nachricht_ab:
 			_los(_nachricht, &"Effekte", 1.0, 0.0)
 			_nachricht_ab = _uhr + MELDEPAUSE
+			if _folgt and _nachricht == "leitung_an":
+				_folgt_ab = _uhr + DANACH
+				_nachricht_ab += DANACH
+			else:
+				_folgt = ""
 			_nachricht_rang = RANG[_nachricht]
 			_nachricht = ""
 		elif int(RANG[_nachricht]) < WARTET or int(RANG[_nachricht]) <= _nachricht_rang:
 			_nachricht = ""
+	if _uhr >= _folgt_ab:
+		_los(_folgt, &"Effekte", 1.0, 0.0)
+		_folgt = ""
+		_folgt_ab = INF
 	if _blende_ist != _blende_soll:
 		_blende_ist = move_toward(_blende_ist, _blende_soll, dt * 5.0)
 		_blende.volume_db = linear_to_db(maxf(_blende_ist, 0.0001))

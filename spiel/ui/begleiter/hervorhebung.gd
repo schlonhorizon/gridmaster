@@ -1,6 +1,6 @@
 class_name Hervorhebung
 extends Control
-## Ring, Kasten oder Weg um das, wovon der Begleiter gerade spricht. Faengt keine Klicks ab.
+## Ring, Kasten, Sechseck oder Weg um das, wovon der Begleiter gerade spricht. Faengt keine Klicks ab.
 
 var formen: Array = []:
 	set(v):
@@ -35,6 +35,10 @@ func _draw() -> void:
 				var r: Rect2 = (f.r as Rect2).grow(3.0 + (1.0 - _auf) * 14.0)
 				draw_style_box(Stil.flaeche(Color.TRANSPARENT, Werte.RUND_INNEN + 4.0, Vector2.ZERO, weich, 8), r.grow(6.0))
 				draw_style_box(Stil.flaeche(Color.TRANSPARENT, Werte.RUND_INNEN, Vector2.ZERO, ton, 3), r)
+			"sechseck":
+				var weit := 9.0 + (1.0 - _auf) * 14.0
+				draw_polyline(Form.knopfrand(f.m, weit + 5.0), weich, 8.0, true)
+				draw_polyline(Form.knopfrand(f.m, weit), ton, 3.5, true)
 			"kreis":
 				var r := float(f.r) + (1.0 - _auf) * 40.0
 				draw_arc(f.m, r + 5.0 + puls * 3.0, 0.0, TAU, 72, weich, 9.0, true)

@@ -102,8 +102,8 @@ func _tu(befehl: String) -> void:
 			start.kamera.fliege(Vector2(z.call(1), z.call(2)), z.call(3))
 			start.kamera.springe()
 			await _bilder(2)
-		"zeig":
-			## Kamera auf einen Ort, auch wenn er auf dem Berg liegt: zeig <id> <weite>
+		"auf":
+			## Kamera auf einen Ort, auch wenn er auf dem Berg liegt: auf <id> <weite>
 			var o: Dictionary = Spiel.s.sites[w[1]]
 			start.kamera.fliege_zu(Vector3(o.x, start.orte.land.genau(o.x, o.z), o.z), z.call(2))
 			start.kamera.springe()
