@@ -178,7 +178,7 @@ func _mangel(l: Array) -> void:
 ## Kraftwerke, deren Laufzeit in den naechsten zwei Jahren endet, mit Preis und Termin
 func _alter(l: Array) -> void:
 	## Waehrend der Einfuehrung lenkt das nur ab.
-	if Begleiter.fuehrt():
+	if Begleiter.fuehrt() and int(Spiel.s.m) < Begleiterlage.ALTER_AB:
 		return
 	var a: Array = Spiel.alter.filter(func(x: Dictionary) -> bool: return not Spiel.ort(x.id).is_empty() and Spiel.ort(x.id).st == "ok")
 	var offen := a.filter(func(x: Dictionary) -> bool: return int(x.geplant) < 0)

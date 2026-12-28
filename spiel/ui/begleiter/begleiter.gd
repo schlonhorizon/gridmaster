@@ -1,21 +1,21 @@
 class_name Begleiter
 extends RefCounted
-## Wie weit die Einfuehrung ist und was sie freigibt. Alles ergibt sich aus der Reihenfolge in begleiter.json.
-## Im Spielstand unter `begleiter`: {weg = {id: 1} fertige Schritte, gelesen = {id: 1}, erst = {id: 1} gezeigte Hinweise,
-## aus = 0 oder 1, seit = Monat, seit dem der Schritt wartet, notfall = Grund}
+## Was der Begleiter schon gesagt hat. Ablauf und Texte stehen in begleiter.json, die Anzeige in Begleiterfenster.
+## Im Spielstand unter `begleiter`:
+## weg = {id: 1} fertige Schritte, gelesen = {id: 1} Schritte, deren Seiten gelesen sind, themen = {id: Monat} erklaerte Themen,
+## still = {id: 1} weggelegte Aufforderungen, worte = {id: {Seite: Text}} Texte mit Zahlen, wie sie dastanden,
+## einf = 1 solange die Einfuehrung laeuft, frei = 1 sobald Altdorf Strom hat, nochmal = 1 bei einer Wiederholung, aus = 0 oder 1,
+## verlauf = [{id, art, durch, aus, m, sek}] fuer das Spielprotokoll: aus = Monat des Ausloesers, m = Monat der Anzeige.
 
-## Danach sperrt die Einfuehrung nichts mehr.
-const FREI_AB := 6
-## So viele Monate wartet ein Schritt auf etwas, das vielleicht nie kommt.
-const GEDULD := 4
-
-static var _ab: Dictionary = {}
+## Danach geht es ohne Einfuehrung weiter, auch wenn jemand sie nie zu Ende gemacht hat.
+const EINF_BIS := 18
 
 
 static func stand() -> Dictionary:
-	if not Spiel.s.has("begleiter"):
+	if not (Spiel.s.get("begleiter", {}) as Dictionary).has("themen"):
 		## Wer laengst spielt, faengt nicht von vorn an.
-		Spiel.s.begleiter = {weg = {}, gelesen = {}, erst = {}, aus = 1 if int(Spiel.s.m) >= 12 else 0, seit = int(Spiel.s.m)}
+		var spaet := int(Spiel.s.m) >= 12
+		Spiel.s.begleiter = {weg = {}, gelesen = {}, themen = {}, still = {}, worte = {}, verlauf = [], frei = 1 if spaet else 0, einf = 0 if spaet else int(Spiel.s.get("einfuehrung", 1)), nochmal = 0, aus = 1 if spaet else 0}
 	return Spiel.s.begleiter
 
 
@@ -32,77 +32,104 @@ static func von_vorn() -> void:
 	var s := stand()
 	s.weg = {}
 	s.gelesen = {}
+	s.still = {}
 	s.aus = 0
-	s.seit = int(Spiel.s.m)
+	s.einf = 1
+	s.nochmal = 1
 	Spiel.stand_neu.emit()
 
 
-## Nummer des Schritts, der dran ist. Kommen spaeter vorn neue dazu, faengt niemand wieder dort an.
+## Laeuft die Einfuehrung noch?
+static func fuehrt() -> bool:
+	return not Spiel.s.is_empty() and not aus() and int(stand().einf) != 0
+
+
+static func beende() -> void:
+	var s := stand()
+	s.einf = 0
+	s.nochmal = 0
+	Spiel.stand_neu.emit()
+
+
+## Der Schritt, der dran ist. Fertige und uebersprungene fallen weg.
 static func nummer() -> int:
 	var alle := Begleiterdatei.schritte()
 	var weg: Dictionary = stand().weg
-	for i in range(alle.size() - 1, -1, -1):
-		if weg.has(alle[i].id):
-			return i + 1
-	return 0
+	for i in alle.size():
+		if not weg.has(alle[i].id):
+			return i
+	return alle.size()
 
 
 static func fertig(id: String) -> void:
-	var s := stand()
-	s.weg[id] = 1
-	s.seit = int(Spiel.s.m)
+	stand().weg[id] = 1
 
 
-## Haelt die Einfuehrung noch etwas zurueck? Der letzte Schritt wartet nur noch auf Post.
-static func fuehrt() -> bool:
-	return not Spiel.s.is_empty() and not aus() and nummer() < Begleiterdatei.schritte().size() - 1
+static func erklaert(id: String) -> bool:
+	return (stand().themen as Dictionary).has(id)
 
 
-## Ab welchem Schritt sich etwas benutzen laesst: sobald er darauf zeigt, danach fragt oder der naechste darauf wartet.
-static func _lies_ab() -> void:
-	var alle := Begleiterdatei.schritte()
-	var letzte := 0
-	for i in alle.size():
-		var e: Dictionary = alle[i]
-		var ziele: Array = (e.get("seiten", []) as Array).map(func(s: Dictionary) -> String: return str(s.get("zeige", "")))
-		ziele.append(str(e.get("tun", {}).get("ziel", "")))
-		for z: String in ziele:
-			if z.begins_with("ui:") and not _ab.has(z.substr(3)):
-				_ab[z.substr(3)] = i
-		for b: String in e.get("wenn", []):
-			var z := Begleiterdatei.zerlege(b)
-			if z[0] in ["gewaehlt", "markiert", "beauftragt", "liefert"]:
-				for x: String in z[1]:
-					if not _ab.has(x):
-						_ab[x] = maxi(0, i - 1)
-				letzte = i
-	_ab["*"] = letzte
+## Kommt dazu noch ein Thema? Dann braucht es kein eigenes Fenster.
+static func kommt_noch(id: String) -> bool:
+	return not aus() and not erklaert(id) and Begleiterdatei.themen().any(func(e: Dictionary) -> bool: return e.id == id)
 
 
-## Laesst sich ein Bereich der Leiste oder ein Bauwerk schon benutzen?
-static func frei(was: Variant) -> bool:
-	if not fuehrt() or int(Spiel.s.m) >= FREI_AB:
+## Nur bis der erste Ort Strom hat, sind die Knoepfe gesperrt.
+static func frei(_was: Variant = "") -> bool:
+	if not fuehrt() or int(stand().frei) != 0:
 		return true
-	if _ab.is_empty():
-		_lies_ab()
-	var n := nummer()
-	if was is String and was in ["karten", "baustellen"]:
-		return n >= int(_ab.get("bauen", 0))
-	if was is String and _ab.has(was):
-		return n >= int(_ab[was])
-	return n >= int(_ab["*"])
+	for id: String in Spiel.d.get("cust", {}):
+		if Spiel.ort(id).get("on", 0):
+			stand().frei = 1
+			return true
+	return false
 
 
 ## [[Kapitel, fertig]] in der Reihenfolge der Datei
 static func kapitel() -> Array:
-	var alle := Begleiterdatei.schritte()
-	var n := nummer()
+	var weg: Dictionary = stand().weg
 	var l: Array = []
-	for i in alle.size():
-		var k: String = Begleiterdatei.hole().kapitel.get(alle[i].kapitel, "")
+	for e: Dictionary in Begleiterdatei.schritte():
+		var k: String = Begleiterdatei.hole().kapitel.get(e.kapitel, "")
 		if l.is_empty() or l[-1][0] != k:
 			l.append([k, true])
-		l[-1][1] = i < n
+		l[-1][1] = l[-1][1] and weg.has(e.id)
+	return l
+
+
+## Alles, was schon erklaert wurde, zum Nachlesen: [{name, m, seiten}]. Zuletzt Gezeigtes zuerst, die Einfuehrung am Ende.
+static func nachlesen() -> Array:
+	var s := stand()
+	var l: Array = []
+	for e: Dictionary in Begleiterdatei.themen():
+		if (s.themen as Dictionary).has(e.id):
+			l.append({id = e.id, name = Begleiterdatei.titel(e), m = int(s.themen[e.id]), seiten = _gesagt(e)})
+	var reihe: Array = (s.verlauf as Array).map(func(x: Dictionary) -> String: return x.id)
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return reihe.find(a.id) > reihe.find(b.id))
+	var teile := {}
+	for e: Dictionary in Begleiterdatei.schritte():
+		if (s.gelesen as Dictionary).has(e.id):
+			if not teile.has(e.kapitel):
+				teile[e.kapitel] = []
+			teile[e.kapitel].append_array(_gesagt(e))
+	for k: String in teile:
+		if not (teile[k] as Array).is_empty():
+			l.append({id = "kapitel_" + k, name = Begleiterdatei.hole().kapitel[k], m = -1, seiten = teile[k]})
+	return l
+
+
+static func _gesagt(e: Dictionary) -> Array:
+	var worte: Dictionary = stand().worte.get(e.id, {})
+	var l: Array = []
+	var seiten: Array = e.get("seiten", [])
+	for i in seiten.size():
+		var t: String = seiten[i].t
+		if worte.has(str(i)):
+			l.append(worte[str(i)])
+		elif Begleiterdatei.worte(t).is_empty():
+			l.append(t)
+		elif Begleiterdatei.worte(t) == (["begleiter"] as Array[String]):
+			l.append(t.format({begleiter = Begleiterdatei.hole().name}))
 	return l
 
 

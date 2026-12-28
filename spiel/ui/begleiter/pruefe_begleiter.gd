@@ -21,5 +21,5 @@ func _pruefe() -> void:
 			fehler.append("Die Datei im Spiel weicht von docs/texte/begleiter.json ab")
 	for f in fehler:
 		print(f)
-	print("%d Schritte und %d Hinweise geprueft, %d Fehler" % [(d.einfuehrung as Array).size(), (d.erstmals as Array).size(), fehler.size()])
+	print("%d Schritte und %d Themen geprueft, %d Fehler" % [(d.einfuehrung as Array).size(), (d.themen as Array).size(), fehler.size()])
 	quit(1 if fehler else 0)

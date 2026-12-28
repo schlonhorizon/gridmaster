@@ -22,10 +22,11 @@ func baue() -> void:
 	o.add_child(Stil.knopf(Begleiterdatei.schalter("an" if aus else "aus"), func() -> void:
 		Begleiter.schalte(aus)
 		lw.zeige_ruhig()))
-	if alle.is_empty():
+	var erklaert := Begleiter.nachlesen()
+	if alle.is_empty() and erklaert.is_empty():
 		leer(self, "auftrag.keine")
 		return
-	var marken := alle.map(_marke)
+	var marken := alle.map(_marke) + erklaert.map(func(x: Dictionary) -> String: return "erklaert:" + str(x.id))
 	if not str(merk.get("wahl", "")) in marken:
 		merk.wahl = marken[0]
 	var sp := spalten()
@@ -62,10 +63,46 @@ func baue() -> void:
 			v.add_child(Auftragszeile.neu(a, m == merk.wahl, func() -> void:
 				merk.wahl = m
 				lw.zeige_ruhig()))
+	_erklaert(v, sp[1], erklaert)
 	for a: Dictionary in alle:
 		if _marke(a) == merk.wahl:
 			_blatt(sp[1], a)
 			break
+
+
+## Was der Begleiter schon gesagt hat, zum Nachlesen
+func _erklaert(v: VBoxContainer, blatt: VBoxContainer, liste_: Array) -> void:
+	if liste_.is_empty():
+		return
+	if v.get_child_count() > 0:
+		var luft := Control.new()
+		luft.custom_minimum_size.y = 12
+		v.add_child(luft)
+	var auf: bool = merk.get("erklaert", str(merk.wahl).begins_with("erklaert:"))
+	v.add_child(Klappkopf.neu(Texte.t("auftrag.gruppe_erklaert"), str(liste_.size()), auf, func() -> void:
+		merk.erklaert = not auf
+		lw.zeige_ruhig()))
+	for x: Dictionary in liste_:
+		var m := "erklaert:" + str(x.id)
+		if auf:
+			var z := Eintrag.neu("", x.name, func() -> void:
+				merk.wahl = m
+				merk.erklaert = true
+				lw.zeige_ruhig(), Texte.t("auftrag.erklaert_einf") if int(x.m) < 0 else Texte.datum(int(x.m)), Werte.LEISE)
+			z.an = m == merk.wahl
+			v.add_child(z)
+		if m != merk.wahl:
+			continue
+		steckbrief(blatt, x.name, Texte.t("auftrag.erklaert_einf") if int(x.m) < 0 else Texte.t("auftrag.erklaert_wann", [Texte.datum(int(x.m))]))
+		var r := ScrollContainer.new()
+		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		blatt.add_child(r)
+		var t := Stil.stapel(14)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(t)
+		for s: String in x.seiten:
+			t.add_child(Stil.text(s, "", Color.TRANSPARENT, RECHTS - 30.0))
 
 
 static func bild(a: Dictionary) -> Texture2D:

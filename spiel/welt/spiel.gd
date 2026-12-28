@@ -61,6 +61,8 @@ var tempo := 0:
 		if v != tempo:
 			tempo = v
 			tempo_neu.emit()
+## Der Begleiter hat noch etwas zu sagen: Bis dahin geht es hoechstens in der ersten Stufe.
+var bremse := false
 ## Offene Fenster halten die Zeit an.
 var halt := 0
 var speichern_an := true
@@ -376,8 +378,9 @@ func _process(dt: float) -> void:
 	if s.is_empty():
 		return
 	if laeuft():
-		_uhr(dt * TEMPO[tempo])
-		_mische(dt * TEMPO[tempo])
+		var schnell: float = TEMPO[mini(tempo, 1) if bremse else tempo]
+		_uhr(dt * schnell)
+		_mische(dt * schnell)
 
 
 ## Kurz vor und nach Mitternacht klingen beide Tage zusammen, damit nichts springt.

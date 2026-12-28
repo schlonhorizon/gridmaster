@@ -5,6 +5,7 @@ extends RefCounted
 var lage: Begleiterlage
 ## Eintrag, zu dem der Text gehoert
 var _e: Dictionary = {}
+var _gefragt := ""
 
 
 func setze(t: String, e: Dictionary) -> String:
@@ -17,7 +18,7 @@ func setze(t: String, e: Dictionary) -> String:
 
 
 func _hat(b: String) -> bool:
-	return (_e.get("wenn", []) as Array).any(func(x: String) -> bool: return x.begins_with(b))
+	return Begleiterdatei.anlaesse(_e).any(func(x: String) -> bool: return x.begins_with(b))
 
 
 static func eigenes_werk() -> String:
@@ -116,12 +117,30 @@ func w_ort() -> String:
 
 func w_name() -> String:
 	if _hat("ereignis:anfrage"):
-		return lage.anfrage().get("name", "")
+		## Wer schon entschieden hat, liest trotzdem noch, um wen es ging.
+		var n: String = lage.anfrage().get("name", "")
+		if n:
+			_gefragt = n
+		return _gefragt
 	if _hat("ereignis:alter"):
-		return Spiel.ort(str(lage.gemeldet("alter_hinweis").get("id", ""))).get("n", "")
+		return Spiel.ort(lage.altes()).get("n", "")
+	if _hat("ereignis:lieferausfall"):
+		return str(lage.gemeldet("lieferausfall").get("n", lage.gemeldet("lieferausfall").get("lieferant", "")))
 	if _hat("moeglich:abschaltvertrag"):
 		return Spiel.ort(lage.abschaltbar()).get("n", "")
 	return ""
+
+
+func w_lager() -> String:
+	return str(lage.knappes_lager().get("name", ""))
+
+
+func w_fuellstand() -> String:
+	return Texte.t("auftrag.prozent", [roundi(float(lage.knappes_lager().get("anteil", 0.0)) * 100.0)])
+
+
+func w_monat_leer() -> String:
+	return Texte.monat(int(lage.knappes_lager().get("leer_im", int(Spiel.s.m))))
 
 
 func w_stunden() -> String:

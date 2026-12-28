@@ -4,14 +4,14 @@ extends RefCounted
 ## finde() liefert Formen im Bild: {art = "kasten", r}, {art = "kreis", m, r}, {art = "zug", p}, {art = "ziehen", a, b}. Leer, wenn nichts zu sehen ist.
 
 const LEISTE := ["leitwarte", "netzplan", "entwicklung", "karten", "baustellen", "menue"]
-const UI := ["leitwarte", "netzplan", "entwicklung", "karten", "baustellen", "menue", "bauen", "tempo", "reserve", "balken", "auftraege", "probleme", "park_anlagen", "netzansichten", "vorsorge"]
+const UI := ["leitwarte", "netzplan", "entwicklung", "karten", "baustellen", "menue", "bauen", "tempo", "reserve", "balken", "auftraege", "probleme", "park_anlagen", "netzansichten", "vorsorge", "lager_stand", "lager_ziele", "lager_bezug"]
 const KURVEN := ["last", "spitze", "hoechst", "eigen", "gesamt", "import", "vorher", "nachher"]
 const WERTE := ["preis_kosten", "import_kosten", "vergleich"]
 const KARTEN := ["wind", "sonne"]
 const LEITUNGEN := ["vollste", "volle", "umgestuerzt"]
-const ORTE := ["netz", "mangel", "alter", "abschaltbar"]
+const ORTE := ["netz", "mangel", "alter", "abschaltbar", "lager"]
 ## Nennt die Datei kein Ziel, zeigt der Begleiter bei diesen Anlaessen auf das, was gemeint ist.
-const ANLASS := {"ereignis:leitung_voll" = "leitung:volle", "ereignis:sturmschaden" = "leitung:umgestuerzt", "mangel" = "ort:mangel", "ereignis:alter" = "ort:alter", "moeglich:abschaltvertrag" = "ort:abschaltbar"}
+const ANLASS := {"ereignis:leitung_voll" = "leitung:volle", "ereignis:sturmschaden" = "leitung:umgestuerzt", "mangel" = "ort:mangel", "ereignis:alter" = "ort:alter", "moeglich:abschaltvertrag" = "ort:abschaltbar", "ereignis:vorrat_knapp" = "ort:lager"}
 
 var ui: Oberflaeche
 var lage: Begleiterlage
@@ -33,9 +33,11 @@ func _ort(k: String) -> String:
 		"mangel":
 			k = str(lage.mangel().get("ort", ""))
 		"alter":
-			k = str(lage.gemeldet("alter_hinweis").get("id", ""))
+			k = lage.altes()
 		"abschaltbar":
 			k = lage.abschaltbar()
+		"lager":
+			k = str(lage.knappes_lager().get("id", ""))
 		"park", "erster":
 			var p := lage.parks()
 			return p[0] if not p.is_empty() else ""
@@ -56,7 +58,7 @@ func _linie(k: String) -> Dictionary:
 static func ziel(seite: Dictionary, e: Dictionary) -> String:
 	var z := str(seite.get("zeige", ""))
 	if z.is_empty():
-		for b: String in e.get("wenn", []):
+		for b: String in Begleiterdatei.anlaesse(e):
 			for k: String in ANLASS:
 				if b.begins_with(k):
 					return ANLASS[k]
@@ -200,8 +202,9 @@ func _ui(was: String, e: Dictionary) -> Array:
 			return _kasten(ui.park.bauknopf())
 		"netzansichten":
 			return _kasten(ui.netzleiste.ansichten()) if ui.netzleiste.is_visible_in_tree() else []
-		"vorsorge":
-			var v := ui.get_tree().get_first_node_in_group("vorsorge") as Control
+		"vorsorge", "lager_stand", "lager_ziele", "lager_bezug":
+			## Teile eines Fensters melden sich selbst mit ihrem Namen als Gruppe.
+			var v := ui.get_tree().get_first_node_in_group(was) as Control
 			return _kasten(v.get_global_rect()) if v and v.is_visible_in_tree() else []
 		"bauen":
 			## Ist das Menue schon offen, geht es um das Bauwerk darin.

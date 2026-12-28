@@ -6,6 +6,7 @@ extends PanelContainer
 signal geld_auf
 signal strom_auf
 signal tag_auf
+signal reserve_auf
 
 const HOCH := 86.0
 const INNEN := 22.0
@@ -29,7 +30,7 @@ func _ready() -> void:
 	_balken.tat = func() -> void: tag_auf.emit()
 	h.add_child(_balken)
 	h.add_child(Feld.neu(286.0, _handel, Begriffe.hole.bind("handel"), func() -> void: strom_auf.emit()))
-	_reserve = Feld.neu(286.0, _reservezeilen, Begriffe.hole.bind("reserve"), func() -> void: tag_auf.emit())
+	_reserve = Feld.neu(286.0, _reservezeilen, Begriffe.hole.bind("reserve"), func() -> void: reserve_auf.emit())
 	h.add_child(_reserve)
 	h.add_child(Vorrat.erzeuge(228.0, func() -> void: strom_auf.emit()))
 	var z := Feld.neu(262.0, _datum, _tipp_wetter, Callable())

@@ -4,7 +4,7 @@ extends RefCounted
 ## Wie man die Datei erweitert, steht in docs/texte/LIESMICH.md.
 
 const DATEI := "res://ui/begleiter/begleiter.json"
-const FELDER := ["id", "kapitel", "wenn", "seiten", "tun", "bild"]
+const FELDER := ["id", "name", "kapitel", "prio", "wenn", "auch", "erledigt", "seiten", "tun", "bild"]
 
 static var _d: Dictionary = {}
 
@@ -12,7 +12,7 @@ static var _d: Dictionary = {}
 static func hole() -> Dictionary:
 	if _d.is_empty():
 		var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-		_d = x if x is Dictionary else {name = "", rolle = "", kapitel = {}, einfuehrung = [], erstmals = [], schalter = {}, knoepfe = {}}
+		_d = x if x is Dictionary else {name = "", rolle = "", kapitel = {}, einfuehrung = [], themen = [], schalter = {}, knoepfe = {}}
 	return _d
 
 
@@ -20,8 +20,21 @@ static func schritte() -> Array:
 	return hole().einfuehrung
 
 
-static func hinweise() -> Array:
-	return hole().erstmals
+static func themen() -> Array:
+	return hole().themen
+
+
+## Alle Bedingungen eines Eintrags, die ihn ausloesen koennen
+static func anlaesse(e: Dictionary) -> Array:
+	return (e.get("wenn", []) as Array) + (e.get("auch", []) as Array)
+
+
+## Ueberschrift zum Nachlesen. Ohne eigenen Namen genuegt der erste Satz.
+static func titel(e: Dictionary) -> String:
+	if e.has("name"):
+		return e.name
+	var k := "thema." + str(e.id)
+	return Texte.t(k) if Texte.gibt_es(k) else str(e.seiten[0].t).get_slice(". ", 0).left(60)
 
 
 static func knopf(k: String, werte: Array = []) -> String:
@@ -59,13 +72,14 @@ static func _kann(skript: Script, name_: String) -> bool:
 ## Alle Fehler in der Datei als lesbare Zeilen. orte: Kennungen, die es auf der Karte gibt.
 static func pruefe(d: Dictionary, orte: Array) -> PackedStringArray:
 	var f := PackedStringArray()
-	for k: String in ["name", "rolle", "kapitel", "einfuehrung", "erstmals", "schalter", "knoepfe"]:
+	for k: String in ["name", "rolle", "kapitel", "einfuehrung", "themen", "schalter", "knoepfe"]:
 		if not d.has(k):
 			f.append("Es fehlt: " + k)
 	if not f.is_empty():
 		return f
 	var da := {}
-	for teil: String in ["einfuehrung", "erstmals"]:
+	var schritte_: Array = (d.einfuehrung as Array).map(func(e: Dictionary) -> String: return str(e.get("id", "")))
+	for teil: String in ["einfuehrung", "themen"]:
 		for e: Dictionary in d[teil]:
 			var id := str(e.get("id", ""))
 			var wo := "%s/%s" % [teil, id]
@@ -79,12 +93,14 @@ static func pruefe(d: Dictionary, orte: Array) -> PackedStringArray:
 					f.append("%s: unbekanntes Feld %s" % [wo, k])
 			if teil == "einfuehrung" and not (d.kapitel as Dictionary).has(e.get("kapitel", "")):
 				f.append("%s: Kapitel %s hat keinen Namen" % [wo, e.get("kapitel", "")])
-			if teil == "erstmals" and (e.get("wenn", []) as Array).is_empty():
+			if teil == "themen" and (e.get("wenn", []) as Array).is_empty():
 				f.append(wo + ": ohne Bedingung")
+			if teil == "themen" and not int(e.get("prio", 0)) in [1, 2, 3]:
+				f.append(wo + ": prio muss 1, 2 oder 3 sein")
 			if (e.get("seiten", []) as Array).is_empty() and not e.has("tun"):
 				f.append(wo + ": weder seiten noch tun")
-			for b: String in e.get("wenn", []):
-				var x := _bedingung(b, orte)
+			for b: String in anlaesse(e) + e.get("erledigt", []):
+				var x := _bedingung(b, orte, schritte_)
 				if x:
 					f.append("%s: %s" % [wo, x])
 			var stuecke: Array = (e.get("seiten", []) as Array).duplicate()
@@ -102,7 +118,7 @@ static func pruefe(d: Dictionary, orte: Array) -> PackedStringArray:
 	return f
 
 
-static func _bedingung(b: String, orte: Array) -> String:
+static func _bedingung(b: String, orte: Array, schritte_: Array) -> String:
 	var n := zahl(b)
 	if not n.is_empty():
 		return "" if _kann(Begleiterlage, "z_" + str(n[0])) else "unbekannte Zahl " + b
@@ -115,7 +131,8 @@ static func _bedingung(b: String, orte: Array) -> String:
 		var gut := true
 		match str(z[0]):
 			"gewaehlt", "markiert", "beauftragt", "liefert":
-				gut = Regeln.arten().has(x) or z[0] == "gewaehlt" and x in Begleiterlage.LEITUNGSARTEN
+				## Lager und Leitungen kommen aus den Regeln und der Bauleiste.
+				gut = Regeln.arten().has(x) or x in Begleiterlage.LAGER or z[0] == "gewaehlt" and x in Begleiterlage.LEITUNGSARTEN
 			"verbunden", "versorgt":
 				gut = x in orte
 			"ereignis":
@@ -123,7 +140,9 @@ static func _bedingung(b: String, orte: Array) -> String:
 			"moeglich":
 				gut = _kann(Begleiterlage, "m_" + x)
 			"offen", "zu":
-				gut = x.get_slice(":", 1) in orte if x.begins_with("ort:") else x.begins_with("karte:") or x in Begleiterlage.FENSTER
+				gut = x.get_slice(":", 1) in orte + Begleiterlage.ORTSARTEN if x.begins_with("ort:") else x.substr(10) in Begleiterlage.SEITEN if x.begins_with("leitwarte:") else x.begins_with("karte:") or x in Begleiterlage.FENSTER
+			"schritt":
+				gut = x in schritte_
 			"geplant":
 				gut = x == "leitung"
 			"kaufbar":

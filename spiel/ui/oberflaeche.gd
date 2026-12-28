@@ -42,6 +42,8 @@ var vorher: Image
 var start: Node3D
 var _abdunkeln := ColorRect.new()
 var _werkzeug := ""
+## Die Uebersicht wurde ueber die Reserve oben in der Leiste geoeffnet.
+var _reserve_auf := false
 ## Fenster, die nacheinander aufgehen sollen
 var _warten: Array[Callable] = []
 
@@ -71,7 +73,7 @@ func _ready() -> void:
 	leitstand.mach.connect(_mach)
 	gruppe.zur_liste.connect(func() -> void: leiste.oeffne("leitwarte"))
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, gruppe.ringe, netzleiste, karte, ort, park, plan, gruppe, kopf, kompass, meldungen, fristen, leiste, aufgaben, begleiter.karte, begleiter.hervor, begleiter, rad, merkzettel, anfrage, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, schilder, gruppe.ringe, netzleiste, karte, ort, park, plan, gruppe, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, anfrage, begleiter.karte, begleiter.hervor, begleiter, merkzettel, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -112,6 +114,10 @@ func _ready() -> void:
 	kopf.geld_auf.connect(func() -> void: leitwarte("geld"))
 	kopf.strom_auf.connect(func() -> void: leitwarte("strom"))
 	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
+	kopf.reserve_auf.connect(func() -> void:
+		leitwarte("uebersicht")
+		_reserve_auf = true)
+	leiste.gewechselt.connect(func(_b: String) -> void: _reserve_auf = false)
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
 	leiste.kartenart.connect(func(a: String) -> void:
@@ -194,7 +200,19 @@ func leitwarte(seite: String) -> void:
 ## Ist dieses Fenster offen? Namen wie in den Bedingungen des Begleiters: leitwarte, netzplan, planung, ort:alt, karte:wind, projektkredit ...
 func ist_offen(n: String) -> bool:
 	if n.begins_with("ort:"):
-		return ort.visible and not leiste.gross_offen() and bed.gewaehlt("ort", n.substr(4))
+		if not ort.visible or leiste.gross_offen() or bed.auswahl.get("art", "") != "ort":
+			return false
+		var w := Spiel.ort(str(bed.auswahl.id))
+		match n.substr(4):
+			"kraftwerk":
+				return not w.is_empty() and Spiel.art(w).t == "g" and w.st == "ok"
+			"lager":
+				return not w.is_empty() and str(w.k).begins_with("lager_")
+		return bed.gewaehlt("ort", n.substr(4))
+	if n.begins_with("leitwarte:"):
+		return leiste.bereich == "leitwarte" and leitstand.offen(n.substr(10))
+	if n == "karte:rohstoffe":
+		return ["kohle", "gas", "oel"].any(func(x: String) -> bool: return ist_offen("karte:" + x))
 	if n.begins_with("karte:"):
 		return bed.bauen.ansicht == n.substr(6) or bed.kamera.plan_an and netzplan.ansicht == n.substr(6)
 	match n:
@@ -208,6 +226,12 @@ func ist_offen(n: String) -> bool:
 			return leiste.bereich == "leitwarte" and leitstand.offen("finanzen") and Spiel.hat("anleihe_sk")
 		"foerderung":
 			return leiste.bereich == "leitwarte" and leitstand.offen("finanzen") and Spiel.hat("foerderung_sk")
+		"anfrage":
+			return anfrage.visible
+		"tafel:reserve":
+			return _reserve_auf and leiste.bereich == "leitwarte" and leitstand.offen("uebersicht")
+		"lieferanten":
+			return leiste.bereich == "leitwarte" and leitstand.offen("rohstoffe") and Begleiterdatei._kann(Spiel.R, "lieferanten")
 		"baufirma":
 			return leiste.bereich == "leitwarte" and leitstand.offen("bau")
 	return leiste.bereich == n or leiste.bereich == "leitwarte" and leitstand.offen(n)
@@ -313,13 +337,14 @@ func _process(dt: float) -> void:
 		karte.modulate.a = 0.0
 	if karte.visible:
 		belegt.append(karte.get_global_rect())
-	begleiter.folge(dt, Spiel.halt > 0 or _fenster_offen() or pause != null or foto.visible)
+	var nur_anfrage := anfrage.visible and Spiel.halt == 1
+	begleiter.folge(dt, not nur_anfrage and (Spiel.halt > 0 or _fenster_offen()) or pause != null or foto.visible, nur_anfrage)
 	leiste.bauen.links_zu = begleiter.visible
 	belegt.append_array(begleiter.flaechen())
 	schilder.gesperrt.assign(belegt)
 	schilder.gefahr = fristen.gefahr()
 	schilder.wahl = notfall.wahl()
-	schilder.nur = begleiter.wunschort() if Begleiter.fuehrt() else null
+	schilder.nur = begleiter.wunschort() if not Begleiter.frei() else null
 	netzplan.gesperrt.assign(belegt)
 
 
@@ -349,7 +374,7 @@ func _ereignisse(liste: Array) -> void:
 			var schlagzeile := zeitung.drucke()
 			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
 	## Im ersten Jahr gibt es keinen Sturm, und Wuensche kommen erst nach der Einfuehrung zur Sprache.
-	var still: Array = (["warn", "warn_nah"] if int(Spiel.s.m) < 12 and Spiel.r2() else []) + (["wunsch_neu", "ask"] if Begleiter.fuehrt() else [])
+	var still: Array = (["warn", "warn_nah"] if int(Spiel.s.m) < 12 and Spiel.r2() else []) + (["wunsch_neu", "ask"] if not Begleiter.frei() else [])
 	for e: Dictionary in liste:
 		if e.t in still:
 			continue
@@ -381,7 +406,7 @@ func _ereignisse(liste: Array) -> void:
 				if not q.is_empty():
 					meldungen.melde(Texte.t("auftrag.bauplatz", [q.n]), Werte.TEXT, func() -> void: anfrage.zeige(id), Texte.t("liste.neuer_auftrag"), "brief")
 			"ziel":
-				meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt"), "entwicklung")
+				meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt") if int(e.get("pt", 1)) > 0 else "", "entwicklung")
 			"weg":
 				meldungen.melde(Texte.t("meldung.weg", [e.n]), Werte.ROT, Callable(), Texte.t("meldung.weg_text"))
 			"hitze":
@@ -416,7 +441,7 @@ func _ereignisse(liste: Array) -> void:
 				meldungen.melde(Texte.t("meldung.mangel", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.mangel_text", [Texte.monaten(int(e.in_monaten))]), "kunden")
 			"kunde_kuendigt":
 				meldungen.melde(Texte.t("meldung.gekuendigt", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.gekuendigt_text", [int(e.ausfaelle)]) if e.has("ausfaelle") else Texte.t("meldung.gekuendigt_mangel"), "stecker")
-			"alter_hinweis" when not Begleiter.fuehrt():
+			"alter_hinweis" when not Begleiter.fuehrt() or int(Spiel.s.m) >= Begleiterlage.ALTER_AB:
 				meldungen.melde(Texte.t("alter.kopf", [Spiel.ort(e.id).get("n", "")]), Werte.WARN, func() -> void: leitwarte("werke"); leitstand.gehe("werke", e.id), Texte.t("alter.noch", [Texte.monate(int(e.monate_rest))]), "werkzeug")
 			"mod_gestartet":
 				meldungen.melde(Texte.t("meldung.mod_los"), Werte.GUT, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
@@ -441,7 +466,11 @@ func _ereignisse(liste: Array) -> void:
 				else:
 					meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
 			"krise":
-				_zeige_bald(_krise)
+				## Beim ersten Mal erklaert es der Begleiter.
+				if Begleiter.kommt_noch("krise"):
+					meldungen.melde(Texte.t("fenster.krise"), Werte.WARN, func() -> void: leitwarte("werke"), "", "flamme")
+				else:
+					_zeige_bald(_krise)
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)

@@ -258,7 +258,7 @@ func frische_auf() -> void:
 		k.bild = Modellbilder.bild(e if e is String else "leitung_%d" % e)
 		k.gesperrt = gesperrt(e)
 		k.gewaehlt = _ist(e)
-	_planen.visible = Ideen.an("planungsmodus") and not Begleiter.fuehrt()
+	_planen.visible = Ideen.an("planungsmodus") and Begleiter.frei()
 	_beschreibe()
 
 

@@ -1,15 +1,20 @@
 class_name Begleiterfenster
 extends PanelContainer
-## Das feste Fenster unten links. Was wann kommt, steht in begleiter.json: Ablauf der Einfuehrung und Hinweise beim ersten Mal.
+## Das feste Fenster unten links. Was wann kommt, steht in begleiter.json: die kurze Einfuehrung und die Themen.
+## Themen warten auf nichts: Sie kommen, sobald das Spiel sie ausloest oder jemand das Passende aufmacht.
 ## Solange es etwas zu lesen gibt, steht die Zeit.
 
-const BREIT := 640.0
-const HOCH := 252.0
-const RAND := 24.0
+## Passt links neben die offene Bauleiste.
+const BREIT := 604.0
+const HOCH := 272.0
+const RAND := 16.0
+## Ueber die Reiter der Leitwarte
+const UEBER_REITERN := 118.0
 const BILD := Vector2(150, 168)
 const TEXTBREIT := 420.0
-## Zeit zwischen zwei Hinweisen in Sekunden
-const PAUSE := 30.0
+## Sekunden zwischen zwei Themen, die niemand angeklickt hat, und nach allem anderen
+const PAUSE := 20.0
+const KURZ := 1.5
 const TAKT := 0.2
 const ORDNER := "res://modelle/begleiter/"
 const HANDLUNG := ["gewaehlt", "markiert", "beauftragt", "offen", "zu", "geplant", "verbunden", "versorgt", "liefert"]
@@ -26,11 +31,22 @@ var worte := Begleiterworte.new()
 ## Was gerade dran ist, leer wenn nichts
 var eintrag: Dictionary = {}
 var seite := 0
-var _hinweis := false
+var _thema := false
 var _tun := false
+## Seiten des Eintrags, die gerade zutreffen
+var _blaetter: Array = []
+## Wodurch das Thema kam: klick oder spiel
+var _durch := ""
+## Eintraege, von denen schon etwas dastand, und die Seite, bei der sie unterbrochen wurden
+var _begonnen: Dictionary = {}
+var _bei: Dictionary = {}
+## Seit wann ein Thema wartet: id -> {m, nr}
+var _seit: Dictionary = {}
+var _seit_nr := 0
 var _takt := 0.0
-var _ruhe := 4.0
+var _ruhe := 0.0
 var _auf := 0.0
+var _hoeher := 0.0
 ## Tempo, das nach dem Lesen weitergeht
 var _lief := 0
 ## Fenster, das zum Erledigen offen war und wieder zu ist
@@ -40,6 +56,7 @@ var _text := Label.new()
 var _bild := TextureRect.new()
 var _bildfeld := PanelContainer.new()
 var _zahl: Label
+var _kreuz: Symbolknopf
 var _zurueck: Button
 var _weiter: Button
 
@@ -74,9 +91,9 @@ func _ready() -> void:
 	n.add_child(Stil.text(d.name, "Titel"))
 	n.add_child(Stil.text(d.rolle, "Klein"))
 	o.add_child(n)
-	var x := Symbolknopf.neu("kreuz", Begleiterdatei.schalter("aus"), func() -> void: Begleiter.schalte(false), Vector2(32, 28), 16.0)
-	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	o.add_child(x)
+	_kreuz = Symbolknopf.neu("kreuz", Texte.t("knopf.schliessen"), _schliesse_ab, Vector2(32, 28), 16.0)
+	_kreuz.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	o.add_child(_kreuz)
 	v.add_child(o)
 	var luft := Control.new()
 	luft.custom_minimum_size.y = 8
@@ -104,12 +121,14 @@ func _ready() -> void:
 	Spiel.spiel_neu.connect(func() -> void:
 		lage.vergiss()
 		_lief = 0
-		_ruhe = 4.0
+		_ruhe = 0.0
+		for d_: Dictionary in [_begonnen, _bei, _seit]:
+			d_.clear()
 		_leg_weg())
 
 
 func _seiten() -> Array:
-	return eintrag.get("seiten", [])
+	return _blaetter
 
 
 func _anzahl() -> int:
@@ -126,20 +145,63 @@ func _stueck() -> Dictionary:
 
 
 # ---------- Ablauf ----------
-func _nimm(e: Dictionary, hinweis: bool, mit_tun: bool, ab: int = 0) -> void:
+## Seiten, die gerade zutreffen. Ueber eine knappe Leitung oder einen neuen Punkt spricht der Begleiter nur, wenn es sie gibt.
+func _passende(e: Dictionary) -> Array:
+	return (e.get("seiten", []) as Array).filter(func(s: Dictionary) -> bool:
+		match str(s.get("zeige", "")):
+			"leitung:vollste":
+				return lage.e_leitung_knapp()
+			"ui:entwicklung":
+				return lage.z_punkte() >= 1.0
+		return true)
+
+
+func _nimm(e: Dictionary, thema: bool, mit_tun: bool, ab: int) -> void:
+	_unterbrich()
 	eintrag = e
-	_hinweis = hinweis
+	_blaetter = _passende(e)
+	_thema = thema
 	_tun = mit_tun
-	seite = ab
+	_begonnen[e.id] = 1
+	seite = clampi(ab, 0, maxi(0, _anzahl() - 1))
 	_besucht = {}
-	if Spiel.tempo > 0 and str(e.get("tun", {}).get("ziel", "")) != "ui:tempo":
+	if Spiel.tempo > 0 and not beim_tun():
 		_lief = Spiel.tempo
 		Spiel.tempo = 0
 	_zeige_seite()
 
 
+func _nimm_thema(e: Dictionary, durch: String) -> void:
+	_durch = durch
+	if not _begonnen.has(e.id):
+		_schreibe_auf(e, "thema", durch)
+	_nimm(e, true, false, int(_bei.get(e.id, 0)))
+
+
+## Mitten drin kommt etwas anderes: Die Seite bleibt gemerkt.
+func _unterbrich() -> void:
+	if not eintrag.is_empty() and not beim_tun():
+		_bei[eintrag.id] = seite
+
+
+func _schreibe_auf(e: Dictionary, art: String, durch: String) -> void:
+	var m := int(Spiel.s.m)
+	(Begleiter.stand().verlauf as Array).append({id = e.id, art = art, durch = durch, aus = int(_seit.get(e.id, {m = m}).m) if durch == "spiel" else m, m = m, h = snappedf(Spiel.zeit, 0.1), sek = 0.0})
+
+
+## Wie lange der Eintrag offen war, steht im Spielprotokoll.
+func _zaehle(dt: float) -> void:
+	var v: Array = Begleiter.stand().verlauf
+	for i in range(v.size() - 1, maxi(-1, v.size() - 6), -1):
+		if v[i].id == eintrag.id:
+			v[i].sek = float(v[i].sek) + dt
+			return
+
+
 func _leg_weg() -> void:
 	eintrag = {}
+	_blaetter = []
+	_thema = false
 	hervor.formen = []
 	karte.visible = false
 	_tafel_fuer = ""
@@ -148,7 +210,6 @@ func _leg_weg() -> void:
 ## Alles gelesen und getan: Die Zeit laeuft weiter wie vorher.
 func _gib_frei() -> void:
 	_leg_weg()
-	_ruhe = PAUSE
 	if _lief > 0 and Spiel.tempo == 0 and not Spiel.s.over:
 		Spiel.tempo = _lief
 	_lief = 0
@@ -161,13 +222,26 @@ func _blaettere(um: int) -> void:
 		seite = maxi(0, seite + um)
 		_zeige_seite()
 		return
-	if _hinweis:
-		Begleiter.stand().erst[eintrag.id] = 1
-		_gib_frei()
+	_schliesse_ab()
+
+
+## Der Eintrag ist gelesen, auch wenn er mit dem Kreuz geschlossen wurde.
+func _schliesse_ab() -> void:
+	var s := Begleiter.stand()
+	if _thema:
+		s.themen[eintrag.id] = int(Spiel.s.m)
+		_ruhe = PAUSE if _durch == "spiel" else maxf(_ruhe, KURZ)
+		_leg_weg()
+	elif beim_tun():
+		s.still[eintrag.id] = 1
+		_leg_weg()
 	else:
-		Begleiter.stand().gelesen[eintrag.id] = 1
-		_takt = 0.0
-		_denke()
+		s.gelesen[eintrag.id] = 1
+		_ruhe = maxf(_ruhe, KURZ)
+	_takt = 0.0
+	_denke()
+	if eintrag.is_empty():
+		_gib_frei()
 
 
 ## Hat der Spieler getan, worum gebeten wurde? Meist sagt das der naechste Schritt mit seinen Bedingungen.
@@ -175,7 +249,7 @@ func _getan(i: int) -> bool:
 	var alle := Begleiterdatei.schritte()
 	var ziel := str(alle[i].tun.get("ziel", ""))
 	if ziel == "ui:tempo":
-		return Spiel.tempo > 0 or int(Spiel.s.m) > 0
+		return Spiel.tempo > 0 or _lief > 0 or int(Spiel.s.m) > 0
 	if ziel.begins_with("leitung:"):
 		if ziel.contains("park>"):
 			return lage.parks().any(Begleiterlage.hat_leitung)
@@ -204,83 +278,153 @@ func _aufforderung(i: int) -> int:
 	return i
 
 
-## Kommt etwas nicht, wartet die Einfuehrung nicht ewig. Ueber ein Ereignis spricht sie nur, wenn es da ist.
-func _geduld(e: Dictionary) -> String:
+## Etwas ansehen soll nur, wer das Naechste nicht laengst allein geschafft hat: Der Ort hat Strom, das Bauwerk steht.
+func _ueberholt(i: int) -> bool:
+	var alle := Begleiterdatei.schritte()
+	var e: Dictionary = alle[i]
+	var ziel := str(e.get("tun", {}).get("ziel", ""))
+	var wenn: Array = e.get("wenn", [])
+	var ansehen := ziel.begins_with("ort:") or ziel.begins_with("ui:") and ziel != "ui:tempo"
+	if not ansehen and (e.has("tun") or wenn.is_empty() or not wenn.all(func(b: String) -> bool: return b.begins_with("offen:"))):
+		return false
+	for k in range(i, alle.size()):
+		if k > i and str(alle[k].get("tun", {}).get("ziel", "")).begins_with("leitung:"):
+			var x := ziele.enden(str(alle[k].tun.ziel))
+			return not x.is_empty() and lage.b_versorgt(x[1])
+		for b: String in alle[k].get("wenn", []) if k > i else []:
+			if Begleiterdatei.zerlege(b)[0] in ["gewaehlt", "markiert", "beauftragt"]:
+				return (Begleiterdatei.zerlege(b)[1] as Array).any(lage.b_beauftragt)
+	return false
+
+
+## Bringt die Einfuehrung auf Stand. "liest": Es steht etwas zum Lesen da. "gleich": Der naechste Schritt wartet nur auf die Uhrzeit.
+## "will": Der naechste Schritt ist dran. "bittet": Es fehlt noch die Tat. "wartet" und "" sonst.
+func _schritt() -> String:
+	if not Begleiter.fuehrt():
+		return ""
+	var alle := Begleiterdatei.schritte()
 	var s := Begleiter.stand()
-	var offen: Array = (e.wenn as Array).filter(func(b: String) -> bool: return not lage.stimmt(b))
-	if offen.any(func(b: String) -> bool: return b.begins_with("monat") or b.begins_with("uhr") or b.begins_with("orte")):
-		s.seit = maxi(int(s.seit), int(Spiel.s.m) - 1)
-		return "warten"
-	if int(Spiel.s.m) - int(s.seit) < Begleiter.GEDULD:
-		return "warten"
-	return "weg" if offen.any(func(b: String) -> bool: return b.begins_with("ereignis:") or b.begins_with("punkte")) else "zeigen"
+	if int(Spiel.s.m) >= Begleiter.EINF_BIS and not int(s.nochmal):
+		Begleiter.beende()
+		return ""
+	while true:
+		var i := Begleiter.nummer()
+		if i >= alle.size():
+			Begleiter.beende()
+			return ""
+		var e: Dictionary = alle[i]
+		var hier := not _thema and eintrag == e
+		if hier and not beim_tun() and not s.gelesen.has(e.id):
+			return "liest"
+		if not int(s.nochmal) and _ueberholt(i):
+			_fertig(e)
+			continue
+		if not s.gelesen.has(e.id) and not _begonnen.has(e.id):
+			## Was laengst getan ist, wird nicht mehr erklaert.
+			if not int(s.nochmal) and e.has("tun") and _getan(i):
+				_fertig(e)
+				continue
+			if not lage.alle(e):
+				var offen: Array = (e.wenn as Array).filter(func(b: String) -> bool: return not lage.stimmt(b))
+				return "gleich" if offen.all(func(b: String) -> bool: return b.begins_with("uhr>=")) else "wartet"
+		if not s.gelesen.has(e.id):
+			if not _passende(e).is_empty():
+				return "will"
+			s.gelesen[e.id] = 1
+			_schreibe_auf(e, "schritt", "spiel")
+		if e.has("tun") and not _getan(i):
+			return "bittet"
+		_fertig(e)
+	return ""
 
 
-func _denke() -> void:
+func _fertig(e: Dictionary) -> void:
+	Begleiter.fertig(e.id)
+	if not _thema and eintrag == e:
+		_leg_weg()
+	Spiel.stand_neu.emit()
+
+
+## Alle Themen, die gerade zutreffen und noch nicht erklaert sind, das Dringendste zuerst.
+func _sammle_themen() -> Array:
+	var l: Array = []
+	var fertig: Dictionary = Begleiter.stand().themen
+	for e: Dictionary in Begleiterdatei.themen():
+		if fertig.has(e.id):
+			continue
+		if (e.get("erledigt", []) as Array).any(lage.stimmt):
+			fertig[e.id] = int(Spiel.s.m)
+			continue
+		var wie := lage.anlass(e)
+		if wie.is_empty():
+			_seit.erase(e.id)
+			continue
+		if not _seit.has(e.id):
+			_seit[e.id] = {m = int(Spiel.s.m), nr = _seit_nr}
+			_seit_nr += 1
+		l.append({e = e, wie = wie, prio = int(e.prio), nr = int(_seit[e.id].nr)})
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.nr < b.nr if a.prio == b.prio else a.prio < b.prio)
+	return l
+
+
+func _denke(nur_klick: bool = false) -> void:
+	Spiel.bremse = false
 	if Begleiter.aus():
 		if not eintrag.is_empty():
 			_gib_frei()
 		return
-	## Ein Hinweis bleibt, bis er weggeklickt ist.
-	if _hinweis and not eintrag.is_empty():
+	if Spiel.notfall_offen() or Spiel.s.over or not ui.bed.bauen.zug.is_empty() or ui.bed.bauen.zellen.zieht():
 		return
-	var alle := Begleiterdatei.schritte()
-	var s := Begleiter.stand()
-	for runde in alle.size():
-		var i := Begleiter.nummer()
-		if i >= alle.size():
-			break
-		var e: Dictionary = alle[i]
-		if not s.gelesen.has(e.id):
-			if eintrag == e:
+	var themen := _sammle_themen()
+	## Was jemand selbst aufmacht, geht allem vor, auch mitten in der Einfuehrung.
+	if not (_thema and _durch == "klick" and lage.anlass(eintrag) == "klick"):
+		for x: Dictionary in themen:
+			if x.wie == "klick" and x.e != eintrag:
+				_nimm_thema(x.e, "klick")
 				return
-			if not lage.alle(e):
-				var g := _geduld(e)
-				if g == "weg" and i < alle.size() - 1:
-					Begleiter.fertig(e.id)
-					continue
-				if g != "zeigen":
-					break
-			var tun: bool = e.has("tun") and not _getan(i)
-			if (e.get("seiten", []) as Array).is_empty():
-				s.gelesen[e.id] = 1
-			else:
-				_nimm(e, false, tun)
-				return
-		if e.has("tun") and not _getan(i):
-			var j := _aufforderung(i)
-			if eintrag != alle[j] or not _tun:
-				_nimm(alle[j], false, true, (alle[j].get("seiten", []) as Array).size())
-			return
-		Begleiter.fertig(e.id)
-		Spiel.stand_neu.emit()
-	if not eintrag.is_empty():
+	if _thema and not eintrag.is_empty() or nur_klick:
+		return
+	var lage_ := _schritt()
+	if lage_ in ["liest", "gleich"]:
+		return
+	var i := Begleiter.nummer()
+	if lage_ == "will":
+		var e: Dictionary = Begleiterdatei.schritte()[i]
+		if not _begonnen.has(e.id):
+			_schreibe_auf(e, "schritt", "spiel")
+		_nimm(e, false, e.has("tun") and not _getan(i), int(_bei.get(e.id, 0)))
+		return
+	if _dran(themen, lage_ in ["bittet", "wartet"]):
+		return
+	if lage_ == "bittet":
+		var j := _aufforderung(i)
+		var e: Dictionary = Begleiterdatei.schritte()[j]
+		if Begleiter.stand().still.has(e.id):
+			if not eintrag.is_empty():
+				_gib_frei()
+		elif eintrag != e or not _tun:
+			_nimm(e, false, true, 99)
+	elif not eintrag.is_empty():
 		_gib_frei()
-	_denke_hinweis()
 
 
-## Beim ersten Mal, einmal je Spiel, nie zwei hintereinander und nie im Notfall
-func _denke_hinweis() -> void:
-	if _ruhe > 0.0 or Spiel.notfall_offen() or Spiel.s.over or not ui.bed.bauen.zug.is_empty():
-		return
-	var erst: Dictionary = Begleiter.stand().erst
-	var offen := Begleiterdatei.hinweise().filter(func(e: Dictionary) -> bool: return not erst.has(e.id) and (e.wenn as Array).all(_gilt_jetzt))
-	if offen.is_empty():
-		return
-	## Was man gerade in der Hand oder vor sich hat, geht vor.
-	for e: Dictionary in offen:
-		if (e.wenn as Array).any(func(b: String) -> bool: return b.begins_with("gewaehlt:") or b.begins_with("offen:")):
-			_nimm(e, true, false)
-			return
-	_nimm(offen[0], true, false)
-
-
-## Ein Hinweis zu einem Bauwerk kommt, waehrend man es in der Hand hat, nicht danach.
-func _gilt_jetzt(b: String) -> bool:
-	var z := Begleiterdatei.zerlege(b)
-	if z[0] == "gewaehlt":
-		return (z[1] as Array).any(lage.in_der_hand)
-	return lage.stimmt(b)
+## Themen, die das Spiel ausloest: nacheinander und mit Pause. Solange eins wartet, laeuft die Zeit hoechstens in der ersten Stufe,
+## damit es nicht erst Monate spaeter kommt.
+func _dran(themen: Array, einfuehrung: bool) -> bool:
+	if not Begleiter.frei():
+		return false
+	for x: Dictionary in themen:
+		if x.prio == 3 and (einfuehrung or themen.size() > 1):
+			continue
+		if _ruhe > 0.0 and not _begonnen.has(x.e.id):
+			Spiel.bremse = x.prio < 3
+			return false
+		## Wer bei stehender Zeit gerade etwas plant, wird nicht unterbrochen.
+		if Spiel.tempo == 0 and not ui.bed.bauen.werkzeug.is_empty():
+			return false
+		_nimm_thema(x.e, "spiel")
+		return true
+	return false
 
 
 # ---------- Anzeige ----------
@@ -292,7 +436,7 @@ func _miene() -> String:
 	if beim_tun():
 		return "neutral"
 	if seite == 0:
-		for b: String in eintrag.get("wenn", []):
+		for b: String in Begleiterdatei.anlaesse(eintrag):
 			var z := Begleiterdatei.zerlege(b)
 			var n := Begleiterdatei.zahl(b)
 			for k: Variant in [n[0]] if not n.is_empty() else [z[0]] + z[1]:
@@ -306,6 +450,7 @@ func _zeige_seite() -> void:
 		Begleiter.stand().gelesen[eintrag.id] = 1
 	var s := _stueck()
 	_text.text = worte.setze(s.t, eintrag)
+	_merke_worte()
 	var pfad := ORDNER + _miene() + ".png"
 	if _bildfeld.visible and ResourceLoader.exists(pfad):
 		_bild.texture = load(pfad)
@@ -313,11 +458,23 @@ func _zeige_seite() -> void:
 	_zahl.text = Begleiterdatei.knopf("seite", [seite + 1, n]) if n > 1 else ""
 	_zurueck.visible = seite > 0
 	_weiter.visible = not beim_tun()
+	## Ohne den ersten Anschluss geht nichts, darum bleibt die Bitte darum stehen.
+	_kreuz.visible = not beim_tun() or Begleiter.frei()
 	_weiter.text = Begleiterdatei.knopf("weiter" if seite < n - 1 else "fertig")
 	_tafel_fuer = ""
 	Stil.leere(karte)
 	karte.visible = false
 	ziele.bereite_vor(ziele.ziel(s, eintrag), freies_bild(get_viewport_rect().size))
+
+
+## Zahlen im Text aendern sich spaeter. Zum Nachlesen zaehlt, was dastand.
+func _merke_worte() -> void:
+	if beim_tun() or Begleiterdatei.worte(_stueck().t).is_empty():
+		return
+	var w: Dictionary = Begleiter.stand().worte
+	if not w.has(eintrag.id):
+		w[eintrag.id] = {}
+	w[eintrag.id][str((eintrag.seiten as Array).find(_stueck()))] = _text.text
 
 
 ## Der Teil des Bilds, in dem nichts verdeckt ist
@@ -338,18 +495,25 @@ func _setze_tafel(z: String) -> void:
 	karte.visible = true
 
 
-func folge(dt: float, still: bool) -> void:
+## halb: Eine Anfrage ist offen. Dann kommt nur, was dazugehoert.
+func folge(dt: float, still: bool, halb: bool = false) -> void:
 	if not Spiel.s.has("cash") or Spiel.d.is_empty() or Spiel.strom.is_empty():
 		return
 	## Waehrend der Einfuehrung loesen die Regeln keinen Notfall aus.
 	Spiel.s.tut = 1 if Begleiter.fuehrt() and int(Spiel.s.m) < 12 else 0
+	if still:
+		Spiel.bremse = false
 	_takt -= dt
 	if not still:
 		_ruhe -= dt
 		if _takt <= 0.0:
 			_takt = TAKT
-			_denke()
-	var an := not eintrag.is_empty() and not still
+			_denke(halb)
+	var an := not eintrag.is_empty() and not still and (not halb or lage.anlass(eintrag) == "klick")
+	## Bitten beziehen sich auf die Karte und verdecken sonst nur die Leitwarte.
+	an = an and not (beim_tun() and ui.leiste.gross_offen())
+	if an:
+		_zaehle(dt)
 	visible = an
 	hervor.visible = an
 	if not an:
@@ -364,11 +528,13 @@ func folge(dt: float, still: bool) -> void:
 		var neu := worte.setze(_stueck().t, eintrag)
 		if neu != _text.text:
 			_text.text = neu
+			_merke_worte()
 	_auf = lerpf(_auf, 1.0, Stil.weich(dt, 0.1)) if _auf < 0.997 else 1.0
 	modulate.a = _auf
 	var bild := get_viewport_rect().size
 	size = Vector2(BREIT, HOCH)
-	position = Vector2(RAND, bild.y - RAND - size.y + (1.0 - _auf) * 18.0).round()
+	_hoeher = lerpf(_hoeher, UEBER_REITERN if ui.leiste.gross_offen() else 0.0, Stil.weich(dt))
+	position = Vector2(RAND, bild.y - RAND - size.y - _hoeher + (1.0 - _auf) * 18.0).round()
 	var z := ziele.ziel(_stueck(), eintrag)
 	_setze_tafel(z)
 	if karte.visible:

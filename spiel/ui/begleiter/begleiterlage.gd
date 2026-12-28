@@ -3,10 +3,13 @@ extends RefCounted
 ## Die eine Stelle, die Bedingungen aus begleiter.json prueft. Eine neue Art von Bedingung ist hier eine neue Funktion:
 ## b_NAME fuer „name:wert“, z_NAME fuer „name>=zahl“, e_NAME fuer „ereignis:name“, m_NAME fuer „moeglich:name“.
 
-const LEITUNGSARTEN := ["kabel", "zweites_system"]
-const FENSTER := ["leitwarte", "netzplan", "planung", "bauen", "karten", "entwicklung", "baustellen", "projektkredit", "anleihe", "foerderung", "baufirma", "uebersicht", "auftraege", "strom", "werke", "netz", "kunden", "rohstoffe", "geld", "finanzen", "bau", "umwelt"]
+const LEITUNGSARTEN := ["kabel", "zweites_system", "leitung110"]
+const LAGER := ["lager_k", "lager_g", "lager_o"]
+const ORTSARTEN := ["kraftwerk", "lager"]
+const SEITEN := ["uebersicht", "auftraege", "strom", "werke", "netz", "kunden", "rohstoffe", "geld", "finanzen", "bau", "umwelt"]
+const FENSTER := ["leitwarte", "netzplan", "planung", "bauen", "karten", "entwicklung", "baustellen", "projektkredit", "anleihe", "foerderung", "baufirma", "anfrage", "tafel:reserve", "lieferanten"]
 ## Ereignisse, die die Regeln am Monatsende melden. Sie gelten bis zum Ende des naechsten Monats.
-const REGELEREIGNISSE := ["alter_hinweis", "ausbau", "bau_nachforderung", "bau_verzug", "bauvertrag_ende", "defekt", "feed", "importvertrag_ende", "join", "krisend", "kunde_kuendigt", "lizenz_warnung", "mangel_warnung", "mod", "mod_gestartet", "mod_verschoben", "oekostrom_knapp", "plan_fertig", "projekt_verwertet", "reserve_knapp", "umwelt_strafe", "vertrag", "wachs", "wunsch_neu", "wunsch_erfuellt", "ziel"]
+const REGELEREIGNISSE := ["alter_hinweis", "ausbau", "bau_nachforderung", "bau_verzug", "bauvertrag_ende", "defekt", "feed", "importvertrag_ende", "join", "krisend", "kraftwerk_ohne_brennstoff", "kunde_kuendigt", "lieferausfall", "lizenz_warnung", "mangel_warnung", "mod", "mod_gestartet", "mod_verschoben", "oekostrom_knapp", "plan_fertig", "projekt_verwertet", "reserve_knapp", "umwelt_strafe", "vertrag", "vorrat_knapp", "wachs", "wunsch_neu", "wunsch_erfuellt", "ziel"]
 
 var ui: Oberflaeche
 ## Was die Regeln zuletzt gemeldet haben: Art -> {m, e}
@@ -42,6 +45,28 @@ func stimmt(b: String) -> bool:
 	return (z[1] as Array).any(func(x: String) -> bool: return call(f, x))
 
 
+## Etwas, das der Spieler selbst aufmacht oder in die Hand nimmt
+static func ist_klick(b: String) -> bool:
+	return b.begins_with("gewaehlt:") or b.begins_with("offen:") or b.begins_with("markiert:")
+
+
+## Trifft ein Thema gerade zu? "klick", weil jemand es selbst aufgemacht hat, "spiel" durch das Spiel, sonst leer.
+func anlass(e: Dictionary) -> String:
+	var wie := ""
+	var wenn: Array = e.get("wenn", [])
+	if not wenn.is_empty() and wenn.all(_jetzt):
+		wie = "klick" if wenn.any(ist_klick) else "spiel"
+	for b: String in e.get("auch", []):
+		if wie != "klick" and _jetzt(b):
+			wie = "klick" if ist_klick(b) else "spiel"
+	return wie
+
+
+## Ein Thema zu einem Bauwerk kommt, waehrend man es in der Hand hat, nicht danach.
+func _jetzt(b: String) -> bool:
+	return (Begleiterdatei.zerlege(b)[1] as Array).any(in_der_hand) if b.begins_with("gewaehlt:") else stimmt(b)
+
+
 func _einmal(k: String, rechne: Callable) -> Variant:
 	if _nr != Spiel.stand_nummer():
 		_nr = Spiel.stand_nummer()
@@ -72,12 +97,18 @@ func in_der_hand(x: String) -> bool:
 			return b.wie == Leitungsart.KABEL
 		"zweites_system":
 			return b.wie == Leitungsart.DOPPELT
+		"leitung110":
+			return ui.leiste.bereich == "bauen" and ui.leiste.bauen.wahl is int and int(ui.leiste.bauen.wahl) == 1 and not LeisteBauen.gesperrt(1)
 	return not b.werkzeug.is_empty() and _ist(b.werkzeug, x)
 
 
 func b_markiert(x: String) -> bool:
 	var z := ui.bed.bauen.zellen
 	return _ist(z.art, x) and not z.wahl.is_empty() and not z.zieht() or b_beauftragt(x)
+
+
+func b_schritt(x: String) -> bool:
+	return (Begleiter.stand().weg as Dictionary).has(x)
 
 
 ## Eigene Bauwerke dieser Art, ohne die vom Spielanfang
@@ -160,8 +191,13 @@ func z_mangel() -> float:
 
 
 # ---------- Ereignisse ----------
+## Ohne eigene Windraeder merkt niemand etwas davon.
 func e_flaute() -> bool:
-	return bool(Spiel.s.wx.get("calm", 0))
+	return bool(Spiel.s.wx.get("calm", 0)) and hat_wind()
+
+
+func hat_wind() -> bool:
+	return b_liefert("windpark") or b_liefert("seepark")
 
 
 func e_hitze() -> bool:
@@ -173,7 +209,7 @@ func e_kaelte() -> bool:
 
 
 func e_krise() -> bool:
-	return int(Spiel.s.get("kris", 0)) > 0
+	return int(Spiel.s.get("kris", 0)) > 0 and float(_einmal("krise", func() -> float: return absf(float(Spiel.R.ereignisinfo(Spiel.s, "krise").get("wirkung_monat", 0.0))))) > 0.5
 
 
 func e_sturmschaden() -> bool:
@@ -189,15 +225,33 @@ func e_export() -> bool:
 
 
 func e_abregeln() -> bool:
-	return Spiel.d.has("load") and not Spiel.strom.abregeln.is_empty() and float(_einmal("abregeln", func() -> float: return Strombild.summe(Strombild.form(Spiel.d).abgeregelt))) > 1.0
+	return hat_wind() and Spiel.d.has("load") and not Spiel.strom.abregeln.is_empty() and float(_einmal("abregeln", func() -> float: return Strombild.summe(Strombild.form(Spiel.d).abgeregelt))) > 1.0
 
 
 func e_leitung_voll() -> bool:
 	return volle() >= 0
 
 
+## Ab 80 % in der staerksten Stunde
+func e_leitung_knapp() -> bool:
+	var l := vollste()
+	return not l.is_empty() and Spiel.spitze_linie(l) >= Spiel.kapazitaet(l) * 0.8
+
+
+## Das Dorfkraftwerk ist von Anfang an alt. Im ersten halben Jahr gibt es Wichtigeres.
+const ALTER_AB := 8
+
+
 func e_alter() -> bool:
-	return b_ereignis("alter_hinweis")
+	return not altes().is_empty()
+
+
+func altes() -> String:
+	if int(Spiel.s.m) >= ALTER_AB:
+		for x: Dictionary in Spiel.alter:
+			if int(x.geplant) < 0 and not Spiel.ort(x.id).is_empty():
+				return x.id
+	return ""
 
 
 func e_umwelt() -> bool:
@@ -260,6 +314,8 @@ func vollste() -> Dictionary:
 
 
 func anfrage() -> Dictionary:
+	if ui.anfrage.offen:
+		return Anfragefenster.frage(ui.anfrage.offen).merged({name = Anfragefenster.frage(ui.anfrage.offen).get("n", "")})
 	return _einmal("anfrage", func() -> Dictionary:
 		for a: Dictionary in Auftragsblatt.alle():
 			if a.status == "neu" and a.art == "bauplatz":
@@ -275,6 +331,18 @@ func feld() -> String:
 			if Spiel.am_rand(id) and Spiel.R.darf_feld(Spiel.s, id).is_empty():
 				return id
 		return "")
+
+
+## Das Lager, das als Erstes leer ist
+func knappes_lager() -> Dictionary:
+	return _einmal("lager", func() -> Dictionary:
+		var best := {}
+		if Begleiterdatei._kann(Spiel.R, "lager"):
+			var r: GDScript = Spiel.R
+			for l: Dictionary in r.call("lager", Spiel.s):
+				if best.is_empty() or float(l.reicht_monate) < float(best.reicht_monate):
+					best = l
+		return best)
 
 
 func parks() -> Array:

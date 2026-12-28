@@ -1,8 +1,66 @@
 # Status: welt
 
-**Runde 6 ist fertig.** Runde 5 bis 1 stehen unten.
+**Runde 7 läuft.** Runde 6 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 6 ja (letzter Commit auf `agent/welt`), Runde 5 ja (Commit `39ddaa8`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 7 nein, Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 7
+
+**Bereit zum Einbauen:** nein, Abschnitte 2 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
+
+### Fertig
+- **1. Aiden im richtigen Moment**
+  - Neue `begleiter.json` unverändert übernommen: 15 Schritte Einführung, 54 Themen, die auf nichts warten.
+  - Wer etwas selbst öffnet oder in die Hand nimmt, bekommt das Thema sofort, auch mitten in der Einführung und neben einer offenen Anfrage. Danach geht es bei derselben Seite weiter.
+  - Durch das Spiel ausgelöste Themen kommen nach `prio`, mit mindestens 20 Sekunden Abstand. Was nicht mehr stimmt, verfällt.
+  - Schritte, die jemand schon allein erledigt hat, fallen weg. Sobald Altdorf Strom hat, ist alles benutzbar.
+  - Alle neuen Bedingungen, Ziele und Platzhalter aus der Anleitung. Ein neues Thema braucht nur einen Eintrag in der Datei, die Prüfung meldet Tippfehler.
+  - Fenster etwas höher, immer gleich groß, mit 231 Zeichen geprüft. Es passt jetzt neben die Bauleiste und verdeckt in der Leitwarte die Reiter nicht mehr.
+  - „Schon erklärt“ in der Leitwarte unter Aufträge, mit den Zahlen von damals.
+  - Meldung zu einem Ziel nennt einen Entwicklungspunkt nur noch, wenn es wirklich einen gab.
+
+### Wann kam welches Thema?
+Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
+
+| Thema | eigen: ausgelöst / gezeigt | folgt: ausgelöst / gezeigt |
+|---|---|---|
+| Entwicklung | 1 / 1 (angeklickt) | 7 / 7 (erster Punkt) |
+| Netzplan, Baustellen | 2 / 2 | nicht geöffnet |
+| Geld, Umwelt, Netzseite | 3 / 3 | Geld 6 / 6 |
+| Reserve | 4 / 4 | 8 / 9 |
+| Fenster eines Kraftwerks | 4 / 4 | 5 / 5 |
+| 110 kV, zweiter Stromkreis | 5 / 5 | 110 kV 20 / 20 (Leitung knapp) |
+| Umspannwerk, Solarpark | 6 / 6 | nicht gewählt |
+| Karten, Bodenschätze, Planung | 1, 7 / 1, 7 | nicht geöffnet |
+| Vorsorge | 6 / 6 | 6 / 6 |
+| Altes Kraftwerk | 8 / 8 | vorher eingeplant |
+| Flaute | 22 / 22 | 8 / 8 |
+| Export | 19 / 19 | 9 / 10 |
+| Anfrage | 11 / 11 (erste Anfrage) | 11 / 11 (erste Anfrage) |
+| Neues Gebiet, Gaskraftwerk | 12 / 12 | 12 / 12 |
+| Ökostrom | 15 / 15 | 12 / 12 |
+| Volle Leitung | 22 / 22 | 20 / 20 |
+| Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
+
+### Offen
+- Abschnitte 2 bis 6.
+
+### Selbst entschieden
+- Wartet ein Thema auf seine 20 Sekunden, läuft die Zeit höchstens in Stufe 1. In Stufe 3 dauert ein Monat nur 5 Sekunden, sonst käme es Monate zu spät.
+- Das Kreuz schließt nur noch den aktuellen Text. Vorher schaltete es Aiden ganz ab, das geht weiter in den Optionen und in der Leitwarte unter Aufträge.
+- Bitten verschwinden, solange die Leitwarte offen ist, und lassen sich wegklicken, sobald Altdorf Strom hat.
+- Nach 18 Monaten endet die Einführung, auch wenn jemand sie nie zu Ende gemacht hat.
+- Zwei Seiten entfallen, wenn ihr Satz nicht stimmt: „Diese Leitung ist schon stark ausgelastet“ ohne knappe Leitung und „Wir haben einen Entwicklungspunkt bekommen“ ohne Punkt.
+- Flaute und Abregeln kommen nur mit eigenen Windrädern, die Gaskrise nur, wenn sie etwas kostet. Das alte Dorfkraftwerk ist erst ab Monat 8 ein Thema.
+- Bei der ersten Gaskrise spricht nur Aiden, das eigene Fenster dazu kommt ab der zweiten.
+
+### Wünsche an andere
+- **regeln:** Einführung an oder aus bitte als `s.einfuehrung` (1 oder 0) in den neuen Spielstand. Ohne das Feld läuft sie.
+- **regeln:** Für das Spielprotokoll steht alles in `s.begleiter.verlauf`: `{id, art: schritt|thema, durch: klick|spiel, aus: Monat des Auslösers, m: Monat der Anzeige, sek: wie lange offen}`.
+- **Leon:** Die Themen haben in der Datei keine Überschrift. Für „Schon erklärt“ stehen sie in `texte.json` unter `thema.ID`. Ein freiwilliges Feld `name` in `begleiter.json` geht vor, ohne beides steht dort der erste Satz.
+
+### Nicht getestet
+- Themen, die in den beiden Partien nicht vorkamen, liefen nur durch die Prüfung.
 
 ## Runde 6
 
