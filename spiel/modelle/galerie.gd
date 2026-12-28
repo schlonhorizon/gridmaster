@@ -9,6 +9,7 @@ const Symboltafel := preload("res://modelle/symboltafel.gd")
 const NEIGUNG := 40.0
 const ABSTAND := 60.0
 const GRUPPEN := {
+	"versorgung": [["tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker"]],
 	"wahrzeichen": [["wahrzeichen_kessel", "wahrzeichen_seestadt"]],
 	"lager": [["lager_k_m", "lager_k_g"],["lager_g_m", "lager_g_g"],["lager_o", "lager_o_m", "lager_o_g"]],
 	"betriebe_zwei": [["molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2"]],

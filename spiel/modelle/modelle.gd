@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker",
 	"wahrzeichen_kessel", "wahrzeichen_seestadt",
 	"lager_k_m", "lager_k_g", "lager_g_m", "lager_g_g", "lager_o", "lager_o_m", "lager_o_g",
 	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
@@ -314,7 +315,7 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Landschaft.terrasse(b, art)
 	elif art == "bauplatz":
 		Markierungen.bauplatz(b)
-	elif art in ["lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
+	elif art in ["tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker", "lieferwagen", "lastwagen", "kohlezug", "frachter", "kutter"]:
 		preload("res://modelle/verkehr.gd").neu(b, art)
 	elif art in Landesnetz.STUFEN:
 		Landesnetz.baue(b, art)

@@ -159,7 +159,7 @@ func _setze(art: String, i: int) -> float:
 		var werte: PackedStringArray = str(Probe.parameter().stand).split(",")
 		Modelle.fuellstand(m, float(werte[i % werte.size()]), "braunkohle" if i == 2 else "steinkohle")
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
-	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
+	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["gastanker", "seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
 	if art.begins_with("solarfeld_"):
 		y = _land.boden(p.x, p.y)

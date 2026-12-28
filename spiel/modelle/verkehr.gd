@@ -6,7 +6,7 @@ const B := preload("res://modelle/baukasten.gd")
 const P := preload("res://modelle/palette.gd")
 
 
-static func frachter(b: B) -> void:
+static func frachter(b: B, gas: bool = false) -> void:
 	# Wasserlinie und Oberdeck mit einem zugespitzten Bug.
 	var rand := PackedVector3Array([
 		Vector3(0, 0, 4.12), Vector3(0.78, 0, 3.38), Vector3(1.02, 0, 2.67),
@@ -31,6 +31,17 @@ static func frachter(b: B) -> void:
 	b.quader(0, 2.59, -2.62, 0.7, 0.072, 0.09, P.KALK)
 	b.quader(0, 0.829, -3.48, 0.65, 1.28, 0.4, P.ROT)
 	b.quader(0, 2.109, -3.48, 0.65, 0.21, 0.4, P.EISEN)
+	if gas:
+		for i: int in 3:
+			var z: float = -1.16 + 1.59 * i
+			b.zylinder(0, 0.829, z, 0.79, 0.79, 0.35, P.PETROL, 12)
+			b.kuppel(0, 1.179, z, 0.79, 0.86, P.WEISS, 12, 4)
+			b.zylinder(0, 2.01, z, 0.14, 0.14, 0.107, P.BLAU)
+		for s: float in [-1, 1]:
+			b.rohr(Vector3(0.87 * s, 1.07, -1.87), Vector3(0.87 * s, 1.07, 2.71), 0.069, P.GELB)
+			for z: float in [-1.84, 0.44, 2.65]:
+				b.quader(s * 0.87, 0.829, z, 0.08, 0.24, 0.08, P.STAHL)
+		return
 	for i: int in 6:
 		var farbe: Color = [P.KLINKER, P.GELB, P.BLAU, P.PETROL, P.ROT, P.BLAU][i]
 		var x: float = -0.438 + (i % 2) * 0.876
@@ -94,22 +105,36 @@ static func flugzeug(b: B) -> void:
 	b.rohr(Vector3(-0.084, 0.133, 1.42), Vector3(0.084, 0.133, 1.42), 0.133, P.KOHLE, 8)
 
 
-static func lastwagen(b: B) -> void:
+static func lastwagen(b: B, art: String = "lastwagen") -> void:
 	b.quader(0, 0.226, 0, 1.128, 0.247, 3.579, P.SCHIEFER)
 	b.quader(0, 0.473, 1.178, 1.16, 1.064, 1.148, P.GELB)
 	b.quader(0, 1.027, 1.198, 1.173, 0.386, 1.157, P.GLAS)
-	b.quader(0, 0.473, -0.624, 1.306, 1.313, 2.329, P.WEISS)
-	b.quader(0, 0.628, -0.624, 1.324, 0.297, 2.343, P.BLAU)
+	if art == "tankwagen":
+		b.rohr(Vector3(0, 1.084, -1.77), Vector3(0, 1.084, 0.53), 0.62, P.WEISS, 12)
+		for z: float in [-1.45, 0.06]:
+			b.rohr(Vector3(0, 1.084, z), Vector3(0, 1.084, z + 0.19), 0.635, P.ORANGE, 12)
+		b.zylinder(0, 1.66, -0.62, 0.24, 0.24, 0.16, P.STAHL)
+		b.quader(0, 0.51, -1.79, 1.19, 0.13, 0.08, P.ROT)
+	elif art == "kohlelaster":
+		b.quader(0, 0.473, -0.624, 1.33, 0.81, 2.33, P.KLINKER)
+		b.quader(0, 1.283, -0.624, 1.42, 0.14, 2.4, P.GELB)
+		for i: int in 4:
+			b.quader(0, 0.53, -1.61 + i * 0.65, 1.4, 0.74, 0.099, P.ROTBRAUN)
+		for i: int in 2:
+			preload("res://modelle/landschaft.gd").haufen(b, Vector3(0, 1.42, -1.14 + i), Vector3(0.69, 0.56, 0.67), P.KOHLE, i)
+	else:
+		b.quader(0, 0.473, -0.624, 1.306, 1.313, 2.329, P.WEISS)
+		b.quader(0, 0.628, -0.624, 1.324, 0.297, 2.343, P.BLAU)
 	for z: float in [-1.352, -0.699, 1.21]:
 		b.rohr(Vector3(-0.677, 0.283, z), Vector3(0.677, 0.283, z), 0.283, P.KOHLE, 8)
 	for s: float in [-1, 1]:
 		b.quader(0.386 * s, 0.602, 1.758, 0.23, 0.133, 0.066, P.LAMPE)
 
 
-static func kohlezug(b: B) -> void:
+static func kohlezug(b: B, anzahl: int = 4) -> void:
 	const Natur := preload("res://modelle/landschaft.gd")
-	for i: int in 4:
-		var z: float = 6 - 4 * i
+	for i: int in anzahl:
+		var z: float = (anzahl - 1) * 2 - 4 * i
 		b.quader(0, 0.339, z, 1.428, 0.276, 3.862, P.SCHIEFER)
 		for s: float in [-1, 1]:
 			b.rohr(Vector3(-0.758, 0.339, z + s * 1.158), Vector3(0.758, 0.339, z + s * 1.158), 0.339, P.KOHLE, 8)
@@ -150,6 +175,12 @@ static func kutter(b: B) -> void:
 
 static func neu(b: B, art: String) -> void:
 	match art:
+		"tankwagen", "kohlelaster":
+			lastwagen(b, art)
+		"kohlezug_kurz":
+			kohlezug(b, 3)
+		"gastanker":
+			frachter(b, true)
 		"lieferwagen":
 			lieferwagen(b)
 		"lastwagen":
