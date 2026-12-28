@@ -1,5 +1,27 @@
 # Status der Modelle
 
+## Runde 8 · Klänge
+
+**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 7 im Commit `modelle: Oberfläche mit acht kurzen Klängen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+
+### Fertig
+
+- **1. Neun Lager mit sichtbarem Füllstand** `e79e3ab` undefined
+- **2. Zehn Symbole für Vorrat und Versorgung** `8a2208a` undefined
+- **3. Nordland mit zwölf Gebieten und zwei Wahrzeichen** `a519125` undefined
+- **4. Tankwagen, Kohlelaster, kurzer Zug und Gastanker** `482f5eb` undefined
+- **5. Begleiter denkt nach und zeigt nach rechts** `5829f1b` undefined
+- **6. Marschhof, Felder, Waldstück, Feldweg und Schafe** `df17731` undefined
+- **7. Oberfläche mit acht kurzen Klängen** Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
+
+**Offen** Gruppen 2–8 und Hörprobe.
+
+**Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
+
+**Wünsche an andere** Welt übernimmt Busse, Abstand und Überblendungen. Leon beurteilt Lautheit und Charakter im Spiel.
+
+**Nicht getestet** Keine akustische Abnahme. Besonders unsicher sind die wiederholten Klicks, der Hinweis für den Begleiter, Alarmwirkung, Maschinen im Zusammenspiel, unverständliche Hintergrundgeräusche sowie Glocke und Horn.
+
 ## Runde 7
 
 **Bereit zum Einbauen** Ja, bis Punkt 6 einschließlich im Commit `modelle: Marschhof, Felder, Waldstück, Feldweg und Schafe` auf `agent/modelle`.
