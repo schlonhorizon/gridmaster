@@ -45,7 +45,14 @@ static func _lager() -> Array:
 	for x: Dictionary in l:
 		var leer := int(Regeln.vorrat_verlauf(Spiel.s, x.roh, x.id).leer_im)
 		x.reicht_monate = LANGE if leer < 0 else float(leer - int(Spiel.s.m))
+		## Der Verlauf nennt den naechsten Monat, in dem es leer wird. Fehlt schon jetzt etwas, reicht es gar nicht.
+		if (x.ziele as Array).any(func(z: Dictionary) -> bool: return float(_faktoren().get(z.id, 1.0)) < 0.95):
+			x.reicht_monate = 0.0
 	return l
+
+
+static func _faktoren() -> Dictionary:
+	return _frage("faktoren", func() -> Dictionary: return RegelnRohstoffe.kraftwerk_faktoren(Spiel.s))
 
 
 static func eines(id: String) -> Dictionary:
@@ -61,7 +68,7 @@ static func versorgung(id: String) -> Dictionary:
 	if not da():
 		return {}
 	var l := lager().filter(func(x: Dictionary) -> bool: return (x.ziele as Array).any(func(z: Dictionary) -> bool: return z.id == id))
-	var f: Dictionary = _frage("faktoren", func() -> Dictionary: return RegelnRohstoffe.kraftwerk_faktoren(Spiel.s))
+	var f := _faktoren()
 	var monate := 0.0
 	for x: Dictionary in l:
 		monate = maxf(monate, float(x.reicht_monate))
@@ -238,6 +245,7 @@ static func stapel_bild(roh: String, id: String = "", hoch: float = 236.0) -> Gr
 	g.y_text = func(x: float) -> String: return Texte.punkte(x)
 	g.marken = [{stelle = float(n - 1), text = Texte.t("vorrat.heute"), ton = Werte.LEISE}]
 	var ende := int(v.get("leer_im", -1))
-	if ende >= 0 and ende - m0 < n + wird.size():
+	## Bei leerem Lager gibt es nichts, was bis dahin reicht.
+	if ende >= 0 and ende - m0 < n + wird.size() and n > 0 and float(v.gewesen[-1]) > 0.02 * float(v.kap):
 		g.marken.append({stelle = float(ende - m0 + 1), text = Texte.t("vorrat.reicht_bis", [Texte.monat(ende % 12)]), ton = Werte.WARN if ende - int(Spiel.s.m) > 2 else Werte.ROT})
 	return g

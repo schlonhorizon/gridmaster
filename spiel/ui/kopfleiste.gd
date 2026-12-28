@@ -89,6 +89,8 @@ static func _handel() -> Array:
 		oben = [Texte.t("kopf.export", [Texte.mw(j.export)]), Werte.GUT]
 		unten = [Texte.t("kopf.bringt", [roundi(j.preis_export)]), Werte.LEISE]
 	if j.fehlt > 0.0:
+		if j.import <= 0.05 and j.export <= 0.05:
+			oben = [Texte.t("kopf.zu_wenig"), Werte.ROT]
 		unten = [Texte.t("kopf.notstrom", [Texte.mw(j.fehlt)]), Werte.WARN] if Spiel.mit_notstrom() else [Texte.t("kopf.ohne_strom", [Texte.mw(j.fehlt)]), Werte.ROT]
 	elif j.abgeregelt > 0.05:
 		unten = [Texte.t("kopf.abgeregelt", [Texte.mw(j.abgeregelt)]), Werte.WARN]

@@ -93,7 +93,7 @@ func _versorgung() -> void:
 	var v := Brennstoff.verlauf(r)
 	var im_land := Brennstoff.lager().filter(func(l: Dictionary) -> bool: return l.roh == r)
 	var leer_im := int(v.get("leer_im", -1))
-	var o := kopf(Texte.t("lw.rohstoffe"), Texte.t("vorrat.kein_brennstoff") if da.is_empty() else "" if im_land.is_empty() else Texte.t("vorrat.reicht_das_jahr") if leer_im < 0 else Texte.t("vorrat.satz", [Texte.t("rohstoff." + r), Texte.monat(leer_im % 12)]), Werte.WARN if leer_im >= 0 and leer_im - int(Spiel.s.m) <= 2 else Color.TRANSPARENT)
+	var o := kopf(Texte.t("lw.rohstoffe"), Texte.t("vorrat.kein_brennstoff") if da.is_empty() else "" if im_land.is_empty() else Texte.t("vorrat.land_leer") if (v.gewesen as Array).is_empty() or float(v.gewesen[-1]) < 1.0 else Texte.t("vorrat.reicht_das_jahr") if leer_im < 0 else Texte.t("vorrat.satz", [Texte.t("rohstoff." + r), Texte.monat(leer_im % 12)]), Werte.WARN if leer_im >= 0 and leer_im - int(Spiel.s.m) <= 2 else Color.TRANSPARENT)
 	var w := Wahlschiene.neu(alle.map(func(x: String) -> Array: return [Texte.t("rohstoff." + x), "", true]), func(i: int) -> void:
 		merk.wahl = alle[i]
 		lw.zeige_ruhig(), false)
@@ -215,13 +215,22 @@ func _lieferant(l: Dictionary, r: String) -> Control:
 		aus.add_child(u)
 		return aus
 	var grund := str(l.get("grund", ""))
-	## Zehn Stufen bis zur Hoechstmenge, vorgeschlagen ist der eigene Verbrauch.
+	## Zehn Stufen bis zur Hoechstmenge. Vorgeschlagen wird nie mehr, als wirklich verbraucht wird, denn bezahlt wird alles.
 	var je := float(l.menge_max) / 10.0
 	var braucht := float((RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)[r] as Dictionary).verbrauch)
 	var n: Dictionary = merk.get_or_add("menge", {})
-	var start_: int = n.get(l.id, clampi(ceili(braucht / maxf(je, 1.0)), 1, 10))
+	var start_: int = n.get(l.id, clampi(floori(braucht / maxf(je, 1.0)), 1, 10))
 	n[l.id] = start_
-	aus.add_child(Zaehler.neu(Texte.t("vorrat.menge"), 1, 10, start_, func(x: int) -> void: n[l.id] = x, func(x: int) -> String: return Texte.tausend(je * x), 130.0))
+	var kosten := Stil.text("", "Klein", Werte.LEISE)
+	var preis := func() -> void:
+		var mehr := je * int(n[l.id]) > braucht
+		kosten.text = Texte.t("vorrat.vertrag_kosten_mehr" if mehr else "vorrat.vertrag_kosten", [Texte.geld(je * int(n[l.id]) * float(l.preis) * 0.001)])
+		kosten.add_theme_color_override("font_color", Werte.WARN if mehr else Werte.LEISE)
+	aus.add_child(Zaehler.neu(Texte.t("vorrat.menge"), 1, 10, start_, func(x: int) -> void:
+		n[l.id] = x
+		preis.call(), func(x: int) -> String: return Texte.tausend(je * x), 130.0))
+	aus.add_child(kosten)
+	preis.call()
 	knopf(aus, Texte.t("vorrat.vertrag_ab"), grund, func() -> void: _melde(Brennstoff.schliesse_vertrag(l.id, r, je * int(n[l.id]))))
 	return aus
 

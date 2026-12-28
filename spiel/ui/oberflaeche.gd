@@ -398,7 +398,39 @@ func _ist_neu(was: String) -> bool:
 	return neu
 
 
+## Bei hohem Tempo ist das Geld in Sekunden weg. Deshalb haelt das Spiel einmal an, solange noch etwas zu retten ist.
+func _pruefe_geldnot() -> void:
+	var n := Problemliste.monate_bis_pleite()
+	if n < 0 or n > 3 or not _ist_neu("geldnot"):
+		return
+	Spiel.tempo = 0
+	meldungen.melde(Texte.t("problem.pleite", [Texte.monaten(n)]), Werte.ROT, func() -> void: leitwarte("geld"), Texte.t("ecke.geld_monat", [Texte.geld_vz(float(Spiel.geld.get("erwartet", Spiel.ergebnis)))]), "geld")
+
+
+## Der juengste gespeicherte Stand dieses Spiels, in dem noch nichts verloren ist
+static func _rettung() -> Dictionary:
+	for m: Dictionary in Spielstaende.liste():
+		if m.get("veraltet", false) or m.get("karte", "") != Spiel.karte_id or int(m.get("monat", 0)) >= int(Spiel.s.m):
+			continue
+		var daten := Spielstaende.lade(m.id)
+		if daten.get("s") is Dictionary and not daten.s.get("over", 0) and _gleiche_partie(daten.s):
+			return {id = m.id, m = int(daten.s.m), daten = daten}
+	return {}
+
+
+## Zwei Staende gehoeren zusammen, wenn sie dieselben Monate hinter sich haben.
+static func _gleiche_partie(alt: Dictionary) -> bool:
+	var a: Array = alt.get("hist", [])
+	var b: Array = Spiel.s.get("hist", [])
+	if a.is_empty() or a.size() > b.size():
+		return false
+	var x: Dictionary = a[-1]
+	var y: Dictionary = b[a.size() - 1]
+	return ["E", "U"].all(func(k: String) -> bool: return is_equal_approx(float(x.get(k, 0.0)), float(y.get(k, 0.0))))
+
+
 func _ereignisse(liste: Array) -> void:
+	_pruefe_geldnot()
 	if Ideen.an("zeitung"):
 		zeitung.sammle(liste)
 		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
@@ -641,7 +673,13 @@ func _pleite() -> void:
 	var lizenz: bool = Spiel.s.get("over_grund", "") == "lizenz_verlust"
 	fenster.titel(Texte.t("fenster.lizenz" if lizenz else "fenster.pleite"), "", false)
 	fenster.satz(Texte.t("fenster.lizenz_text" if lizenz else "fenster.pleite_text"))
-	fenster.knoepfe([[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, true]])
+	var r := _rettung()
+	var liste: Array = [[Texte.t("menue.hauptmenue"), func() -> void: get_tree().change_scene_to_file("res://menue/hauptmenue.tscn")], [Texte.t("knopf.neues_spiel"), _neues_spiel, r.is_empty()]]
+	if not r.is_empty():
+		liste.append([Texte.t("knopf.zurueck_zu", [Auftragsblatt.datum(r.m)]), func() -> void:
+			MenueUebergabe.setze_spielstand(r.id, r.daten)
+			get_tree().reload_current_scene.call_deferred(), true])
+	fenster.knoepfe(liste)
 
 
 func _neues_spiel() -> void:
