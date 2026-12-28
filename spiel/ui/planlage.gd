@@ -258,6 +258,10 @@ func umriss() -> Rect2:
 			var q := Rect2(welt(id), Vector2.ZERO)
 			r = q if erst else r.merge(q)
 			erst = false
+	## Auch eigene Gebiete, in denen noch nichts steht
+	for f: String in Spiel.s.own:
+		if not erst:
+			r = r.expand(Vector2(Spiel.felder()[f].x, Spiel.felder()[f].z))
 	return r.grow(9.0)
 
 

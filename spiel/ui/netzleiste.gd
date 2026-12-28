@@ -80,8 +80,8 @@ func _baue() -> void:
 		_knoepfe[a] = b
 	_v.add_child(g)
 	var k := Stil.reihe(0)
-	for e: Array in LeisteKarten.ARTEN:
-		var b := Symbolknopf.neu(e[1], Texte.t("karten." + e[0]), netzplan.zeige.bind(e[0]), Vector2(INNEN / LeisteKarten.ARTEN.size(), 40), 24.0)
+	for e: Array in LeisteKarten.ARTEN.slice(0, -1):
+		var b := Symbolknopf.neu(e[1], Texte.t("karten." + e[0]), netzplan.zeige.bind(e[0]), Vector2(INNEN / LeisteKarten.ARTEN.slice(0, -1).size(), 40), 24.0)
 		k.add_child(b)
 		_knoepfe[e[0]] = b
 	_v.add_child(k)

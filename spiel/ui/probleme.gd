@@ -185,8 +185,7 @@ func _ohne_brennstoff(l: Array) -> void:
 	var arten: Array[String] = []
 	for r: String in Brennstoff.ART:
 		for id in Brennstoff.werke(r):
-			var v := Brennstoff.versorgung(id)
-			if v.get("grund", "") in ["grund.kein_brennstoff", "grund.direktkauf_begrenzt"]:
+			if float(Brennstoff.versorgung(id).faktor) < 0.95:
 				leer.append([Spiel.ort(id).n, Texte.t("rohstoff." + r), Werte.ROT, id])
 				if not arten.has(Texte.t("rohstoff." + r)):
 					arten.append(Texte.t("rohstoff." + r))

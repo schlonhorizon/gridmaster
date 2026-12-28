@@ -217,9 +217,7 @@ func _lieferant(l: Dictionary, r: String) -> Control:
 	var grund := str(l.get("grund", ""))
 	## Zehn Stufen bis zur Hoechstmenge, vorgeschlagen ist der eigene Verbrauch.
 	var je := float(l.menge_max) / 10.0
-	var braucht := 0.0
-	for id in Brennstoff.werke(r):
-		braucht += float(Brennstoff.versorgung(id).get("bedarf", 0.0))
+	var braucht := float((RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)[r] as Dictionary).verbrauch)
 	var n: Dictionary = merk.get_or_add("menge", {})
 	var start_: int = n.get(l.id, clampi(ceili(braucht / maxf(je, 1.0)), 1, 10))
 	n[l.id] = start_

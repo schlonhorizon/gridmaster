@@ -214,6 +214,22 @@ func _tu(befehl: String) -> void:
 			x.execute([start, Spiel], self)
 			print("%s: %.1f ms" % [" ".join(w.slice(1)), (Time.get_ticks_usec() - t0) / 1000.0])
 			await _bilder(2)
+		"horcher":
+			## Wie lange braucht jeder Empfaenger der grossen Signale?
+			for n: String in ["stand_neu", "rechnung_neu", "tag_neu"]:
+				if not Spiel.has_signal(n):
+					continue
+				for c: Dictionary in Spiel.get_signal_connection_list(n):
+					var ruf: Callable = c.callable
+					if ruf.get_argument_count() > 0:
+						continue
+					var t0 := Time.get_ticks_usec()
+					ruf.call()
+					var ms := (Time.get_ticks_usec() - t0) / 1000.0
+					if ms > 1.0:
+						var o := ruf.get_object()
+						print("%s %s.%s: %.1f ms" % [n, (o.get_script() as Script).get_global_name() if o and o.get_script() else o, ruf.get_method(), ms])
+			await _bilder(2)
 		"fuelle":
 			## Jeden Platz mit so vielen Eintraegen fuellen, um Ueberlauf zu finden.
 			_fuelle(int(z.call(1)))

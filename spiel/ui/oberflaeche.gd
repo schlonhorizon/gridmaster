@@ -381,6 +381,16 @@ static func _mehr_ort(id: String) -> Array:
 	return [[Texte.t("ort.leistung"), Texte.mw_rund(mw)]] if mw > 0.0 else []
 
 
+## Was die Regeln jeden Monat wieder melden, kommt nur beim ersten Mal. {Was: letzter Monat}
+var _gemeldet: Dictionary = {}
+
+func _ist_neu(was: String) -> bool:
+	var m := int(Spiel.s.m)
+	var neu: bool = int(_gemeldet.get(was, -9)) < m - 1
+	_gemeldet[was] = m
+	return neu
+
+
 func _ereignisse(liste: Array) -> void:
 	if Ideen.an("zeitung"):
 		zeitung.sammle(liste)
@@ -471,13 +481,13 @@ func _ereignisse(liste: Array) -> void:
 			"notfall_abgeschaltet":
 				if not (e.orte as Array).is_empty():
 					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
-			"vorrat_knapp":
+			"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
 				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(e.reicht_monate))]), "tropfen")
 			"lieferausfall":
 				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
 			"liefervertrag_ende":
 				meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
-			"kraftwerk_ohne_brennstoff":
+			"kraftwerk_ohne_brennstoff" when _ist_neu("brennstoff " + str(e.ort)):
 				meldungen.melde(Texte.t("meldung.ohne_brennstoff"), Werte.ROT, _zeige_ort(e.ort), Spiel.ort(e.ort).get("n", ""), "flamme")
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")

@@ -27,12 +27,31 @@ var gesperrt: Array[Rect2] = []
 var _zellen := PackedByteArray()
 var _breit := 0
 var _hoch := 0
+## Drei Ebenen: Land und Linien, wandernde Punkte, Zeichen und Schilder. Nur die Punkte werden in jedem Bild gezeichnet.
+## Die beiden anderen stehen, bis sich etwas aendert. Beim Schieben und Zoomen werden sie so lange nur verschoben.
+var _unten := Control.new()
+var _mitte := Control.new()
+var _oben := Control.new()
+## Ebene, auf die gerade gezeichnet wird
+var _c: CanvasItem = self
+## Was auf den Ebenen steht: [Massstab, Stelle des Nullpunkts, Zustand, Zeitpunkt]
+var _steht: Array = []
+## Punkte und Pfeile, die laufen: [Zug, Schritt, Groesse, Farbe, Sinn, Pfeil?]
+var _laufend: Array = []
+var _zahlen: Array = []
+var _letzte_weite := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Spiel.stand_neu.connect(_rechne)
+	for c: Control in [_unten, _mitte, _oben]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(c)
+	_unten.draw.connect(_male_unten)
+	_mitte.draw.connect(_male_mitte)
+	_oben.draw.connect(_male_oben)
 
 
 func _process(_dt: float) -> void:
@@ -40,7 +59,47 @@ func _process(_dt: float) -> void:
 	if visible:
 		if _werte.is_empty() or ansicht == "bilanz" and int(Spiel.zeit) != _werte_h:
 			_rechne()
+		_stelle()
+
+
+## Weiter als so viele Pixel wird nichts verschoben, dann kommen neue Schilder ins Bild.
+const SAUM := 260.0
+## Fluesse und Prozente laufen mit der Uhr, so oft (in s) stehen sie neu da.
+const TAKT := 0.25
+
+func _stelle() -> void:
+	var k := bed.kamera
+	var px := k.massstab()
+	var null_ := _p(0.0, 0.0)
+	var b := bed.bauen
+	var zustand := [k.plan, k.dreh, size, ansicht, aus, _werte_nr, _werte.size(), Spiel.stand_nummer(), Spiel.rechnung_nummer(), bed.auswahl, bed.unter, Spiel.planung.an]
+	var ruht := is_equal_approx(_letzte_weite, k.weite)
+	_letzte_weite = k.weite
+	var frisch: bool = not _steht.is_empty() and k.plan >= 1.0 and b.werkzeug.is_empty() and b.zug.is_empty() and b.gedacht == Vector2.INF and _steht[2] == zustand.hash()
+	if frisch:
+		var mal := px / float(_steht[0])
+		var weg: Vector2 = null_ - (_steht[1] as Vector2) * mal
+		if absf(mal - 1.0) > (0.001 if ruht else 0.08) or weg.length() > SAUM or Spiel.tempo > 0 and Time.get_ticks_msec() - int(_steht[3]) > TAKT * 1000.0:
+			frisch = false
+		else:
+			for c: Control in [_unten, _mitte, _oben]:
+				c.position = weg
+				c.scale = Vector2(mal, mal)
+	if not frisch:
+		_steht = [px, null_, zustand.hash(), Time.get_ticks_msec()]
+		for c: Control in [_unten, _mitte, _oben]:
+			c.position = Vector2.ZERO
+			c.scale = Vector2.ONE
 		queue_redraw()
+		_unten.queue_redraw()
+		_oben.queue_redraw()
+	if not frisch or Stil.bewegt:
+		_mitte.queue_redraw()
+
+
+## Stelle auf der verschobenen Ebene im Bild oder knapp daneben
+func _im_blick(q: Vector2, saum: float) -> bool:
+	return Rect2(Vector2.ZERO, size).grow(saum).has_point(q)
 
 
 # ---------- Ansichten ----------
@@ -149,10 +208,12 @@ func gross() -> float:
 
 
 func _draw() -> void:
-	if bed.kamera.plan <= 0.01:
-		return
 	modulate.a = smoothstep(0.35, 1.0, bed.kamera.plan)
 	draw_rect(Rect2(Vector2.ZERO, size), Werte.PLAN_GRUND)
+
+
+func _male_unten() -> void:
+	_c = _unten
 	var px := bed.kamera.massstab()
 	for id: String in Spiel.felder():
 		if not Spiel.gehoert(id):
@@ -165,12 +226,29 @@ func _draw() -> void:
 	_fluss(px)
 	var g := gross()
 	_vorschau_unten(px, g)
-	var zahlen: Array = []
+	_zahlen.clear()
+	_laufend.clear()
 	var linien: Array = (Spiel.s.lines as Array).duplicate()
 	linien.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.v) < int(b.v))
 	for l: Dictionary in linien:
 		if not aus.has(sorte_linie(l)):
-			_linie(l, g, zahlen)
+			_linie(l, g, _zahlen)
+
+
+func _male_mitte() -> void:
+	_c = _mitte
+	for e: Array in _laufend:
+		var schritt: float = e[1]
+		var weg := fposmod(Time.get_ticks_msec() * 0.03 * float(e[4]), schritt) if Stil.bewegt else schritt * 0.5
+		if e[5]:
+			_pfeile(e[0], e[4], weg, schritt, e[2], e[3])
+		else:
+			_punkte(e[0], schritt, weg, e[2], e[3])
+
+
+func _male_oben() -> void:
+	_c = _oben
+	var g := gross()
 	_geplant(g)
 	_vorschau(g)
 	var orte: Array = []
@@ -179,7 +257,7 @@ func _draw() -> void:
 		if Spiel.meins(w) and not aus.has(sorte(w)):
 			orte.append(w)
 			_zeichen(w, g)
-	_beschrifte(orte, zahlen, g)
+	_beschrifte(orte, _zahlen, g)
 
 
 # ---------- Land ----------
@@ -196,9 +274,9 @@ func _feld(id: String) -> void:
 	var wert := float((_werte.get("felder", {}) as Dictionary).get(id, 0.5 if ansicht == "bilanz" else 0.0))
 	if ansicht == "bilanz":
 		ton = Werte.PLAN_FELD.lerp(skala(ansicht, wert), 0.75)
-	draw_colored_polygon(e, ton if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
+	_c.draw_colored_polygon(e, ton if eigen else Werte.PLAN_FREMD.lerp(Werte.PLAN_FELD, 0.6 if hell else 0.0))
 	e.append(e[0])
-	draw_polyline(e, Werte.PLAN_KANTE, 1.5, true)
+	_c.draw_polyline(e, Werte.PLAN_KANTE, 1.5, true)
 
 
 ## Wind, Sonne oder Vorkommen unter dem Netz, auf den eigenen und fremden Feldern
@@ -213,7 +291,7 @@ func _karte() -> void:
 			p.append(_p(q.x, q.y))
 			uv.append((q - ab) / lang)
 		if not Geometry2D.triangulate_polygon(p).is_empty():
-			draw_polygon(p, PackedColorArray([Color(Werte.PLAN_FELD, 0.85 if Spiel.gehoert(id) else 0.4)]), uv, bild)
+			_c.draw_polygon(p, PackedColorArray([Color(Werte.PLAN_FELD, 0.85 if Spiel.gehoert(id) else 0.4)]), uv, bild)
 
 
 func _fluss(px: float) -> void:
@@ -225,7 +303,7 @@ func _fluss(px: float) -> void:
 	for i in p.size() - 1:
 		for t in 6:
 			weich.append(p[i].cubic_interpolate(p[i + 1], p[maxi(0, i - 1)], p[mini(p.size() - 1, i + 2)], t / 6.0))
-	draw_polyline(weich, Werte.PLAN_WASSER, clampf(px * 1.6, 5.0, 26.0), true)
+	_c.draw_polyline(weich, Werte.PLAN_WASSER, clampf(px * 1.6, 5.0, 26.0), true)
 
 
 func _hervor(art: String, id: Variant) -> bool:
@@ -241,7 +319,7 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 	var dick: float = DICK[v] * g
 	var h := _hervor("linie", int(l.id))
 	if h:
-		draw_polyline(p, Werte.STROM, dick + 8.0, true)
+		_c.draw_polyline(p, Werte.STROM, dick + 8.0, true)
 	if Spiel.unten(l):
 		_gestrichelt(p, Werte.PLAN_VOLL, maxf(3.0, dick * 0.8), 0.1, dick + 5.0)
 		return
@@ -279,13 +357,13 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 			_gestrichelt(p, ton_, dick, 9.0 * g, 4.0 * g)
 		Leitungsart.DOPPELT:
 			## Zwei Stromkreise: ein heller Streifen teilt die Linie.
-			draw_polyline(p, ton_, dick + 3.0 * g, true)
-			draw_polyline(p, Werte.PLAN_FELD, 1.6 * g, true)
+			_c.draw_polyline(p, ton_, dick + 3.0 * g, true)
+			_c.draw_polyline(p, Werte.PLAN_FELD, 1.6 * g, true)
 		_:
-			draw_polyline(p, ton_, dick, true)
+			_c.draw_polyline(p, ton_, dick, true)
 	if ansicht == "fluss":
 		if absf(fluss) > 0.05:
-			_pfeile(p, signf(fluss), dick, ton_)
+			_laufend.append([p, 64.0, dick * 0.5 + 5.0, ton_, signf(fluss), true])
 		return
 	if ansicht == "winter":
 		if h or v > 0 or anteil > KNAPP:
@@ -297,31 +375,27 @@ func _linie(l: Dictionary, g: float, zahlen: Array) -> void:
 	if anteil > 0.01:
 		var r := 2.1 * g if v == 0 and anteil <= KNAPP else 1.5 * g
 		var ton := Werte.STROM if v == 0 and anteil <= KNAPP else Werte.PLAN_FELD
-		var schritt := 30.0 * g
-		_punkte(p, schritt, fposmod(Time.get_ticks_msec() * 0.03 * signf(fluss), schritt) if Stil.bewegt else 0.0, r, ton)
+		_laufend.append([p, 30.0 * g, r, ton, signf(fluss), false])
 	if h or v > 0 or anteil > KNAPP:
 		zahlen.append([l, p, Texte.t("brett.prozent", [roundi(anteil * 100.0)]), anteil > VOLL, h or anteil > KNAPP, h])
 
 
 ## Pfeile wandern in Flussrichtung.
-func _pfeile(p: PackedVector2Array, sinn: float, dick: float, ton: Color) -> void:
-	var schritt := 64.0
-	var weg := fposmod(Time.get_ticks_msec() * 0.03 * sinn, schritt) if Stil.bewegt else schritt * 0.5
-	var r := dick * 0.5 + 5.0
+func _pfeile(p: PackedVector2Array, sinn: float, weg: float, schritt: float, r: float, ton: Color) -> void:
 	for i in p.size() - 1:
 		var lang := p[i].distance_to(p[i + 1])
 		var u := (p[i + 1] - p[i]).normalized() * sinn
 		while weg < lang:
 			var q := p[i].lerp(p[i + 1], weg / lang)
-			draw_colored_polygon(PackedVector2Array([q + u * r * 1.3, q - u * r * 0.7 + u.orthogonal() * r, q - u * r * 0.7 - u.orthogonal() * r]), ton)
+			_c.draw_colored_polygon(PackedVector2Array([q + u * r * 1.3, q - u * r * 0.7 + u.orthogonal() * r, q - u * r * 0.7 - u.orthogonal() * r]), ton)
 			weg += schritt
 		weg -= lang
 
 
 func _kreuz(p: Vector2, g: float) -> void:
-	draw_circle(p, 10.0 * g, Werte.PLAN_VOLL, true, -1.0, true)
+	_c.draw_circle(p, 10.0 * g, Werte.PLAN_VOLL, true, -1.0, true)
 	for u: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
-		draw_line(p - u * 4.0 * g, p + u * 4.0 * g, Werte.PLAN_FELD, 2.5 * g, true)
+		_c.draw_line(p - u * 4.0 * g, p + u * 4.0 * g, Werte.PLAN_FELD, 2.5 * g, true)
 
 
 ## Was geplant ist, halb durchsichtig
@@ -338,12 +412,12 @@ func _geplant(g: float) -> void:
 			if Leitungsart.von(e) == Leitungsart.KABEL:
 				_gestrichelt(zug_, Color(Werte.PLAN_LINIE, 0.5), DICK[0] * g, 7.0, 4.0)
 			else:
-				draw_polyline(zug_, Color(Werte.STROM_KANTE, 0.6), (DICK[int(e.v)] + 2.0) * g, true)
+				_c.draw_polyline(zug_, Color(Werte.STROM_KANTE, 0.6), (DICK[int(e.v)] + 2.0) * g, true)
 	for id: String in Spiel.planung.orte():
 		var w := Spiel.ort(id)
 		var p := bed.ort_im_bild(w)
-		draw_arc(p, radius(w, g) + 6.0 * g, 0, TAU, 32, Werte.STROM_KANTE, 3.0 * g, true)
-		zeichen(self, p, radius(w, g), w, "bau", g)
+		_c.draw_arc(p, radius(w, g) + 6.0 * g, 0, TAU, 32, Werte.STROM_KANTE, 3.0 * g, true)
+		zeichen(_c, p, radius(w, g), w, "bau", g)
 
 
 func _punkte(p: PackedVector2Array, schritt: float, ab: float, r: float, ton: Color) -> void:
@@ -352,8 +426,8 @@ func _punkte(p: PackedVector2Array, schritt: float, ab: float, r: float, ton: Co
 		var lang := p[i].distance_to(p[i + 1])
 		while weg < lang:
 			var q := p[i].lerp(p[i + 1], weg / lang)
-			if q.x > -9.0 and q.y > -9.0 and q.x < size.x + 9.0 and q.y < size.y + 9.0:
-				draw_circle(q, r, ton)
+			if _im_blick(q, SAUM):
+				_c.draw_circle(q, r, ton)
 			weg += schritt
 		weg -= lang
 
@@ -366,7 +440,7 @@ func _gestrichelt(p: PackedVector2Array, ton: Color, dick: float, strich: float,
 	for i in p.size() - 1:
 		var lang := p[i].distance_to(p[i + 1])
 		while weg < lang:
-			draw_line(p[i].lerp(p[i + 1], maxf(0.0, weg) / lang), p[i].lerp(p[i + 1], minf(lang, weg + strich) / lang), ton, dick, true)
+			_c.draw_line(p[i].lerp(p[i + 1], maxf(0.0, weg) / lang), p[i].lerp(p[i + 1], minf(lang, weg + strich) / lang), ton, dick, true)
 			weg += strich + luecke
 		weg -= lang
 
@@ -378,11 +452,11 @@ func _vorschau_unten(px: float, g: float) -> void:
 		return
 	var a := bed.ort_im_bild(Spiel.ort(b.zug.von)) if b.zug.von else _p(b.zug.stelle.x, b.zug.stelle.y)
 	if b.reichweite < 100.0:
-		draw_circle(a, b.reichweite * px, Color(Werte.STROM, 0.10), true, -1.0, true)
-		draw_arc(a, b.reichweite * px, 0, TAU, 96, Color(Werte.STROM_KANTE, 0.7), 2.0, true)
+		_c.draw_circle(a, b.reichweite * px, Color(Werte.STROM, 0.10), true, -1.0, true)
+		_c.draw_arc(a, b.reichweite * px, 0, TAU, 96, Color(Werte.STROM_KANTE, 0.7), 2.0, true)
 	for id in b.moeglich:
 		var w := Spiel.ort(id)
-		draw_circle(bed.ort_im_bild(w), radius(w, g) + 8.0, Color(Werte.JA, 0.55), true, -1.0, true)
+		_c.draw_circle(bed.ort_im_bild(w), radius(w, g) + 8.0, Color(Werte.JA, 0.55), true, -1.0, true)
 
 
 ## Leitung, die gerade gezogen wird, und der gedachte Platz aus dem Auswahlrad.
@@ -396,11 +470,11 @@ func _vorschau(g: float) -> void:
 	if p.size() > 1:
 		var ton := b.weg_farbe if b.weg_farbe.s > 0.2 else Werte.PLAN_BAU
 		for i in p.size() - 1:
-			draw_polyline(Planlage.zug(knick(p[i], p[i + 1]), 0.0, 10.0), ton, 6.0 * g, true)
+			_c.draw_polyline(Planlage.zug(knick(p[i], p[i + 1]), 0.0, 10.0), ton, 6.0 * g, true)
 	if b.gedacht != Vector2.INF:
 		var q := _p(b.gedacht.x, b.gedacht.y)
-		draw_circle(q, 11.0 * g, Werte.PLAN_LINIE, true, -1.0, true)
-		draw_circle(q, 8.0 * g, Werte.STROM, true, -1.0, true)
+		_c.draw_circle(q, 11.0 * g, Werte.PLAN_LINIE, true, -1.0, true)
+		_c.draw_circle(q, 8.0 * g, Werte.STROM, true, -1.0, true)
 
 
 ## Steht an der Stelle ein Ort, gilt sein Platz im Plan.
@@ -442,16 +516,16 @@ static func radius(w: Dictionary, g: float) -> float:
 func _zeichen(w: Dictionary, g: float) -> void:
 	var p := bed.ort_im_bild(w)
 	var r := radius(w, g)
-	if not Rect2(-40, -40, size.x + 80, size.y + 80).has_point(p):
+	if not _im_blick(p, SAUM + 40.0):
 		return
 	var ziel: bool = not bed.bauen.zug.is_empty() and (bed.bauen.zug.nach == w.id or bed.bauen.zug.von == w.id)
 	if _hervor("ort", w.id) or ziel:
-		draw_circle(p, r + 7.0 * g, Werte.STROM, true, -1.0, true)
+		_c.draw_circle(p, r + 7.0 * g, Werte.STROM, true, -1.0, true)
 	var wert := float((_werte.get("orte", {}) as Dictionary).get(w.id, 0.0))
 	if ansicht in ["winter", "ausfall", "risiko"] and wert > 0.05:
-		draw_circle(p, r + 6.0 * g, skala("risiko", minf(wert, 0.5) if ansicht == "ausfall" else wert), true, -1.0, true)
+		_c.draw_circle(p, r + 6.0 * g, skala("risiko", minf(wert, 0.5) if ansicht == "ausfall" else wert), true, -1.0, true)
 	var z := Schilder.zustand(w)
-	zeichen(self, p, r, w, z, g)
+	zeichen(_c, p, r, w, z, g)
 
 
 ## Zeichen eines Ortes, auch fuer die Legende.
@@ -692,7 +766,7 @@ func _beschrifte(orte: Array, zahlen: Array, g: float) -> void:
 	for id: String in _feld_bei:
 		if Spiel.felder().has(id):
 			var q := _p(_feld_bei[id].x, _feld_bei[id].y)
-			Stil.schreibe(self, Spiel.felder()[id].n, q + Vector2(0, 6), Werte.GROSS, Werte.FETT, Werte.PLAN_BAU, 0.5)
+			Stil.schreibe(_c, Spiel.felder()[id].n, q + Vector2(0, 6), Werte.GROSS, Werte.FETT, Werte.PLAN_BAU, 0.5)
 	for e: Array in zahlen:
 		var id := int(e[0].id)
 		if not _zahl_bei.has(id) and not e[5]:
@@ -700,8 +774,8 @@ func _beschrifte(orte: Array, zahlen: Array, g: float) -> void:
 		var m := Leitungen._auf(e[1], float(_zahl_bei.get(id, 0.5)) * Trassen._laenge(e[1]))[0]
 		var b := Vector2(_breite(e[2], 12.0), 20.0)
 		var r := Rect2(m - b * 0.5, b)
-		draw_style_box(Stil.flaeche(Werte.PLAN_VOLL if e[3] else Werte.PLAN_FELD, 5.0, Vector2.ZERO, Color.TRANSPARENT if e[3] else Werte.PLAN_KANTE, 1), r)
-		Stil.schreibe(self, e[2], Vector2(m.x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_FELD if e[3] else Werte.PLAN_LINIE, 0.5)
+		_c.draw_style_box(Stil.flaeche(Werte.PLAN_VOLL if e[3] else Werte.PLAN_FELD, 5.0, Vector2.ZERO, Color.TRANSPARENT if e[3] else Werte.PLAN_KANTE, 1), r)
+		Stil.schreibe(_c, e[2], Vector2(m.x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_FELD if e[3] else Werte.PLAN_LINIE, 0.5)
 	## Das Ueberfahrene zuletzt, damit es oben liegt
 	var oben: Array = []
 	for w: Dictionary in orte:
@@ -716,10 +790,10 @@ func _beschrifte(orte: Array, zahlen: Array, g: float) -> void:
 func _name(w: Dictionary, g: float, hell: bool) -> void:
 	var b := Vector2(_breite(w.n, 8.0), 19.0)
 	var r := Rect2(bed.ort_im_bild(w) + _wo(_seite.get(w.id, 0), radius(w, g) + 4.0, b), b)
-	if not r.intersects(Rect2(Vector2.ZERO, size)):
+	if not r.intersects(Rect2(Vector2.ZERO, size).grow(SAUM)):
 		return
-	draw_style_box(Stil.flaeche(Color(Werte.STROM if hell else Werte.PLAN_FELD, 1.0 if hell else 0.85), 5.0, Vector2.ZERO), r)
-	Stil.schreibe(self, w.n, Vector2(r.get_center().x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_VOLL if Schilder.zustand(w) in ["fehlt", "defekt"] else Werte.PLAN_LINIE, 0.5)
+	_c.draw_style_box(Stil.flaeche(Color(Werte.STROM if hell else Werte.PLAN_FELD, 1.0 if hell else 0.85), 5.0, Vector2.ZERO), r)
+	Stil.schreibe(_c, w.n, Vector2(r.get_center().x, r.position.y + 14.0), Werte.KLEIN, Werte.FETT, Werte.PLAN_VOLL if Schilder.zustand(w) in ["fehlt", "defekt"] else Werte.PLAN_LINIE, 0.5)
 
 
 static func _wo(s: int, r: float, b: Vector2) -> Vector2:

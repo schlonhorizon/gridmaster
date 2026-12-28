@@ -6,7 +6,7 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen:** nein, Abschnitte 3 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
+**Bereit zum Einbauen:** nein, Abschnitte 4 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
 
 ### Fertig
 - **1. Aiden im richtigen Moment**
@@ -26,6 +26,18 @@
   - Leitwarte → Rohstoffe wie Seite Strom: Vorrat im Land und Tagespreis untereinander auf derselben Zeitachse, Tabelle der Lager, Lieferanten mit Verträgen.
   - Probleme links: Kraftwerke ohne Brennstoff vor dem fehlenden Strom, knappe Lager. Meldungen für knappen Vorrat, Lieferausfall, fehlenden Brennstoff und ausgelaufenen Vertrag.
   - Das Lagermodell zeigt den Füllstand. Tankwagen, Kohlelaster, kurzer Kohlezug und Gastanker fahren, sobald es passende Lager gibt.
+- **3. Große Karte Nordland** (Teststand mit 101 Orten und 85 Leitungen in 11 Gebieten, 2560×1440)
+  - Ganze Karte passt ins Bild, der Netzplan zeigt auch eigene Gebiete, in denen noch nichts steht.
+  - Netzplan zeichnet nur noch die wandernden Punkte in jedem Bild neu. Land, Linien und Schilder stehen, bis sich etwas ändert.
+  - Der Monatswechsel stockte über eine halbe Sekunde. Die langsamste Rechnung läuft jetzt nebenher.
+  - „Reicht noch“ bei Lagern kommt aus dem Verlauf der nächsten zwölf Monate. Vorher stand bei jedem Lager, das monatlich nachkauft, „unter 1 Monat“. Meldungen zu knappem Vorrat wiederholen sich nicht mehr jeden Monat.
+  - Leitwarte mit 11 Gebieten angesehen: Kraftwerke, Netz, Kunden, Strom, Rohstoffe.
+
+| Messung auf Nordland | vorher | nachher |
+|---|---|---|
+| Karte, Bilder je Sekunde | 54 bis 60 | 60 |
+| Netzplan, Bilder je Sekunde | 37 bis 39 | 60 bis 61 |
+| Längstes Bild beim Monatswechsel | 452 bis 552 ms | 136 bis 185 ms |
 
 ### Wann kam welches Thema?
 Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
@@ -51,7 +63,8 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 | Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
 
 ### Offen
-- Abschnitte 3 bis 6.
+- Abschnitte 4 bis 6.
+- Beim Monatswechsel bleibt auf Nordland ein Ruckler von 136 bis 185 ms.
 
 ### Selbst entschieden
 - Der Bezug eines Lagers zeigt Förderung und Verträge nur mit ihrer Menge. Die Regeln verteilen beides selbst, ein Anteil je Quelle hätte keine Wirkung. Einstellbar ist der Einkauf zum Tagespreis in fünf Stufen.
@@ -65,6 +78,8 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - Bei der ersten Gaskrise spricht nur Aiden, das eigene Fenster dazu kommt ab der zweiten.
 
 ### Wünsche an andere
+- **regeln:** Die Welt rechnet `RegelnFinanzlage.monatsmix` nebenher und legt das Ergebnis in `_cache_mix_sig` und `_cache_mix_erg`. Bitte eine eigene Funktion dafür, damit niemand von außen in den Zwischenspeicher greift.
+- **regeln:** `reicht_monate` teilt nur den Vorrat durch den Verbrauch, ohne Zugang. Die Oberfläche nimmt darum `vorrat_verlauf().leer_im`. `vorrat_knapp` kommt aus demselben Grund auch bei Lagern, die gut versorgt sind.
 - **regeln:** `anteil` bei `foerderung` und `vertrag` wirkt nicht: Schritt c und d in `_berechne_lager_zugaenge` geben den Rest sofort demselben Lager, das erste nach Kennung bekommt alles. Wenn Leon Verträge auf Lager aufteilen soll, müsste der Rest erst nach allen Anteilen verteilt werden. Dann baue ich die Prozente ein.
 - **regeln:** Einführung an oder aus bitte als `s.einfuehrung` (1 oder 0) in den neuen Spielstand. Ohne das Feld läuft sie.
 - **regeln:** Für das Spielprotokoll steht alles in `s.begleiter.verlauf`: `{id, art: schritt|thema, durch: klick|spiel, aus: Monat des Auslösers, m: Monat der Anzeige, sek: wie lange offen}`.

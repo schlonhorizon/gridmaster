@@ -71,6 +71,7 @@ var speichern_an := true
 var planung := Planung.new()
 
 var _nr := 0
+var _gerechnet := -1
 var _rechnet := -1
 var _nochmal := false
 var _monat := {nr = -1, fertig = false, erg = {}}
@@ -182,7 +183,7 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	if not notfall_entschieden(kopie):
 		kopie.notfall = null
 		RegelnNotfall.pruefe(kopie, tag)
-	return {notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
+	return {mix = RegelnFinanzlage.monatsmix(kopie, tag) if RegelnR2.ist_r2(kopie) else {}, notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
 
 
 ## Alles, was von hier aus zu erreichen ist. Zwischen zwei Spannungen kommt Strom nur im Umspannwerk hinueber.
@@ -294,6 +295,11 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 func _uebernimm(e: Dictionary) -> void:
 	if r2() and not notfall_entschieden(s):
 		s.notfall = e.notfall
+	_gerechnet = _nr
+	## Den Monatsmix gibt es sonst erst auf Nachfrage im Hauptthread, auf grossen Karten steht das Bild dafuer 300 ms.
+	if not (e.mix as Dictionary).is_empty():
+		RegelnFinanzlage._cache_mix_sig = RegelnFinanzlage._signatur(s, true)
+		RegelnFinanzlage._cache_mix_erg = e.mix
 	d = e.d
 	o = e.o
 	ergebnis = e.ergebnis
@@ -343,6 +349,11 @@ func _tag_fertig(e: Dictionary, nr: int) -> void:
 ## Aendert sich mit jeder Aktion und jedem Monat.
 func stand_nummer() -> int:
 	return _nr
+
+
+## Stand, zu dem die letzte fertige Rechnung gehoert
+func rechnung_nummer() -> int:
+	return _gerechnet
 
 
 func rechnet() -> bool:

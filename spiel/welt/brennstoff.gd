@@ -7,8 +7,8 @@ extends RefCounted
 const ART := {steinkohle = ["kohle", "kohle", "kohle"], braunkohle = ["braun", "kohle", ""], gas = ["gas", "flamme", "gas"], oel = ["oel", "tropfen", ""]}
 ## Ab so vielen Monaten gilt ein Vorrat nicht mehr als knapp.
 const KNAPP := 2.0
-## Mehr als das ist fuer niemanden mehr eine Zahl.
-const LANGE := 36.0
+## Weiter rechnen die Regeln nicht voraus.
+const LANGE := 12.0
 
 static var _nr := -1
 static var _merk: Dictionary = {}
@@ -18,9 +18,10 @@ static func da() -> bool:
 	return Spiel.r2()
 
 
-## Einmal je Stand fragen, die Boegen auf der Karte wollen es in jedem Bild wissen.
+## Einmal je Rechnung fragen, die Boegen auf der Karte wollen es in jedem Bild wissen.
+## Solange die Rechnung zu einer Aenderung noch laeuft, gilt die letzte Antwort. Neu zu rechnen haelt das Bild an.
 static func _frage(k: String, tat: Callable) -> Variant:
-	if _nr != Spiel.stand_nummer():
+	if _nr != Spiel.rechnung_nummer():
 		vergiss()
 	if not _merk.has(k):
 		_merk[k] = tat.call()
@@ -28,13 +29,23 @@ static func _frage(k: String, tat: Callable) -> Variant:
 
 
 static func vergiss() -> void:
-	_nr = Spiel.stand_nummer()
+	_nr = Spiel.rechnung_nummer()
 	_merk.clear()
 
 
 # ---------- Fragen ----------
 static func lager() -> Array:
-	return _frage("lager", func() -> Array: return Regeln.lager(Spiel.s)) if da() else []
+	return _frage("lager", _lager) if da() else []
+
+
+## reicht_monate kommt hier aus dem Verlauf der naechsten zwoelf Monate. Er kennt Jahreszeit, Vertraege und Einkaufsmonate,
+## die Zahl der Regeln teilt nur den Vorrat durch den Verbrauch.
+static func _lager() -> Array:
+	var l := Regeln.lager(Spiel.s)
+	for x: Dictionary in l:
+		var leer := int(Regeln.vorrat_verlauf(Spiel.s, x.roh, x.id).leer_im)
+		x.reicht_monate = LANGE if leer < 0 else float(leer - int(Spiel.s.m))
+	return l
 
 
 static func eines(id: String) -> Dictionary:
@@ -44,8 +55,17 @@ static func eines(id: String) -> Dictionary:
 	return {}
 
 
+## Woher ein Kraftwerk beliefert wird: {lager: [id], reicht_monate, faktor}. reicht_monate ist die Zeit, bis das Lager leer ist,
+## mit allen anderen Kraftwerken, die daran haengen. faktor unter 1 heisst, dass Brennstoff fehlt.
 static func versorgung(id: String) -> Dictionary:
-	return _frage("v " + id, func() -> Dictionary: return Regeln.versorgung(Spiel.s, id)) if da() else {}
+	if not da():
+		return {}
+	var l := lager().filter(func(x: Dictionary) -> bool: return (x.ziele as Array).any(func(z: Dictionary) -> bool: return z.id == id))
+	var f: Dictionary = _frage("faktoren", func() -> Dictionary: return RegelnRohstoffe.kraftwerk_faktoren(Spiel.s))
+	var monate := 0.0
+	for x: Dictionary in l:
+		monate = maxf(monate, float(x.reicht_monate))
+	return {lager = l.map(func(x: Dictionary) -> String: return x.id), reicht_monate = monate, faktor = float(f.get(id, 1.0))}
 
 
 static func vorschau(k: String, p: Vector2) -> Dictionary:
@@ -79,7 +99,23 @@ static func lieferanten(roh: String) -> Array:
 
 # ---------- Aendern, gibt den Grund, wenn es nicht geht ----------
 static func setze(id: String, werte: Dictionary) -> String:
-	return _fertig(Regeln.setze_lager(Spiel.s, id, werte))
+	var g := Regeln.setze_lager(Spiel.s, id, werte)
+	if g.is_empty():
+		## Bis die neue Rechnung da ist, schon einmal das Eingestellte zeigen.
+		var l := eines(id)
+		for k: String in werte:
+			if k != "ziele":
+				l[k] = werte[k]
+				continue
+			var alt: Array = l.ziele
+			l.ziele = (werte.ziele as Array).map(func(z: String) -> Dictionary:
+				for x: Dictionary in alt:
+					if x.id == z:
+						return x
+				var a := Spiel.ort(id)
+				var b := Spiel.ort(z)
+				return {id = z, menge = 0.0, km = Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))})
+	return _fertig(g)
 
 
 static func schliesse_vertrag(lieferant: String, roh: String, menge: float) -> String:
@@ -125,7 +161,7 @@ static func id_von(x: Variant) -> String:
 	return str(x.id) if x is Dictionary else str(x)
 
 
-## „4 Monate“, bei sehr viel Vorrat „mehr als 3 Jahre“
+## „4 Monate“, wenn er zwoelf Monate reicht „über 1 Jahr“
 static func reicht_text(monate: float) -> String:
 	if monate >= LANGE:
 		return Texte.t("vorrat.lange")

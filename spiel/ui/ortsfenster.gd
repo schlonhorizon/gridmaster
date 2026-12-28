@@ -705,8 +705,8 @@ func _brennstoff(id: String) -> void:
 	if v.is_empty():
 		return
 	_strich()
-	if v.get("grund", "") in ["grund.kein_brennstoff", "grund.direktkauf_begrenzt"]:
-		_satz(Texte.grund(v.grund), "Fett", Werte.ROT)
+	if float(v.faktor) < 0.95:
+		_satz(Texte.t("vorrat.fehlt" if float(v.faktor) < 0.05 else "vorrat.zu_wenig"), "Fett", Werte.ROT)
 	var l: Array = v.lager
 	if l.is_empty():
 		_zeile("vorrat.kommt_aus", Texte.t("vorrat.direkteinkauf"), Werte.TEXT, Texte.t("vorrat.direkt_tipp"))
@@ -714,8 +714,6 @@ func _brennstoff(id: String) -> void:
 	for x: String in l:
 		inhalt.add_child(Klickzeile.neu(Texte.t("vorrat.kommt_aus"), Spiel.ort(x).get("n", ""), bed.zeige.bind("ort", x)))
 	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(v.reicht_monate)), Brennstoff.reicht_ton(float(v.reicht_monate)))
-	if float(v.direkt) > 0.5:
-		_zeile("vorrat.direkt_dazu", Texte.t("ecke.geld_monat", [Texte.tausend(v.direkt)]), Werte.WARN)
 
 
 ## Lager: Fuellstand, wen es beliefert, woher es kommt und bis wohin es gefuellt wird
