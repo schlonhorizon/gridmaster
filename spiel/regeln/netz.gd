@@ -751,7 +751,12 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var u_sum: float = 0.0
 	var green_sum: float = 0.0
 
-	var brenn_fak_map: Dictionary = RegelnRohstoffe.kraftwerk_faktoren(s) if r2 else {}
+	var brenn_fak_map: Dictionary = {}
+	if r2:
+		if opt.has("brenn_fak") and opt["brenn_fak"] is Dictionary:
+			brenn_fak_map = opt["brenn_fak"]
+		else:
+			brenn_fak_map = RegelnRohstoffe.kraftwerk_faktoren(s)
 	var gen_c_buf: PackedFloat64Array = PackedFloat64Array()
 	gen_c_buf.resize(n_gen)
 	var gen_w_buf: PackedFloat64Array = PackedFloat64Array()

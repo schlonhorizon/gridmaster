@@ -402,7 +402,7 @@ static func _mit_zustand(s_basis: Dictionary, mit: Dictionary) -> Dictionary:
 # --- 1. strom_jetzt(s, h, netz_id) ---
 
 static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionary:
-	var s_eff: Dictionary = _teilzustand_fuer_netz(s, netz_id)
+	var s_eff: Dictionary = _teilzustand_mit_schaden(s, netz_id)
 	var d: Dictionary = RegelnBilanz._heute_gecached(s_eff) if netz_id < 0 else RegelnNetz.heute(s_eff)
 	var sites: Dictionary = s_eff.get("sites", {})
 	var gen_d: Dictionary = d.get("gen", {})
@@ -554,10 +554,28 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 	if exp_val > 0.0001:
 		abnehmer.append({"gruppe": "export", "mw": exp_val, "orte": exp_orte})
 
-	# Numerische Exaktheit garantieren: Summe(quellen) + fehlt == Summe(abnehmer)
+	# Numerische Exaktheit garantieren: Summe(quellen) + fehlt + kommt_nicht_an == Summe(abnehmer)
 	var sum_q: float = gen_sum + imp_val
 	var sum_a: float = st_mw + ind_mw + lad_val + exp_val
-	fehlt_val = maxf(0.0, sum_a - sum_q)
+	var fehlt_ges: float = maxf(0.0, sum_a - sum_q)
+	var kommt_nicht_an_val: float = 0.0
+	if fehlt_ges > 0.001 and _hat_leitungsschaden(s_eff):
+		var s_heil: Dictionary = _heiler_zustand(s_eff)
+		var d_heil: Dictionary = RegelnNetz.heute(s_heil)
+		var load_h: float = _interp_24(d_heil["load"], hf)
+		var srv_h: float = _interp_24(d_heil["srv"], hf)
+		var fehlt_heil: float = maxf(0.0, load_h - srv_h)
+		var hit_ids_j: Dictionary = _aktive_hit_ids(s_eff)
+		var err_k_heil: Dictionary = _erreichbare_orte(s_heil, {}, true)
+		var err_k_ist: Dictionary = _erreichbare_orte(s_eff, hit_ids_j, true)
+		var abg_mw: float = 0.0
+		for cid: String in cust_d:
+			if err_k_heil.has(cid) and not err_k_ist.has(cid):
+				abg_mw += _interp_24(cust_d[cid]["l"], hf)
+		kommt_nicht_an_val = clampf(maxf(fehlt_ges - fehlt_heil, abg_mw), 0.0, fehlt_ges)
+		fehlt_val = maxf(0.0, fehlt_ges - kommt_nicht_an_val)
+	else:
+		fehlt_val = fehlt_ges
 
 	var pi0: float = RegelnNetz._import_preis(s_eff, h0, q, wx, m)
 	var pi1: float = RegelnNetz._import_preis(s_eff, h1, q, wx, m)
@@ -585,7 +603,7 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 		"export": RegelnLand.runde_stellen(exp_val, 3),
 		"laden": RegelnLand.runde_stellen(lad_val, 3),
 		"fehlt": RegelnLand.runde_stellen(fehlt_val, 3),
-		"kommt_nicht_an": 0.0,
+		"kommt_nicht_an": RegelnLand.runde_stellen(kommt_nicht_an_val, 3),
 		"abgeregelt": RegelnLand.runde_stellen(abg_val, 3),
 		"moeglich": RegelnLand.runde_stellen(moeglich_val, 2),
 		"preis_import": RegelnLand.runde_stellen(pi0 * (1.0 - frac) + pi1 * frac, 1),
@@ -705,14 +723,16 @@ static func _cache_signatur(s: Dictionary, mit: Dictionary, netz_id: int) -> Str
 
 static func typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
 	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
-	var sig: String = _cache_signatur(s, mit, netz_id) if haupt else ""
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var sig: String = _cache_signatur(s_heil, mit, netz_id) if haupt else ""
 	if haupt and sig == _cache_typ_sig and not _cache_typ_erg.is_empty():
 		return _cache_typ_erg
 
-	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s, netz_id), mit)
+	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s_heil, netz_id), mit)
 	var schnell: bool = (s_eff.get("sites", {}) as Dictionary).size() > 30 and not _hat_speicher(s_eff)
 	var erg: Dictionary = {}
-	var opt_tag: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN} if schnell else {"soc": 0.45}
+	var brenn_norm: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if RegelnR2.ist_r2(s_eff) else {}
+	var opt_tag: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN, "brenn_fak": brenn_norm} if schnell else {"soc": 0.45, "brenn_fak": brenn_norm}
 	for schluessel: String in TYPTAGE_SCHLUESSEL:
 		var tw: Dictionary = _typtag_wetter(schluessel)
 		var d: Dictionary = RegelnNetz.rechne_tag(s_eff, int(tw["m"]), tw["wx"], opt_tag)
@@ -728,29 +748,21 @@ static func typtage(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 
 
 # --- 3. reserve(s, mit, netz_id) ---
-# Beruecksichtigt Netzengpaesse (was nicht bei den Kunden ankommt, zaehlt nicht)
-# und Speicher nur soweit, wie sie ueber den Winterabend (5 Spitzenstunden) wirklich halten.
+# Beruecksichtigt dauerhafte Netzengpaesse (was nicht bei den Kunden ankommt, zaehlt nicht),
+# rechnet aber so, als waeren umgestuerzte Leitungen bereits repariert (Schaden steht in schaden(s)).
+# Speicher zaehlen nur soweit, wie sie ueber den Winterabend (5 Spitzenstunden) wirklich halten.
 
-static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
-	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
-	var sig: String = _cache_signatur(s, mit, netz_id) if haupt else ""
-	if haupt and sig == _cache_res_sig and not _cache_res_erg.is_empty():
-		return _cache_res_erg
-
-	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s, netz_id), mit)
+static func _berechne_reserve_kern(s_eff: Dictionary, fak_map: Dictionary, d_wia_cache: Dictionary = {}) -> Dictionary:
 	var tw_wia: Dictionary = _typtag_wetter("wia")
 	var m_wi: int = int(tw_wia["m"])
 	var wx_wi: Dictionary = tw_wia["wx"]
 	var d_wia: Dictionary
-	if haupt and sig == _cache_wia_sig and not _cache_wia_d.is_empty():
-		d_wia = _cache_wia_d
+	if not d_wia_cache.is_empty():
+		d_wia = d_wia_cache
 	else:
 		var schnell_r: bool = (s_eff.get("sites", {}) as Dictionary).size() > 30 and not _hat_speicher(s_eff)
-		var opt_r: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN} if schnell_r else {"soc": 0.45}
+		var opt_r: Dictionary = {"soc": 0.45, "hours": SCHNELL_STUNDEN, "brenn_fak": fak_map} if schnell_r else {"soc": 0.45, "brenn_fak": fak_map}
 		d_wia = RegelnNetz.rechne_tag(s_eff, m_wi, wx_wi, opt_r)
-		if haupt:
-			_cache_wia_sig = sig
-			_cache_wia_d = d_wia
 
 	var verbrauch_max: float = 0.0
 	var spitzen_h: int = 19
@@ -788,7 +800,6 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 		for vt: Dictionary in RegelnHandel.aktive_importvertraege(s_eff):
 			vt_sum += float(vt["mw"])
 
-	var res_fak_map: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if r2 else {}
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var ost_r: String = String(o.get("st", ""))
@@ -810,7 +821,7 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 				var haltbar_mw: float = minf(b_mw, (b_mwh * 0.55) / 5.0)
 				cap_mw = haltbar_mw
 			else:
-				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi) * float(res_fak_map.get(id, 1.0))
+				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi) * float(fak_map.get(id, 1.0))
 			if cap_mw > 0.001:
 				gen_eigen.append({"o": o, "c": cap_mw, "w": 10.0})
 				raw_eigen += cap_mw
@@ -850,18 +861,36 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 		imp_ankommend = maxf(0.0, mit_imp_eff - eigen_eff)
 
 	var res_val: float = -max_fehlt if max_fehlt > 0.02 else (mit_imp_eff - verbrauch_max)
-	var erg: Dictionary = {
+	return {
 		"eigen": RegelnLand.runde_stellen(eigen_eff, 2),
 		"import_max": RegelnLand.runde_stellen(import_max, 2),
 		"import_ankommend": RegelnLand.runde_stellen(imp_ankommend, 2),
 		"export_max": RegelnLand.runde_stellen(export_max, 2),
 		"verbrauch_max": RegelnLand.runde_stellen(verbrauch_max, 2),
 		"reserve": RegelnLand.runde_stellen(res_val, 2),
+		"_d_wia": d_wia,
 	}
+
+
+static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> Dictionary:
+	var haupt: bool = OS.get_thread_caller_id() == OS.get_main_thread_id()
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var sig: String = _cache_signatur(s_heil, mit, netz_id) if haupt else ""
+	if haupt and sig == _cache_res_sig and not _cache_res_erg.is_empty():
+		return _cache_res_erg
+
+	var s_eff: Dictionary = _mit_zustand(_teilzustand_fuer_netz(s_heil, netz_id), mit)
+	var res_fak_map: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if RegelnR2.ist_r2(s_eff) else {}
+	var d_cache: Dictionary = _cache_wia_d if (haupt and sig == _cache_wia_sig and not _cache_wia_d.is_empty()) else {}
+	var kern: Dictionary = _berechne_reserve_kern(s_eff, res_fak_map, d_cache)
+	if haupt and d_cache.is_empty():
+		_cache_wia_sig = sig
+		_cache_wia_d = kern["_d_wia"]
+	kern.erase("_d_wia")
 	if haupt:
 		_cache_res_sig = sig
-		_cache_res_erg = erg
-	return erg
+		_cache_res_erg = kern
+	return kern
 
 
 # --- 4. anschlussvorschau(s, ort_id, netz_id) ---
@@ -1283,41 +1312,313 @@ static func gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dicti
 	}
 
 
-# --- Runde 9 Abschnitt 4 & 5: Schaden & Krisenreserve (Schnittstelle) ---
+# --- Runde 9 Abschnitt 4 & 5: Schaden & Krisenreserve ---
 
-static func schaden(s: Dictionary, netz_id: int = -1) -> Dictionary:
-	var s_eff: Dictionary = _teilzustand_fuer_netz(s, netz_id)
-	var sm: int = int(s_eff.get("m", 0))
-	var rep_fertig: Dictionary = {}
-	for p_v: Variant in s_eff.get("proj", []):
-		if p_v is Dictionary and String((p_v as Dictionary).get("t", "")) == "fix":
-			var lid_p: int = int((p_v as Dictionary).get("id", -1))
-			rep_fertig[lid_p] = sm + maxi(1, int((p_v as Dictionary).get("left", 1)))
-	var leitungen: Array = []
-	for l_v: Variant in s_eff.get("lines", []):
+static func _hat_leitungsschaden(s: Dictionary) -> bool:
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		var hl: Variant = (hit as Dictionary).get("l", null)
+		if hl is Array and not (hl as Array).is_empty():
+			return true
+	for l_v: Variant in s.get("lines", []):
+		if l_v is Dictionary and String((l_v as Dictionary).get("st", "")) == "aus":
+			return true
+	return false
+
+
+static func _heiler_zustand(s: Dictionary) -> Dictionary:
+	if not _hat_leitungsschaden(s):
+		return s
+	var kopie: Dictionary = s.duplicate(false)
+	var neu_lines: Array = []
+	for l_v: Variant in s.get("lines", []):
 		if not (l_v is Dictionary):
 			continue
 		var l: Dictionary = l_v
 		if String(l.get("st", "")) == "aus":
-			var lid: int = int(l.get("id", -1))
+			var lk: Dictionary = l.duplicate(false)
+			lk["st"] = "ok"
+			neu_lines.append(lk)
+		else:
+			neu_lines.append(l)
+	kopie["lines"] = neu_lines
+	kopie["hit"] = null
+	return kopie
+
+
+static func _teilzustand_mit_schaden(s: Dictionary, netz_id: int) -> Dictionary:
+	# Waehlt das Netz anhand des heilen Zustands (damit eine gerissene Leitung Kunden nicht aus
+	# ihrem Netz wirft), behaelt aber die echten Schaeden ("aus" / hit) fuer schaden() bei.
+	if netz_id < 0:
+		return s
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var sub_heil: Dictionary = _teilzustand_fuer_netz(s_heil, netz_id)
+	var erlaubte_lids: Dictionary = {}
+	for lh: Dictionary in sub_heil.get("lines", []):
+		erlaubte_lids[int(lh.get("id", -1))] = true
+	var sub_lines: Array = []
+	for l_v: Variant in s.get("lines", []):
+		if l_v is Dictionary and erlaubte_lids.has(int((l_v as Dictionary).get("id", -1))):
+			sub_lines.append(l_v)
+	var kopie: Dictionary = s.duplicate(false)
+	kopie["sites"] = sub_heil.get("sites", {})
+	kopie["lines"] = sub_lines
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		var hl_neu: Array = []
+		for hid: Variant in (hit as Dictionary).get("l", []):
+			if erlaubte_lids.has(int(hid)):
+				hl_neu.append(int(hid))
+		if hl_neu.is_empty():
+			kopie["hit"] = null
+		else:
+			var hk: Dictionary = (hit as Dictionary).duplicate(false)
+			hk["l"] = hl_neu
+			kopie["hit"] = hk
+	return kopie
+
+
+static func _aktive_hit_ids(s: Dictionary) -> Dictionary:
+	var hit_ids: Dictionary = {}
+	var hit: Variant = s.get("hit", null)
+	if hit is Dictionary:
+		for hid: Variant in (hit as Dictionary).get("l", []):
+			hit_ids[int(hid)] = true
+	return hit_ids
+
+
+static func _erreichbare_orte(s: Dictionary, ohne_hit_ids: Dictionary = {}, von_erzeugern: bool = false) -> Dictionary:
+	# Gibt alle Ort-IDs zurueck, die ueber heile Leitungen (und Trafos) von aktiven Kunden (von_erzeugern=false)
+	# oder von aktiven Kraftwerken/Netzanschluessen (von_erzeugern=true) erreichbar sind.
+	var sites: Dictionary = s.get("sites", {})
+	var adj: Dictionary = {}
+	for l_v: Variant in s.get("lines", []):
+		if not (l_v is Dictionary):
+			continue
+		var l: Dictionary = l_v
+		var lid: int = int(l.get("id", -1))
+		var lst: String = String(l.get("st", ""))
+		var sys_anz: int = clampi(int(l.get("sys", 1)), 1, 2)
+		var ist_hit: bool = ohne_hit_ids.has(lid)
+		var leitet: bool = (lst == "ok" and not ist_hit) or ((lst == "aus" or ist_hit) and sys_anz >= 2)
+		if not leitet:
+			continue
+		var lv: int = int(l.get("v", 0))
+		var ka: String = "%s|%d" % [String(l["a"]), lv]
+		var kb: String = "%s|%d" % [String(l["b"]), lv]
+		if not adj.has(ka):
+			adj[ka] = []
+		if not adj.has(kb):
+			adj[kb] = []
+		(adj[ka] as Array).append(kb)
+		(adj[kb] as Array).append(ka)
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if not t.has("tr"):
+			continue
+		var lvs: Array = t["lv"]
+		if lvs.size() < 2:
+			continue
+		var k0: String = "%s|%d" % [sid, int(lvs[0])]
+		var k1: String = "%s|%d" % [sid, int(lvs[1])]
+		if adj.has(k0) or adj.has(k1):
+			if not adj.has(k0):
+				adj[k0] = []
+			if not adj.has(k1):
+				adj[k1] = []
+			(adj[k0] as Array).append(k1)
+			(adj[k1] as Array).append(k0)
+
+	var stapel: Array[String] = []
+	var besucht: Dictionary = {}
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		var tt: String = String(t["t"])
+		var ost: String = String(o.get("st", ""))
+		var ist_start: bool = false
+		if von_erzeugern:
+			ist_start = (tt == "g" and ost == "ok") or (tt == "n" and (ost == "ok" or ost == "umbau"))
+		else:
+			ist_start = tt == "c" and bool(o.get("on", 0))
+		if ist_start:
+			for lv_v: Variant in t["lv"]:
+				var k_s: String = "%s|%d" % [sid, int(lv_v)]
+				if adj.has(k_s) and not besucht.has(k_s):
+					besucht[k_s] = true
+					stapel.append(k_s)
+	while not stapel.is_empty():
+		var cur: String = stapel.pop_back()
+		for nb: String in adj.get(cur, []):
+			if not besucht.has(nb):
+				besucht[nb] = true
+				stapel.append(nb)
+
+	var orte_ok: Dictionary = {}
+	for k_b: String in besucht:
+		var sep: int = k_b.rfind("|")
+		if sep > 0:
+			orte_ok[k_b.substr(0, sep)] = true
+	return orte_ok
+
+
+static func schaden(s: Dictionary, netz_id: int = -1) -> Dictionary:
+	var s_ist: Dictionary = _teilzustand_mit_schaden(s, netz_id)
+	var sm: int = int(s_ist.get("m", 0))
+	var rep_fertig: Dictionary = {}
+	for p_v: Variant in s_ist.get("proj", []):
+		if p_v is Dictionary and String((p_v as Dictionary).get("t", "")) == "fix":
+			var lid_p: int = int((p_v as Dictionary).get("id", -1))
+			rep_fertig[lid_p] = sm + maxi(1, int((p_v as Dictionary).get("left", 1)))
+
+	var hit_ids: Dictionary = _aktive_hit_ids(s_ist)
+
+	var leitungen: Array = []
+	for l_v: Variant in s_ist.get("lines", []):
+		if not (l_v is Dictionary):
+			continue
+		var l: Dictionary = l_v
+		var lid: int = int(l.get("id", -1))
+		if String(l.get("st", "")) == "aus" or hit_ids.has(lid):
 			leitungen.append({
 				"id": lid,
 				"a": String(l.get("a", "")),
 				"b": String(l.get("b", "")),
 				"fertig_im": int(rep_fertig.get(lid, -1)),
 			})
+
+	if leitungen.is_empty():
+		return {
+			"mw": 0.0,
+			"leitungen": [],
+			"orte": [] as Array[String],
+			"erzeugung_mw": 0.0,
+		}
+
+	var s_heil: Dictionary = _heiler_zustand(s_ist)
+	var d_ist: Dictionary = RegelnBilanz._heute_gecached(s_ist) if netz_id < 0 else RegelnNetz.heute(s_ist)
+	var d_heil: Dictionary = RegelnNetz.heute(s_heil)
+	var err_k_heil: Dictionary = _erreichbare_orte(s_heil, {}, true)
+	var err_k_ist: Dictionary = _erreichbare_orte(s_ist, hit_ids, true)
+	var cust_ist: Dictionary = d_ist.get("cust", {})
+	var cust_heil: Dictionary = d_heil.get("cust", {})
+	var abg_kunden: Dictionary = {}
+	for cid: String in cust_ist:
+		if err_k_heil.has(cid) and not err_k_ist.has(cid):
+			abg_kunden[cid] = true
+
+	var max_diff_mw: float = 0.0
+	for h: int in range(24):
+		var f_ist: float = maxf(0.0, float((d_ist["load"] as Array)[h]) - float((d_ist["srv"] as Array)[h]))
+		var f_heil: float = maxf(0.0, float((d_heil["load"] as Array)[h]) - float((d_heil["srv"] as Array)[h]))
+		var abg_h: float = 0.0
+		for cid_a: String in abg_kunden:
+			abg_h += float((cust_ist[cid_a]["l"] as Array)[h])
+		max_diff_mw = maxf(max_diff_mw, clampf(maxf(f_ist - f_heil, abg_h), 0.0, f_ist))
+
+	var orte: Array[String] = []
+	for cid: String in cust_ist:
+		var li: Array = cust_ist[cid]["l"]
+		var si: Array = cust_ist[cid]["s"]
+		var lh: Array = cust_heil[cid]["l"] if cust_heil.has(cid) else li
+		var sh: Array = cust_heil[cid]["s"] if cust_heil.has(cid) else lh
+		var c_diff: float = 0.0
+		var c_last: float = 0.0
+		for h: int in range(24):
+			var fi: float = maxf(0.0, float(li[h]) - float(si[h]))
+			var fh: float = maxf(0.0, float(lh[h]) - float(sh[h]))
+			c_diff = maxf(c_diff, fi - fh)
+			c_last = maxf(c_last, float(li[h]))
+		if c_diff > 0.05 or (abg_kunden.has(cid) and c_last > 0.05):
+			orte.append(cid)
+	orte.sort()
+
+	# Durch Leitungsschaden abgeschnittene oder gedrosselte Kraftwerksleistung berechnen
+	var err_heil: Dictionary = _erreichbare_orte(s_heil, {}, false)
+	var err_ist: Dictionary = _erreichbare_orte(s_ist, hit_ids, false)
+	var sites: Dictionary = s_ist.get("sites", {})
+	var wx: Dictionary = s_ist.get("wx", {})
+	var erz_mw: float = 0.0
+	var sp_r: Array = RegelnDaten.spannungen_fuer(s_ist)
+	var r2_s: bool = RegelnR2.ist_r2(s_ist)
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t["t"]) != "g":
+			continue
+		if not err_heil.has(sid):
+			continue
+		var cap_o: float = 0.0
+		var src_o: String = String(t.get("src", ""))
+		if src_o == "bat" or src_o == "psw":
+			cap_o = float(t["mw"])
+		elif src_o == "wind" or src_o == "solar":
+			for h_g: int in range(24):
+				cap_o = maxf(cap_o, RegelnDaten.leistung(s_ist, o, h_g, sm, wx))
+		else:
+			cap_o = RegelnDaten.leistung(s_ist, o, 19, sm, wx)
+		if cap_o <= 0.01:
+			continue
+		if not err_ist.has(sid):
+			erz_mw += cap_o
+		else:
+			# Pruefe Drosselung durch ausgefallenen Stromkreis direkt am Kraftwerk
+			var ab_heil: float = 0.0
+			var ab_ist: float = 0.0
+			for l_v: Variant in s_ist.get("lines", []):
+				if not (l_v is Dictionary):
+					continue
+				var l: Dictionary = l_v
+				if String(l.get("a", "")) != sid and String(l.get("b", "")) != sid:
+					continue
+				var lst: String = String(l.get("st", ""))
+				if lst != "ok" and lst != "aus":
+					continue
+				var lid: int = int(l.get("id", -1))
+				var lv_i: int = int(l.get("v", 0))
+				var sys_n: int = clampi(int(l.get("sys", 1)), 1, 2)
+				var base_c: float = float(sp_r[lv_i]["cap"])
+				if r2_s and lv_i >= 1 and RegelnDaten.hat_faehigkeit(s_ist, "leittechnik"):
+					base_c *= 1.15
+				if r2_s and bool(l.get("verstaerkt", 0)) and RegelnDaten.hat_faehigkeit(s_ist, "verstaerkung"):
+					base_c *= 1.15
+				ab_heil += base_c * float(sys_n)
+				var ist_aus: bool = lst == "aus" or hit_ids.has(lid)
+				if not ist_aus:
+					ab_ist += base_c * float(sys_n)
+				elif sys_n >= 2:
+					ab_ist += base_c
+			if ab_ist < minf(cap_o, ab_heil) - 0.05:
+				erz_mw += minf(cap_o, ab_heil) - ab_ist
+
 	return {
-		"mw": 0.0,
+		"mw": RegelnLand.runde_stellen(max_diff_mw, 2),
 		"leitungen": leitungen,
-		"orte": [] as Array[String],
-		"erzeugung_mw": 0.0,
+		"orte": orte,
+		"erzeugung_mw": RegelnLand.runde_stellen(erz_mw, 2),
 	}
 
 
 static func krisenreserve(s: Dictionary, netz_id: int = -1) -> Dictionary:
-	var res_norm: Dictionary = reserve(s, {}, netz_id)
+	var s_heil: Dictionary = _heiler_zustand(s)
+	var s_eff: Dictionary = _teilzustand_fuer_netz(s_heil, netz_id)
+	if not RegelnR2.ist_r2(s_eff):
+		var res_r1: Dictionary = reserve(s, {}, netz_id)
+		return {
+			"reserve": float(res_r1.get("reserve", 0.0)),
+			"fehlt_mwh": 0.0,
+			"lager_reicht_monate": 0.0,
+		}
+	var kr_info: Dictionary = RegelnRohstoffe.krisenreserve_info(s_eff)
+	var kr_fak: Dictionary = kr_info["faktoren"]
+	var kern: Dictionary = _berechne_reserve_kern(s_eff, kr_fak)
 	return {
-		"reserve": float(res_norm.get("reserve", 0.0)),
-		"fehlt_mwh": 0.0,
-		"lager_reicht_monate": 0.0,
+		"reserve": float(kern.get("reserve", 0.0)),
+		"fehlt_mwh": RegelnLand.runde_stellen(float(kr_info["fehlt_mwh"]), 1),
+		"lager_reicht_monate": RegelnLand.runde_stellen(float(kr_info["lager_reicht_monate"]), 1),
 	}
