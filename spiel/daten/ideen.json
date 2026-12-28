@@ -11,5 +11,6 @@
 	"doppel_stromkreis": true,
 	"erdkabel": true,
 	"entlastung": true,
-	"planungsmodus": true
+	"planungsmodus": true,
+	"begleiter_bild": true
 }

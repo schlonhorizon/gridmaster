@@ -11,8 +11,6 @@ var fahnen: Fahnen
 var gesperrt: Array[Rect2] = []
 ## Vom Sturm bedrohte Leitungen: [{id, risiko}]
 var gefahr: Array = []
-## Weg, den die Einfuehrung vormacht: [ort, ort]
-var weg: Array = []
 ## Waehrend der Einfuehrung wartet nur dieser Ort sichtbar auf Anschluss, sonst null
 var nur: Variant = null
 ## Beim Abschalten im Notfall: {Ort: gewaehlt}
@@ -56,8 +54,14 @@ func _draw() -> void:
 	_felder()
 	_fahnen()
 	_gefahr()
-	_wink()
 	_liegende()
+	if Spiel.planung.an and plan < 0.4:
+		for id: int in Spiel.planung.abriss():
+			var p := bed.linie_im_bild(Spiel.leitung(id))
+			if p.size() > 1:
+				draw_circle(p[p.size() >> 1], 14.0, Werte.PLAN_VOLL, true, -1.0, true)
+				Symbole.zeichne(self, "kreuz", p[p.size() >> 1], 13, Werte.PLAN_FELD, 3.4)
+	_vorschlaege()
 	if plan > 0.4:
 		return
 	var deckt := 1.0 - smoothstep(0.0, 0.4, plan)
@@ -142,7 +146,7 @@ func _gefahr() -> void:
 ## Umgestuerzte Leitungen: rundes Zeichen, aus jeder Hoehe gleich gross. Klick repariert.
 func _liegende() -> void:
 	for l: Dictionary in Spiel.s.lines:
-		if not Spiel.liegt(l):
+		if not Spiel.liegt(l) or bed.kamera.plan > 0.5 and bed.plan_aus.has(Netzplan.sorte_linie(l)):
 			continue
 		var p := bed.zeichen_stelle(l)
 		if not Rect2(Vector2.ZERO, size).grow(30.0).has_point(p):
@@ -162,29 +166,33 @@ func _liegende() -> void:
 		Symbole.zeichne(self, "hammer" if laeuft or h else "umgestuerzt", p, 26, Werte.AUF_STROM, 2.8)
 
 
+## Wo die Vorschlaege der gewaehlten Leitung langgehen, mit der Nummer aus dem Fenster
+func _vorschlaege() -> void:
+	var mitten := {}
+	for i in bed.vorschlaege.size():
+		var e: Array = bed.vorschlaege[i]
+		if e.is_empty():
+			continue
+		if Spiel.ort(e[0]).is_empty() or Spiel.ort(e[1]).is_empty():
+			continue
+		var a := bed.ort_im_bild(Spiel.ort(e[0]))
+		var b := bed.ort_im_bild(Spiel.ort(e[1]))
+		var k := "%s %s" % [e[0], e[1]]
+		var m := a.lerp(b, 0.5) + (b - a).normalized() * 34.0 * int(mitten.get(k, 0))
+		if not mitten.has(k):
+			draw_dashed_line(a, b, Color(Werte.FLAECHE, 0.6), 8.0, 12.0, true, true)
+			draw_dashed_line(a, b, Werte.STROM, 4.0, 12.0, true, true)
+		mitten[k] = int(mitten.get(k, 0)) + 1
+		draw_circle(m, 14.0, Werte.STROM, true, -1.0, true)
+		Stil.schreibe(self, str(i + 1), m + Vector2(0, 6), Werte.NORMAL, Werte.FETT, Werte.AUF_STROM, 0.5)
+
+
 func _marke(p: Vector2, t: String, ton: Color) -> void:
 	var b := Stil.schrift(Werte.FETT).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 16.0
 	var r := Rect2(p.x - b * 0.5, p.y - 13.0, b, 26.0)
 	_frei(r, true)
 	draw_style_box(_kasten(Werte.FLAECHE), r)
 	Stil.schreibe(self, t, Vector2(p.x, p.y + 5.0), Werte.KLEIN, Werte.FETT, ton, 0.5)
-
-
-## Die Einfuehrung macht vor, von wo nach wo gezogen wird.
-func _wink() -> void:
-	if weg.size() < 2 or not bed.bauen.zug.is_empty() or Spiel.halt > 0:
-		return
-	var a := Spiel.ort(weg[0])
-	var b := Spiel.ort(weg[1])
-	if a.is_empty() or b.is_empty():
-		return
-	var p := bed.ort_im_bild(a) - Vector2(0, 14)
-	var q := bed.ort_im_bild(b) - Vector2(0, 14)
-	draw_dashed_line(p, q, Color(Werte.TEXT, 0.9), 4.0, 11.0, true, true)
-	var t := fposmod(Time.get_ticks_msec() * 0.0006, 1.25)
-	var m := p.lerp(q, smoothstep(0.0, 1.0, minf(t, 1.0)))
-	draw_circle(m, 13.0, Werte.FLAECHE, true, -1.0, true)
-	draw_circle(m, 9.0, Werte.STROM, true, -1.0, true)
 
 
 ## Buchstabe oder Name ueber jedem Bauplatz, in Welt und Netzplan.

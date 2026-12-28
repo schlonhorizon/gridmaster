@@ -1,0 +1,15 @@
+{
+	"karte": "nordland12",
+	"quellen": [
+		{"rohstoff": "braunkohle", "x": 168.0, "z": 12.0, "r": 36.0, "staerke": 1.0},
+		{"rohstoff": "braunkohle", "x": 190.0, "z": -8.0, "r": 28.0, "staerke": 0.82},
+		{"rohstoff": "steinkohle", "x": 160.0, "z": -18.0, "r": 32.0, "staerke": 0.94},
+		{"rohstoff": "steinkohle", "x": 184.0, "z": 22.0, "r": 28.0, "staerke": 0.84},
+		{"rohstoff": "gas", "x": 45.0, "z": -72.0, "r": 34.0, "staerke": 0.92},
+		{"rohstoff": "gas", "x": -42.0, "z": -68.0, "r": 32.0, "staerke": 0.85},
+		{"rohstoff": "gas", "x": 14.0, "z": -148.0, "r": 38.0, "staerke": 1.0},
+		{"rohstoff": "oel", "x": -14.0, "z": -152.0, "r": 38.0, "staerke": 0.96},
+		{"rohstoff": "waerme", "x": 76.0, "z": 148.0, "r": 36.0, "staerke": 1.0},
+		{"rohstoff": "waerme", "x": 102.0, "z": 138.0, "r": 28.0, "staerke": 0.82}
+	]
+}

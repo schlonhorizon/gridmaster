@@ -28,6 +28,8 @@ var fahnen: Fahnen
 ## Anordnung im Netzplan
 var lage := Planlage.new()
 var auswahl: Dictionary = {}
+## Solange eine eigene Gruppe entsteht, kommt jeder angeklickte Ort dazu oder faellt weg.
+var sammelt := Gruppenwahl.new()
 var unter: Dictionary = {}
 var maus := Vector2.INF
 var boden := Vector2.ZERO
@@ -38,20 +40,39 @@ var offen: Callable = func() -> bool: return false
 var daneben: Callable = func() -> bool: return false
 var _dreht := false
 
+## Vorschlaege zum Entlasten: [von, nach], gezeichnet von den Schildern
+var vorschlaege: Array = []
+## Im Netzplan ausgeblendete Sorten, siehe Netzplan.sorte
+var plan_aus: Dictionary = {}
 var _druck := Vector2.INF
 var _druck_ort := ""
 var _druck_linie := -1
 var _stelle := Vector2.ZERO
 var _schiebt := false
+## Gerade wird die Flaeche eines Parks aufgezogen.
+var _zieht := false
 
 
 func waehle(art: String, id: Variant) -> void:
+	## Geplantes hat noch kein Fenster.
+	if Planung.ist(id):
+		art = ""
 	auswahl = {} if art.is_empty() else {art = art, id = id}
 	auswahl_neu.emit()
 
 
 func gewaehlt(art: String, id: Variant) -> bool:
 	return not auswahl.is_empty() and auswahl.art == art and auswahl.id == id
+
+
+## Gibt es das Gewaehlte noch?
+func auswahl_da() -> bool:
+	match str(auswahl.get("art", "")):
+		"ort":
+			return not Spiel.ort(auswahl.id).is_empty()
+		"linie":
+			return not Spiel.leitung(auswahl.id).is_empty()
+	return true
 
 
 ## Kamera hinfliegen lassen und auswaehlen.
@@ -125,26 +146,53 @@ func _zug(l: Dictionary) -> PackedVector2Array:
 	var g := clampf(sqrt(kamera.massstab() / 8.0), 0.75, 1.9)
 	return Planlage.zug(p, float(w.platz) * 8.0 * g * k, 9.0 * g)
 
+
+## Platz eines Orts im Netzplan, in Einheiten der Karte
+func ort_im_plan(w: Dictionary) -> Vector2:
+	return lage.welt(w.id) if lage.ort.has(w.id) else Vector2(w.x, w.z)
+
+
+## Verlauf einer Leitung im Netzplan bei px Bildpunkten je Einheit, unabhaengig vom Bildausschnitt
+func linie_im_plan(l: Dictionary, px: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	if not lage.wege.has(int(l.id)):
+		return PackedVector2Array([ort_im_plan(Spiel.ort(l.a)) * px, ort_im_plan(Spiel.ort(l.b)) * px])
+	var w: Dictionary = lage.wege[int(l.id)]
+	for e: Variant in w.ecken:
+		p.append(Vector2(e) * Planlage.FEIN * px)
+	var g := clampf(sqrt(px / 8.0), 0.75, 1.9)
+	return Planlage.zug(p, float(w.platz) * 8.0 * g, 9.0 * g)
+
+
 func triff_ort(p: Vector2, nur_eigene: bool = false) -> String:
 	var best := ""
 	var nah := 1e9
-	for id: String in Spiel.s.sites:
+	var b := kamera.auf_boden(p, land) if kamera.plan < 0.5 else Vector2.INF
+	for id: String in _alle_orte():
 		var w := Spiel.ort(id)
 		if nur_eigene and not Spiel.meins(w):
 			continue
 		var r := maxf(float(Spiel.art(w).r) * kamera.massstab() * 0.95, 17.0)
 		if kamera.plan > 0.5:
 			r = 24.0
-			if not Spiel.meins(w):
+			if not Spiel.meins(w) or plan_aus.has(Netzplan.sorte(w)):
 				continue
 		var d := p - ort_im_bild(w)
 		if kamera.plan < 0.5:
 			d.y *= 1.25 if d.y > 0.0 else 0.85
 		var a := d.length() / r
+		if w.has("zellen") and kamera.plan < 0.5:
+			for z: Dictionary in w.zellen:
+				a = minf(a, Vector2(z.x, z.z).distance_to(b) / (Parkbild.R * 1.05))
 		if a < 1.0 and a < nah:
 			nah = a
 			best = id
 	return best
+
+
+## Eigene und fremde Orte, beim Planen auch die geplanten
+static func _alle_orte() -> Array:
+	return (Spiel.s.sites as Dictionary).keys() + (Spiel.planung.orte().keys() if Spiel.planung.an else [])
 
 
 func triff_leitung(p: Vector2) -> int:
@@ -152,6 +200,8 @@ func triff_leitung(p: Vector2) -> int:
 	## Auch zwischen den drei Seilen gilt als getroffen.
 	var nah := maxf(9.0, kamera.massstab() * 0.9) if kamera.plan < 0.5 else 11.0
 	for l: Dictionary in Spiel.s.lines:
+		if kamera.plan > 0.5 and plan_aus.has(Netzplan.sorte_linie(l)):
+			continue
 		## Umgestuerzte Masten liegen am Boden, dort klickt man auch hin.
 		if kamera.plan < 0.5 and Spiel.liegt(l):
 			var a := Spiel.ort(l.a)
@@ -247,6 +297,8 @@ func brich_ab() -> void:
 	_druck = Vector2.INF
 	_druck_ort = ""
 	_schiebt = false
+	_zieht = false
+	bauen.zellen.ende()
 	_dreht = false
 	kamera.lass_los()
 
@@ -258,7 +310,9 @@ func _process(_dt: float) -> void:
 	boden = kamera.auf_boden(maus, land)
 	unter = {}
 	if frei or not bauen.zug.is_empty():
-		if bauen.werkzeug:
+		if Bauen.ist_park(bauen.werkzeug):
+			bauen.zellen.ziele(boden)
+		elif bauen.werkzeug:
 			bauen.ziele(boden)
 		elif not bauen.zug.is_empty():
 			if not rad_offen:
@@ -284,6 +338,7 @@ func _process(_dt: float) -> void:
 					if f and not Spiel.gehoert(f):
 						unter = {art = "feld", id = f}
 	var h: Dictionary = unter if unter.get("art") in ["linie", "ort"] else auswahl
+	leitungen.kabel_an = not bauen.zug.is_empty() or bauen.wunsch >= 0
 	leitungen.hervor = {}
 	if not bauen.zug.is_empty() and bauen.zug.linie >= 0:
 		leitungen.hervor = {int(bauen.zug.linie): true}
@@ -292,6 +347,7 @@ func _process(_dt: float) -> void:
 			leitungen.hervor = Leitungen.strang(int(h.id))
 		elif h.get("art") == "ort":
 			leitungen.hervor = Leitungen.straenge_von(h.id)
+	orte.parks.hervor = str(h.id) if h.get("art") == "ort" and bauen.werkzeug.is_empty() else ""
 	bauen.zeige_wahl(auswahl.id if auswahl.get("art") == "ort" and Spiel.s.sites.has(auswahl.id) else "")
 	var form := Control.CURSOR_ARROW
 	if not unter.is_empty():
@@ -351,10 +407,16 @@ func _unhandled_input(e: InputEvent) -> void:
 					_rechts(b.position)
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
-		if _schiebt:
+		if _zieht:
+			bauen.zellen.ziehe(kamera.auf_boden(p, land))
+		elif _schiebt:
 			kamera.ziehe(p)
 		elif bauen.zug.is_empty() and p.distance_to(_druck) > SCHWELLE:
-			if _druck_ort:
+			if Bauen.ist_park(bauen.werkzeug):
+				_zieht = true
+				bauen.zellen.beginne(kamera.auf_boden(_druck, land))
+				bauen.zellen.ziehe(kamera.auf_boden(p, land))
+			elif _druck_ort:
 				bauen.fass_an(_druck_ort)
 			elif _druck_linie >= 0:
 				bauen.fass_linie(_druck_linie, stelle_auf(_druck_linie, _druck))
@@ -363,13 +425,20 @@ func _unhandled_input(e: InputEvent) -> void:
 				kamera.ziehe_an(_druck)
 				kamera.ziehe(p)
 	elif e is InputEventKey and e.is_pressed() and not e.is_echo():
-		if (e as InputEventKey).keycode == KEY_V:
-			bauen.wechsle_spannung()
+		match (e as InputEventKey).keycode:
+			KEY_V:
+				bauen.wechsle_spannung()
+			KEY_X:
+				bauen.wechsle_art()
 
 
 func _los(p: Vector2, frei: bool) -> void:
 	var start := _druck
 	_druck = Vector2.INF
+	if _zieht:
+		_zieht = false
+		bauen.zellen.ende()
+		return
 	if _schiebt:
 		_schiebt = false
 		kamera.lass_los()
@@ -395,6 +464,8 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 			return
 		if plan.get("e", ""):
 			meldung.emit(Texte.grund(plan.e), Werte.ROT)
+		elif Spiel.planung.an:
+			meldung.emit(Texte.t("planen.kein_abzweig"), Werte.WARN)
 		else:
 			Spiel.baue_abzweig(linie, stelle, ort)
 		return
@@ -406,12 +477,13 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		return
 	if nach:
 		var wunsch: int = bauen.zug.wunsch
+		var wie: int = bauen.zug.wie
 		var alt := Spiel.kaputte(von, nach)
 		bauen.lass_leitung()
 		if alt.is_empty():
-			verbinde(von, nach, wunsch)
+			verbinde(von, nach, wunsch, wie)
 		else:
-			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch))
+			liegt_schon.emit(alt, verbinde.bind(von, nach, wunsch, wie))
 		return
 	var b := kamera.auf_boden(p, land)
 	if Spiel.gehoert(Spiel.feld_bei(b.x, b.y)):
@@ -421,24 +493,39 @@ func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 		bauen.lass_leitung()
 
 
-func verbinde(von: String, nach: String, wunsch: int = -1) -> bool:
-	var plan := Spiel.plane(von, nach, wunsch)
+func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> bool:
+	if Spiel.planung.an:
+		var g := Spiel.planung.leitung(von, nach, wunsch, wie)
+		if g:
+			meldung.emit(Texte.grund(g), Werte.ROT)
+		return g.is_empty()
+	var plan := Spiel.plane(von, nach, wunsch, wie)
 	if plan.get("e", ""):
 		meldung.emit(Texte.grund(plan.e), Werte.ROT)
 		return false
-	return Spiel.baue_leitung(von, nach, wunsch) >= 0
+	return Spiel.baue_leitung(von, nach, wunsch, wie) >= 0
 
 
 func _klick(p: Vector2) -> void:
+	if sammelt.an:
+		var x := triff_ort(p)
+		if x:
+			sammelt.schalte(x)
+		return
 	var b := kamera.auf_boden(p, land)
+	if Bauen.ist_park(bauen.werkzeug):
+		var g := bauen.zellen.tippe(b)
+		if g:
+			meldung.emit(Texte.grund(g), Werte.ROT)
+		return
 	if bauen.werkzeug:
 		bauen.ziele(b)
 		if bauen.grund:
 			meldung.emit(Texte.grund(bauen.grund), Werte.ROT)
 			return
-		var k := bauen.werkzeug
+		var k := bauen.gezeigt
 		var w := bauen.platz
-		var wie := "projekt" if bauen.als_projekt(k) else "kasse"
+		var wie := "projekt" if bauen.als_projekt(bauen.werkzeug) else "kasse"
 		bauen.lege_weg()
 		var id := Spiel.baue(k, w.x, w.y, wie)
 		if id:
@@ -482,6 +569,8 @@ func _rechts(p: Vector2) -> void:
 	elif l >= 0:
 		waehle("", "")
 		taten_auf.emit(p, "linie", l)
+	elif Planung.ist(o):
+		Spiel.planung.streiche(Spiel.planung.eintrag_von(o))
 	elif o:
 		waehle("", "")
 		taten_auf.emit(p, "ort", o)

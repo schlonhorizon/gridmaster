@@ -39,6 +39,8 @@ func _inhalt() -> Array:
 	if still or Spiel.halt > 0 or bed.rad_offen:
 		return []
 	var b := bed.bauen
+	if Bauen.ist_park(b.werkzeug):
+		return _parkzelle(b.zellen) if get_viewport().gui_get_hovered_control() == null else []
 	if b.werkzeug:
 		return _bau(b) if b.platz != Vector2.INF and get_viewport().gui_get_hovered_control() == null else []
 	if not b.zug.is_empty():
@@ -52,6 +54,8 @@ func _inhalt() -> Array:
 		return []
 	match str(bed.unter.art):
 		"ort":
+			if Planung.ist(bed.unter.id):
+				return [[Spiel.ort(bed.unter.id).get("n", "")], [Texte.t("planen.rechts"), Werte.LEISE]]
 			return [] if bed.gewaehlt("ort", bed.unter.id) else _ort(Spiel.ort(bed.unter.id))
 		"linie":
 			return [] if bed.gewaehlt("linie", bed.unter.id) else _linie(Spiel.leitung(bed.unter.id))
@@ -123,15 +127,27 @@ static func zeile_folge(mit: Dictionary) -> Array:
 	return [Texte.t("folge.fehlen", [Texte.mw(-r)]), Werte.ROT] if r < -0.05 else [Texte.t("folge.reserve", [Texte.mw(r)]), Werte.GUT]
 
 
+func _parkzelle(z: Zellenwahl) -> Array:
+	var u := z.unter
+	if u.is_empty() or z.wahl.has(u.id):
+		return []
+	if not u.frei:
+		return [[Texte.grund(u.grund), Werte.ROT]]
+	if z.art == "tagebau":
+		return [[Texte.t("leitung.vorkommen", [roundi(float(u.guete) * 100.0)])]]
+	return [[Texte.t("leitung.sonne" if z.art == "solarpark" else "leitung.wind", [Texte.guete(u.guete)])], [Texte.t("karten.ertrag", [roundi(float(u.guete) * 100.0)]), Werte.LEISE]]
+
+
 func _bau(b: Bauen) -> Array:
-	var t: Dictionary = Spiel.arten[b.werkzeug]
-	var c := Spiel.kosten(b.werkzeug)
+	var k := b.gezeigt
+	var t: Dictionary = Spiel.arten[k]
+	var c := Spiel.kosten(k)
 	if b.grund:
 		return [[Texte.grund(b.grund), Werte.ROT]]
-	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + b.werkzeug), Texte.geld(c)])]]
+	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + k), Texte.geld(c)])]]
 	if not b.angebot.is_empty():
 		c = float(b.angebot.eigenanteil)
-		z = [[Texte.t("projekt.anteil", [Texte.t("art." + b.werkzeug), Texte.geld(c)])], [Texte.t("projekt.rate", [Texte.geld(b.angebot.rate), Texte.geld(b.angebot.ertrag)]), Werte.GUT]]
+		z = [[Texte.t("projekt.anteil", [Texte.t("art." + k), Texte.geld(c)])], [Texte.t("projekt.rate", [Texte.geld(b.angebot.rate), Texte.geld(b.angebot.ertrag)]), Werte.GUT]]
 	if t.has("vork"):
 		z.append([Texte.t("leitung.vorkommen", [roundi(b.guete * 100.0)]), Werte.GUT if b.guete > 0.7 else Werte.LEISE])
 	elif b.guete > 0.0:
@@ -170,6 +186,11 @@ func _zug(b: Bauen) -> Array:
 	if (p.opts as Array).size() > 1:
 		var o: Array = p.opts
 		z.append([Texte.t("leitung.wechsel", [Texte.t("spannung.%d" % o[(o.find(p.v) + 1) % o.size()])])])
+	var arten := Leitungsart.moeglich(int(p.v))
+	if b.zug.wie != Leitungsart.EINFACH:
+		z.insert(1, [Texte.t("leitungsart.%d" % b.zug.wie)])
+	if arten.size() > 1:
+		z.append([Texte.t("leitung.wechsel_art", [Texte.t("leitungsart.%d" % arten[(arten.find(b.zug.wie) + 1) % arten.size()])])])
 	return z
 
 
@@ -187,7 +208,7 @@ func _abzweig(b: Bauen) -> Array:
 static func zeile_ort(w: Dictionary) -> Array:
 	var t := Spiel.art(w)
 	if w.st in ["bau", "umbau"]:
-		for was: String in ["site", "mod", "ausbau"]:
+		for was: String in ["site", "mod", "ausbau", "park_bau"]:
 			var p := Spiel.auftrag(was, w.id)
 			if not p.is_empty():
 				return [Texte.t("tipp.bau", [Texte.monate(int(p.left))])]
@@ -233,6 +254,8 @@ func _linie(l: Dictionary) -> Array:
 	if l.is_empty():
 		return []
 	var z: Array = [[name_linie(l)]]
+	if Spiel.planung.an and Spiel.planung.abriss().has(int(l.id)):
+		z.append([Texte.t("planen.wird_abgerissen"), Werte.ROT])
 	if Spiel.liegt(l):
 		z.append([Texte.t("leitung.liegt"), Werte.ROT])
 		var r := Spiel.reparatur(l)

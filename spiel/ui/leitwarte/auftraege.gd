@@ -12,19 +12,16 @@ static func _marke(a: Dictionary) -> String:
 func baue() -> void:
 	var alle := Auftragsblatt.alle()
 	var o := kopf(Texte.t("lw.auftraege"))
-	var kap := Einfuehrung.kapitel()
+	var kap := Begleiter.kapitel()
 	var fertig := kap.filter(func(k: Array) -> bool: return k[1]).size()
+	var aus := Begleiter.aus()
 	if fertig < kap.size():
-		var aus := Einfuehrung.aus()
-		var t := Stil.text(Texte.t("lehre.stand", [fertig, kap.size()]), "Leise")
+		var t := Stil.text(Texte.t("begleiter.stand", [fertig, kap.size()]), "Leise")
 		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		o.add_child(t)
-		o.add_child(Stil.knopf(Texte.t("lehre.an" if aus else "lehre.aus"), func() -> void:
-			Einfuehrung.schalte(aus)
-			if aus:
-				lw.leiste.oeffne("")
-			else:
-				lw.zeige_ruhig()))
+	o.add_child(Stil.knopf(Begleiterdatei.schalter("an" if aus else "aus"), func() -> void:
+		Begleiter.schalte(aus)
+		lw.zeige_ruhig()))
 	if alle.is_empty():
 		leer(self, "auftrag.keine")
 		return
@@ -72,12 +69,12 @@ func baue() -> void:
 
 
 static func bild(a: Dictionary) -> Texture2D:
-	var k: String = a.k
+	var k := Groessen.form(a)
 	if a.art != "bauplatz":
 		var w := Spiel.ort(a.ort)
 		if w.is_empty():
 			return null
-		k = Spiel.art(w).get("modell", w.k)
+		k = Groessen.form(w)
 	return Modellbilder.bild(k)
 
 

@@ -1,8 +1,109 @@
 # Status: welt
 
-**Runde 5 ist fertig.** Runde 4 bis 1 stehen unten.
+**Runde 6 ist fertig.** Runde 5 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** ja, Runde 5 komplett (Commit `39ddaa8`, enthält `agent/regeln` bis `83a7972` und `agent/modelle` bis `3995ee1`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 6 ja (letzter Commit auf `agent/welt`), Runde 5 ja (Commit `39ddaa8`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 6
+
+**Bereit zum Einbauen:** ja, letzter Commit auf `agent/welt`. Bilder in `docs/bilder/godot/r6/`.
+
+### Fertig
+- **1. Fehler** (Kirchen, Häuser am Hang und Straßen folgen mit Abschnitt 2)
+  - Betriebe zeigen ihr eigenes Modell (`modell`): Welt, Vorschau, Fahnen, kleine Bilder.
+  - „Bauplatz ansehen“ geht mit einem Klick, auch bei laufender Zeit und länger gedrückter Taste.
+  - Netzplan: Namen, Prozentzahlen und Gebietsnamen haben je Zoomstufe einen festen Platz. Beim Schieben bewegt sich nichts. Städte zuerst, dann Umspannwerke, dann Kraftwerke.
+  - Kopfleiste: rechts neben den Balken einmal „33,3 MW von 72,4 MW möglich“, unter der Reserve „an einem Winterabend ohne Wind“.
+  - Übersicht der Leitwarte stürzt nicht mehr ab, wenn eine Zeile kein Ziel hat.
+
+- **2. Größere Karte und Gelände**
+  - Karte `buchtal2` übernommen: Kamera, Dunst, Straßen und Schilder darauf eingestellt.
+  - Der Boden ist unter jedem Bauwerk und Dorfplatz eben und läuft weich aus. An steilen Stellen stehen die Stützmauern von Codex. Häuser rücken aus der Straße oder fallen weg.
+  - Straßen reichen bis ans Tor oder an den Dorfplatz.
+- **3. Flächen und Wasserkraft**
+  - Wind-, Solar- und Seeparks und Tagebau: Fläche mit der Maus aufziehen oder einzelne Zellen anklicken. Die Karte zeigt die Güte, eine Tafel rechts Pacht, MW und Kosten je Anlage.
+  - Jede Anlage steht einzeln im Gelände, Solarfelder folgen dem Hang. Umrandung nur beim Überfahren, Auswählen und Bauen.
+  - Im Fenster des Parks: nachbauen mit Zähler, „Fläche erweitern“.
+  - Staumauern stehen quer im Fluss mit Anschluss an beide Ufer und Stausee dahinter. Beim Bauen sind nur die freien Stellen markiert.
+  - Tagebau: Grube je Zelle, der Bagger fährt zur Zelle mit dem kleinsten Vorrat.
+- **4. Leitungen und Planungsmodus**
+  - „Vereinfacht“ (Taste L oder Kartenmenü): in der Welt eine kräftige Linie je Leitung statt Masten, Farbe nach Last. Umgestürzte Leitungen fallen auch von weitem auf.
+  - Leitungsart beim Bauen und beim Ziehen (Taste X): einfach, zwei Stromkreise, Erdkabel. Zweiter Stromkreis lässt sich nachrüsten.
+  - Planen (Taste G oder Symbol in der Bauleiste): Leitungen, Umspannwerke, Kraftwerke und Abriss erst zeichnen, halb durchsichtig. Tafel rechts mit Kosten, Dauer und Reserve vorher und nachher, dann „Bauen“ oder „Verwerfen“.
+  - Volle Leitungen nennen, was sie entlastet. Der Vorschlag ist in der Welt eingezeichnet.
+- **5. Netzplan**
+  - Leiste rechts, einklappbar: sieben Ansichten der Regeln, dazu Wind, Sonne und Rohstoffe, je ein Satz und eine Farbskala.
+  - Klick in der Legende blendet aus, Doppelklick zeigt nur das, noch einer wieder alles. Ausgeblendetes ist auch nicht anklickbar.
+  - Der Knopf in der Mitte heißt im Netzplan „Fertig“ und schließt ihn.
+- **6. Einführung und Hinweise aus der Datei**
+  - Ablauf, Texte, Name und Knöpfe kommen aus `spiel/ui/begleiter/begleiter.json`, gleich mit `docs/texte/begleiter.json`. `einfuehrung.gd` gibt es nicht mehr.
+  - `begleiterlage.gd` prüft alle Bedingungen, `begleiterziele.gd` findet alle Ziele, `begleiterworte.gd` setzt die Zahlen ein. Eine neue Bedingung ist dort eine Funktion.
+  - Gesperrt ist, was in der Datei noch nicht vorkam. Auch das ergibt sich aus der Reihenfolge.
+  - Festes Fenster unten links. Kurven und Zahlen, die gerade nirgends offen sind, stehen in einer Tafel darüber.
+  - Abschaltbar im Fenster, unter Aufträge in der Leitwarte und in den Optionen unter „Spiel“, dort auch wieder an und von vorn.
+  - Prüfung: `godot --headless --path spiel -s res://ui/begleiter/pruefe_begleiter.gd`, 24 Schritte und 36 Hinweise, 0 Fehler.
+  - Beweis: ein Schritt mit `tun` und ein Hinweis nur in der Datei ergänzt, beide erschienen, danach entfernt.
+
+- **7. Leitwarte**
+  - Gruppen in Übersicht, Kraftwerke, Netz, Kunden, Umwelt und Vergleich: nach Gebiet, nach Art oder eigene. Zugeklappt eine Zeile mit Summe. Mit 60 Orten angesehen.
+  - Eigene Gruppe: „Neue Gruppe“, dann in der Liste ankreuzen oder auf der Karte anklicken. Der Stift hinter dem Namen ändert und löscht sie.
+  - Strom, „Vergleichen“: Kraftwerke, Orte und ganze Gruppen ankreuzen. Oben steht, ob es reicht oder um wie viel Uhr wie viel fehlt, für alle sechs Tage.
+  - Strom, „Vorsorge“: Grenze für Notstrom, Reihenfolge zum Ziehen, Abschaltverträge.
+  - Liste links: Mangel mit Dauer und nächster Folge, alte Kraftwerke mit Restlaufzeit, Preis und Termin zum Einplanen.
+  - Ökotarif zeigt neben dem Schalter, wie viel Ökostrom im Jahr noch frei ist.
+
+- **8. Durchspielen**
+  - Einführung mit allen 24 Schritten, in vier aneinander anschließenden Läufen. Danach dieselbe Partie bis Monat 86 (Jahr 8): Kraftwerke, Windparks, Leitungen, Bauplätze, Aufträge und Notfall mit der Maus. Reparaturen, Gebietskauf, Entwicklungspunkte und Bankkredit löste das Skript direkt aus. Am Ende kein Skriptfehler, kein hängendes Fenster.
+  - Großes Netz: Partie mit 49 Orten aus dem Spieler-Skript (Jahr 12), dazu der ältere Stand mit 60 Orten.
+  - Dabei gefunden und behoben:
+    - Absturz bei der Bauplatzwahl für ein neues Dorf.
+    - Falscher Rat: Hängt ein Ort nur an einem Kraftwerk, weil zwischen 20 und 110 kV ein Umspannwerk fehlt, hieß es „Kraftwerk bauen“. Jetzt steht da, was fehlt, mit Knopf dafür.
+    - „Altes Dorfkraftwerk wird alt“ stand schon in der ersten Minute da. Kommt jetzt erst nach der Einführung.
+    - Haken und Ziehen in Listen richteten sich nach der falschen Mausposition.
+    - Das Sturmzeichen verdeckte im Netzplan Namen, es steht dort jetzt neben der Liste.
+  - Prüfungen: Regeln 133 OK, Stil 76 Dateien ohne Verstoß, Begleiter 24 Schritte und 36 Hinweise ohne Fehler, kopfloser Start ohne Meldung.
+
+### Offen
+- Nichts aus dem Auftrag.
+
+### Selbst entschieden
+- Die möglichen MW kommen jetzt aus `strom_jetzt().moeglich`.
+- Stützmauern stehen erst ab 1,45 Einheiten Höhenunterschied, sonst wirkt das Hochtal zugemauert.
+- Parks haben keinen Projektkredit in den Regeln, die Umschaltung ist dort ausgeblendet.
+- „Vereinfacht“ gilt für alle Spielstände, nicht je Spielstand.
+- Parks, Abzweige, Nachrüsten und Verstärken gehen nicht über den Plan, die Regeln kennen das dort nicht.
+- Auslastung und Stromfluss im Netzplan laufen mit der Uhr mit, statt einen festen Zeitpunkt zu zeigen.
+- Wartet die Einführung vier Monate auf ein Ereignis, überspringt sie es. Ab Monat 6 sperrt sie nichts mehr.
+- Legt man den Windpark während der Einführung wieder weg, kommt die Aufforderung davor noch einmal.
+- Bei einem Spielstand ab Jahr 2 ohne Einführung ist der Begleiter zuerst aus.
+- Nennt ein Hinweis kein Ziel, zeigt er trotzdem auf das Gemeinte: volle oder umgestürzte Leitung, Ort mit Mangel, altes Kraftwerk.
+- Die Miene richtet sich nach dem Anlass. Mit `"bild": "besorgt"` an einer Seite oder einem Eintrag lässt sie sich in der Datei festlegen.
+
+- Ab 18 Orten sind Gruppen anfangs zugeklappt. Jede Seite merkt sich ihre Einteilung. Ein Ort darf in mehreren eigenen Gruppen stehen.
+- Das Netz bleibt nach Problem voreingestellt. Eine Leitung zählt zu jeder eigenen Gruppe, in der einer ihrer Orte steht.
+- Ranglisten (Abregeln, Vorsorge, CO₂ nach Kraftwerk) und Geldposten sind nicht gruppiert, dort zählt die Reihenfolge.
+- Mangel steht links erst, wenn er schon einen Monat dauert.
+
+### Wünsche an andere
+- **regeln:** Windräder dürfen bis zwischen die Häuser eines Dorfs. Ein Mindestabstand sähe besser aus.
+- **regeln:** `netze()` zählt Orte zu einem Netz, auch wenn zwischen den Spannungen kein Umspannwerk steht. Die Rechnung trennt sie.
+- **regeln:** eigene Auskunft `darf_abschaltvertrag`. Bis dahin frage ich an einer Kopie.
+- **regeln:** `entlastung` mit mehreren Betrieben soll die einzelnen Leitungen als Liste nennen, `a` und `b` reichen nur für eine.
+- **regeln (Menü):** Die beiden Zeilen für den Begleiter hängt die Oberfläche von außen in den Reiter „Spiel“. Schöner wäre ein fester Platz dort, dann gäbe es sie auch im Hauptmenü.
+- **Leon:** `bild` als freiwilliges Feld in `docs/texte/LIESMICH.md` aufnehmen, falls gewünscht.
+
+### Nicht getestet
+- Einzelne Fenster mit den neuen Betriebsmodellen nur kompiliert, nicht im Bild angesehen.
+- Tagebau, Solar- und Seepark nur in einem von Hand angelegten Spielstand angesehen, nicht über die Maus gebaut.
+- Nachbauen und Erweitern: Knöpfe und Flächenanzeige angesehen, der Kauf darüber nicht ausgelöst.
+- Entlastung: Vorschläge angesehen, aber keinen per Klick ausgeführt. Der Vorschlag „Ring auf 110 kV“ kam nicht vor.
+- Doppelleitung mit nur einem ausgefallenen Stromkreis, und der Abriss am Ende eines Plans.
+- Von den 36 Hinweisen sind 12 im Spiel aufgetaucht (feld, voll, oekotarif, sturm, abregeln, export, hitze, kaelte, alter, gas, krise, uw), die übrigen nur durch die Prüfung gelaufen.
+- Begleiter in den Optionen aus- und einschalten und die Einführung dort neu starten: Schalter angesehen, nicht betätigt.
+- Mangel wurde in einem von Hand veränderten Spielstand angesehen. Von den neuen Meldungen sind Notstrom und Modernisierung im Spiel erschienen, Kündigung, fehlende Reserve und knapper Ökostrom nur kompiliert.
+- Eigene Gruppe löschen und umbenennen, Modernisierung wieder absagen: Knöpfe angesehen, nicht gedrückt.
+- Das Umspannwerk aus dem neuen Rat nur bis zur Platzwahl, nicht fertig gebaut.
+- Echtes Spielen von Hand: Alle Läufe steuerte ein Skript mit Mausklicks.
 
 ## Runde 5
 

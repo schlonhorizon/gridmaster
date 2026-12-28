@@ -8,8 +8,10 @@ var orte := Orte.new()
 var leitungen := Leitungen.new()
 var baeume := Baeume.new()
 var verkehr := Verkehr.new()
+var mauern := Mauern.new()
 var wetter := Wetter.new()
 var bauen := Bauen.new()
+var planbild := Planbild.new()
 var fahnen := Fahnen.new()
 var bed := Bedienung.new()
 var ui := Oberflaeche.new()
@@ -23,6 +25,7 @@ func _ready() -> void:
 	if MenueUebergabe.hat_auftrag() or not p.has("stand") and not p.has("tu"):
 		Spiel.uebernimm_auftrag()
 	else:
+		Spiel.karte_id = p.get("karte", Spiel.beste_karte())
 		Spiel.bereite_vor()
 		var stand: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p.stand)) if p.has("stand") else Spiel.R.neues_spiel(77, Spiel.REGELWERK)
 		RegelnHandel.stelle_netzanschluss_sicher(stand)
@@ -37,7 +40,15 @@ func _ready() -> void:
 	baeume.leitungen = leitungen
 	baeume.verkehr = verkehr
 	verkehr.orte = orte
+	mauern.land = land
+	mauern.verkehr = verkehr
+	mauern.orte = orte
 	leitungen.trassen.orte = orte
+	planbild.land = land
+	planbild.orte = orte
+	planbild.leitungen = leitungen
+	planbild.baeume = baeume
+	leitungen.einfach = Ansicht.hole("leitungen_einfach", false)
 	for k: Node in [bauen, bed]:
 		k.set("kamera", kamera)
 		k.set("orte", orte)
@@ -46,13 +57,14 @@ func _ready() -> void:
 	bed.fahnen = fahnen
 	fahnen.orte = orte
 	fahnen.kamera = kamera
-	for k: Node in [orte, leitungen, verkehr, baeume, wetter, fahnen]:
+	for k: Node in [orte, leitungen, verkehr, mauern, baeume, wetter, fahnen]:
 		add_child(k)
 	_alles_neu()
 	add_child(kamera)
 	kamera.make_current()
 	kamera.richte_ein()
 	add_child(bauen)
+	add_child(planbild)
 	add_child(bed)
 	ui.bed = bed
 	ui.fahnen = fahnen
@@ -106,9 +118,11 @@ func wende_optionen_an() -> void:
 func _alles_neu() -> void:
 	land.besitz_sofort()
 	orte.gleiche_ab(true)
+	verkehr.gleiche_ab(true)
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
-	verkehr.gleiche_ab()
+	land.zeichne()
+	mauern.gleiche_ab()
 	if baeume.get_child_count() == 0:
 		baeume.baue()
 	else:
@@ -117,9 +131,11 @@ func _alles_neu() -> void:
 
 func _gleiche_ab() -> void:
 	orte.gleiche_ab()
+	verkehr.gleiche_ab()
 	leitungen.gleiche_ab()
 	fahnen.gleiche_ab()
-	verkehr.gleiche_ab()
+	land.zeichne()
+	mauern.gleiche_ab()
 	baeume.pflanze()
 	bauen.erneuere()
 
@@ -149,6 +165,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			ui.fotografiere()
 		return
 	if ui.foto.visible and (e as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	if (e as InputEventKey).keycode == KEY_L:
+		ui.leiste.karten.vereinfache(not leitungen.einfach)
+		return
+	if (e as InputEventKey).keycode == KEY_G and Ideen.an("planungsmodus") and Spiel.halt == 0 and not Begleiter.fuehrt():
+		Spiel.planung.an = not Spiel.planung.an
 		return
 	if e.is_action("netzplan"):
 		kamera.plan_an = not kamera.plan_an

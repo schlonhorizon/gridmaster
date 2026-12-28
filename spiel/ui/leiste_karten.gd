@@ -12,6 +12,7 @@ var leiste: Leiste
 var art := ""
 var _knoepfe: Dictionary = {}
 var _skala := Control.new()
+var _ansicht: Wahlschiene
 
 
 func _ready() -> void:
@@ -28,13 +29,28 @@ func _ready() -> void:
 	_skala.size = Vector2(BREIT - 40.0, 40)
 	_skala.draw.connect(_male_skala)
 	add_child(_skala)
+	var l := Stil.text(Texte.t("karten.leitungen"), "Klein")
+	l.position = Vector2(20, 314)
+	add_child(l)
+	_ansicht = Wahlschiene.neu([[Texte.t("karten.genau"), "", true], [Texte.t("karten.einfach"), "", true]], func(i: int) -> void: vereinfache(i == 1), false, 34.0)
+	_ansicht.position = Vector2(16, 336)
+	_ansicht.size = Vector2(BREIT - 28.0, 34)
+	add_child(_ansicht)
 
 
 func hoch() -> float:
-	return 310.0
+	return 386.0
+
+
+## Leitungen genau oder als einfache Linien, auch mit der Taste L
+func vereinfache(ja: bool) -> void:
+	Ansicht.setze("leitungen_einfach", ja)
+	leiste.bed.leitungen.einfach = ja
+	_ansicht.wahl = 1 if ja else 0
 
 
 func zeige() -> void:
+	_ansicht.wahl = 1 if leiste.bed.leitungen.einfach else 0
 	if art.is_empty():
 		waehle(ARTEN[0][0])
 

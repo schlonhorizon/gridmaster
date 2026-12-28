@@ -221,7 +221,7 @@ func _wunsch(a: Dictionary) -> void:
 		var je := _windpark()
 		if je > 0.0:
 			_zeile("auftrag.windpark", Texte.tausend(je))
-		taten = [[Texte.t("auftrag.wind_bauen"), func() -> void: mach.emit("bauen", "wind"), "", true], [Texte.t("auftrag.verteilen"), func() -> void: mach.emit("seite", "umwelt"), ""]]
+		taten = [[Texte.t("auftrag.wind_bauen"), func() -> void: mach.emit("bauen", "windpark"), "", true], [Texte.t("auftrag.verteilen"), func() -> void: mach.emit("seite", "umwelt"), ""]]
 	elif a.k == "leitung_sturm":
 		_sturmleitungen(a)
 	else:
@@ -272,7 +272,7 @@ static func _windpark() -> float:
 	var n := 0
 	for id: String in Spiel.s.sites:
 		var w := Spiel.ort(id)
-		if w.k == "wind" and Spiel.d.get("gen", {}).has(id):
+		if w.k in ["wind", "windpark"] and Spiel.d.get("gen", {}).has(id):
 			summe += float(Spiel.ertrag(w).get("mwh_monat", 0.0))
 			n += 1
 	return summe / n if n > 0 else 0.0

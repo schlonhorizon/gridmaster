@@ -4,6 +4,7 @@ extends Control
 
 const ABSTAND := 20.0
 const KRISE_MONATE := 5.0
+const NEBEN_LISTE := 385.0
 
 var bed: Bedienung
 var _muster := ""
@@ -76,9 +77,11 @@ func _symbol(e: Dictionary) -> Fristsymbol:
 func _stelle() -> void:
 	var n := _da.size()
 	var b := n * Fristsymbol.GROSS.x + (n - 1) * ABSTAND
+	## Im Netzplan stehen in der Mitte Namen, daneben ist Platz.
+	var links := lerpf(size.x * 0.5 - b * 0.5, NEBEN_LISTE, bed.kamera.plan if bed.kamera else 0.0)
 	for i in n:
 		_da[i].size = Fristsymbol.GROSS
-		_da[i].position = Vector2(roundf(size.x * 0.5 - b * 0.5 + i * (Fristsymbol.GROSS.x + ABSTAND)), Kopfleiste.HOCH + 12.0)
+		_da[i].position = Vector2(roundf(links + i * (Fristsymbol.GROSS.x + ABSTAND)), Kopfleiste.HOCH + 12.0)
 
 
 func _process(_dt: float) -> void:

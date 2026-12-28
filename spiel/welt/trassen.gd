@@ -6,8 +6,8 @@ extends RefCounted
 ## Was einmal steht, bleibt stehen. Neue Leitungen lehnen sich an bestehende an.
 
 ## Halbe Breite eines Masts mit Seilen je Spannung
-const HALB := [1.15, 1.9, 2.8]
-const ABSTAND := [6.5, 11.0, 16.0]
+const HALB := [0.8, 1.35, 2.0]
+const ABSTAND := [5.4, 9.0, 13.0]
 ## Ein Meter auf einem vorhandenen Mast kostet nur so viel wie auf eigenen.
 const GEMEINSAM := 0.45
 ## Hoechstens so viel laenger darf eine Leitung werden, um sich einen Mast zu teilen.
@@ -33,7 +33,10 @@ var _felder: Dictionary = {}
 var _punkte: Dictionary = {}
 ## Woraus zuletzt gerechnet wurde, insgesamt und je Bauwerk
 var _stand := 0
+var _boden := -1
 var _wahl_stand: Dictionary = {}
+## Die Leitung, die gerade gelegt wird, braucht ihre Masten fuer sich allein.
+var _allein := false
 
 
 # ---------- Fragen ----------
@@ -54,6 +57,11 @@ func punkte(id: int) -> Array:
 	return _punkte.get(id, [])
 
 
+## Einzelleitung, zwei Stromkreise oder Erdkabel
+static func _wie(l: Dictionary) -> int:
+	return 3 if l.get("kabel", 0) else int(l.get("sys", 1))
+
+
 func masten_von(id: int) -> Array:
 	return _wege[id].m if _wege.has(id) else []
 
@@ -64,12 +72,15 @@ func anschluesse() -> Array:
 	for id: String in _enden:
 		var e: Dictionary = _enden[id]
 		if not e.werk:
-			aus.append({ort = id, art = ("abzweig_" if e.mast else "anschluss_") + Stuetzen.KV[e.v], lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
+			var kabel := Spiel.leitungen_von(id).all(func(l: Dictionary) -> bool: return bool(l.get("kabel", 0)))
+			aus.append({ort = id, art = "kabelende_20" if kabel else ("abzweig_" if e.mast else "anschluss_") + Stuetzen.KV[e.v], lage = Transform3D(Basis(Vector3.UP, atan2(e.aus.x, e.aus.y)).scaled(Vector3.ONE * Stuetzen.mass()), Vector3(e.p.x, land.boden(e.p.x, e.p.y), e.p.y))})
 	return aus
 
 
 ## So wird ein Mast gebaut: seine Leitungen, die hoechste Spannung zuerst.
 func art_von(m: Dictionary) -> String:
+	if m.l.size() == 1 and _wege[m.l[0]].wie == 2:
+		return "mast_%s_2" % Leitungen.EBENE[_wege[m.l[0]].v]
 	var v := (m.l as Array).map(func(id: int) -> int: return int(_wege[id].v))
 	v.sort()
 	v.reverse()
@@ -82,6 +93,7 @@ func spannung_von(m: Dictionary) -> int:
 
 func lage_von(m: Dictionary) -> Transform3D:
 	var b := Basis(Vector3.UP, atan2(-m.u.x, -m.u.y))
+	b = b.scaled(Vector3.ONE * Stuetzen.mass())
 	if m.hoch:
 		b = b.scaled_local(Vector3(1.0, HOCH, 1.0))
 	return Transform3D(b, Vector3(m.p.x, land.boden(m.p.x, m.p.y), m.p.y))
@@ -90,12 +102,17 @@ func lage_von(m: Dictionary) -> Transform3D:
 # ---------- Planen ----------
 ## Rechnet nur neu, was sich geaendert hat.
 func plane() -> void:
-	var stand := hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])
+	var stand := hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v, _wie(l)])])
 	if stand == _stand:
+		## Nur der Boden ist anders: dieselben Masten, neue Hoehen
+		if _boden != land.nr:
+			_boden = land.nr
+			_rechne_punkte()
 		return
+	_boden = land.nr
 	_plane()
 	## Beim Planen drehen sich Werke, darum danach noch einmal lesen.
-	_stand = hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v])])
+	_stand = hash([orte.bau_stand(), Spiel.s.lines.map(func(l: Dictionary) -> Array: return [l.id, l.a, l.b, l.v, _wie(l)])])
 
 
 func _plane() -> void:
@@ -244,7 +261,7 @@ static func _plaetze(winkel: Array, z: int) -> Array:
 # ---------- Anschlussmast ----------
 ## Ein Platz am Rand, der fuer alle Leitungen zusammen am kuerzesten ist. Gewechselt wird nur, wenn es nicht anders geht.
 func _waehle_anschluss(ort: String, liste: Array) -> void:
-	var m := _mitte(ort)
+	var m := orte.mitte(ort)
 	var h: PackedVector2Array = _huellen.get(ort, PackedVector2Array())
 	var v := 0
 	for l: Dictionary in liste:
@@ -270,7 +287,7 @@ func _waehle_anschluss(ort: String, liste: Array) -> void:
 func _plaetze_am_rand(ort: String, h: PackedVector2Array, m: Vector2) -> Array:
 	if Stuetzen.kann("anschlussplaetze"):
 		var dreh := orte.dreh_von(ort)
-		var liste: Array = Stuetzen.modelle().call("anschlussplaetze", Spiel.ort(ort).k)
+		var liste: Array = Stuetzen.modelle().call("anschlussplaetze", Groessen.anschlussform(Spiel.ort(ort)))
 		if not liste.is_empty() and not Orte.STADT.has(Spiel.ort(ort).k):
 			return liste.map(func(q: Dictionary) -> Array: return [m + Vector2(q.ort.x, q.ort.z).rotated(-dreh), (q.richtung as Vector2).rotated(-dreh)])
 	var aus: Array = []
@@ -326,7 +343,7 @@ func _lege_wege(neu: Dictionary) -> void:
 		var id := int(l.id)
 		da[id] = true
 		## Die Seite des Werks zaehlt, das genaue Feld nicht. So bleibt der Weg liegen, wenn ein Nachbar dazukommt.
-		var k := [l.a, l.b, int(l.v), _seite(l, l.a), _seite(l, l.b)]
+		var k := [l.a, l.b, int(l.v), _seite(l, l.a), _seite(l, l.b), _wie(l)]
 		if not _wege.has(id) or _wege[id].k != k or _verbaut(id, neu):
 			_loesche_weg(id)
 			offen.append([l, k])
@@ -378,6 +395,7 @@ func _linie(id: int) -> PackedVector2Array:
 	var w := PackedVector2Array([e.von])
 	for m: int in e.m:
 		w.append(masten[m].p)
+	w.append_array(e.mitte)
 	w.append(e.bis)
 	return w
 
@@ -387,6 +405,11 @@ func _lege(l: Dictionary, k: Array) -> void:
 	var v := int(l.v)
 	var von := _tor(l, l.a)
 	var bis := _tor(l, l.b)
+	var wie := _wie(l)
+	if wie == 3:
+		_wege[id] = {k = k, von = von, bis = bis, v = v, m = [], wie = wie, mitte = _umweg(l, von, bis, 0.6).slice(1, -1)}
+		return
+	_allein = wie == 2
 	var nachbarn := _nachbarn(von, bis, v)
 	var stuecke := _suche(l, von, bis, v, nachbarn, 0)
 	var liste: Array[int] = []
@@ -418,7 +441,7 @@ func _lege(l: Dictionary, k: Array) -> void:
 	for m in liste:
 		(masten[m].l as Array).append(id)
 		masten[m].v = maxi(masten[m].v, v)
-	_wege[id] = {k = k, von = von, bis = bis, v = v, m = liste}
+	_wege[id] = {k = k, von = von, bis = bis, v = v, m = liste, wie = wie, mitte = PackedVector2Array()}
 	_ueberhoehe(id, nachbarn)
 
 
@@ -446,6 +469,8 @@ func _nachbarn(a: Vector2, b: Vector2, v: int) -> Dictionary:
 	var r := Rect2(a, Vector2.ZERO).expand(b).grow(9.0 + ABSTAND[v])
 	var aus: Dictionary = {}
 	for id: int in _wege:
+		if _wege[id].wie == 3:
+			continue
 		var w := _linie(id)
 		var q := Rect2(w[0], Vector2.ZERO)
 		for p in w:
@@ -532,7 +557,7 @@ func _vergleiche(l: Dictionary, id: int, a: Vector2, b: Vector2, v: int, lang: f
 ## Traegt der Mast noch eine Leitung dieser Spannung?
 func _passt(m: int, v: int) -> bool:
 	var l: Array = masten[m].l
-	if l.size() != 1 or not _wege.has(l[0]):
+	if _allein or l.size() != 1 or not _wege.has(l[0]) or _wege[l[0]].wie == 2:
 		return false
 	var w: int = _wege[l[0]].v
 	return w == v or w + v == 1
@@ -834,16 +859,57 @@ func _rechne_punkte() -> void:
 		var e: Dictionary = _wege[id]
 		var liste: Array = []
 		var linie := _linie(id)
+		if e.wie == 3:
+			_punkte[id] = _am_boden(linie)
+			continue
 		liste.append(_endpunkte(l, l.a, (linie[1] - linie[0]).normalized()))
 		for i: int in e.m.size():
 			var m: int = e.m[i]
 			var u := (linie[i + 2] - linie[i]).normalized()
+			if e.wie == 2:
+				liste.append(_beide(arten[m], lagen[m], u, e.v))
+				continue
 			var roh := Stuetzen.sitze_fuer(arten[m], e.v, masten[m].links == id)
 			for k in roh.size():
 				roh[k] = lagen[m] * roh[k]
 			liste.append(_gleiche_zahl(Stuetzen.ordne(roh, u), e.v))
 		liste.append(_endpunkte(l, l.b, (linie[-1] - linie[-2]).normalized()))
+		if e.wie == 2:
+			## Am Bauwerk enden beide Stromkreise an denselben Klemmen.
+			for i: int in [0, liste.size() - 1]:
+				var p: PackedVector3Array = liste[i]
+				p.append_array(liste[i].duplicate())
+				liste[i] = p
 		_punkte[id] = liste
+
+
+## Beide Stromkreise an einem Mast, der linke in Laufrichtung zuerst
+func _beide(art: String, lage: Transform3D, u: Vector2, v: int) -> PackedVector3Array:
+	var n := Vector2(-u.y, u.x)
+	var seiten: Array = []
+	for links: bool in [true, false]:
+		var roh := Stuetzen.sitze_fuer(art, v, links)
+		var quer := 0.0
+		for k in roh.size():
+			roh[k] = lage * roh[k]
+			quer += roh[k].x * n.x + roh[k].z * n.y
+		seiten.append([quer, _gleiche_zahl(Stuetzen.ordne(roh, u), v)])
+	if seiten[0][0] > seiten[1][0]:
+		seiten.reverse()
+	var aus: PackedVector3Array = seiten[0][1]
+	aus.append_array(seiten[1][1])
+	return aus
+
+
+## Erdkabel: ein Strang knapp ueber dem Boden, damit man ihn beim Ueberfahren sieht
+func _am_boden(w: PackedVector2Array) -> Array:
+	var aus: Array = []
+	for i in w.size() - 1:
+		var teile := maxi(1, ceili(w[i].distance_to(w[i + 1]) / 1.6))
+		for k in teile + (1 if i == w.size() - 2 else 0):
+			var q := w[i].lerp(w[i + 1], float(k) / teile)
+			aus.append(PackedVector3Array([Vector3(q.x, maxf(land.boden(q.x, q.y), Land.SPIEGEL) + 0.35, q.y)]))
+	return aus
 
 
 ## Seilpunkte am Bauwerk. u ist die Laufrichtung der Leitung.

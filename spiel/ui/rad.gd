@@ -3,6 +3,8 @@ extends Control
 ## Auswahlrad um die Maus: was hier moeglich ist. Beim Leitungsziehen wird das Neue gleich verbunden.
 
 signal abreissen(was: Dictionary)
+## Hier soll die Flaeche eines Parks beginnen.
+signal park_an(art: String, stelle: Vector2)
 
 const KACHEL := Vector2(82, 82)
 
@@ -108,6 +110,16 @@ func _sammle(boden: Vector2, von: String, nach: String) -> Array:
 				continue
 			if von and g != "Netz" and nach:
 				continue
+			if Bauen.ist_park(k):
+				if von.is_empty() and not (Spiel.R.parkzellen(Spiel.s, k, boden.x, boden.y, 2.5) as Array).filter(func(z: Dictionary) -> bool: return z.frei).is_empty():
+					aus.append({k = k, x = boden.x, z = boden.y, von = "", nach = "", zwischen = false, kosten = Spiel.kosten(k), rest = 0.0, d = 0.0, sperre = ""})
+				continue
+			if Groessen.ist_staumauer(k):
+				var st := Bauen.wasserstelle(boden, 9.0)
+				if not st.is_empty() and von.is_empty():
+					aus.append({k = st.groesse, x = float(st.x), z = float(st.z), von = "", nach = "", zwischen = false, kosten = float(st.kosten), rest = 0.0, d = 0.0, sperre = Spiel.zahlbar(st.kosten)})
+				if not (Spiel.R.wasserstellen(Spiel.s) as Array).is_empty():
+					continue
 			var e := _nah(k, boden, von, nach)
 			if e.is_empty() and von and g == "Netz":
 				e = _zwischen(k, boden, von, nach)
@@ -201,7 +213,7 @@ func _zeig(e: Dictionary) -> void:
 		_folge.visible = false
 		return
 	_unten.visible = true
-	_name.text = Texte.t("leitung.plan2", [Texte.t("art." + e.k), Texte.geld(e.kosten)])
+	_name.text = Texte.t("art." + e.k) if Bauen.ist_park(e.k) else Texte.t("leitung.plan2", [Texte.t("art." + e.k), Texte.geld(e.kosten)])
 	var u := ""
 	if e.sperre:
 		u = Texte.grund(e.sperre)
@@ -213,9 +225,10 @@ func _zeig(e: Dictionary) -> void:
 		u = LeisteBauen.kennzahlen(e.k)
 	_unten.text = u
 	Stil.faerbe(_unten, Werte.ROT if e.sperre else Werte.LEISE)
-	_folge_fuer = {bau = e.k, x = snappedf(e.x, 4.0), z = snappedf(e.z, 4.0)} if Spiel.arten[e.k].t == "g" else {}
+	_folge_fuer = {bau = e.k, x = snappedf(e.x, 4.0), z = snappedf(e.z, 4.0)} if Spiel.arten[e.k].t == "g" and not Bauen.ist_park(e.k) else {}
 	_zeig_folge()
-	bed.bauen.probe(e.k, Vector2(e.x, e.z))
+	if not Bauen.ist_park(e.k):
+		bed.bauen.probe(e.k, Vector2(e.x, e.z))
 	if _von:
 		var weg: Array = [Vector2(Spiel.ort(_von).x, Spiel.ort(_von).z), Vector2(e.x, e.z)]
 		if e.nach:
@@ -271,6 +284,9 @@ func _nimm(e: Dictionary) -> void:
 	zu()
 	if e.has("tat"):
 		(e.tat as Callable).call()
+		return
+	if Bauen.ist_park(e.k):
+		park_an.emit(e.k, Vector2(e.x, e.z))
 		return
 	var id := Spiel.baue(e.k, e.x, e.z)
 	if id.is_empty():

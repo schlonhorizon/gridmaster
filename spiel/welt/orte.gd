@@ -2,7 +2,9 @@ class_name Orte
 extends Node3D
 ## Bauwerke, Staedte und Doerfer. Haeuser stehen in MultiMeshes, alles andere sind einzelne Modelle.
 
-const STADT := {dorf = [5.4, 2.5], kstadt = [7.6, 2.5], stadt = [10.8, 2.5], gstadt = [14.6, 2.55]}
+const STADT := {dorf = [6.0, 2.35], kstadt = [8.4, 2.4], stadt = [11.6, 2.45], gstadt = [15.4, 2.5]}
+## Um Kirche oder Rathaus bleibt so viel frei, dort ist der Platz.
+const INNEN := {dorf = 3.3, kstadt = 3.9, stadt = 3.9, gstadt = 4.1}
 const HOCH := {dorf = 0.0, kstadt = 1.6, stadt = 6.4, gstadt = 13.0}
 const RUSS := Color("#2b2a2b")
 const HAEUSER := ["haus_1", "haus_2", "haus_3", "haus_4", "haus_5", "haus_6", "stadthaus_1", "stadthaus_2", "stadthaus_3", "stadthaus_4", "hochhaus_1", "hochhaus_2", "hochhaus_3"]
@@ -16,6 +18,7 @@ var _haeuser: Array[Dictionary] = []
 var _mengen: Dictionary = {}
 var _strom: Dictionary = {}
 var _haus_neu := true
+var parks := Parkbild.new()
 ## Orte, in denen gerade das Licht angeht: {id: {t, von}}
 var _welle: Dictionary = {}
 const WELLE_DAUER := 3.2
@@ -24,6 +27,8 @@ const WELLE_DAUER := 3.2
 func _ready() -> void:
 	_stoff.shader = preload("res://welt/shader/bau.gdshader")
 	_stoff_menge.shader = preload("res://welt/shader/bau_menge.gdshader")
+	parks.orte = self
+	add_child(parks)
 	for art: String in HAEUSER:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
@@ -60,6 +65,13 @@ func stoff() -> ShaderMaterial:
 
 func hoehe_von(id: String) -> float:
 	return _da[id].k.position.y if _da.has(id) else 0.0
+
+
+## Wo das Bauwerk steht. Beim Anschluss eines Parks liegt das neben der Zelle, die die Regeln nennen.
+func mitte(id: String) -> Vector2:
+	if _da.has(id):
+		return Vector2(_da[id].k.position.x, _da[id].k.position.z)
+	return Vector2(Spiel.ort(id).x, Spiel.ort(id).z)
 
 
 func dreh_von(id: String) -> float:
@@ -126,7 +138,7 @@ func _umriss(m: Node3D) -> PackedVector2Array:
 func bau_stand() -> Dictionary:
 	var t: Dictionary = {}
 	for id: String in _da:
-		t[id] = hash([_da[id].art, _da[id].x, _da[id].k.position.z, dreh_von(id)])
+		t[id] = hash([_da[id].art, _da[id].k.position.x, _da[id].k.position.z, dreh_von(id)])
 	for h in _haeuser:
 		if h.soll:
 			t[h.ort] = hash([t[h.ort], h.soll, h.pos.x])
@@ -136,32 +148,68 @@ func bau_stand() -> Dictionary:
 # ---------- Abgleich mit dem Spielstand ----------
 func gleiche_ab(sofort: bool = false) -> void:
 	for id: String in _da.keys():
-		if not Spiel.s.sites.has(id) or Spiel.s.sites[id].k != _da[id].art or _da[id].x != float(Spiel.s.sites[id].x):
+		if not Spiel.s.sites.has(id) or Spiel.s.sites[id].k != _da[id].art or Groessen.form(Spiel.s.sites[id]) != _da[id].form or _da[id].x != float(Spiel.s.sites[id].x):
 			_da[id].k.queue_free()
 			_da.erase(id)
 			_haeuser = _haeuser.filter(func(h: Dictionary) -> bool: return h.ort != id)
 			_haus_neu = true
+	var daemme: Array = []
+	var gruben: Array = []
+	for o: Dictionary in Spiel.s.sites.values():
+		if Groessen.ist_staumauer(o.k):
+			daemme.append({x = float(o.x), z = float(o.z), w = drehung(o.k, o.x, o.z), stufe = clampi(int(Spiel.arten[o.k].get("stufe", 1)) - 1, 0, 2)})
+		elif o.k == "tagebau" and o.has("zellen"):
+			var tief := Parkbild.sohle(o)
+			for z: Dictionary in o.zellen:
+				if z.st in ["ok", "leer"]:
+					gruben.append({x = float(z.x), z = float(z.z), y = tief})
+	land.setze_wasserbau(daemme, gruben)
+	land.setze_plaetze(_plaetze())
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		if not _da.has(id):
 			_da[id] = _setze(o)
 			if sofort:
 				_da[id].da = 0.0 if o.st == "bau" else 1.0
+		elif o.has("zellen"):
+			## Waechst die Flaeche, rueckt der Anschluss an ihren neuen Rand.
+			var p := Parkbild.anschluss(o)
+			_da[id].k.position = Vector3(p.x, _hoehe(o, p), p.y)
 		_altere(_da[id], o)
+	parks.gleiche_ab(sofort)
 	_plane_haeuser(sofort)
+
+
+## Welche Flaechen der Boden eben machen muss. Auf dem Wasser, an der Staumauer und unter einem Mast keine.
+func _plaetze() -> Array:
+	var aus: Array = []
+	for id: String in Spiel.s.sites:
+		var o: Dictionary = Spiel.s.sites[id]
+		if Groessen.auf_see(o.k) or o.k == "abzw" or Groessen.ist_staumauer(o.k) or o.k == "tagebau":
+			continue
+		if o.has("zellen"):
+			var p := Parkbild.anschluss(o)
+			aus.append({id = id, x = p.x, z = p.y, stadt = false, r = 1.9})
+			continue
+		var stadt := STADT.has(o.k)
+		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5})
+	return aus
 
 
 func _setze(o: Dictionary) -> Dictionary:
 	var t: Dictionary = Spiel.arten[o.k]
 	var k := Node3D.new()
-	k.position = Vector3(o.x, standhoehe(o.x, o.z, t.r, o.k), o.z)
+	var wo := Parkbild.anschluss(o) if o.has("zellen") else Vector2(o.x, o.z)
+	k.position = Vector3(wo.x, _hoehe(o, wo), wo.y)
 	add_child(k)
-	var e := {k = k, art = o.k, x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
-	var form: String = o.k
+	var e := {k = k, art = o.k, form = Groessen.form(o), x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
+	var form := Groessen.form(o)
 	if STADT.has(o.k):
 		form = "kirche" if o.k == "dorf" else "rathaus"
 		_lege_haeuser(o)
-	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100)
+	if o.has("zellen"):
+		form = Groessen.station(o.k)
+	var m := Groessen.erzeuge(form, absi(hash(o.id)) % 100) if form else Node3D.new()
 	if m == null:
 		var q := MeshInstance3D.new()
 		q.mesh = BoxMesh.new()
@@ -173,17 +221,27 @@ func _setze(o: Dictionary) -> Dictionary:
 	e.modell = m
 	m.rotation.y = drehung(o.k, o.x, o.z)
 	_richte_ein(m, e)
-	if not Groessen.auf_see(o.k) and not STADT.has(o.k):
+	if not Groessen.auf_see(o.k) and not STADT.has(o.k) and not Groessen.ist_staumauer(o.k):
 		for c in m.get_children():
 			if c is MeshInstance3D and c.name.begins_with("Koerper"):
 				_baue_sockel(k, m, c)
 	return e
 
 
+func _hoehe(o: Dictionary, wo: Vector2) -> float:
+	if Groessen.ist_staumauer(o.k):
+		return Land.SPIEGEL
+	var y := land.platz_hoehe(o.id)
+	return standhoehe(wo.x, wo.y, 1.6 if o.has("zellen") else float(Spiel.arten[o.k].r), o.k) if is_nan(y) else y
+
+
 ## Wie ein Bauwerk an dieser Stelle steht. Alles am Wasser dreht sich zum Wasser.
 func drehung(k: String, x: float, z: float) -> float:
 	if not Groessen.am_wasser(k):
 		return 0.0
+	if Groessen.ist_staumauer(k):
+		var s: Dictionary = RegelnLand.finde_wasserstelle(x, z, 6.0)
+		return land.flussrichtung(x, z) if s.is_empty() else float(s.winkel)
 	var w := land.zum_wasser(x, z)
 	return 0.0 if is_nan(w) else w
 
@@ -213,6 +271,7 @@ func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
 		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)
 		tief = maxf(tief, k.position.y - land.hoehe(w.x, w.z))
+	tief = minf(tief, 2.5)
 	if tief < 0.12:
 		return
 	var b := SurfaceTool.new()
@@ -287,22 +346,29 @@ func _lege_haeuser(o: Dictionary) -> void:
 	var weit: float = STADT[o.k][0]
 	var enge: float = STADT[o.k][1]
 	var n := ceili(weit / enge)
+	var innen := INNEN[o.k] as float
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var x: float = o.x + (i + (j & 1) * 0.4) * enge + (zufall(i + n, j + o.x) - 0.5) * 0.7
 			var z: float = o.z + j * enge + (zufall(j + 3, i + o.z) - 0.5) * 0.7
 			var w := Vector2(x - o.x, z - o.z).length()
-			if w < 2.1 or w > weit or land.fluss(x, z) < 4.4 or land.hoehe(x, z) < -0.76:
+			if w < innen or w > weit or land.fluss(x, z) < 4.4 or land.hoehe(x, z) < -0.76:
 				continue
 			var y := INF
-			for q: Vector2 in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
-				y = minf(y, land.boden(x + q.x, z + q.y))
-			_haeuser.append({ort = o.id, art = o.k, pos = Vector3(x, y - 0.05, z), w = w / weit, r = zufall(i * 3 + o.x, j * 7 + o.z), mw0 = float(o.mw), form = "", da = 0.0, soll = ""})
+			var oben := -INF
+			for q: Vector2 in [Vector2(-0.7, -0.7), Vector2(0.7, -0.7), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]:
+				var b := maxf(Land.SPIEGEL, land.ohne_strasse(x + q.x, z + q.y))
+				y = minf(y, b)
+				oben = maxf(oben, b)
+			## Am Rand kann ein Nachbarplatz hineinragen, dort bleibt es leer.
+			if oben - y > 0.7:
+				continue
+			_haeuser.append({ort = o.id, art = o.k, pos = Vector3(x, y - 0.05, z), w = w / weit, r = zufall(i * 3 + o.x, j * 7 + o.z), mw0 = float(o.mw), form = "", da = 0.0, soll = "", weg = false, eck = Vector2(x, z)})
 	_haus_neu = true
 
 
 func _wunschform(h: Dictionary) -> String:
-	if not Spiel.s.sites.has(h.ort):
+	if not Spiel.s.sites.has(h.ort) or h.weg:
 		return ""
 	var o: Dictionary = Spiel.s.sites[h.ort]
 	var start: float = {dorf = 1.4, kstadt = 4.4, stadt = 11.0, gstadt = 22.0}[h.art]
@@ -327,6 +393,55 @@ func _plane_haeuser(sofort: bool) -> void:
 			if sofort:
 				h.form = f
 				h.da = 1.0 if f else 0.0
+
+
+## So weit steht man mitten im Ort vor Kirche oder Rathaus.
+func platz_radius(id: String) -> float:
+	return float(INNEN[Spiel.ort(id).k]) - 1.1
+
+
+## Haeuser ruecken von der Strasse ab. Ist daneben kein Platz mehr, bleibt die Stelle leer.
+func mache_platz(verkehr: Verkehr, sofort: bool) -> void:
+	var je_ort := {}
+	for h in _haeuser:
+		if not je_ort.has(h.ort):
+			je_ort[h.ort] = []
+		je_ort[h.ort].append(h)
+	for id: String in je_ort:
+		var spur := verkehr.spuren_bei(id)
+		var o := Spiel.ort(id)
+		var m := Vector2(o.x, o.z)
+		var weit: float = STADT[o.k][0]
+		var steht: Array[Vector2] = []
+		for h: Dictionary in je_ort[id]:
+			if _weg_abstand(spur, h.eck).x >= 1.75:
+				steht.append(h.eck)
+		for h: Dictionary in je_ort[id]:
+			var p: Vector2 = h.eck
+			var a := _weg_abstand(spur, p)
+			h.weg = false
+			if a.x < 1.75:
+				var weg := Vector2(a.y, a.z)
+				p = weg + (p - weg).normalized() * 1.8 if a.x > 0.05 else p + Vector2(1.8, 0)
+				h.weg = _weg_abstand(spur, p).x < 1.7 or p.distance_to(m) > weit + 0.4 or p.distance_to(m) < float(INNEN[o.k]) - 0.2
+				for q in steht:
+					h.weg = h.weg or q.distance_to(p) < 1.75
+				if not h.weg:
+					steht.append(p)
+			if not h.weg and p != Vector2(h.pos.x, h.pos.z):
+				h.pos = Vector3(p.x, minf(land.ohne_strasse(p.x - 0.6, p.y - 0.6), land.ohne_strasse(p.x + 0.6, p.y + 0.6)) - 0.05, p.y)
+				_haus_neu = true
+	_plane_haeuser(sofort)
+
+
+## Abstand zur naechsten Strasse und der Punkt darauf
+static func _weg_abstand(spur: PackedVector2Array, p: Vector2) -> Vector3:
+	var best := Vector3(INF, 0, 0)
+	for q in spur:
+		var d := q.distance_to(p)
+		if d < best.x:
+			best = Vector3(d, q.x, q.y)
+	return best
 
 
 func _zeichne_haeuser(dt: float) -> void:

@@ -11,8 +11,11 @@ const RAND := 16.0
 var bed: Bedienung
 var inhalt := Stil.stapel(6)
 ## So weit reicht die Liste links
+## Was am rechten Rand schon belegt ist
+var rechts := 0.0
 var links := 0.0
 var _auf := 0.0
+var _alt := false
 var _rechts := true
 var _wer := ""
 var _tag := ""
@@ -25,6 +28,9 @@ var _frage: Dictionary = {}
 var _antwort: Dictionary = {}
 var _anschluss: Dictionary = {}
 var _anschluss_fuer := ""
+## Gewaehlte Zahl beim Nachbauen in einem Park, und fuer welchen
+var _nachbau := 1
+var _nachbau_fuer := ""
 
 
 func _ready() -> void:
@@ -34,8 +40,8 @@ func _ready() -> void:
 	add_child(inhalt)
 	visible = false
 	bed.auswahl_neu.connect(baue)
-	Spiel.stand_neu.connect(baue)
-	Spiel.rechnung_neu.connect(baue)
+	Spiel.stand_neu.connect(_veraltet)
+	Spiel.rechnung_neu.connect(_veraltet)
 	Spiel.auskunft_neu.connect(_antwort_da)
 
 
@@ -52,7 +58,7 @@ func _soll() -> Array:
 		return ["zug", k] if k else ["", ""]
 	if b.werkzeug:
 		var t: Dictionary = Spiel.arten[b.werkzeug]
-		return ["bau", b.werkzeug] if t.t == "g" and b.platz != Vector2.INF and b.grund.get_slice("|", 0) in ["", "grund.kein_geld"] else ["", ""]
+		return ["bau", b.gezeigt] if t.t == "g" and b.platz != Vector2.INF and b.grund.get_slice("|", 0) in ["", "grund.kein_geld"] else ["", ""]
 	return ["ort", bed.auswahl.id] if zustaendig(bed.auswahl) else ["", ""]
 
 
@@ -67,9 +73,18 @@ func _zug_kunde() -> String:
 	return ""
 
 
+## Nicht zwischen Druecken und Loslassen neu bauen, sonst geht der Klick verloren.
+func _veraltet() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and visible and bed.auswahl_da():
+		_alt = true
+	else:
+		baue()
+
+
 func folge(dt: float) -> void:
 	var s := _soll()
-	if str(s) != _wer:
+	if str(s) != _wer or _alt and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_alt = false
 		baue()
 	elif s[0] in ["zug", "bau"]:
 		_frage_nach(s)
@@ -82,7 +97,7 @@ func folge(dt: float) -> void:
 	if s[0] in ["zug", "bau"] and get_rect().grow(30.0).has_point(bed.maus):
 		_rechts = not _rechts
 	var ganz := get_viewport_rect().size
-	position = Vector2(ganz.x - BREIT - RAND if _rechts else links + RAND, Kopfleiste.HOCH + 14.0 + (1.0 - _auf) * 10.0).round()
+	position = Vector2(ganz.x - rechts - BREIT - RAND if _rechts else links + RAND, Kopfleiste.HOCH + 14.0 + (1.0 - _auf) * 10.0).round()
 
 
 func baue() -> void:
@@ -205,7 +220,7 @@ func _frage_nach(s: Array) -> void:
 		var von: String = b.zug.von if s[1] == b.zug.nach else b.zug.nach
 		_stelle_frage({ort = s[1], von = von, v = int(b.zug.plan.get("v", 0))})
 	elif s[0] == "bau":
-		_stelle_frage({bau = b.werkzeug, x = snappedf(b.platz.x, 6.0), z = snappedf(b.platz.y, 6.0), q = snappedf(b.guete, 0.05) if b.guete > 0.0 else 1.0})
+		_stelle_frage({bau = b.gezeigt, x = snappedf(b.platz.x, 6.0), z = snappedf(b.platz.y, 6.0), q = snappedf(b.guete, 0.05) if b.guete > 0.0 else 1.0})
 
 
 func _stelle_frage(mit: Dictionary) -> void:
@@ -318,7 +333,8 @@ func _ort(w: Dictionary) -> void:
 
 
 func _im_bau(p: Dictionary, zurueck: bool) -> void:
-	_satz(Ortskarte.bau_satz(p))
+	if p.t != "park_bau":
+		_satz(Ortskarte.bau_satz(p))
 	if zurueck and int(p.m) == int(Spiel.s.m):
 		_knopf(Texte.t("knopf.zurueck"), "", func() -> void:
 			bed.waehle("", "")
@@ -417,6 +433,9 @@ func _kunde(w: Dictionary) -> void:
 	var e := Spiel.ertrag(w)
 	if knapp:
 		_satz(Texte.t("ort.knapp", [int(float(e.get("auslastung", 1.0)) * 100.0)]), "Fett", Werte.ROT)
+	for m: Dictionary in Spiel.mangel:
+		if m.ort == id and Problemliste.mangel_seit(m) > 0:
+			_satz(Texte.t("mangel.seit", [Texte.monaten(Problemliste.mangel_seit(m))]) + ", " + Problemliste.mangel_dann(m), "Klein", Werte.ROT)
 	if Spiel.leitungen_von(id).size() == 1 and int(Spiel.s.m) >= 5:
 		_zeile("ort.z_leitungen", Texte.t("ort.eine_leitung"), Werte.WARN)
 	_oekostrom(id)
@@ -432,10 +451,9 @@ func _oekostrom(id: String) -> void:
 	var reicht := float(o.anteil) >= 0.95
 	_strich()
 	_zeile("oeko.titel", Texte.t("brett.prozent", [roundi(float(o.anteil) * 100.0)]), Werte.WARN if gruen and not reicht else Werte.GUT if float(o.anteil) >= 0.5 else Werte.TEXT)
-	var w := Wahlschiene.neu([[Texte.t("oeko.normal"), "", true], [Texte.t("oeko.gruen"), "", true, Texte.t("oeko.gruen_tipp")]], func(i: int) -> void: Spiel.setze_tarif(id, "gruen" if i == 1 else "normal"), true, 32.0)
-	w.wahl = 1 if gruen else 0
-	w._wo = w.wahl
+	var w := SeiteUmwelt.tarifwahl(id, gruen, true)
 	inhalt.add_child(w)
+	_satz(SeiteUmwelt.frei_text(), "Klein", Werte.WARN if float(Spiel.oeko.ueberbucht_jahr) > 0.5 else Werte.LEISE)
 	if gruen:
 		_satz(Texte.t("oeko.reicht" if reicht else "oeko.reicht_nicht"), "Klein", Werte.GUT if reicht else Werte.WARN)
 
@@ -447,6 +465,10 @@ func _vertrag(id: String) -> void:
 		_zeile("ort.vertrag", Texte.t("ort.vertrag_bis", [Texte.monate(rest)]), Werte.GUT, Texte.t("ort.vertrag_tipp"))
 	elif (Spiel.R.darf_grosskunden_vertrag(Spiel.s, id) as String).is_empty():
 		Tipp.an(_knopf(Texte.t("ort.vertrag_ab"), "", func() -> void: Spiel.grosskunde(id)), Texte.t("ort.vertrag_tipp"))
+	var w := Spiel.ort(id)
+	var an: bool = w.get("abschaltbar", 0)
+	if an or Spiel.kann_abschaltvertrag(w):
+		inhalt.add_child(Schaltzeile.neu(Texte.t("vorsorge.abschalt"), Texte.t("vorsorge.genutzt", [int(w.get("abschalt_jahr", 0)), RegelnNotfall.ABSCHALT_FREI_JAHR]) if an else "", Texte.t("vorsorge.abschalt_kurz", [roundi(RegelnNotfall.ABSCHALT_RABATT * 100.0)]), Werte.LEISE, an, func() -> void: Spiel.abschaltvertrag(id, not an)))
 
 
 # ---------- Kraftwerke und Speicher ----------
@@ -462,11 +484,17 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	if w.st == "defekt":
 		_satz(Texte.t("ort.defekt"), "Fett", Werte.ROT)
 		return
+	if w.has("zellen") and float(w.get("mw", 0.0)) <= 0.0:
+		if Spiel.leitungen_von(id).is_empty():
+			_satz(Texte.t("ort.ohne_leitung"), "Fett", Werte.WARN)
+		_park(w)
+		return
 	var hoechst := Spiel.hoechstleistung(w)
 	if not Spiel.d.gen.has(id):
 		if Ortskarte.auftrag_an(id).is_empty():
 			_satz(Texte.t("ort.ohne_leitung") if Spiel.leitungen_von(id).is_empty() else Texte.t("ort.leitung_im_bau"), "Fett", Werte.WARN)
 		_zeile("ort.leistung", Texte.mw_rund(hoechst))
+		_park(w)
 		return
 	var g: Array = Spiel.d.gen[id]
 	var raus := g.map(func(v: float) -> float: return maxf(0.0, v))
@@ -494,6 +522,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 			_zeile("ort.k_summe", Texte.t("lw.je_mwh", [roundi(s)]), Werte.GUT if s < imp or float(Spiel.strom.netz.import_max) <= 0.0 else Werte.WARN)
 			if float(Spiel.strom.netz.import_max) > 0.0:
 				_zeile("ort.k_import", Texte.t("lw.je_mwh", [roundi(imp)]))
+	_park(w)
 	_abregeln(id)
 	_kredit(id)
 	if Spiel.r2() and not t.get("priv", 0):
@@ -501,8 +530,50 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		var z: Dictionary = Spiel.R.zustand(Spiel.s, w)
 		_zeile("ort.zustand", Texte.t("ort.zustand_%d" % zustand_stufe(z.wert)), [Werte.ROT, Werte.WARN, Werte.TEXT, Werte.GUT][zustand_stufe(z.wert)], Texte.t("ort.alter", [int(float(z.alter) / 12.0), int(float(z.leben) / 12.0)]))
 		var e := Spiel.ertrag(w)
+		if w.has("mod_geplant"):
+			_satz(Texte.t("alter.geplant", [Texte.datum(int(w.mod_geplant))]), "Klein", Werte.GUT)
 		if str(e.get("empfehlung", "ok")) != "ok" and (Spiel.R.darf_modernisieren(Spiel.s, w) as String).get_slice("|", 0) in ["", "grund.kein_geld"]:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.modernisieren"), Texte.geld(Spiel.R.modernisierungskosten(Spiel.s, w))]), Spiel.R.darf_modernisieren(Spiel.s, w), func() -> void: Spiel.modernisiere(w), true)
+
+
+## Flaeche eines Parks: was steht, was noch frei ist, nachbauen und erweitern
+func _park(w: Dictionary) -> void:
+	if not w.has("zellen"):
+		return
+	var id: String = w.id
+	var k: String = w.k
+	_strich()
+	var steht := RegelnParks.zaehle_zellen(w, "ok")
+	var frei := RegelnParks.zaehle_zellen(w, "frei")
+	var baut := RegelnParks.zaehle_zellen(w, "bau")
+	var alle_ := RegelnParks.zaehle_zellen(w)
+	_zeile("park.anlagen_" + k, Texte.t("begriff.von_mw", [steht, alle_]))
+	if baut > 0:
+		var p := Spiel.auftrag("park_bau", id)
+		_zeile("park.im_bau", str(baut) if p.is_empty() else Texte.t("park.im_bau_noch", [baut, Texte.monate(int(p.left))]), Werte.STROM)
+	if k == "tagebau" and RegelnParks.zaehle_zellen(w, "leer") > 0:
+		_zeile("park.leer", str(RegelnParks.zaehle_zellen(w, "leer")))
+	_zeile("park.pacht", Texte.t("ecke.geld_monat", [Texte.geld(Spiel.R.park_vorschau(Spiel.s, k, (w.zellen as Array).map(func(z: Dictionary) -> String: return z.id)).pacht_monat)]))
+	if frei > 0:
+		var je := RegelnParks.kosten_je_anlage(Spiel.s, k)
+		var n := clampi(_nachbau if _nachbau_fuer == id else floori(float(Spiel.s.cash) / maxf(je, 1.0)), 1, frei)
+		var b := Stil.knopf("", Callable(), "KnopfHaupt")
+		var schreibe := func(x: int) -> void:
+			_nachbau = x
+			_nachbau_fuer = id
+			b.text = Texte.t("knopf.mit_preis", [Parktafel.anlage(k, x) + " " + Texte.t("park.bauen_wort"), Texte.geld(je * x)])
+			var g := Spiel.zahlbar(je * x)
+			b.disabled = not g.is_empty()
+			Tipp.an(b, Texte.grund(g) if g else "")
+		inhalt.add_child(Zaehler.neu(Texte.t("park.nachbauen"), 1, frei, n, schreibe))
+		schreibe.call(n)
+		b.pressed.connect(func() -> void:
+			var g := Spiel.baue_anlagen(id, _nachbau)
+			if g:
+				bed.meldung.emit(Texte.grund(g), Werte.ROT))
+		inhalt.add_child(b)
+	if alle_ < int(RegelnParks.park_werte(Spiel.s, k).max_zellen):
+		_knopf(Texte.t("park.erweitern"), "", func() -> void: bed.bauen.erweitere(id))
 
 
 ## Wer bei zu viel Strom zuerst heruntergefahren wird
@@ -612,4 +683,7 @@ func _rohstoff(w: Dictionary, t: Dictionary) -> void:
 	else:
 		_zeile("ort.foerdert", Texte.t("rohstoff." + str(w.get("roh", t.roh))))
 		_zeile("lw.foerderung", Texte.t("ort.foerdert_wert", [Texte.tausend(float(t.foerd) * float(w.get("q", 1.0)))]))
+	if w.has("zellen"):
+		_park(w)
+		return
 	_zeile("lw.unterhalt", Texte.t("ecke.geld_monat", [Texte.geld(float(t.up))]))

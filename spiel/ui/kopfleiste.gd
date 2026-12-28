@@ -102,9 +102,9 @@ static func _reservezeilen() -> Array:
 	var r: Dictionary = Spiel.strom.reserve
 	var x := float(r.reserve)
 	if float(r.verbrauch_max) <= 0.0:
-		return [[Texte.t("kopf.reserve", [Texte.mw(r.eigen)]), Werte.TEXT], [Texte.t("ecke.kein_kunde"), Werte.LEISE]]
+		return [[Texte.t("kopf.reserve", [Texte.mw(r.eigen)]), Werte.TEXT], [Texte.t("kopf.reserve_wann"), Werte.LEISE]]
 	return [[Texte.t("kopf.reserve", [("−" if x < -0.05 else "") + Texte.mw(absf(x))]), reserveton(x)],
-		[Texte.t("kopf.eigen_import", [Texte.mw(r.eigen), Texte.mw_rund(r.import_max)]) if float(r.import_max) > 0.0 else Texte.t("kopf.eigen", [Texte.mw(r.eigen)]), Werte.LEISE]]
+		[Texte.t("kopf.reserve_wann"), Werte.LEISE]]
 
 
 static func _datum() -> Array:
@@ -201,6 +201,7 @@ class Balken:
 	extends Feld
 	var _zeilen: Array[Balkenzeile] = []
 	var _skala := 0.0
+	var _summe: Array = []
 	var tat: Callable
 
 	func _ready() -> void:
@@ -238,14 +239,24 @@ class Balken:
 		_zeilen[0].setze(a, _skala)
 		_zeilen[1].setze(b, _skala)
 
+		## Beide Balken sind gleich lang, darum steht die Zahl nur einmal da.
+		var t := [Texte.mw(a.reduce(func(n: float, e: Array) -> float: return n + float(e[1]), 0.0)), Texte.t("kopf.moeglich", [Texte.mw_rund(j.moeglich)])]
+		if t != _summe:
+			_summe = t
+			queue_redraw()
+
 	func _draw() -> void:
 		_grund()
+		if not _summe.is_empty():
+			var x := size.x - INNEN - Balkenzeile.RECHTS + 18.0
+			Stil.schreibe(self, _summe[0], Vector2(x, 38), Werte.GROSS, Werte.FETT)
+			Stil.schreibe(self, _summe[1], Vector2(x, 62), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
 
 
 class Balkenzeile:
 	extends BaseButton
 	const LINKS := 78.0
-	const RECHTS := 84.0
+	const RECHTS := 176.0
 	const DICK := 20.0
 	var quellen := true
 	var _t: Array = []
@@ -275,7 +286,6 @@ class Balkenzeile:
 		draw_rect(Rect2(x0, y - DICK * 0.5, breit, DICK), Werte.INNEN)
 		var f := breit / maxf(_skala, 0.1)
 		var x := x0
-		var ganz := 0.0
 		for t: Array in _t:
 			var b := minf(float(t[1]) * f, x0 + breit - x)
 			if b < 0.5:
@@ -292,8 +302,6 @@ class Balkenzeile:
 					Stil.schreibe(self, w, Vector2(x + 7.0, y + 5.0), Werte.KLEIN, Werte.FETT, Werte.AUF_FARBE)
 					break
 			x += b
-			ganz += float(t[1])
-		Stil.schreibe(self, Texte.mw(ganz), Vector2(size.x - INNEN, y + 5.0), Werte.KLEIN, Werte.FETT, Werte.TEXT, 1.0)
 
 
 ## Alle Speicher und Lager zusammen, jedes mit eigenem Abschnitt im Balken

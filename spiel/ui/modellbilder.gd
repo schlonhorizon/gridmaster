@@ -9,10 +9,15 @@ const GROSS := Vector2i(304, 256)
 static var _bilder: Dictionary = {}
 ## Hoehe des Ausschnitts in Metern, um Groessen zu vergleichen
 static var _mass: Dictionary = {}
+static var _wunsch: Array[String] = []
 var _offen: Array[String] = []
+var _malt := false
 
 
+## Was noch keines hat, wird bei der naechsten Gelegenheit gemalt.
 static func bild(art: String) -> Texture2D:
+	if not _bilder.has(art) and art and not art in _wunsch:
+		_wunsch.append(art)
 	return _bilder.get(art)
 
 
@@ -34,8 +39,9 @@ static func anzahl() -> int:
 
 func male(arten: Array[String]) -> void:
 	_offen = arten.filter(func(a: String) -> bool: return not _bilder.has(a))
-	if _offen.is_empty() or DisplayServer.get_name() == "headless":
+	if _malt or _offen.is_empty() or DisplayServer.get_name() == "headless":
 		return
+	_malt = true
 	var v := SubViewport.new()
 	v.size = GROSS
 	v.transparent_bg = true
@@ -91,6 +97,14 @@ func male(arten: Array[String]) -> void:
 		m.queue_free()
 		fertig.emit(art)
 	v.queue_free()
+	_malt = false
+
+
+func _process(_dt: float) -> void:
+	if not _malt and not _wunsch.is_empty():
+		var l := _wunsch.duplicate()
+		_wunsch.clear()
+		male(l)
 
 
 ## Bildausschnitt so legen, dass das Modell gerade hineinpasst.

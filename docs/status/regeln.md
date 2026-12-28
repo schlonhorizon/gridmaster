@@ -1,6 +1,20 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 6 komplett bereit: ja** (alle 7 Abschnitte, 133 Prüfungen, 0 Fehler; Stilprüfung 61 Dateien, 0 Verstöße; 13-Jahres-Balancing dokumentiert) · **Runde 5 komplett bereit: ja** · **Runde 4 komplett bereit: ja** · **Runde 3 bereit: ja** · **Menü bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitt 1 (`nordland12`) bereit: ja** (134 Prüfungen, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+
+## Runde 7 – Fertig
+- **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
+- **Abschnitt 1 (Karte `nordland12.json`, Vorkommen & Menüauswahl) — bereit: ja:**
+  - `spiel/daten/karten/nordland12.json`: 12 zusammenhängende Gebiete aus `nordland.json` (`alt, aue, marsch, west, huegel, hafen, see, kohle, stadt, becken, hoch, bucht`), `R = 50`, 4 `wasserstellen` im Hochgebirge, identischer Start (`alt`, `akw`, `muehl`, `saege`) für die Einführung; Preise und Bedingungen schrittweise so gestaffelt, dass ab Jahr 2 stets mindestens zwei nächste Gebiete offenstehen.
+  - `spiel/regeln/vorkommen_nordland12.json`: Braun- und Steinkohle im Kohlerevier, Gas in Marschen und Hafenküste, Öl und Gas in der Nordbucht, Erdwärme im Hochgebirge.
+  - `spiel/menue/neues_spiel_panel.gd` & `menue_texte_standard.json`: `Nordland` (`nordland12`) neben `Buchtal` (`buchtal2`) wählbar, lädt `res://modelle/menue/karte_nordland.png` mit automatischer Relief-Vorschau über alle Gebiete als Fallback.
+
+## Runde 7 – Offen
+- Abschnitt 2: Brennstoff und Lager (`lager_k`/`lager_g`/`lager_o` in 3 Größen, Lieferanten, Zuordnung, Reserve-Bindung)
+- Abschnitt 3: Offene Punkte aus Runde 6 (`windpark`-Abstand, `netze()` nach Spannung, `darf_abschaltvertrag`, `entlastung`-Liste, `tagebau`-Radius, `leitung_knapp`)
+- Abschnitt 4: Menü und Testfassung (Einführung an/aus, Aiden-Zeilen in Optionen, Spielprotokoll, Versionsnummer, Windows-Export)
+- Abschnitt 5: Texte in `entwicklung.gd`, `daten.gd` und Menü nach `docs/TEXTE.md`
+- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt), abschließender Welt-Merge & CI
 
 ## Runde 6 – Fertig
 - **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
