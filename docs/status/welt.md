@@ -52,6 +52,7 @@
 | Aiden in den Optionen aus und wieder an | geht, er macht beim selben Schritt weiter | |
 
 - **Neue Regeln eingebaut** (`0dc2188`): Einführung an oder aus aus dem Menü, Aiden-Zeilen kommen aus den Optionen der Regeln, Spielprotokoll mit Schritten, Themen, Dauer und Fehlern, `darf_abschaltvertrag`, `entlastung().leitungen`.
+- **5. Texte, erster Teil:** Alte Fassungen in `texte.json` überdeckten die überarbeiteten Menü- und Entwicklungstexte der Regeln. 197 doppelte Einträge entfernt, der Entwicklungsbaum zeigt jetzt die Sätze der Regeln.
 
 ### Wann kam welches Thema?
 Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
@@ -77,7 +78,8 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 | Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
 
 ### Offen
-- Abschnitte 5 und 6.
+- **5. Texte, angefangen:** `texte.json` einmal ganz gelesen, aber noch nicht überarbeitet. Zu prüfen sind vor allem: „Felder“ und „Gebiete“ stehen nebeneinander (`bedingung.felder`, `ziel.f*`, `knopf.feld`, `grund.feld_fremd`), Tooltips und Beschreibungen ohne vollständigen Satz (`rolle.*`, `kredit.*.d`, `leitungsart.*_tipp`, `lw.verkauf_*_tipp`, `oeko.gruen_tipp`, `ort.vertrag_tipp`), nicht mehr benutzte Schlüssel.
+- **6. Als Fremder bis Jahr 8 spielen:** nicht begonnen. Auch die Bilder für `docs/bilder/godot/r7/` fehlen.
 - Beim Monatswechsel bleibt auf Nordland ein Ruckler von 136 bis 185 ms.
 
 ### Selbst entschieden
@@ -102,6 +104,9 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - **Leon:** Die Themen haben in der Datei keine Überschrift. Für „Schon erklärt“ stehen sie in `texte.json` unter `thema.ID`. Ein freiwilliges Feld `name` in `begleiter.json` geht vor, ohne beides steht dort der erste Satz.
 
 ### Nicht getestet
+- Hauptmenü und Optionen nach dem Entfernen der doppelten Texte nicht angesehen, im Entwicklungsbaum nur eine Karte.
+- „Einführung aus“ nur mit einem vorbereiteten Spielstand, nicht über das Hauptmenü.
+- Inhalt des Spielprotokolls nach einer Partie und das Mitschreiben von Fehlern.
 - Tankwagen, Kohlelaster und kurzer Kohlezug in Bewegung nicht aus der Nähe angesehen, der Gastanker schon.
 - Lager mit eigener Förderung und mit Kohlehafen.
 - Themen, die in den beiden Partien nicht vorkamen, liefen nur durch die Prüfung.

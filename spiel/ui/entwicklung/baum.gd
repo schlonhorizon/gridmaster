@@ -231,9 +231,9 @@ func _baue_karte(id: String) -> void:
 	var x: Dictionary = _punkte[id].x
 	v.add_child(Stil.text(Texte.t("koennen." + id), "Zahl"))
 	## Zuerst, was es bringt, dann, wie es wirkt.
-	v.add_child(Stil.text(Texte.t("koennen.%s.d" % id), "Fett", Werte.STROM, 290))
-	if Texte.gibt_es("koennen.%s.w" % id):
-		v.add_child(Stil.text(Texte.t("koennen.%s.w" % id), "Leise", Color.TRANSPARENT, 290))
+	## Beide Saetze gehoeren zu den Regeln und stehen dort.
+	v.add_child(Stil.text(x.d, "Fett", Werte.STROM, 290))
+	v.add_child(Stil.text(x.wirkung, "Leise", Color.TRANSPARENT, 290))
 	if Spiel.hat(id):
 		var h := Stil.reihe(8)
 		h.add_child(Symbolbild.neu("haken", 18, Werte.GUT))
