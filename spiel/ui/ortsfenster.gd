@@ -705,7 +705,7 @@ func _brennstoff(id: String) -> void:
 	if v.is_empty():
 		return
 	_strich()
-	if str(v.get("grund", "")):
+	if v.get("grund", "") in ["grund.kein_brennstoff", "grund.direktkauf_begrenzt"]:
 		_satz(Texte.grund(v.grund), "Fett", Werte.ROT)
 	var l: Array = v.lager
 	if l.is_empty():
@@ -729,7 +729,7 @@ func _lager(w: Dictionary, l: Dictionary) -> void:
 	_zeile("vorrat.stand", Texte.t("ort.lagert_wert", [Texte.punkte(l.stand), Texte.tausend(l.kap)]))
 	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
 	_zeile("vorrat.fluss", Texte.t("vorrat.fluss_wert", [Texte.punkte(l.zugang), Texte.tausend(l.abgang)]))
-	var arten := Brennstoff.fuehrt(w.k)
+	var arten := RegelnRohstoffe.lager_roh_erlaubt(w.k)
 	if arten.size() > 1:
 		var s := Wahlschiene.neu(arten.map(func(r: String) -> Array: return [Texte.t("rohstoff." + r), "", true]), func(i: int) -> void: _stelle_lager(id, {roh = arten[i]}), true, 34.0)
 		s.wahl = arten.find(roh)
@@ -779,35 +779,26 @@ func _ziele(id: String, l: Dictionary) -> void:
 	inhalt.add_child(v)
 
 
-## Anteile in Zehnerschritten. Was offen bleibt, kommt zum Tagespreis.
+## Foerderung in Reichweite und Vertraege verteilen die Regeln selbst. Einstellbar ist, wie viel zum Tagespreis dazukommt.
 func _bezug(id: String, l: Dictionary) -> void:
 	var v := Stil.stapel(4)
 	v.add_to_group("lager_bezug")
 	v.add_child(Stil.text(Texte.t("vorrat.bezug"), "Fett"))
-	var da: Dictionary = {}
-	for q: Dictionary in l.bezug:
-		da["%s %s" % [q.art, q.get("id", "")]] = float(q.anteil)
-	var quellen: Array = Brennstoff.foerderung(l.roh).map(func(x: String) -> Array: return ["foerderung", x, Spiel.ort(x).n])
+	var fest: Array = []
+	for x in Brennstoff.foerderung(l.roh):
+		if Boegen.in_reichweite(l, x):
+			fest.append({art = "foerderung", id = x, anteil = 1.0})
+			v.add_child(Klickzeile.neu(Spiel.ort(x).n, Texte.tausend(RegelnRohstoffe.foerderung_ort(Spiel.s, Spiel.ort(x))), bed.zeige.bind("ort", x)))
 	for x: Dictionary in Brennstoff.lieferanten(l.roh):
-		if not (x.vertrag as Dictionary).is_empty():
-			quellen.append(["vertrag", str((x.vertrag as Dictionary).get("id", x.id)), x.name])
-	var summe := 0
-	for q: Array in quellen:
-		summe += roundi(float(da.get("%s %s" % [q[0], q[1]], 0.0)) * 10.0)
-	for q: Array in quellen:
-		var k := "%s %s" % [q[0], q[1]]
-		var n := roundi(float(da.get(k, 0.0)) * 10.0)
-		v.add_child(Zaehler.neu(q[2], 0, clampi(n + 10 - summe, 0, 10), n, func(neu: int) -> void:
-			var b: Array = []
-			for p: Array in quellen:
-				var a := neu if p == q else roundi(float(da.get("%s %s" % [p[0], p[1]], 0.0)) * 10.0)
-				if a > 0:
-					b.append({art = p[0], id = p[1], anteil = a / 10.0})
-			var rest := 10 - summe + n - neu
-			if rest > 0:
-				b.append({art = "tagespreis", id = "", anteil = rest / 10.0})
-			_stelle_lager(id, {bezug = b}), func(x: int) -> String: return Texte.t("brett.prozent", [x * 10]), 60.0))
-	v.add_child(Zeile.neu(Texte.t("vorrat.tagespreis"), Texte.t("brett.prozent", [(10 - summe) * 10])))
+		if x.vertrag:
+			fest.append({art = "vertrag", id = x.vertrag.id, anteil = 1.0})
+			v.add_child(Klickzeile.neu(x.name, Texte.tausend(x.vertrag.menge), func() -> void: lieferanten_auf.emit(str(l.roh))))
+	var kauf := 0
+	for q: Dictionary in l.bezug:
+		if q.art == "tagespreis":
+			kauf = roundi(float(q.anteil) * 4.0)
+	v.add_child(Zaehler.neu(Texte.t("vorrat.zum_tagespreis"), 0, 4, kauf, func(neu: int) -> void:
+		_stelle_lager(id, {bezug = fest + ([{art = "tagespreis", id = "", anteil = neu / 4.0}] if neu > 0 else [])}), func(x: int) -> String: return Texte.t("vorrat.kauf_%d" % x), 90.0))
 	v.add_child(Klickzeile.neu(Texte.t("vorrat.lieferanten"), Texte.t("vorrat.ansehen"), func() -> void: lieferanten_auf.emit(str(l.roh)), Werte.STROM))
 	inhalt.add_child(v)
 	_strich()

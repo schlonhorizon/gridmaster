@@ -122,7 +122,7 @@ func _land(v: VBoxContainer, r: String, l: Array) -> void:
 	var z: Array = l.map(func(x: Dictionary) -> Dictionary:
 		var n := float(x.reicht_monate)
 		var braucht := float(x.abgang) > 0.5
-		return {zellen = [{bild = Modellbilder.bild(Spiel.ort(x.id).k), text = x.name}, {balken = float(x.anteil), text = Texte.tausend(x.stand), ton = Brennstoff.farbe(r)}, str((x.ziele as Array).size()), Texte.punkte(x.zugang), Texte.punkte(x.abgang), [Brennstoff.reicht_text(n), Brennstoff.reicht_ton(n)] if braucht else "–"],
+		return {zellen = [{bild = Modellbilder.bild(Spiel.ort(x.id).k), text = x.name}, {balken = float(x.anteil), platz = 104.0, text = Texte.tausend(x.stand), ton = Brennstoff.farbe(r)}, str((x.ziele as Array).size()), Texte.punkte(x.zugang), Texte.punkte(x.abgang), [Brennstoff.reicht_text(n), Brennstoff.reicht_ton(n)] if braucht else "–"],
 			sortier = [x.name, x.anteil, (x.ziele as Array).size(), x.zugang, x.abgang, n if braucht else 999.0], tat = lw.zur_karte.bind("ort", x.id)})
 	var t := Tabelle.neu([[Texte.t("vorrat.alle_lager"), 2.0], [Texte.t("lw.vorrat"), 1.8], [Texte.t("vorrat.werke"), 0.9, true], [Texte.t("vorrat.zugang"), 1.0, true], [Texte.t("vorrat.abgang"), 1.0, true], [Texte.t("vorrat.reicht"), 1.2, true]], z, 5, merk.get_or_add("lager", {ab = false}))
 	t.size_flags_vertical = Control.SIZE_FILL
@@ -134,23 +134,27 @@ static func _bauart(r: String) -> String:
 	return "lager_g" if r == "gas" else "lager_o" if r == "oel" else "lager_k"
 
 
-## Dieses Jahr gegen das Jahr davor, damit man sieht, wann es guenstig ist
+## Letzte und naechste zwoelf Monate unter der Vorratskurve, damit man sieht, wann Fuellen guenstig ist
 func _jahrespreis(v: VBoxContainer, r: String) -> void:
 	block(v, Texte.t("vorrat.preis_jahr"), Texte.t("lw.je_mwh_kopf"))
 	var q: String = "braun" if r == "braunkohle" else ART[r][0]
-	var h: Array = (Spiel.s.hist as Array).filter(func(e: Dictionary) -> bool: return e.has("preise") and (e.preise as Dictionary).has(q))
-	if h.size() < 2:
-		leer(v, "lw.noch_nichts")
-		return
-	var jetzt := h.slice(-12)
-	var davor := h.slice(-24, -12)
-	var preise := func(l: Array) -> Array: return l.map(func(e: Dictionary) -> float: return float(e.preise[q]))
-	var reihen: Array = [{name = Texte.t("vorrat.dieses_jahr"), werte = preise.call(jetzt), ton = Brennstoff.farbe(r), art = "linie"}]
-	if davor.size() == 12:
-		reihen.push_front({name = Texte.t("vorrat.voriges_jahr"), werte = preise.call(davor), ton = Werte.LEISE, art = "linie", strich = true})
-	var g := graph(v, reihen)
-	SeiteGeld.monate(g, jetzt)
+	var m := int(Spiel.s.m)
+	var alt: Dictionary = {}
+	for e: Dictionary in (Spiel.s.hist as Array).slice(-12):
+		if e.has("preise"):
+			alt[int(e.m)] = float((e.preise as Dictionary).get(q, RegelnRohstoffe.marktpreis(Spiel.s, r))) * RegelnRohstoffe.saison_preis_faktor(int(e.m), r)
+	var hafen: bool = RegelnRohstoffe.hafen_kapazitaet(Spiel.s) > 0.0
+	var war: Array = range(m - 11, m).map(func(i: int) -> float: return alt.get(i, NAN))
+	var kommt: Array = range(m, m + 13).map(func(i: int) -> float: return RegelnRohstoffe.tagespreis(Spiel.s, r, i, hafen))
+	war.append(kommt[0])
+	var leer_: Array = []
+	leer_.resize(11)
+	leer_.fill(NAN)
+	var g := graph(v, [{name = Texte.t("vorrat.bisher"), werte = war, ton = Brennstoff.farbe(r), art = "linie"}, {name = Texte.t("vorrat.voraus"), werte = leer_ + kommt, ton = Brennstoff.farbe(r), art = "linie", strich = true}])
+	g.x_text = func(i: int) -> String: return Texte.monat(posmod(m - 11 + i, 12)).left(3) if (i - 11) % 3 == 0 else ""
+	g.x_lang = func(i: int) -> String: return Texte.monat(posmod(m - 11 + i, 12))
 	g.y_text = func(x: float) -> String: return Texte.t("ort.euro", [roundi(x)])
+	g.marken = [{stelle = 11.0, text = Texte.t("vorrat.heute"), ton = Werte.LEISE}]
 
 
 func _zahlen(v: VBoxContainer, r: String, l: Array) -> void:
@@ -199,6 +203,8 @@ func _lieferant(l: Dictionary, r: String) -> Control:
 	aus.add_child(h)
 	aus.add_child(Stil.text(Texte.t("vorrat.liefert", [roundi(l.preis), Texte.tausend(l.menge_max)]), "Klein"))
 	var da: Dictionary = l.vertrag if l.vertrag is Dictionary else {}
+	if int(l.get("ausfall_monate", 0)) > 0:
+		aus.add_child(Stil.text(Texte.t("vorrat.faellt_aus", [Texte.monate(int(l.ausfall_monate))]), "Klein", Werte.ROT))
 	if not da.is_empty():
 		var u := Stil.reihe(12)
 		var t := Stil.text(Texte.t("vorrat.vertrag", [Texte.tausend(da.get("menge", 0.0)), Texte.monate(int(da.get("rest_monate", 0)))]), "", Werte.GUT)

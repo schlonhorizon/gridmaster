@@ -10,7 +10,7 @@ const RAND := Color("#c3b797")
 const SCHOTTER := Color("#a0968a")
 const HOLZ := Color("#6d5a46")
 const SCHIENE := Color("#565452")
-const KOHLE := ["kohle", "braun", "tagebau", "bergwerk"]
+const KOHLE := ["kohle", "braun", "tagebau", "bergwerk", "lager_k"]
 const HOECHSTENS := 9
 
 var land: Land
@@ -103,6 +103,7 @@ func gleiche_ab(sofort: bool = false) -> void:
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		(see if Groessen.auf_see(o.k) else land_).append([id, o.k, o.x, o.z, Spiel.meins(o), (o.get("zellen", []) as Array).size()])
+	see.append(_hat("lager_g"))
 	var h := hash(land_)
 	if h != _stand:
 		_stand = h
@@ -112,6 +113,11 @@ func gleiche_ab(sofort: bool = false) -> void:
 	if h != _seestand:
 		_seestand = h
 		_lege_fahrwasser()
+
+
+## Steht irgendwo ein fertiges eigenes Bauwerk dieser Bauart, egal wie gross
+func _hat(modell: String) -> bool:
+	return Spiel.s.sites.values().any(func(o: Dictionary) -> bool: return str(Spiel.arten[o.k].get("modell", o.k)) == modell and o.st == "ok" and Spiel.meins(o))
 
 
 func _lege_wege() -> void:
@@ -442,9 +448,14 @@ func _lege_gleis(b: SurfaceTool, spur: PackedVector3Array) -> void:
 			b.add_vertex(q)
 	for x: float in [-0.5, 0.5]:
 		_band(b, k, 0.06, SCHIENE, 0.16, 0.0, Color.WHITE, x)
+	## Nur zum Lager faehrt ein kurzer Zug.
+	var kurz := not KOHLE.slice(0, 4).any(_hat)
+	if alt and _zug.kurz != kurz:
+		alt.queue_free()
+		alt = null
 	if alt == null:
-		alt = _fahrzeug("kohlezug", 1.0)
-	_zug = {k = alt, kurve = k, s = _zug.get("s", lang * 0.5), hin = _zug.get("hin", 1.0), warte = 0.0}
+		alt = _fahrzeug("kohlezug_kurz" if kurz else "kohlezug", 1.0)
+	_zug = {kurz = kurz, k = alt, kurve = k, s = _zug.get("s", lang * 0.5), hin = _zug.get("hin", 1.0), warte = 0.0}
 
 
 ## Naechste freie Zelle am Kartenrand
@@ -477,7 +488,7 @@ func _lege_fahrwasser() -> void:
 	if frei.size() < 150:
 		return
 	_z.seed = 11
-	for e: Array in [["frachter", 1.5, 1.15], ["kutter", 1.15, 0.8], ["kutter", 1.15, 0.7]]:
+	for e: Array in [["frachter", 1.5, 1.15], ["gastanker", 1.5, 0.95] if _hat("lager_g") else ["kutter", 1.15, 0.8], ["kutter", 1.15, 0.7]]:
 		var wp: Array[Vector2i] = [frei[_z.randi() % frei.size()]]
 		for n in 3:
 			## Der entfernteste aus einer Handvoll, damit die Runde gross wird
@@ -545,17 +556,34 @@ func _fahrzeug(art: String, gross: float) -> Node3D:
 	return k
 
 
+@warning_ignore_start("integer_division")
 func _stelle_wagen() -> void:
 	var soll := mini(HOECHSTENS, ceili(_wege.size() * 0.6))
 	while _wagen.size() > soll:
 		(_wagen.pop_back().k as Node3D).queue_free()
+	## Jeder dritte ist ein Lastwagen. Gibt es Lager, bringen einige davon Gas, Oel oder Kohle.
+	var schwer: Array[String] = ["lastwagen"]
+	if _hat("lager_g") or _hat("lager_o"):
+		schwer.append("tankwagen")
+	if _hat("lager_k"):
+		schwer.append("kohlelaster")
+	schwer.reverse()
+	for i in _wagen.size():
+		if i % 3 == 1 and _wagen[i].art != schwer[(i / 3) % schwer.size()]:
+			var alt: Node3D = _wagen[i].k
+			_wagen[i].art = schwer[(i / 3) % schwer.size()]
+			_wagen[i].k = _fahrzeug(_wagen[i].art, 0.8)
+			(_wagen[i].k as Node3D).transform = alt.transform
+			alt.queue_free()
 	while _wagen.size() < soll:
 		var last := _wagen.size() % 3 == 1
-		var w := {k = _fahrzeug("lastwagen" if last else "lieferwagen", 0.8), weg = "", s = 0.0, hin = true, tempo = 2.3 if last else 2.9, warte = 0.0, wende = {}}
+		var art := schwer[(_wagen.size() / 3) % schwer.size()] if last else "lieferwagen"
+		var w := {art = art, k = _fahrzeug(art, 0.8), weg = "", s = 0.0, hin = true, tempo = 2.3 if last else 2.9, warte = 0.0, wende = {}}
 		_wagen.append(w)
 		_setze_irgendwo(w)
 
 
+@warning_ignore_restore("integer_division")
 func _setze_irgendwo(w: Dictionary) -> void:
 	var l := _wege.keys()
 	w.weg = l[_z.randi() % l.size()] if not l.is_empty() else ""
@@ -655,7 +683,7 @@ func _process(dt: float) -> void:
 ## Faehrt zum Kraftwerk, wird entladen und rollt wieder hinaus.
 func _fahre_zug(weiter: float) -> void:
 	var kurve: Curve3D = _zug.kurve
-	var halb := 4.3
+	var halb: float = 3.0 if _zug.kurz else 4.3
 	var ende := kurve.get_baked_length() - halb
 	if _zug.warte > 0.0:
 		_zug.warte -= weiter

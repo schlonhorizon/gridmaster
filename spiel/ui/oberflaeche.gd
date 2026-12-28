@@ -474,9 +474,11 @@ func _ereignisse(liste: Array) -> void:
 			"vorrat_knapp":
 				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(e.reicht_monate))]), "tropfen")
 			"lieferausfall":
-				meldungen.melde(Texte.t("meldung.lieferausfall", [_lieferant(e)]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
+				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
+			"liefervertrag_ende":
+				meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
 			"kraftwerk_ohne_brennstoff":
-				meldungen.melde(Texte.t("meldung.ohne_brennstoff", [Spiel.ort(e.ort).get("n", "")]), Werte.ROT, _zeige_ort(e.ort), "", "flamme")
+				meldungen.melde(Texte.t("meldung.ohne_brennstoff"), Werte.ROT, _zeige_ort(e.ort), Spiel.ort(e.ort).get("n", ""), "flamme")
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":
@@ -494,13 +496,6 @@ func _ereignisse(liste: Array) -> void:
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
-
-
-static func _lieferant(e: Dictionary) -> String:
-	for l: Dictionary in Brennstoff.lieferanten(str(e.roh)):
-		if l.id == e.lieferant:
-			return l.name
-	return str(e.lieferant)
 
 
 static func _firmenname(id: String) -> String:

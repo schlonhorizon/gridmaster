@@ -1,7 +1,7 @@
 class_name Brennstoff
 extends RefCounted
 ## Brennstoff und Lager. Fragt die Regeln nach der Schnittstelle aus Runde 7 (docs/auftraege/runde7-absprache.md).
-## Solange die Regeln noch keine Lager kennen, ist da() falsch und die Oberflaeche zeigt nichts davon.
+## Fragt jede Antwort nur einmal je Stand, denn die Regeln rechnen dafuer einen ganzen Monat durch.
 
 ## Quelle der Erzeugung, Symbol, Schluessel des Festpreises
 const ART := {steinkohle = ["kohle", "kohle", "kohle"], braunkohle = ["braun", "kohle", ""], gas = ["gas", "flamme", "gas"], oel = ["oel", "tropfen", ""]}
@@ -10,29 +10,12 @@ const KNAPP := 2.0
 ## Mehr als das ist fuer niemanden mehr eine Zahl.
 const LANGE := 36.0
 
-static var _quelle: GDScript
-static var _gesucht := false
 static var _nr := -1
 static var _merk: Dictionary = {}
 
 
-static func quelle() -> GDScript:
-	if not _gesucht:
-		_gesucht = true
-		var r: GDScript = Spiel.R
-		if kennt(r, "lager") and kennt(r, "versorgung"):
-			_quelle = r
-		elif OS.has_environment("GM_VORRATSPROBE"):
-			_quelle = load("res://welt/vorratsprobe.gd")
-	return _quelle
-
-
-static func kennt(skript: Script, name_: String) -> bool:
-	return skript.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == name_)
-
-
 static func da() -> bool:
-	return Spiel.r2() and quelle() != null
+	return Spiel.r2()
 
 
 ## Einmal je Stand fragen, die Boegen auf der Karte wollen es in jedem Bild wissen.
@@ -51,7 +34,7 @@ static func vergiss() -> void:
 
 # ---------- Fragen ----------
 static func lager() -> Array:
-	return _frage("lager", func() -> Array: return quelle().call("lager", Spiel.s)) if da() else []
+	return _frage("lager", func() -> Array: return Regeln.lager(Spiel.s)) if da() else []
 
 
 static func eines(id: String) -> Dictionary:
@@ -62,37 +45,52 @@ static func eines(id: String) -> Dictionary:
 
 
 static func versorgung(id: String) -> Dictionary:
-	return _frage("v " + id, func() -> Dictionary: return quelle().call("versorgung", Spiel.s, id)) if da() else {}
+	return _frage("v " + id, func() -> Dictionary: return Regeln.versorgung(Spiel.s, id)) if da() else {}
 
 
 static func vorschau(k: String, p: Vector2) -> Dictionary:
-	return quelle().call("lager_vorschau", Spiel.s, k, p.x, p.y) if da() else {}
+	return Regeln.lager_vorschau(Spiel.s, k, p.x, p.y) if da() else {}
 
 
 static func verlauf(roh: String, id: String = "") -> Dictionary:
-	return _frage("k %s %s" % [roh, id], func() -> Dictionary: return quelle().call("vorrat_verlauf", Spiel.s, roh, id)) if da() else {}
+	return _frage("k %s %s" % [roh, id], _verlauf.bind(roh, id)) if da() else {}
+
+
+## Vor dem Bau des ersten Lagers steht 0 im Verlauf. Das ist eine Luecke, kein leeres Lager.
+static func _verlauf(roh: String, id: String) -> Dictionary:
+	var v: Dictionary = Regeln.vorrat_verlauf(Spiel.s, roh, id)
+	var war: Array = Array(v.gewesen)
+	for i in war.size():
+		if float(war[i]) > 0.05:
+			break
+		war[i] = NAN
+	var jetzt := 0.0
+	for l: Dictionary in lager():
+		if l.roh == roh and (id.is_empty() or l.id == id):
+			jetzt += float(l.stand)
+	war[-1] = jetzt
+	v.gewesen = war
+	return v
 
 
 static func lieferanten(roh: String) -> Array:
-	return _frage("l " + roh, func() -> Array: return quelle().call("lieferanten", Spiel.s, roh)) if da() else []
+	return _frage("l " + roh, func() -> Array: return Regeln.lieferanten(Spiel.s, roh)) if da() else []
 
 
 # ---------- Aendern, gibt den Grund, wenn es nicht geht ----------
 static func setze(id: String, werte: Dictionary) -> String:
-	return _tu("setze_lager", [Spiel.s, id, werte])
+	return _fertig(Regeln.setze_lager(Spiel.s, id, werte))
 
 
 static func schliesse_vertrag(lieferant: String, roh: String, menge: float) -> String:
-	return _tu("schliesse_liefervertrag", [Spiel.s, lieferant, roh, menge])
+	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge))
 
 
 static func kuendige_vertrag(id: String) -> String:
-	return _tu("kuendige_liefervertrag", [Spiel.s, id])
+	return _fertig(Regeln.kuendige_liefervertrag(Spiel.s, id))
 
 
-static func _tu(was: String, mit: Array) -> String:
-	var g: Variant = quelle().callv(was, mit)
-	var grund := str(g) if g is String else "" if g else "grund.geht_nicht"
+static func _fertig(grund: String) -> String:
 	if grund.is_empty():
 		Spiel.stand_geaendert()
 	return grund
@@ -110,19 +108,6 @@ static func farbe(roh: String) -> Color:
 
 static func ist_lager(k: String) -> bool:
 	return k.begins_with("lager_")
-
-
-## Was ein Lager dieser Bauart fuehren kann
-static func fuehrt(k: String) -> Array[String]:
-	var l: Array[String] = []
-	match k.trim_suffix("_m").trim_suffix("_g") if k.count("_") > 1 else k:
-		"lager_k":
-			l = ["steinkohle", "braunkohle"]
-		"lager_g":
-			l = ["gas"]
-		"lager_o":
-			l = ["oel"]
-	return l
 
 
 ## Eigene Kraftwerke, die diesen Brennstoff verbrennen
@@ -191,5 +176,5 @@ static func stapel_bild(roh: String, id: String = "", hoch: float = 236.0) -> Gr
 	g.marken = [{stelle = float(n - 1), text = Texte.t("vorrat.heute"), ton = Werte.LEISE}]
 	var ende := int(v.get("leer_im", -1))
 	if ende >= 0 and ende - m0 < n + wird.size():
-		g.marken.append({stelle = float(ende - m0), text = Texte.t("vorrat.reicht_bis", [Texte.monat(ende % 12)]), ton = Werte.WARN if ende - int(Spiel.s.m) > 2 else Werte.ROT})
+		g.marken.append({stelle = float(ende - m0 + 1), text = Texte.t("vorrat.reicht_bis", [Texte.monat(ende % 12)]), ton = Werte.WARN if ende - int(Spiel.s.m) > 2 else Werte.ROT})
 	return g

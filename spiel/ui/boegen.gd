@@ -62,9 +62,9 @@ func _von_lagern(l: Array, nur: String) -> Array:
 			aus.append({von = x.id, nach = Brennstoff.id_von(z), menge = float(z.get("menge", 0.0)) if z is Dictionary else 0.0, ton = ton})
 		if nur:
 			continue
-		for q: Dictionary in x.bezug:
-			if str(q.get("id", "")) and not Spiel.ort(str(q.id)).is_empty():
-				aus.append({von = str(q.id), nach = x.id, menge = float(x.zugang) * float(q.get("anteil", 1.0)), ton = ton})
+		for f in Brennstoff.foerderung(x.roh):
+			if in_reichweite(x, f):
+				aus.append({von = f, nach = x.id, menge = minf(float(x.zugang), RegelnRohstoffe.foerderung_ort(Spiel.s, Spiel.ort(f))), ton = ton})
 	return aus
 
 

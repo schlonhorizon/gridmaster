@@ -6,7 +6,7 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen:** nein, Abschnitte 2 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
+**Bereit zum Einbauen:** nein, Abschnitte 3 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
 
 ### Fertig
 - **1. Aiden im richtigen Moment**
@@ -18,6 +18,14 @@
   - Fenster etwas höher, immer gleich groß, mit 231 Zeichen geprüft. Es passt jetzt neben die Bauleiste und verdeckt in der Leitwarte die Reiter nicht mehr.
   - „Schon erklärt“ in der Leitwarte unter Aufträge, mit den Zahlen von damals.
   - Meldung zu einem Ziel nennt einen Entwicklungspunkt nur noch, wenn es wirklich einen gab.
+- **2. Brennstoff und Lager** (mit den echten Regeln aus `d00d84a`)
+  - Lager bauen: drei Größen, Reichweite als Kreis, Bögen zu den Kraftwerken, die es übernimmt, dazu wie viele es sind und wie lange der Vorrat reicht.
+  - Lagerfenster: Vorrat der letzten und nächsten 12 Monate mit Strich „reicht bis“, Kraftwerke sortieren, entfernen und auf der Karte per Klick zuordnen, eigene Förderung und Verträge, Einkauf zum Tagespreis, Auffüllziel und Einkaufsmonate, Stein- oder Braunkohle, Ausbau.
+  - Kraftwerksfenster: woher der Brennstoff kommt und wie lange er reicht. Ein Klick führt zum Lager.
+  - Karten → Versorgung: Lager mit Füllstand, Kraftwerke mit Reichweite in Monaten, Förderung, Hafen, Bögen dicker nach Menge und farbig nach Brennstoff.
+  - Leitwarte → Rohstoffe wie Seite Strom: Vorrat im Land und Tagespreis untereinander auf derselben Zeitachse, Tabelle der Lager, Lieferanten mit Verträgen.
+  - Probleme links: Kraftwerke ohne Brennstoff vor dem fehlenden Strom, knappe Lager. Meldungen für knappen Vorrat, Lieferausfall, fehlenden Brennstoff und ausgelaufenen Vertrag.
+  - Das Lagermodell zeigt den Füllstand. Tankwagen, Kohlelaster, kurzer Kohlezug und Gastanker fahren, sobald es passende Lager gibt.
 
 ### Wann kam welches Thema?
 Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
@@ -43,9 +51,11 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 | Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
 
 ### Offen
-- Abschnitte 2 bis 6.
+- Abschnitte 3 bis 6.
 
 ### Selbst entschieden
+- Der Bezug eines Lagers zeigt Förderung und Verträge nur mit ihrer Menge. Die Regeln verteilen beides selbst, ein Anteil je Quelle hätte keine Wirkung. Einstellbar ist der Einkauf zum Tagespreis in fünf Stufen.
+- Der Preisverlauf zeigt auch die nächsten 12 Monate. So sieht man, wann Füllen günstig ist.
 - Wartet ein Thema auf seine 20 Sekunden, läuft die Zeit höchstens in Stufe 1. In Stufe 3 dauert ein Monat nur 5 Sekunden, sonst käme es Monate zu spät.
 - Das Kreuz schließt nur noch den aktuellen Text. Vorher schaltete es Aiden ganz ab, das geht weiter in den Optionen und in der Leitwarte unter Aufträge.
 - Bitten verschwinden, solange die Leitwarte offen ist, und lassen sich wegklicken, sobald Altdorf Strom hat.
@@ -55,11 +65,14 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - Bei der ersten Gaskrise spricht nur Aiden, das eigene Fenster dazu kommt ab der zweiten.
 
 ### Wünsche an andere
+- **regeln:** `anteil` bei `foerderung` und `vertrag` wirkt nicht: Schritt c und d in `_berechne_lager_zugaenge` geben den Rest sofort demselben Lager, das erste nach Kennung bekommt alles. Wenn Leon Verträge auf Lager aufteilen soll, müsste der Rest erst nach allen Anteilen verteilt werden. Dann baue ich die Prozente ein.
 - **regeln:** Einführung an oder aus bitte als `s.einfuehrung` (1 oder 0) in den neuen Spielstand. Ohne das Feld läuft sie.
 - **regeln:** Für das Spielprotokoll steht alles in `s.begleiter.verlauf`: `{id, art: schritt|thema, durch: klick|spiel, aus: Monat des Auslösers, m: Monat der Anzeige, sek: wie lange offen}`.
 - **Leon:** Die Themen haben in der Datei keine Überschrift. Für „Schon erklärt“ stehen sie in `texte.json` unter `thema.ID`. Ein freiwilliges Feld `name` in `begleiter.json` geht vor, ohne beides steht dort der erste Satz.
 
 ### Nicht getestet
+- Tankwagen, Kohlelaster und kurzer Kohlezug in Bewegung nicht aus der Nähe angesehen, der Gastanker schon.
+- Lager mit eigener Förderung und mit Kohlehafen.
 - Themen, die in den beiden Partien nicht vorkamen, liefen nur durch die Prüfung.
 
 ## Runde 6

@@ -8,7 +8,7 @@ extends ScrollContainer
 ##   Mit gruppe: Name laesst sie sich zuklappen, zu: true heisst anfangs zu.
 ##   summe: [null, Zelle, ...] steht unter den Spalten statt rechts, stift: Callable ist ein Knopf hinter dem Namen.
 ## haken: 0 aus, 1 an, 2 teils. Bei einer Zwischenzeile gehoert haken_tat dazu, bei einer Zeile reicht tat.
-## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton} | {bild, text} | {symbol, text}
+## Zelle:   Text | [Text, Farbe] | {balken: 0..1, text, ton, platz (fuer den Text)} | {bild, text} | {symbol, text}
 
 const HOCH := 40.0
 const KOPF := 30.0
@@ -266,7 +266,7 @@ class Reihe:
 				Symbole.zeichne(self, e.symbol, Vector2(von + 12.0, size.y * 0.5), 22, e.get("ton", Werte.TEXT))
 				von += 34.0
 			elif e.has("balken"):
-				var b := bis - von - 58.0
+				var b := bis - von - float(e.get("platz", 58.0))
 				var w := clampf(float(e.balken), 0.0, 1.0)
 				draw_style_box(Stil.flaeche(Werte.INNEN if _hell < 0.5 else Werte.KONTUR, 3.0), Rect2(von, size.y * 0.5 - 3.0, b, 6))
 				if w > 0.01:

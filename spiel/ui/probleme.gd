@@ -86,6 +86,7 @@ func frische_auf() -> void:
 			return [Merkzettel.name_linie(x), Texte.t("problem.repariert_kurz") if r.laeuft else Texte.geld(r.preis), Werte.WARN if r.laeuft else Werte.TEXT]))
 		l.append(e)
 	nach.erase("umgestuerzt")
+	_ohne_brennstoff(l)
 	if nach.has("erzeugung"):
 		var a: Array = nach.erzeugung
 		var fehlt := 0.0
@@ -140,7 +141,7 @@ func frische_auf() -> void:
 		l.append({schluessel = "voll", symbol = "mast", ton = Werte.WARN, kopf = Texte.t("problem.volle", [voll.size()]), text = Merkzettel.name_linie(Spiel.leitung(voll[0])), mehr = _kuerze(voll.map(func(i: int) -> Array: return [Merkzettel.name_linie(Spiel.leitung(i)), _last(i)])), hin = func() -> void:
 			var i := voll.find(bed.auswahl.get("id", -1) if bed.auswahl.get("art") == "linie" else -1)
 			bed.zeige("linie", voll[(i + 1) % voll.size()])})
-	_brennstoff(l)
+	_knapper_vorrat(l)
 	_mangel(l)
 	_notfall(l)
 	_alter(l)
@@ -176,18 +177,25 @@ func _mangel(l: Array) -> void:
 		text = mangel_dann(m) if a.size() == 1 else "%s: %s" % [Spiel.ort(m.ort).n, Texte.t("mangel.kurz_" + str(m.naechste_folge), [Texte.monaten(int(m.in_monaten))])], mehr = mehr, hin = func() -> void: bed.zeige("ort", m.ort)})
 
 
-## Kraftwerke, die ohne Brennstoff stehen, und Lager, die bald leer sind
-func _brennstoff(l: Array) -> void:
+## Kraftwerke, denen Brennstoff fehlt. Steht vor dem fehlenden Strom, denn es ist oft die Ursache.
+func _ohne_brennstoff(l: Array) -> void:
 	if not Brennstoff.da():
 		return
 	var leer: Array = []
+	var arten: Array[String] = []
 	for r: String in Brennstoff.ART:
 		for id in Brennstoff.werke(r):
 			var v := Brennstoff.versorgung(id)
-			if float(v.get("bedarf", 0.0)) > 0.5 and float(v.get("gedeckt", 0.0)) + float(v.get("direkt", 0.0)) < float(v.bedarf) * 0.98:
+			if v.get("grund", "") in ["grund.kein_brennstoff", "grund.direktkauf_begrenzt"]:
 				leer.append([Spiel.ort(id).n, Texte.t("rohstoff." + r), Werte.ROT, id])
+				if not arten.has(Texte.t("rohstoff." + r)):
+					arten.append(Texte.t("rohstoff." + r))
 	if not leer.is_empty():
-		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1", [leer[0][0]]) if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = Texte.t("problem.brennstoff_text", [leer[0][1]]), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
+		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1", [leer[0][0]]) if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = ", ".join(arten), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
+
+
+## Lager, die in den naechsten zwei Monaten leer sind
+func _knapper_vorrat(l: Array) -> void:
 	var knapp: Array = Brennstoff.lager().filter(func(x: Dictionary) -> bool: return float(x.abgang) > 0.5 and float(x.reicht_monate) < Brennstoff.KNAPP)
 	knapp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.reicht_monate) < float(b.reicht_monate))
 	if not knapp.is_empty():
