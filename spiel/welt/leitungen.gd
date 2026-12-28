@@ -123,8 +123,15 @@ func _fernleitung(o: Dictionary, stand: String) -> Dictionary:
 	var art := Stuetzen.mast([v])
 	var m := Vector2(o.x, o.z)
 	var u := (a.richtung as Vector2).rotated(-trassen.orte.dreh_von(o.id))
-	## Langsam ganz nach aussen drehen, damit sie die Karte auf kurzem Weg verlaesst
+	## Langsam nach aussen drehen, damit sie die Karte auf kurzem Weg verlaesst, aber moeglichst ueber Land
 	var hinaus := m.normalized() if m.length() > 1.0 else u
+	var best := INF
+	for grad in range(-80, 81, 10):
+		var r := (m.normalized() if m.length() > 1.0 else u).rotated(deg_to_rad(grad))
+		var k := _fernkosten(m, u, r, float(ABSTAND[v])) + absf(grad) * 0.02
+		if k < best:
+			best = k
+			hinaus = r
 	var lage := Transform3D(Basis(Vector3.UP, trassen.orte.dreh_von(o.id)), Vector3(m.x, trassen.orte.hoehe_von(o.id), m.y))
 	var tor := PackedVector3Array()
 	for q: Vector3 in a.seile:
@@ -148,6 +155,23 @@ func _fernleitung(o: Dictionary, stand: String) -> Dictionary:
 	var e := _baue(stuetzen, v, 7)
 	e.merge({stand = stand, art = art, masten = masten, weg_flach = weg})
 	return e
+
+
+## Masten im Wasser und mitten in Orten kosten, je naeher, desto mehr
+func _fernkosten(m: Vector2, u: Vector2, hinaus: Vector2, schritt: float) -> float:
+	var k := 0.0
+	var p := m
+	for i in FERNMASTEN:
+		p += u * schritt * (0.8 if i == 0 else 1.05)
+		if p.x < land.x0 or p.y < land.z0 or p.x > land.x0 + land.nx * Land.SCHRITT or p.y > land.z0 + land.nz * Land.SCHRITT:
+			break
+		if land.hoehe(p.x, p.y) < Land.SPIEGEL + 0.05:
+			k += 2.0
+		for o: Dictionary in Spiel.s.sites.values():
+			if p.distance_to(Vector2(o.x, o.z)) < Verkehr.radius(o) + 4.0 and p.distance_to(m) > 8.0:
+				k += 4.0
+		u = u.slerp(hinaus, 0.3) if u.dot(hinaus) > -0.9 else u
+	return k
 
 
 ## Wege der Fernleitungen in der Ebene, damit dort keine Baeume stehen

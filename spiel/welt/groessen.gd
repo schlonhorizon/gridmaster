@@ -51,6 +51,30 @@ static func am_wasser(k: String) -> bool:
 const KAI := {hafen = {kante = 2.44, halb = 6.34}, kohlehafen = {kante = 3.75, halb = 4.82}}
 
 
+## Wie Regeln.darf_bauen, dazu zwei Dinge, die man erst in der Landschaft sieht: Grosse Bauwerke lassen dem Fluss
+## sein Bett, und was ins Meer gehoert, steht nicht im Fluss. Faellt weg, sobald die Regeln das selbst pruefen.
+static func darf_bauen(s: Dictionary, k: String, x: float, z: float) -> String:
+	var grund: String = Spiel.R.darf_bauen(s, k, x, z)
+	if grund or ist_staumauer(k):
+		return grund
+	if auf_see(k):
+		return "" if im_meer(x, z) else "grund.nur_meer"
+	return "grund.zu_nah_fluss" if not KAI.has(k) and Spiel.R.fluss_abstand(x, z) < 4.2 + float(Spiel.arten[k].r) else ""
+
+
+## Wie Regeln.parkzellen, ein Seepark nur im Meer
+static func parkzellen(s: Dictionary, k: String, x: float, z: float, r: float) -> Array:
+	var alle: Array = Spiel.R.parkzellen(s, k, x, z, r)
+	if auf_see(k):
+		for c: Dictionary in alle:
+			c.frei = c.frei and im_meer(c.x, c.z)
+	return alle
+
+
+static func im_meer(x: float, z: float) -> bool:
+	return float(Spiel.R.gelaende(x, z).M) > 0.4
+
+
 ## Wie ein Ort aussieht. Betriebe haben ein eigenes Feld modell (Molkerei, Papierfabrik), alles andere seine Art.
 static func form(w: Dictionary) -> String:
 	var m := str(w.get("modell", ""))

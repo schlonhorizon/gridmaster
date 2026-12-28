@@ -59,7 +59,7 @@ func ohne_geld(grund: String) -> String:
 
 ## Gibt die Nummer des geplanten Bauwerks, leer wenn es dort nicht geht
 func bauwerk(k: String, x: float, z: float) -> String:
-	if not Spiel.R.darf_bauen(stand(), k, x, z).is_empty():
+	if not Groessen.darf_bauen(stand(), k, x, z).is_empty():
 		return ""
 	var n := 1
 	for e: Dictionary in plan().bau:

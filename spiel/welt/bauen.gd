@@ -304,7 +304,7 @@ func _fuelle_raster() -> void:
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
 		var z: Vector2i = _offen.pop_back()
 		var p := _ort(z)
-		if Spiel.R.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
+		if Groessen.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
 			_raster.set_pixelv(z - _raster_ecke, farbe_guete(1.05 + 0.35 * _guete(p) if Spiel.arten[werkzeug].has("vork") else _guete(p)))
 	_raster_bild.update(_raster)
 
@@ -398,7 +398,7 @@ func ziele(boden: Vector2) -> void:
 	if p == platz:
 		return
 	platz = p
-	grund = Spiel.R.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
+	grund = Groessen.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
 	angebot = Spiel.R.projektangebot(Spiel.s, gezeigt, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
 		if angebot.is_empty():

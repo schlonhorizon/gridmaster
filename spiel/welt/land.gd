@@ -13,6 +13,8 @@ const STEIL_WEG := 0.75
 ## So weit ueber dem Wasser liegt ein Bauplatz mindestens.
 const UFER := 0.75
 const SPIEGEL := -0.85
+## So weit ist der Boden rund um eine Bodenplatte noch eben. Die Dreiecke am Rand brauchen das.
+const PLATTE_RAND := 3.3
 const KARTE_N := 200
 
 const WIESE := ["#97c47a", "#9dca80", "#90bf73", "#a4cd85"]
@@ -40,6 +42,10 @@ var _strassen: Array[PackedVector3Array] = []
 ## Staumauern [{x, z, w, stufe}] und Tagebauzellen [{x, z, y}]
 var _daemme: Array = []
 var _gruben: Array = []
+## [{x, z, r}]
+var _im_meer: Array = []
+## Zellen von Wind- und Solarparks dicht am Ufer, dort wird aufgeschuettet: [Vector2]
+var _trocken: Array = []
 var _grube := PackedByteArray()
 var _kacheln: Dictionary = {}
 var _schmutz: Dictionary = {}
@@ -287,6 +293,7 @@ func _farbe(a: int, b: int, c: int) -> Color:
 # ---------- Boden einebnen ----------
 ## Jeder Ort bekommt eine ebene Flaeche, Siedlungen eine leicht geneigte. liste: [{id, x, z, r, k, stadt}]
 ## Haefen haben dazu kai = {w, kante, halb}: Richtung zum Meer, Abstand der Kaikante, halbe Breite
+## platte (Rect2 um die Mitte): Auch ihre Ecken liegen ganz auf der ebenen Flaeche.
 ## Was schon steht, bleibt auf seiner Hoehe. Neues richtet sich nach den Nachbarn.
 func setze_plaetze(liste: Array) -> void:
 	var da := {}
@@ -326,16 +333,25 @@ func _neuer_platz(e: Dictionary) -> Dictionary:
 	y = maxf(y / n, SPIEGEL + UFER)
 	g = (g / maxf(quadrat, 0.01)).limit_length(0.1) if e.stadt else Vector2.ZERO
 	## Zu grosse Spruenge zu den Nachbarn vermeiden, die Neuen geben nach.
+	var eng := INF
+	var gleich := 0.0
 	for id: String in plaetze:
 		var p: Dictionary = plaetze[id]
-		var luft := maxf(0.4, m.distance_to(p.m) - r - float(p.r))
+		var luft := m.distance_to(p.m) - r - float(p.r)
+		if luft < eng:
+			eng = luft
+			gleich = p.y
 		if luft < 14.0:
+			luft = maxf(0.4, luft)
 			y = clampf(y, float(p.y) - luft * STEIL * 0.7, float(p.y) + luft * STEIL * 0.7)
+	## Wand an Wand liegen beide gleich hoch.
+	if eng < 3.0:
+		y = gleich
 	y = maxf(y, SPIEGEL + UFER)
 	## Ein Kai liegt dicht ueber dem Wasser.
 	if e.has("kai"):
 		y = minf(y, SPIEGEL + UFER + 0.35)
-	return {m = m, r = r, y = y, g = g, nur_ab = e.get("nur_ab", false), kai = e.get("kai", {})}
+	return {m = m, r = r, y = y, g = g, nur_ab = e.get("nur_ab", false), kai = e.get("kai", {}), platte = e.get("platte", Rect2())}
 
 
 ## Hoehe des Bauplatzes an dieser Stelle. In der Mitte ist auch eine Siedlung ganz eben.
@@ -375,8 +391,12 @@ func _ebne() -> void:
 				var l := d.length()
 				if l > weit:
 					continue
+				var a := l - r
+				if (p.platte as Rect2).has_area():
+					var ecke: Rect2 = p.platte
+					a = minf(a, Vector2(maxf(0.0, absf(d.x - ecke.get_center().x) - ecke.size.x * 0.5), maxf(0.0, absf(d.y - ecke.get_center().y) - ecke.size.y * 0.5)).length() - PLATTE_RAND)
 				var y := _platz_y(p, d if l < r else d * (r / l))
-				if l <= r:
+				if a <= 0.0:
 					if not (p.kai as Dictionary).is_empty():
 						## Vor dem Kai ist Wasser, unter ihm fester Boden.
 						var q := _am_kai(p.kai, d)
@@ -384,15 +404,17 @@ func _ebne() -> void:
 							continue
 					elif p.nur_ab and _roh[k] < y - 0.4:
 						continue
+					elif _roh[k] < SPIEGEL - 0.1 and _fluss[k] < 6.0 and a > 1.3 - PLATTE_RAND:
+						## Der Fluss neben der Platte bleibt, wie er ist. Zum Wasser hin steht der Sockel.
+						continue
 					## Beruehren sich zwei Plaetze, zaehlt der, der naeher ist.
-					var tiefe := r - l + 0.01
+					var tiefe := pow(0.1 - a, 3.0)
 					var alt: Vector2 = kern.get(k, Vector2.ZERO)
 					kern[k] = Vector2(alt.x + y * tiefe, alt.y + tiefe)
 				else:
-					var a := l - r
 					var spiel := STEIL * a * a / (a + 1.6)
 					## Wasser wird neben dem Platz nicht zugeschuettet.
-					if _roh[k] > SPIEGEL - 0.1 or a < 0.8 and not p.nur_ab:
+					if _roh[k] > SPIEGEL - 0.1 or a < 0.8 and not p.nur_ab and _fluss[k] >= 6.0:
 						tief[k] = maxf(tief[k], y - spiel)
 					hoch[k] = minf(hoch[k], y + spiel)
 	for k in _roh.size():
@@ -404,6 +426,14 @@ func _ebne() -> void:
 	for id: String in plaetze:
 		if not (plaetze[id].kai as Dictionary).is_empty():
 			_baggere(plaetze[id], kern)
+	for q: Vector2 in _trocken:
+		for k in _im_kreis(q, 7.0):
+			_eben[k] = maxf(_eben[k], SPIEGEL + 0.5 - STEIL * maxf(0.0, Vector2(_px[k], _pz[k]).distance_to(q) - 2.6))
+	for q: Dictionary in _im_meer:
+		for k in _im_kreis(Vector2(q.x, q.z), float(q.r) + 6.0):
+			if not _fest[k]:
+				var luft := maxf(0.0, Vector2(_px[k] - q.x, _pz[k] - q.z).length() - float(q.r) - 1.4)
+				_eben[k] = minf(_eben[k], SPIEGEL - 1.2 + STEIL * luft)
 	_grabe()
 	for d: Dictionary in _daemme:
 		_staue(d)
@@ -431,12 +461,14 @@ func _baggere(p: Dictionary, kern: Dictionary) -> void:
 			_eben[k] = minf(_eben[k], TIEF + STEIL * 1.1 * weg)
 
 
-## Staumauern und Gruben, die der Boden braucht
-func setze_wasserbau(daemme: Array, gruben: Array) -> void:
-	if daemme == _daemme and gruben == _gruben:
+## Staumauern und Gruben, die der Boden braucht, und Plattformen im Meer: Unter ihnen bleibt Wasser, auch dicht am Ufer.
+func setze_wasserbau(daemme: Array, gruben: Array, meer: Array, trocken: Array) -> void:
+	if daemme == _daemme and gruben == _gruben and meer == _im_meer and trocken == _trocken:
 		return
 	_daemme = daemme
 	_gruben = gruben
+	_im_meer = meer
+	_trocken = trocken
 	_ebne()
 
 
@@ -530,16 +562,24 @@ func setze_strassen(wege: Array[PackedVector3Array]) -> void:
 					if d < 6.0 and (not nah.has(k) or d < nah[k].x):
 						nah[k] = Vector2(d, p.y)
 	for k: int in nah:
-		if _fest[k]:
+		if _fest[k] or _grube[k]:
 			continue
 		var a := maxf(0.0, nah[k].x - 2.0)
-		h[k] = clampf(h[k], nah[k].y - STEIL_WEG * a, nah[k].y + STEIL_WEG * a)
+		## Eine Uferstrasse schuettet den Fluss nicht zu.
+		var unten: float = h[k] if h[k] < SPIEGEL - 0.1 and _fluss[k] < 6.0 else nah[k].y - STEIL_WEG * a
+		h[k] = clampf(h[k], unten, maxf(unten, nah[k].y + STEIL_WEG * a))
 	_uebernimm(h)
 
 
 ## Hoehe mit Bauplaetzen, aber ohne Strassen
 func ohne_strasse(x: float, z: float) -> float:
 	return _hoch(_eben, x, z)
+
+
+## Sind Bauplaetze neu, stimmt die Hoehe erst danach wieder.
+func aktuell() -> void:
+	if _offen:
+		setze_strassen(_strassen)
 
 
 func _uebernimm(h: PackedFloat32Array) -> void:
@@ -558,8 +598,7 @@ func _uebernimm(h: PackedFloat32Array) -> void:
 
 ## Zeichnet, was sich geaendert hat. Danach stimmen Boden, Ufer und Grenzen wieder.
 func zeichne() -> void:
-	if _offen:
-		setze_strassen(_strassen)
+	aktuell()
 	var erst := _tiefe == null
 	if erst:
 		for k: Vector2i in _kacheln:

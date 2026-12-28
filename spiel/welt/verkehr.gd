@@ -161,7 +161,10 @@ func _lege_wege() -> void:
 	if not gleis.is_empty():
 		spuren.append(gleis)
 	## Erst graben sich alle Wege in den Boden, dann liegen die Baender darauf.
+	var nr_ := land.nr
 	land.setze_strassen(spuren)
+	if land.nr != nr_:
+		orte.boden_neu()
 	var b := SurfaceTool.new()
 	b.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k: String in neu:
@@ -287,7 +290,7 @@ func _strasse(a: Dictionary, b: Dictionary) -> PackedVector2Array:
 		return PackedVector2Array()
 	var p := PackedVector2Array([_halt(a, (_punkt(ta) - pa).normalized())])
 	if not Orte.STADT.has(a.k):
-		p.append(p[0] + _vorn(a) * 2.2)
+		p.append(p[0] + _vorn(a) * clampf((_punkt(ta) - p[0]).dot(_vorn(a)) * 0.6, 0.5, 2.2))
 	for c in w:
 		p.append(_punkt(c))
 		## Spaetere Strassen nehmen denselben Weg und zweigen erst dort ab, wo es noetig ist.
@@ -296,7 +299,7 @@ func _strasse(a: Dictionary, b: Dictionary) -> PackedVector2Array:
 			_land.set_point_weight_scale(c, 0.3)
 	var ende := _halt(b, (_punkt(tb) - pb).normalized())
 	if not Orte.STADT.has(b.k):
-		p.append(ende + _vorn(b) * 2.2)
+		p.append(ende + _vorn(b) * clampf((_punkt(tb) - ende).dot(_vorn(b)) * 0.6, 0.5, 2.2))
 	p.append(ende)
 	return _glatt(p, 3)
 
@@ -359,6 +362,7 @@ static func _glatt(p: PackedVector2Array, mal: int, zu: bool = false) -> PackedV
 static func _kurve(p: PackedVector3Array, ueber: float) -> Curve3D:
 	var k := Curve3D.new()
 	k.bake_interval = 0.5
+	k.up_vector_enabled = false
 	for q in p:
 		k.add_point(q + Vector3(0, ueber, 0))
 	return k
@@ -422,7 +426,7 @@ func _plane_gleis() -> PackedVector3Array:
 		var roh := _land.get_id_path(ta, b_)
 		if roh.size() <= 12:
 			continue
-		var w := PackedVector2Array()
+		var w := PackedVector2Array([_halt(a, Vector2.ZERO) + _vorn(a) * 0.5])
 		## Nur jeder vierte Punkt, damit die Boegen weit werden
 		for i in range(0, roh.size(), 4):
 			w.append(_punkt(roh[i]))
