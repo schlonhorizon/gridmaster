@@ -2,13 +2,14 @@
 
 ## Runde 8 · Klänge
 
-**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 1 im Commit `modelle: Oberfläche mit acht kurzen Klängen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 2 im Commit `modelle: Fünf Baugeräusche` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
 
 ### Fertig
 
-- **1. Oberfläche mit acht kurzen Klängen** Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
+- **1. Oberfläche mit acht kurzen Klängen** `b3e7fee` Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
+- **2. Fünf Baugeräusche** Leitungsbeginn bei −12 dBTP, Abschluss, Auftrag, Fertigstellung und Abriss bei −23,5 bis −22 LUFS.
 
-**Offen** Gruppen 2–8 und Hörprobe.
+**Offen** Gruppen 3–8 und Hörprobe.
 
 **Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
 
