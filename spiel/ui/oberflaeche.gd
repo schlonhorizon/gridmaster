@@ -435,7 +435,7 @@ func _ereignisse(liste: Array) -> void:
 		zeitung.sammle(liste)
 		if int(Spiel.s.m) % 12 == 0 and not Spiel.s.over:
 			var schlagzeile := zeitung.drucke()
-			meldungen.melde(Texte.t("zeitung.name"), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
+			meldungen.melde(Zeitung.name_(), Werte.TEXT, func() -> void: _zeige_bald(zeitung.zeige), schlagzeile, "brief")
 	## Im ersten Jahr gibt es keinen Sturm, und Wuensche kommen erst nach der Einfuehrung zur Sprache.
 	var still: Array = (["warn", "warn_nah"] if int(Spiel.s.m) < 12 and Spiel.r2() else []) + (["wunsch_neu", "ask"] if not Begleiter.frei() else [])
 	for e: Dictionary in liste:
@@ -514,7 +514,7 @@ func _ereignisse(liste: Array) -> void:
 			"oekostrom_knapp":
 				meldungen.melde(Texte.t("meldung.oeko_knapp"), Werte.WARN, func() -> void: leitwarte("umwelt"), SeiteUmwelt.frei_text(), "blatt")
 			"reserve_knapp":
-				meldungen.melde(Texte.t("meldung.reserve"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("meldung.reserve_text", [Texte.geld(float(e.abgabe))]), "strom")
+				meldungen.melde(Texte.t("meldung.reserve"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("meldung.reserve_text", [Texte.geld(float(e.abgabe))]) if float(e.abgabe) >= 1.0 else Texte.t("meldung.reserve_bald"), "strom")
 			"notfall_notstrom":
 				if e.get("automatisch", false):
 					meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(e.kosten)), "notfall")
@@ -700,7 +700,7 @@ func zeige_pleite() -> void:
 func willkommen() -> void:
 	_zeige_bald(func() -> void:
 		fenster.oeffne(500)
-		fenster.titel(Texte.t("fenster.willkommen"), "", false)
+		fenster.titel(Texte.t("fenster.willkommen_nordland" if Spiel.karte_id.begins_with("nordland") else "fenster.willkommen"), "", false)
 		fenster.satz(Texte.t("fenster.willkommen_text"))
 		fenster.knoepfe([[Texte.t("knopf.los"), fenster.schliesse, true]]))
 

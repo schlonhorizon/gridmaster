@@ -256,7 +256,8 @@ func ziehe(p: Vector2) -> void:
 	var drin: Array = []
 	for z: Dictionary in _alle.values():
 		var q := Vector2(z.x, z.z)
-		if r.has_point(q.rotated(w)):
+		## Auch was nur ueberfahren wird, gehoert dazu. Sonst waehlt ein flacher Zug ueber zwei Zellen nur eine.
+		if r.has_point(q.rotated(w)) or Geometry2D.get_closest_point_to_segment(q, _von, p).distance_to(q) < Parkbild.R * 0.8:
 			drin.append([q.distance_squared_to(_von), z.id])
 	drin.sort()
 	wahl = _vorher.duplicate()

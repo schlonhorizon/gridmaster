@@ -73,6 +73,7 @@ func _verlauf(in_: Control, b: Dictionary) -> void:
 			merk.tag = ""
 			lw.zeige_ruhig()))
 	var s := Sechstage.neu(BREIT, b.tage, tag)
+	s.reserve = float(b.reserve.reserve)
 	s.gewaehlt.connect(func(t: String) -> void:
 		merk.tag = "" if t == tag else t
 		lw.zeige_ruhig())

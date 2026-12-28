@@ -46,6 +46,11 @@ func _merke(art: String, m: int, id: String) -> void:
 
 
 ## Am Jahresende die Ausgabe zusammenstellen. Gibt die Schlagzeile zurueck.
+## Jede Region hat ihre eigene Zeitung.
+static func name_() -> String:
+	return Texte.t("zeitung.name_nordland" if Spiel.karte_id.begins_with("nordland") else "zeitung.name")
+
+
 func drucke() -> String:
 	var letzte: Array = (Spiel.s.hist as Array).slice(-12)
 	var gewinn := 0.0
@@ -108,7 +113,7 @@ func zeige() -> void:
 	bed.waehle("", "")
 	oeffne(BREIT)
 	var a := _ausgabe
-	var kopf := Stil.text(Texte.t("zeitung.name"), "Zeitung")
+	var kopf := Stil.text(name_(), "Zeitung")
 	kopf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inhalt.add_child(kopf)
 	inhalt.add_child(Stil.strich())

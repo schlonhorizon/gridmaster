@@ -257,6 +257,7 @@ func _fuelle() -> void:
 	if _tag.is_empty():
 		_tag = Sechstage.schlimmster(tage)
 	_tafel.tage = tage
+	_tafel.reserve = float((_antwort.reserve if da else Spiel.strom.reserve).reserve)
 	_tafel.wahl = _tag
 	if _kurve:
 		_kurve.zeige_tag(tage[_tag], _antwort.reserve if da else Spiel.strom.reserve, Spiel.strom.tage[_tag] if da and _frage.mit.has("ort") else {})

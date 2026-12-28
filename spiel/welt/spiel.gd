@@ -554,6 +554,11 @@ func repariere(ids: Array) -> bool:
 func nimm_zurueck(auftrag: Dictionary) -> bool:
 	if not R.nimm_zurueck(s, auftrag):
 		return false
+	## Von einem Park, in dem nie etwas stand, bliebe sonst ein leerer Platz mit Pacht zurueck.
+	if str(auftrag.t) == "park_bau":
+		var w := ort(str(auftrag.id))
+		if w.has("zellen") and (w.zellen as Array).all(func(z: Dictionary) -> bool: return z.st == "frei"):
+			R.reisse_ab(s, w)
 	_geaendert()
 	return true
 

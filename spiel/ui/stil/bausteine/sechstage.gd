@@ -8,11 +8,16 @@ const LINKS := 74.0
 const KOPF := 22.0
 const FELD := 34.0
 const LUFT := 5.0
-const ZEICHEN := {"genug": "haken", "import": "import", "fehlt": "zuwenig"}
+const ZEICHEN := {"genug": "haken", "import": "import", "fehlt": "zuwenig", "vorrat": "flamme"}
 
 var tage: Dictionary = {}:
 	set(v):
 		tage = v
+		queue_redraw()
+## Reserve in MW. Ist sie nur wegen unsicheren Brennstoffs negativ, waere „Genug“ am Winterabend ohne Wind falsch.
+var reserve := 0.0:
+	set(v):
+		reserve = v
 		queue_redraw()
 var wahl := "":
 	set(v):
@@ -45,7 +50,7 @@ static func schlimmster(t: Dictionary) -> String:
 
 
 static func ton(status: String) -> Color:
-	return {"genug": Werte.GUT, "import": Werte.IMPORT}.get(status, Werte.ROT)
+	return {"genug": Werte.GUT, "import": Werte.IMPORT, "vorrat": Werte.WARN}.get(status, Werte.ROT)
 
 
 func _rect(tag: String) -> Rect2:
@@ -87,6 +92,8 @@ func _draw() -> void:
 		draw_style_box(Stil.flaeche(Werte.INNEN.lightened(0.08) if k == _ueber or an else Werte.INNEN, 8.0, Vector2.ZERO, Werte.TEXT, 2 if an else 0), r)
 		if status.is_empty():
 			continue
+		if k == "wia" and status != "fehlt" and reserve < -0.05 and Brennstoff.ungesichert() > 0.5:
+			status = "vorrat"
 		var t := Texte.t("tage." + status)
 		var b := Stil.schrift(Werte.FETT).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x
 		var x := r.get_center().x - (b + 24.0) * 0.5
