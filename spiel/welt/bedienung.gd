@@ -13,6 +13,8 @@ signal taten_auf(maus: Vector2, art: String, id: Variant)
 signal anfrage_auf(id: String)
 ## Zwischen den beiden Orten liegt schon eine umgestuerzte Leitung.
 signal liegt_schon(l: Dictionary, neu: Callable)
+## Vor dem Abriss eines Orts: erst zeigen, was sich aendert
+signal abriss(w: Dictionary)
 signal meldung(text: String, farbe: Color)
 
 const SCHWELLE := 6.0

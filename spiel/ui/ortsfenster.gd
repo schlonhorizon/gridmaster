@@ -344,18 +344,16 @@ func _im_bau(p: Dictionary, zurueck: bool) -> void:
 			Spiel.nimm_zurueck(p))
 
 
-## Unten rechts: abreissen, mit Rueckfrage
+## Unten rechts: abreissen. Was sich dadurch aendert, steht im Fenster danach.
 func _fuss(w: Dictionary) -> void:
 	var h := Stil.reihe(4)
 	h.alignment = BoxContainer.ALIGNMENT_END
-	var ja := Stil.knopf(Texte.t("knopf.sicher"), func() -> void:
-		bed.waehle("", "")
-		Spiel.reisse_ab(w))
-	ja.add_theme_color_override("font_color", Werte.ROT)
-	ja.add_theme_color_override("font_hover_color", Werte.ROT)
-	ja.visible = false
-	h.add_child(ja)
-	h.add_child(Symbolknopf.neu("abriss", Texte.t("knopf.abreissen"), func() -> void: ja.visible = not ja.visible, Vector2(34, 34), 20.0))
+	if Ortskarte.ausgedient(w):
+		h.add_child(Stil.text(Texte.t("ort.ausgedient"), "", Color.TRANSPARENT, INNEN - 130.0))
+		h.add_child(Stil.luft())
+		h.add_child(Stil.knopf(Texte.t("knopf.abreissen"), func() -> void: bed.abriss.emit(w), "KnopfHaupt"))
+	else:
+		h.add_child(Symbolknopf.neu("abriss", Texte.t("knopf.abreissen"), func() -> void: bed.abriss.emit(w), Vector2(34, 34), 20.0))
 	inhalt.add_child(h)
 
 

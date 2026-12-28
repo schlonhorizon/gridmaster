@@ -175,10 +175,15 @@ static func laufend(l: Label, f: Callable) -> void:
 	l.add_child(u)
 
 
-## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird
+## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird. Nach der Einfuehrung auch das Kraftwerk vom Anfang.
 static func abreissbar(w: Dictionary) -> bool:
 	var t := Spiel.art(w)
-	return Spiel.meins(w) and t.has("b") and not t.get("priv", 0)
+	return Spiel.meins(w) and (t.has("b") or t.t == "g" and not Begleiter.fuehrt()) and not t.get("priv", 0)
+
+
+## Nach zwei Modernisierungen ist Schluss, dann bleibt nur der Abriss.
+static func ausgedient(w: Dictionary) -> bool:
+	return Spiel.r2() and Spiel.art(w).t == "g" and abreissbar(w) and int(Spiel.R.zustand(Spiel.s, w).get("mod", 0)) >= 2
 
 
 ## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer

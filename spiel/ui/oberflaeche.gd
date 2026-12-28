@@ -87,6 +87,7 @@ func _ready() -> void:
 	leiste.melde_gross("leitwarte", leitstand)
 	leiste.melde_gross("entwicklung", entwicklung)
 
+	bed.abriss.connect(_frage_abriss)
 	bed.meldung.connect(func(t: String, ton: Color) -> void:
 		meldungen.melde(t, ton)
 		if ton in [Werte.ROT, Werte.WARN]:
@@ -667,13 +668,70 @@ func _liegt_schon(l: Dictionary, neu: Callable) -> void:
 	fenster.knoepfe(liste)
 
 
+## Vor dem Abriss steht da, was er veraendert. Gerechnet wird beides, mit und ohne Schaltpunkt, damit der Schalter sofort antwortet.
 func _frage_abriss(was: Dictionary) -> void:
+	if not was.has("a") and Spiel.r2():
+		_frage_ortsabriss(was)
+		return
 	fenster.oeffne(440)
 	fenster.titel(Texte.t("fenster.abreissen", [Merkzettel.name_linie(was) if was.has("a") else was.n]))
 	fenster.satz(Texte.t("fenster.abreissen_text"))
 	fenster.knoepfe([[Texte.t("knopf.behalten"), fenster.schliesse], [Texte.t("knopf.abreissen"), func() -> void:
 		fenster.schliesse()
 		Spiel.reisse_ab(was), true]])
+
+
+func _frage_ortsabriss(w: Dictionary) -> void:
+	var id: String = w.id
+	fenster.oeffne(480)
+	fenster.titel(Texte.t("fenster.abreissen", [w.n]))
+	var platz := Stil.stapel(6)
+	platz.add_child(Stil.text(Texte.t("abriss.rechnet"), "Leise"))
+	fenster.inhalt.add_child(platz)
+	var ja := Stil.knopf(Texte.t("knopf.abreissen"), Callable(), "KnopfHaupt")
+	ja.disabled = true
+	var merk := {behalten = true, folge = []}
+	fenster.knoepfe([[Texte.t("knopf.behalten"), fenster.schliesse]])
+	(fenster.inhalt.get_child(-1) as Control).add_child(ja)
+	var zeige := func() -> void:
+		Stil.leere(platz)
+		var a: Dictionary = merk.folge[0 if merk.behalten else 1]
+		if merk.folge[0].kann_behalten:
+			var c := CheckButton.new()
+			c.text = Texte.t("abriss.leitungen_behalten")
+			c.focus_mode = Control.FOCUS_NONE
+			c.button_pressed = merk.behalten
+			c.toggled.connect(func(an: bool) -> void:
+				merk.behalten = an
+				merk.zeige.call())
+			platz.add_child(c)
+			platz.add_child(Stil.text(Texte.t("abriss.schaltpunkt" if merk.behalten else "abriss.weg"), "Klein", Color.TRANSPARENT, 430.0))
+		for k: String in ["reserve", "import"]:
+			var vor := float(a[k + "_vor"])
+			var nach := float(a[k + "_nach"])
+			var gleich := absf(vor - nach) < 0.05
+			platz.add_child(Zeile.neu(Texte.t("abriss." + k), Texte.t("abriss.gleich", [Texte.mw(nach)]) if gleich else Texte.t("abriss.danach", [Texte.mw_vz(vor) if k == "reserve" else Texte.mw(vor), Texte.mw_vz(nach) if k == "reserve" else Texte.mw(nach)]), Werte.TEXT if gleich else Werte.ROT if nach < vor else Werte.GUT))
+		var dunkel: Array = (a.ohne_strom as Array).map(func(x: String) -> String: return Spiel.ort(x).get("n", x))
+		if not dunkel.is_empty():
+			platz.add_child(Stil.text(Texte.t("abriss.ohne_strom", [", ".join(dunkel.slice(0, 4)) + (" " + Texte.t("problem.weitere", [dunkel.size() - 4]) if dunkel.size() > 4 else "")]), "Fett", Werte.ROT, 430.0))
+		var preis := float(a.kosten)
+		if preis > 0.05:
+			platz.add_child(Zeile.neu(Texte.t("abriss.kosten"), Texte.geld(preis)))
+		var grund := Spiel.zahlbar(preis) if preis > 0.05 else ""
+		ja.disabled = not grund.is_empty()
+		if grund:
+			platz.add_child(Stil.text(Texte.grund(grund), "Fett", Werte.ROT))
+	merk.zeige = zeige
+	ja.pressed.connect(func() -> void:
+		fenster.schliesse()
+		if Spiel.ort(id).is_empty():
+			return
+		bed.waehle("", "")
+		Spiel.reisse_ab(Spiel.ort(id), merk.behalten and merk.folge[0].kann_behalten))
+	Spiel.nebenher(func(k: Dictionary) -> Array: return [Spiel.R.abriss_vorschau(k, id, true), Spiel.R.abriss_vorschau(k, id, false)], func(e: Array) -> void:
+		if is_instance_valid(platz) and platz.is_inside_tree():
+			merk.folge = e
+			zeige.call())
 
 
 func _krise() -> void:

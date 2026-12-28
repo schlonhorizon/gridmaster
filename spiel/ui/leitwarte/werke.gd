@@ -147,7 +147,10 @@ func _zukunft(v: VBoxContainer, w: Dictionary, e: Dictionary) -> void:
 	v.add_child(Stil.text(Texte.t("lw.rat_teuer" if rat == "ok" and float(e.get("kosten_je_mwh", 0.0)) > Strombild.summe(Spiel.strom.preise.import) / 24.0 and not str(Spiel.art(w).get("src", "")) in ["bat", "psw"] else "lw.rat_" + rat), "Leise", Color.TRANSPARENT, RECHTS))
 	var g: String = Spiel.R.darf_modernisieren(Spiel.s, w)
 	var mod: float = Spiel.R.modernisierungskosten(Spiel.s, w)
-	_weg(v, Texte.t("knopf.modernisieren"), Texte.t("lw.spart", [Texte.geld(float(e.get("ersparnis_mod", 0.0)))]) if float(e.get("ersparnis_mod", 0.0)) > 0.5 else Texte.t("lw.fast_neu"), Texte.geld(mod), g, func() -> void: Spiel.modernisiere(w), rat == "modernisieren")
+	if Ortskarte.ausgedient(w):
+		_weg(v, Texte.t("ort.ausgedient"), "", Texte.t("knopf.abreissen"), "", func() -> void: bed.abriss.emit(w), false)
+	else:
+		_weg(v, Texte.t("knopf.modernisieren"), Texte.t("lw.spart", [Texte.geld(float(e.get("ersparnis_mod", 0.0)))]) if float(e.get("ersparnis_mod", 0.0)) > 0.5 else Texte.t("lw.fast_neu"), Texte.geld(mod), g, func() -> void: Spiel.modernisiere(w), rat == "modernisieren")
 	_termin(v, w, z)
 	if Spiel.kosten(w.k) > 0.0:
 		_weg(v, Texte.t("lw.neu_bauen"), Texte.t("lw.haelt", [int(float(z.leben) / 12.0)]), Texte.geld(Spiel.kosten(w.k)), "", func() -> void:

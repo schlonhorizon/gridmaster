@@ -329,7 +329,8 @@ func _alter(l: Array) -> void:
 		var wann := int(Spiel.s.m) + maxi(1, int(x.monate_rest))
 		if str(Spiel.R.darf_modernisieren(Spiel.s, Spiel.ort(id))).begins_with("grund.max_modernisiert"):
 			e.mehr[1] = [Texte.t("knopf.modernisieren"), Texte.t("alter.geht_nicht")]
-			e.text = _rest(x)
+			e.text = Texte.t("ort.ausgedient")
+			e.hin = func() -> void: bed.zeige("ort", id)
 		else:
 			e.loesung = [Texte.t("alter.planen_fuer", [Texte.datum(wann)]), func() -> void: Spiel.plane_modernisierung(id, wann), true]
 	l.append(e)
