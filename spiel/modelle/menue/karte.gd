@@ -4,17 +4,26 @@ const P := preload("res://modelle/palette.gd")
 
 
 func _init() -> void:
-	Regeln.lade_karte("buchtal")
+	var nord: bool = "--nordland" in OS.get_cmdline_user_args()
+	Regeln.lade_karte("nordland12" if nord else "buchtal")
 	var daten: Dictionary = Regeln.karte()
 	var felder: Dictionary = daten.felder
+	var mitte := Vector2(16, 0)
+	var mass: float = 0.49
+	if nord:
+		var rahmen := Rect2()
+		for feld: Dictionary in felder.values():
+			rahmen = rahmen.expand(Vector2(feld.x, feld.z))
+		mitte = rahmen.get_center()
+		mass = maxf((rahmen.size.x + 2 * daten.R) / 816, (rahmen.size.y + 2 * daten.R) / 328)
 	var bild := Image.create(840, 352, false, Image.FORMAT_RGB8)
 	var zeile := PackedFloat32Array()
 	zeile.resize(840)
 	for j: int in 352:
 		var links: float = 0
 		for i: int in 840:
-			var x: float = (i - 420) * 0.49 + 16
-			var z: float = (j - 176) * 0.49
+			var x: float = (i - 420) * mass + mitte.x
+			var z: float = (j - 176) * mass + mitte.y
 			var h: float = Regeln.hoehe(x, z)
 			var steigung: float = (h - links) + (h - zeile[i])
 			links = h
@@ -45,6 +54,8 @@ func _init() -> void:
 				if delta.length() < punkt:
 					punkt = delta.length()
 					start = id == daten.start
+			rand *= 0.49 / mass
+			punkt *= 0.49 / mass
 			if rand > 0:
 				farbe = farbe.lerp(P.SCHIEFER, 0.52)
 			if absf(rand) < 0.66:
@@ -54,4 +65,4 @@ func _init() -> void:
 				if punkt < (4.1 if start else 2.4):
 					farbe = P.GELB if start else P.WEISS
 			bild.set_pixel(i, j, farbe)
-	quit(bild.save_png("res://modelle/menue/karte_buchtal.png"))
+	quit(bild.save_png("res://modelle/menue/karte_%s.png" % ("nordland" if nord else "buchtal")))

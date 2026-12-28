@@ -249,3 +249,10 @@ mitgeben, z. B. Modelle.fuellstand(knoten, 0.6, "braunkohle"). Ohne dritten
 Parameter bleibt die Farbe erhalten. Standard ist Steinkohle. Die Halden,
 Glocken und Schwimmdächer sind eigene MeshInstance3D-Kinder.
 Kartenprobe mit --reihe=lager_o,lager_o_m,lager_o_g --stand=0,0.5,1.
+
+## Nordland
+
+Menübild neu erzeugen mit --headless --path spiel --script res://modelle/menue/karte.gd -- --nordland.
+Auf nordland12 im Zentrum von kessel und seestadt jeweils "wahrzeichen_" + o.id
+anstelle des Rathauses einsetzen. Beide passen in die zentrale Freifläche.
+Kartenprobe mit --karte=nordland12 --ort=kessel --reihe=wahrzeichen_kessel --weite=58.

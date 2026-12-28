@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"wahrzeichen_kessel", "wahrzeichen_seestadt",
 	"lager_k_m", "lager_k_g", "lager_g_m", "lager_g_g", "lager_o", "lager_o_m", "lager_o_g",
 	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"tagebau_frei", "tagebau_abbau", "tagebau_leer", "tagebau_gruen", "bagger",
@@ -307,6 +308,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		b.einsetzen(teil, Vector3.ZERO, 0, MASTMASS)
 	elif art.begins_with("tagebau_") or art == "bagger":
 		preload("res://modelle/rohstoffe.gd").zelle(b, plan, art)
+	elif art.begins_with("wahrzeichen_"):
+		Stadtbild.wahrzeichen(b, art)
 	elif art.begins_with("terrasse_"):
 		Landschaft.terrasse(b, art)
 	elif art == "bauplatz":

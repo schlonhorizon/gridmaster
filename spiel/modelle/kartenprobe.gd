@@ -41,9 +41,13 @@ func _ready() -> void:
 		await get_tree().process_frame
 	Spiel.speichern_an = false
 	Spiel.set_process(false)
-	Spiel.karte_id = "buchtal"
+	Spiel.karte_id = p.get("karte", "buchtal")
 	Spiel.bereite_vor()
-	Spiel.s = JSON.parse_string(FileAccess.get_file_as_string(MenueWelt.STAND))
+	if Spiel.karte_id == "buchtal":
+		Spiel.s = JSON.parse_string(FileAccess.get_file_as_string(MenueWelt.STAND))
+	else:
+		Spiel.s = Regeln.neues_spiel(17, 2, "normal")
+		Spiel.s.own = Spiel.felder().keys()
 	Spiel.zeit = float(p.get("zeit", 10.5))
 	Spiel.s.m = int(p.get("monat", 4))
 	Spiel.tempo = 0
@@ -59,6 +63,16 @@ func _ready() -> void:
 	_abstand = float(p.get("abstand", 12))
 	var feld: Dictionary = Spiel.felder()[p.get("feld", "alt")]
 	_mitte = Vector2(float(p.get("x", feld.x)), float(p.get("z", feld.z)))
+	var ort: Dictionary = {}
+	if p.has("ort"):
+		for o: Dictionary in Regeln.karte().orte:
+			if o.id == p.ort:
+				ort = o
+				_mitte = Vector2(o.x, o.z)
+				Spiel.s.sites[o.id] = o
+		if ort.is_empty():
+			_ende("Unbekannter Ort " + str(p.ort))
+			return
 	if _liste.is_empty() or _abstand <= 0:
 		_ende("Leere Modellreihe oder ungültiger Abstand.")
 		return
@@ -73,6 +87,10 @@ func _ready() -> void:
 	_orte.land = _land
 	add_child(_orte)
 	_orte.set_process(false)
+	if not ort.is_empty() and ort.k in ["stadt", "gstadt"]:
+		_orte._lege_haeuser(ort)
+		_orte._plane_haeuser(true)
+		_orte._zeichne_haeuser(0)
 	add_child(_kamera)
 	_kamera.make_current()
 	_kamera.richte_ein()
@@ -93,7 +111,7 @@ func _ready() -> void:
 	ziel -= _kamera.basis.y * LEISTE * 0.5 / _kamera.massstab()
 	_kamera.position = ziel + _kamera.basis.z * _kamera.weite
 	_licht.stelle(0, _kamera)
-	print("Buchtal ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
+	print(Spiel.karte_id, " ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
 	var vorschau: Array[String] = []
 	for art: String in _liste:
 		vorschau.append(_bildschluessel(art))

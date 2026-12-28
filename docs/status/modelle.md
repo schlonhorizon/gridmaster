@@ -2,20 +2,21 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen** Ja, bis Punkt 2 einschließlich im Commit `modelle: Zehn Symbole für Vorrat und Versorgung` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis Punkt 3 einschließlich im Commit `modelle: Nordland mit zwölf Gebieten und zwei Wahrzeichen` auf `agent/modelle`.
 
 ### Fertig
 
 - **1. Neun Lager mit sichtbarem Füllstand** `e79e3ab` [Leer und voll](../bilder/modelle/r7/fuellstand.png), [Kohle](../bilder/modelle/r7/lager_k.png), [Gas](../bilder/modelle/r7/lager_g.png), [Öl](../bilder/modelle/r7/lager_o.png). Import und Start erfolgreich. Alle Lagertests bestanden.
-- **2. Zehn Symbole für Vorrat und Versorgung** [Kartenprobe bei 18, 32 und 48 px](../bilder/modelle/r7/symbole.png). Alle 62 Symbolprüfungen bestanden.
+- **2. Zehn Symbole für Vorrat und Versorgung** `8a2208a` [Kartenprobe bei 18, 32 und 48 px](../bilder/modelle/r7/symbole.png). Alle 62 Symbolprüfungen bestanden.
+- **3. Nordland mit zwölf Gebieten und zwei Wahrzeichen** [Menübild](../../spiel/modelle/menue/karte_nordland.png), [Kesselstadt](../bilder/modelle/r7/kessel.png), [Seestadt](../bilder/modelle/r7/seestadt.png), [Chemiepark](../bilder/modelle/r7/chem.png), [Rechenzentrum](../bilder/modelle/r7/rz.png) in Nordland12 mit Regeln 98ff050.
 
-**Offen** 3–6. Tagebauradius siehe oben.
+**Offen** Vorrat 4–6. Tagebauradius weicht weiter ab.
 
-**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG.
+**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG. Rechenzentrum als Anfrage bei (105, 8) platziert. Kupferkuppel und Leuchtturm als Ortsmitten.
 
-**Wünsche an andere** Welt ruft `Modelle.fuellstand(knoten, anteil, roh)` auf. Regeln gleicht den Tagebauradius ab.
+**Wünsche an andere** Welt ruft `Modelle.fuellstand(knoten, anteil, roh)` auf. Regeln gleicht den Tagebauradius ab. Welt nutzt auf nordland12 für `kessel` und `seestadt` die Schlüssel `wahrzeichen_kessel` und `wahrzeichen_seestadt` anstelle von `rathaus`.
 
-**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster.
+**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster. Automatischer Austausch im Spiel.
 
 ## Runde 6
 
