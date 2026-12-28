@@ -67,3 +67,15 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | Datei | Herkunft und Ausgangsmaterial | Lizenz |
 |---|---|---|
 | [baustelle.ogg](./baustelle.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_construction_site.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `tools_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_01.ogg` | CC0 |
+
+## Umgebung · Schleifen
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [wiese.ogg](./wiese.ogg) | [isaiah658](https://opengameart.org/content/ambient-bird-sounds) · `birds-isaiah658_0.ogg`<br>[Eigensynthese](./wiese.ogg) · Luftströmung | CC0 |
+| [nacht.ogg](./nacht.ogg) | [Wolfgang_](https://opengameart.org/content/crickets-ambient-noise-loopable) · `crickets_1.mp3`<br>[Eigensynthese](./nacht.ogg) · Luftströmung | CC0 |
+| [wind_leicht.ogg](./wind_leicht.ogg) | [Eigensynthese](./wind_leicht.ogg) · Luftströmung | Eigenproduktion |
+| [sturm.ogg](./sturm.ogg) | [Eigensynthese](./sturm.ogg) · Luftströmung<br>[WuxiaScrub](https://opengameart.org/content/rain-long-thunder) · `rain-thunder.ogg` | CC0 |
+| [regen.ogg](./regen.ogg) | [WuxiaScrub](https://opengameart.org/content/rain-long-thunder) · `rain-thunder.ogg` | CC0 |
+| [meer.ogg](./meer.ogg) | [RandomMind](https://opengameart.org/content/sea-and-river-wave-sounds) · `VistulaShort_0.mp3`<br>[Eigensynthese](./meer.ogg) · Luftströmung | CC0 |
+| [fluss.ogg](./fluss.ogg) | [Thimras](https://opengameart.org/content/park-ambiences) · `park_ambience_river.wav`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_01.ogg` | CC0 |
