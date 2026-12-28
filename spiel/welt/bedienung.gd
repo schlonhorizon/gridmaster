@@ -571,14 +571,17 @@ func _klick(p: Vector2) -> void:
 		return
 	var o := triff_ort(p)
 	if o:
+		Ton.spiele("klick")
 		waehle("ort", o)
 		return
 	var l := triff_leitung(p)
 	if l >= 0:
+		Ton.spiele("klick")
 		waehle("linie", l)
 		return
 	var f := Spiel.feld_bei(b.x, b.y)
 	if f and not Spiel.gehoert(f):
+		Ton.spiele("klick")
 		waehle("feld", f)
 		return
 	waehle("", "")

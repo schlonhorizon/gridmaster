@@ -86,7 +86,10 @@ func _ready() -> void:
 	leiste.melde_gross("leitwarte", leitstand)
 	leiste.melde_gross("entwicklung", entwicklung)
 
-	bed.meldung.connect(func(t: String, ton: Color) -> void: meldungen.melde(t, ton))
+	bed.meldung.connect(func(t: String, ton: Color) -> void:
+		meldungen.melde(t, ton)
+		if ton in [Werte.ROT, Werte.WARN]:
+			Ton.spiele("geht_nicht"))
 	bed.anfrage_auf.connect(anfrage.zeige)
 	bed.rad_auf.connect(rad.auf)
 	bed.liegt_schon.connect(_liegt_schon)
@@ -404,6 +407,7 @@ func _pruefe_geldnot() -> void:
 	if n < 0 or n > 3 or not _ist_neu("geldnot"):
 		return
 	Spiel.tempo = 0
+	Ton.meldung("warnung")
 	meldungen.melde(Texte.t("problem.pleite", [Texte.monaten(n)]), Werte.ROT, func() -> void: leitwarte("geld"), Texte.t("ecke.geld_monat", [Texte.geld_vz(float(Spiel.geld.get("erwartet", Spiel.ergebnis)))]), "geld")
 
 
@@ -441,111 +445,120 @@ func _ereignisse(liste: Array) -> void:
 	for e: Dictionary in liste:
 		if e.t in still:
 			continue
-		match str(e.t):
-			"done":
-				var p: Dictionary = e.p
-				if p.t in ["line", "fix", "line_sys2"]:
-					var l := Spiel.leitung(int(p.id))
-					if not l.is_empty():
-						meldungen.melde(Texte.t("meldung.repariert" if p.t == "fix" else "meldung.fertig"), Werte.GUT, func() -> void:
-							if not Spiel.leitung(int(p.id)).is_empty():
-								bed.zeige("linie", int(p.id)), Merkzettel.name_linie(l), "mast")
-				else:
-					var w := Spiel.ort(str(p.id))
-					if not w.is_empty():
-						meldungen.melde(Texte.t("meldung.fertig"), Werte.GUT, _zeige_ort(w.id), w.n, "", _mehr_ort(w.id))
-			"join":
-				var b := float(e.get("b", 0.0))
-				meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker", _mehr_ort(e.id))
-			"feed":
-				meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom", _mehr_ort(e.id))
-			"plan_fertig":
-				meldungen.melde(Texte.t("planen.fertig"), Werte.GUT, Callable(), Texte.t("planen.abgerissen"), "planen")
-			## Wer schon eine Leitung bekommt, muss nicht mehr fragen.
-			"ask" when not Begleiterlage.hat_leitung(e.id):
-				meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
-			"anfrage":
-				var id: String = e.id
-				var q := Anfragefenster.frage(id)
-				if not q.is_empty():
-					meldungen.melde(Texte.t("auftrag.bauplatz", [q.n]), Werte.TEXT, func() -> void: anfrage.zeige(id), Texte.t("liste.neuer_auftrag"), "brief")
-			"ziel":
-				meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt") if int(e.get("pt", 1)) > 0 else "", "entwicklung")
-			"weg":
-				meldungen.melde(Texte.t("meldung.weg", [e.n]), Werte.ROT, Callable(), Texte.t("meldung.weg_text"))
-			"hitze":
-				meldungen.melde(Texte.t("meldung.hitze"), Werte.WARN, Callable(), Texte.t("meldung.hitze_text"), "sonne")
-			"wachs":
-				meldungen.melde(Texte.t("meldung.wachstum"), Werte.WARN, Callable(), Texte.t("meldung.wachstum_text"), "kurve")
-			"krisend":
-				meldungen.melde(Texte.t("meldung.krisenende"), Werte.GUT)
-			"vertrag":
-				meldungen.melde(Texte.t("meldung.vertrag"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("quelle." + e.k), "brief")
-			"umwelt_strafe":
-				meldungen.melde(Texte.t("meldung.strafe"), Werte.WARN, func() -> void: leitwarte("umwelt"), Texte.t("meldung.strafe_text", [Texte.geld(e.c)]), "blatt")
-			"bau_verzug":
-				meldungen.melde(Texte.t("meldung.verzug", [_bauname(str(e.id))]), Werte.WARN, func() -> void: leitwarte("bau"), Texte.t("meldung.verzug_text"), "baustellen")
-			"bau_nachforderung":
-				meldungen.melde(Texte.t("meldung.nachforderung", [Texte.geld(e.c)]), Werte.WARN, func() -> void: leitwarte("bau"), _bauname(str(e.id)), "baustellen")
-			"bauvertrag_ende":
-				meldungen.melde(Texte.t("meldung.bauvertrag_ende"), Werte.WARN, func() -> void: leitwarte("bau"), _firmenname(str(e.id)), "brief")
-			"projekt_verwertet":
-				meldungen.melde(Texte.t("meldung.verwertet", [e.n]), Werte.ROT, func() -> void: leitwarte("finanzen"), Texte.t("meldung.verwertet_text"), "geld")
-			"wunsch_neu":
-				var w: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+		_melde_ereignis(e)
+
+
+func _melde_ereignis(e: Dictionary) -> void:
+	var bisher := meldungen.anzahl() + _warten.size()
+	match str(e.t):
+		"done":
+			var p: Dictionary = e.p
+			if p.t in ["line", "fix", "line_sys2"]:
+				var l := Spiel.leitung(int(p.id))
+				if not l.is_empty():
+					meldungen.melde(Texte.t("meldung.repariert" if p.t == "fix" else "meldung.fertig"), Werte.GUT, func() -> void:
+						if not Spiel.leitung(int(p.id)).is_empty():
+							bed.zeige("linie", int(p.id)), Merkzettel.name_linie(l), "mast")
+			else:
+				var w := Spiel.ort(str(p.id))
 				if not w.is_empty():
-					meldungen.melde(Texte.t("wunsch.kopf", [w.ort_name]), Werte.TEXT, func() -> void: leitwarte("auftraege"), Texte.t("wunsch." + str(w.art), [int(w.ziel)]), "stern")
-			"wunsch_erfuellt":
-				meldungen.melde(Texte.t("meldung.wunsch_erfuellt", [Spiel.ort(e.ort).get("n", "")]), Werte.GUT, _zeige_ort(e.ort), Texte.t("meldung.praemie", [Texte.geld_vz(e.b)]), "stern")
-			"defekt":
-				if Optionen.hole().spiel.pause_bei_ereignis:
-					Spiel.tempo = 0
-				meldungen.melde(Texte.t("meldung.defekt", [Spiel.ort(e.id).n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.defekt_text", [Texte.geld(float(e.get("c", 0.0)))]), "werkzeug")
-			"mangel_warnung":
-				meldungen.melde(Texte.t("meldung.mangel", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.mangel_text", [Texte.monaten(int(e.in_monaten))]), "kunden")
-			"kunde_kuendigt":
-				meldungen.melde(Texte.t("meldung.gekuendigt", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.gekuendigt_text", [int(e.ausfaelle)]) if e.has("ausfaelle") else Texte.t("meldung.gekuendigt_mangel"), "stecker")
-			"alter_hinweis" when not Begleiter.fuehrt() or int(Spiel.s.m) >= Begleiterlage.ALTER_AB:
-				meldungen.melde(Texte.t("alter.kopf", [Spiel.ort(e.id).get("n", "")]), Werte.WARN, func() -> void: leitwarte("werke"); leitstand.gehe("werke", e.id), Texte.t("alter.noch", [Texte.monate(int(e.monate_rest))]), "werkzeug")
-			"mod_gestartet":
-				meldungen.melde(Texte.t("meldung.mod_los"), Werte.GUT, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
-			"mod_verschoben":
-				meldungen.melde(Texte.t("meldung.mod_spaeter"), Werte.WARN, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
-			"oekostrom_knapp":
-				meldungen.melde(Texte.t("meldung.oeko_knapp"), Werte.WARN, func() -> void: leitwarte("umwelt"), SeiteUmwelt.frei_text(), "blatt")
-			"reserve_knapp":
-				meldungen.melde(Texte.t("meldung.reserve"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("meldung.reserve_text", [Texte.geld(float(e.abgabe))]) if float(e.abgabe) >= 1.0 else Texte.t("meldung.reserve_bald"), "strom")
-			"notfall_notstrom":
-				if e.get("automatisch", false):
-					meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(e.kosten)), "notfall")
-			"notfall_abgeschaltet":
-				if not (e.orte as Array).is_empty():
-					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
-			"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
-				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
-			"lieferausfall" when Brennstoff.trifft_uns(str(e.lieferant), str(e.roh)):
-				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
-			"liefervertrag_ende":
-				meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
-			"kraftwerk_ohne_brennstoff" when _ist_neu("brennstoff " + str(e.ort)):
-				meldungen.melde(Texte.t("meldung.ohne_brennstoff"), Werte.ROT, _zeige_ort(e.ort), Spiel.ort(e.ort).get("n", ""), "flamme")
-			"warn_nah":
-				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
-			"warn":
-				if not Begleiter.stand().has("sturm_kommt"):
-					Begleiter.stand().sturm_kommt = 1
-					_zeige_bald(_sturmhinweis)
-				else:
-					meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
-			"krise":
-				## Beim ersten Mal erklaert es der Begleiter.
-				if Begleiter.kommt_noch("krise"):
-					meldungen.melde(Texte.t("fenster.krise"), Werte.WARN, func() -> void: leitwarte("werke"), "", "flamme")
-				else:
-					_zeige_bald(_krise)
-			"over":
-				_warten.clear()
-				_zeige_bald(_pleite)
+					meldungen.melde(Texte.t("meldung.fertig"), Werte.GUT, _zeige_ort(w.id), w.n, "", _mehr_ort(w.id))
+		"join":
+			var b := float(e.get("b", 0.0))
+			meldungen.melde(Texte.t("meldung.anschluss", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), Texte.t("meldung.praemie", [Texte.geld_vz(b)]) if b > 0.0 else "", "stecker", _mehr_ort(e.id))
+		"feed":
+			meldungen.melde(Texte.t("meldung.einspeisung", [Spiel.ort(e.id).n]), Werte.GUT, _zeige_ort(e.id), "", "strom", _mehr_ort(e.id))
+		"plan_fertig":
+			meldungen.melde(Texte.t("planen.fertig"), Werte.GUT, Callable(), Texte.t("planen.abgerissen"), "planen")
+		## Wer schon eine Leitung bekommt, muss nicht mehr fragen.
+		"ask" when not Begleiterlage.hat_leitung(e.id):
+			meldungen.melde(Texte.t("meldung.fragt", [Spiel.ort(e.id).n]), Werte.WARN, _zeige_ort(e.id), "", "stecker", _mehr_ort(e.id))
+		"anfrage":
+			var id: String = e.id
+			var q := Anfragefenster.frage(id)
+			if not q.is_empty():
+				meldungen.melde(Texte.t("auftrag.bauplatz", [q.n]), Werte.TEXT, func() -> void: anfrage.zeige(id), Texte.t("liste.neuer_auftrag"), "brief")
+		"ziel":
+			meldungen.melde(Texte.t("ziel." + e.id), Werte.STROM, func() -> void: leiste.oeffne("entwicklung"), Texte.t("meldung.punkt") if int(e.get("pt", 1)) > 0 else "", "entwicklung")
+		"weg":
+			meldungen.melde(Texte.t("meldung.weg", [e.n]), Werte.ROT, Callable(), Texte.t("meldung.weg_text"))
+		"hitze":
+			meldungen.melde(Texte.t("meldung.hitze"), Werte.WARN, Callable(), Texte.t("meldung.hitze_text"), "sonne")
+		"wachs":
+			meldungen.melde(Texte.t("meldung.wachstum"), Werte.WARN, Callable(), Texte.t("meldung.wachstum_text"), "kurve")
+		"krisend":
+			meldungen.melde(Texte.t("meldung.krisenende"), Werte.GUT)
+		"vertrag":
+			meldungen.melde(Texte.t("meldung.vertrag"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("quelle." + e.k), "brief")
+		"umwelt_strafe":
+			meldungen.melde(Texte.t("meldung.strafe"), Werte.WARN, func() -> void: leitwarte("umwelt"), Texte.t("meldung.strafe_text", [Texte.geld(e.c)]), "blatt")
+		"bau_verzug":
+			meldungen.melde(Texte.t("meldung.verzug", [_bauname(str(e.id))]), Werte.WARN, func() -> void: leitwarte("bau"), Texte.t("meldung.verzug_text"), "baustellen")
+		"bau_nachforderung":
+			meldungen.melde(Texte.t("meldung.nachforderung", [Texte.geld(e.c)]), Werte.WARN, func() -> void: leitwarte("bau"), _bauname(str(e.id)), "baustellen")
+		"bauvertrag_ende":
+			meldungen.melde(Texte.t("meldung.bauvertrag_ende"), Werte.WARN, func() -> void: leitwarte("bau"), _firmenname(str(e.id)), "brief")
+		"projekt_verwertet":
+			meldungen.melde(Texte.t("meldung.verwertet", [e.n]), Werte.ROT, func() -> void: leitwarte("finanzen"), Texte.t("meldung.verwertet_text"), "geld")
+		"wunsch_neu":
+			var w: Dictionary = Spiel.R.buergermeister_wunsch(Spiel.s)
+			if not w.is_empty():
+				meldungen.melde(Texte.t("wunsch.kopf", [w.ort_name]), Werte.TEXT, func() -> void: leitwarte("auftraege"), Texte.t("wunsch." + str(w.art), [int(w.ziel)]), "stern")
+		"wunsch_erfuellt":
+			meldungen.melde(Texte.t("meldung.wunsch_erfuellt", [Spiel.ort(e.ort).get("n", "")]), Werte.GUT, _zeige_ort(e.ort), Texte.t("meldung.praemie", [Texte.geld_vz(e.b)]), "stern")
+		"defekt":
+			if Optionen.hole().spiel.pause_bei_ereignis:
+				Spiel.tempo = 0
+			meldungen.melde(Texte.t("meldung.defekt", [Spiel.ort(e.id).n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.defekt_text", [Texte.geld(float(e.get("c", 0.0)))]), "werkzeug")
+		"mangel_warnung":
+			meldungen.melde(Texte.t("meldung.mangel", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.mangel_text", [Texte.monaten(int(e.in_monaten))]), "kunden")
+		"kunde_kuendigt":
+			meldungen.melde(Texte.t("meldung.gekuendigt", [e.n]), Werte.ROT, _zeige_ort(e.id), Texte.t("meldung.gekuendigt_text", [int(e.ausfaelle)]) if e.has("ausfaelle") else Texte.t("meldung.gekuendigt_mangel"), "stecker")
+		"alter_hinweis" when not Begleiter.fuehrt() or int(Spiel.s.m) >= Begleiterlage.ALTER_AB:
+			meldungen.melde(Texte.t("alter.kopf", [Spiel.ort(e.id).get("n", "")]), Werte.WARN, func() -> void: leitwarte("werke"); leitstand.gehe("werke", e.id), Texte.t("alter.noch", [Texte.monate(int(e.monate_rest))]), "werkzeug")
+		"mod_gestartet":
+			meldungen.melde(Texte.t("meldung.mod_los"), Werte.GUT, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
+		"mod_verschoben":
+			meldungen.melde(Texte.t("meldung.mod_spaeter"), Werte.WARN, _zeige_ort(e.id), Spiel.ort(e.id).get("n", ""), "werkzeug")
+		"oekostrom_knapp":
+			meldungen.melde(Texte.t("meldung.oeko_knapp"), Werte.WARN, func() -> void: leitwarte("umwelt"), SeiteUmwelt.frei_text(), "blatt")
+		"reserve_knapp":
+			meldungen.melde(Texte.t("meldung.reserve"), Werte.WARN, func() -> void: leitwarte("strom"), Texte.t("meldung.reserve_text", [Texte.geld(float(e.abgabe))]) if float(e.abgabe) >= 1.0 else Texte.t("meldung.reserve_bald"), "strom")
+		"notfall_notstrom":
+			if e.get("automatisch", false):
+				meldungen.melde(Texte.t("meldung.notstrom"), Werte.WARN, Callable(), Texte.geld_vz(-float(e.kosten)), "notfall")
+		"notfall_abgeschaltet":
+			if not (e.orte as Array).is_empty():
+				meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
+		"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
+			meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
+		"lieferausfall" when Brennstoff.trifft_uns(str(e.lieferant), str(e.roh)):
+			meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
+		"liefervertrag_ende":
+			meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
+		"kraftwerk_ohne_brennstoff" when _ist_neu("brennstoff " + str(e.ort)):
+			meldungen.melde(Texte.t("meldung.ohne_brennstoff"), Werte.ROT, _zeige_ort(e.ort), Spiel.ort(e.ort).get("n", ""), "flamme")
+		"warn_nah":
+			meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
+		"warn":
+			if not Begleiter.stand().has("sturm_kommt"):
+				Begleiter.stand().sturm_kommt = 1
+				_zeige_bald(_sturmhinweis)
+			else:
+				meldungen.melde(Texte.t("meldung.warnung"), Werte.WARN, Callable(), "", "sturm")
+		"krise":
+			## Beim ersten Mal erklaert es der Begleiter.
+			if Begleiter.kommt_noch("krise"):
+				meldungen.melde(Texte.t("fenster.krise"), Werte.WARN, func() -> void: leitwarte("werke"), "", "flamme")
+			else:
+				_zeige_bald(_krise)
+		"over":
+			_warten.clear()
+			Ton.meldung("notfall")
+			_zeige_bald(_pleite)
+	## Was still bleibt, macht auch keinen Ton.
+	if meldungen.anzahl() + _warten.size() != bisher:
+		Ton.meldung(Ton.EREIGNIS.get(str(e.t), ""))
 
 
 static func _firmenname(id: String) -> String:
@@ -584,6 +597,7 @@ func _nach_notfall() -> void:
 
 
 func _sturm(ids: Array) -> void:
+	Ton.meldung("warnung")
 	zeitung.sturm(ids)
 	bed.zeige("linie", ids[0])
 

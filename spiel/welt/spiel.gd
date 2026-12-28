@@ -466,11 +466,14 @@ func _uhr(schritt: float) -> void:
 
 # ---------- Aktionen ----------
 ## Fuer Helfer wie Brennstoff, die selbst mit den Regeln sprechen
-func stand_geaendert() -> void:
-	_geaendert()
+func stand_geaendert(klang: String = "") -> void:
+	_geaendert(klang)
 
 
-func _geaendert() -> void:
+## klang: was man dazu hoert, siehe Ton
+func _geaendert(klang: String = "") -> void:
+	if klang:
+		Ton.spiele(klang)
 	_nr += 1
 	planung.pruefe()
 	stand_neu.emit()
@@ -484,7 +487,7 @@ func baue(k: String, x: float, z: float, bezahlen: String = "kasse") -> String:
 	var n: Dictionary = R.baue(s, k, x, z, {bezahlen = bezahlen})
 	if n.is_empty():
 		return ""
-	_geaendert()
+	_geaendert("auftrag")
 	return n.id
 
 
@@ -495,7 +498,7 @@ func lege_park_an(k: String, ids: Array, anzahl: int) -> String:
 		return ""
 	if anzahl > 0:
 		R.baue_anlagen(s, n.id, anzahl)
-	_geaendert()
+	_geaendert("auftrag")
 	return n.id
 
 
@@ -505,14 +508,14 @@ func erweitere_park(id: String, ids: Array, anzahl: int) -> String:
 	if g.is_empty():
 		if anzahl > 0:
 			g = R.baue_anlagen(s, id, anzahl)
-		_geaendert()
+		_geaendert("auftrag")
 	return g
 
 
 func baue_anlagen(id: String, anzahl: int) -> String:
 	var g: String = R.baue_anlagen(s, id, anzahl)
 	if g.is_empty():
-		_geaendert()
+		_geaendert("auftrag")
 	return g
 
 
@@ -520,7 +523,7 @@ func baue_leitung(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart
 	var l: Dictionary = R.baue_leitung(s, a, b, wunsch, Leitungsart.werte(wie))
 	if l.is_empty():
 		return -1
-	_geaendert()
+	_geaendert("leitung_fertig")
 	return int(l.id)
 
 
@@ -529,14 +532,14 @@ func baue_abzweig(id: int, stelle: Vector2, nach: String) -> int:
 	var e: Dictionary = R.baue_abzweig(s, id, stelle.x, stelle.y, nach)
 	if e.is_empty():
 		return -1
-	_geaendert()
+	_geaendert("leitung_fertig")
 	return int(e.id)
 
 
 func wandle_um(id: String, ziel: String) -> bool:
 	if not R.wandle_um(s, id, ziel):
 		return false
-	_geaendert()
+	_geaendert("auftrag")
 	return true
 
 
@@ -547,7 +550,7 @@ func repariere(ids: Array) -> bool:
 		if not l.is_empty() and str(reparatur(l).grund).is_empty() and R.repariere(s, l):
 			ja = true
 	if ja:
-		_geaendert()
+		_geaendert("auftrag")
 	return ja
 
 
@@ -573,19 +576,19 @@ func reisse_ab(was: Dictionary) -> void:
 		if str(p.t) in ["mod", "ausbau", "park_bau"]:
 			return (s.sites as Dictionary).has(str(p.id))
 		return p in (s.proj as Array))
-	_geaendert()
+	_geaendert("abriss")
 
 
 func kaufe_feld(f: String) -> bool:
 	if not R.kaufe_feld(s, f):
 		return false
-	_geaendert()
+	_geaendert("geld")
 	return true
 
 
 func antworte(id: String, platz: int) -> String:
 	var n: Dictionary = R.antworte(s, id, platz)
-	_geaendert()
+	_geaendert("" if n.is_empty() else "vertrag")
 	return n.get("id", "")
 
 
@@ -593,7 +596,7 @@ func antworte(id: String, platz: int) -> String:
 func nimm_an(id: String) -> bool:
 	if not R.nimm_an(s, id):
 		return false
-	_geaendert()
+	_geaendert("vertrag")
 	return true
 
 
@@ -614,14 +617,14 @@ func setze_tarif(id: String, tarif: String) -> bool:
 func lerne(k: String) -> bool:
 	if not R.lerne(s, k):
 		return false
-	_geaendert()
+	_geaendert("punkt")
 	return true
 
 
 func kredit() -> bool:
 	if not R.kredit(s):
 		return false
-	_geaendert()
+	_geaendert("geld")
 	return true
 
 
@@ -629,14 +632,14 @@ func kredit() -> bool:
 func nimm_kredit(art_: String, ziel: String = "") -> bool:
 	if not R.kredit_aufnehmen(s, art_, ziel):
 		return false
-	_geaendert()
+	_geaendert("geld")
 	return true
 
 
 func tilge(i: int) -> bool:
 	if not R.sondertilgung(s, i):
 		return false
-	_geaendert()
+	_geaendert("geld")
 	return true
 
 
@@ -647,21 +650,21 @@ func r2() -> bool:
 func vertrag(k: String) -> bool:
 	if not R.vertrag(s, k):
 		return false
-	_geaendert()
+	_geaendert("vertrag")
 	return true
 
 
 func baue_aus(w: Dictionary) -> bool:
 	if not R.baue_aus(s, w):
 		return false
-	_geaendert()
+	_geaendert("auftrag")
 	return true
 
 
 func modernisiere(w: Dictionary) -> bool:
 	if not R.modernisiere(s, w):
 		return false
-	_geaendert()
+	_geaendert("auftrag")
 	return true
 
 
@@ -669,7 +672,7 @@ func modernisiere(w: Dictionary) -> bool:
 func plane_modernisierung(id: String, monat: int) -> String:
 	var g: String = R.plane_modernisierung(s, id, monat)
 	if g.is_empty():
-		_geaendert()
+		_geaendert("auftrag")
 	return g
 
 
@@ -680,7 +683,7 @@ func setze_vorsorge(werte: Dictionary) -> void:
 
 func abschaltvertrag(id: String, an: bool) -> void:
 	if R.abschaltvertrag(s, id, an):
-		_geaendert()
+		_geaendert("vertrag")
 
 
 func kann_abschaltvertrag(w: Dictionary) -> bool:
@@ -695,7 +698,7 @@ func setze_gruppen(liste: Array) -> void:
 func verstaerke(id: int) -> bool:
 	if not R.verstaerke_leitung(s, leitung(id)):
 		return false
-	_geaendert()
+	_geaendert("auftrag")
 	return true
 
 
@@ -886,7 +889,7 @@ func lage_jetzt() -> Dictionary:
 
 func bauvertrag(id: String) -> void:
 	if R.kuendige_bauvertrag(s) if id == "eigen" else R.schliesse_bauvertrag(s, id):
-		_geaendert()
+		_geaendert("vertrag")
 
 
 ## Laufender Projektkredit eines Kraftwerks, leer ohne
@@ -908,7 +911,7 @@ func baufirma() -> Dictionary:
 
 func grosskunde(id: String) -> void:
 	if R.schliesse_grosskunden_vertrag(s, id):
-		_geaendert()
+		_geaendert("vertrag")
 
 
 ## Laufender Liefervertrag eines Kunden: Monate, die er noch gilt. 0 = keiner
@@ -1086,7 +1089,7 @@ func wetterart() -> String:
 
 func importvertrag(id: String) -> void:
 	if R.schliesse_importvertrag(s, id):
-		_geaendert()
+		_geaendert("vertrag")
 
 
 ## Import und Export je Jahr, siehe Regeln.aussenhandel

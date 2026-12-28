@@ -43,6 +43,7 @@ func _ready() -> void:
 	kamera.gesperrt = true
 	_gleite(0.0)
 	kamera.springe()
+	Ton.welt.betrete(land, kamera, wetter, true)
 	_baue_schatten()
 
 

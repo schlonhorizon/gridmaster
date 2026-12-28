@@ -13,6 +13,7 @@ boot_splash/show_image=false
 
 Texte="*res://ui/texte.gd"
 Spiel="*res://welt/spiel.gd"
+Ton="*res://welt/ton.gd"
 
 [display]
 

@@ -126,16 +126,16 @@ static func setze(id: String, werte: Dictionary) -> String:
 
 
 static func schliesse_vertrag(lieferant: String, roh: String, menge: float) -> String:
-	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge))
+	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge), "vertrag")
 
 
 static func kuendige_vertrag(id: String) -> String:
 	return _fertig(Regeln.kuendige_liefervertrag(Spiel.s, id))
 
 
-static func _fertig(grund: String) -> String:
+static func _fertig(grund: String, klang: String = "") -> String:
 	if grund.is_empty():
-		Spiel.stand_geaendert()
+		Spiel.stand_geaendert(klang)
 	return grund
 
 

@@ -74,6 +74,7 @@ func _ready() -> void:
 	ui.land = land
 	ui.start = self
 	add_child(ui)
+	Ton.welt.betrete(land, kamera, wetter)
 	Spiel.spiel_neu.connect(_alles_neu)
 	Spiel.tempo_neu.connect(func() -> void:
 		if Spiel.tempo > 0:
