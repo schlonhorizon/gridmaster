@@ -196,6 +196,10 @@ func _init() -> void:
 				_pruefe(platz.richtung.is_normalized() and platz.ort.is_finite(), art + " Anschlusslage")
 				if art.begins_with("wasser") or art in ["hafen", "kohlehafen"]:
 					_pruefe(platz.richtung.y <= 0, art + " Anschluss im Wasser")
+	for miene: String in ["neutral", "freut_sich", "besorgt", "erklaert", "ueberrascht", "nachdenklich", "zeigt"]:
+		var bild := load("res://modelle/begleiter/%s.png" % miene) as Texture2D
+		_pruefe(bild != null and bild.get_size() == Vector2(512, 576)
+				and bild.get_image().get_pixel(0, 0).a < 0.02 and bild.get_image().get_pixel(256, 150).a > 0.98, miene + " Porträtformat")
 	var nord := load("res://modelle/menue/karte_nordland.png") as Texture2D
 	_pruefe(nord != null and nord.get_size() == Vector2(840, 352), "Menükarte Nordland")
 	for name: String in ["gaskrise", "sturm", "flaute", "hitze", "kaelte", "notfall"]:

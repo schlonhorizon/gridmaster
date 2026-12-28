@@ -2,22 +2,23 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen** Ja, bis Punkt 4 einschließlich im Commit `modelle: Tankwagen, Kohlelaster, kurzer Zug und Gastanker` auf `agent/modelle`.
+**Bereit zum Einbauen** Ja, bis Punkt 5 einschließlich im Commit `modelle: Begleiter denkt nach und zeigt nach rechts` auf `agent/modelle`.
 
 ### Fertig
 
 - **1. Neun Lager mit sichtbarem Füllstand** `e79e3ab` [Leer und voll](../bilder/modelle/r7/fuellstand.png), [Kohle](../bilder/modelle/r7/lager_k.png), [Gas](../bilder/modelle/r7/lager_g.png), [Öl](../bilder/modelle/r7/lager_o.png). Import und Start erfolgreich. Alle Lagertests bestanden.
 - **2. Zehn Symbole für Vorrat und Versorgung** `8a2208a` [Kartenprobe bei 18, 32 und 48 px](../bilder/modelle/r7/symbole.png). Alle 62 Symbolprüfungen bestanden.
 - **3. Nordland mit zwölf Gebieten und zwei Wahrzeichen** `a519125` [Menübild](../../spiel/modelle/menue/karte_nordland.png), [Kesselstadt](../bilder/modelle/r7/kessel.png), [Seestadt](../bilder/modelle/r7/seestadt.png), [Chemiepark](../bilder/modelle/r7/chem.png), [Rechenzentrum](../bilder/modelle/r7/rz.png) in Nordland12 mit Regeln 98ff050.
-- **4. Tankwagen, Kohlelaster, kurzer Zug und Gastanker** [Laster](../bilder/modelle/r7/laster.png), [Zug](../bilder/modelle/r7/zug.png), [Tanker in der Nordbucht](../bilder/modelle/r7/tanker.png).
+- **4. Tankwagen, Kohlelaster, kurzer Zug und Gastanker** `482f5eb` [Laster](../bilder/modelle/r7/laster.png), [Zug](../bilder/modelle/r7/zug.png), [Tanker in der Nordbucht](../bilder/modelle/r7/tanker.png).
+- **5. Begleiter denkt nach und zeigt nach rechts** [Vergleich mit neutral und erklärt](../bilder/modelle/r7/begleiter.png) auf Nordland und dunklem Grund bei 150 × 168. Alle sieben PNGs auf Größe und Alpha geprüft.
 
-**Offen** 5–6. Tagebauradius weicht weiter ab.
+**Offen** 6. Tagebauradius weicht weiter ab.
 
-**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG. Rechenzentrum als Anfrage bei (105, 8) platziert. Kupferkuppel und Leuchtturm als Ortsmitten. `tankwagen`, `kohlelaster`, `kohlezug_kurz` mit zwei Wagen und `gastanker` fahren nach +Z.
+**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`. `vorrat`, `lager_k`, `lager_g`, `lager_o`, `lieferant`, `liefervertrag`, `tagespreis`, `versorgung`, `vorrat_knapp`, `lieferausfall` als SVG. Rechenzentrum als Anfrage bei (105, 8) platziert. Kupferkuppel und Leuchtturm als Ortsmitten. `tankwagen`, `kohlelaster`, `kohlezug_kurz` mit zwei Wagen und `gastanker` fahren nach +Z. `nachdenklich` und `zeigt` mit Imagegen nach den vorhandenen Porträts erstellt. Zeigegeste nach rechts.
 
 **Wünsche an andere** Welt ruft `Modelle.fuellstand(knoten, anteil, roh)` auf. Regeln gleicht den Tagebauradius ab. Welt nutzt auf nordland12 für `kessel` und `seestadt` die Schlüssel `wahrzeichen_kessel` und `wahrzeichen_seestadt` anstelle von `rathaus`.
 
-**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster. Automatischer Austausch im Spiel. Fahrten im Verkehrsnetz.
+**Nicht getestet** Lagerzuordnung im laufenden Spiel. Einbindung in die Lagerfenster. Automatischer Austausch im Spiel. Fahrten im Verkehrsnetz. Mienenwechsel im Dialogfenster.
 
 ## Runde 6
 
