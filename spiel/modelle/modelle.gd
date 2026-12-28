@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"marschhof", "weide", "saatfeld", "waldstueck", "feldweg", "schaf", "schafherde",
 	"tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker",
 	"wahrzeichen_kessel", "wahrzeichen_seestadt",
 	"lager_k_m", "lager_k_g", "lager_g_m", "lager_g_g", "lager_o", "lager_o_m", "lager_o_g",
@@ -346,6 +347,8 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		Gewerbe.baue(b, plan, art.get_slice("_", 0), 2)
 	elif art in Gewerbe.ARTEN:
 		Gewerbe.baue(b, plan, art, variante)
+	elif art in ["marschhof", "weide", "saatfeld", "waldstueck", "feldweg", "schaf", "schafherde"]:
+		Landschaft.nordflur(b, art)
 	elif art in ["acker", "kornfeld", "hecke", "einzelhof", "bootssteg"]:
 		Landschaft.flur(b, art)
 	elif art in NETZE:
