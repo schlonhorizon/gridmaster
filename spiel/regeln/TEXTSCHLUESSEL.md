@@ -266,3 +266,38 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `geld.grund.reserve` | Regelenergie-Umlage wegen fehlender Reserve |
 | `ereignis.oekostrom_knapp` | Ökostrom-Versprechen unterdeckt ({deck} % Deckung, Vertrauensverlust). |
 | `ereignis.reserve_knapp` | Dauerhaft negative Reserve (−{defizit} MW): Regelenergie-Umlage ({abgabe} Tsd. €/Monat). |
+
+## Runde 7 – Nordland, Brennstoff & Lager, R6-Restpunkte & Menü
+| Schlüssel | Bedeutung / kurzer Vorschlag |
+|---|---|
+| `grund.zu_nah_haus` | Zu nah an Wohnhäusern. Windräder brauchen mindestens eine Zelle Abstand. |
+| `grund.zu_weit_lager` | Das Kraftwerk liegt außerhalb der 60-km-Reichweite dieses Lagers. |
+| `grund.kein_lager` | Dieser Ort ist kein Brennstofflager. |
+| `grund.rohstoff_ungueltig` | Ungültiger Brennstoff für dieses Lager oder diesen Vertrag. |
+| `grund.rohstoff_passt_nicht` | Der Brennstoff des Kraftwerks passt nicht zu diesem Lager. |
+| `grund.braucht_kohlehafen` | Für diesen Seelieferanten brauchst du einen fertigen Kohlehafen. |
+| `grund.lieferausfall` | Dieser Lieferant kann nach einem Ausfall vorübergehend keine neuen Verträge annehmen. |
+| `grund.unbekannter_lieferant` | Unbekannter Brennstofflieferant. |
+| `grund.unbekannter_vertrag` | Unbekannter Liefervertrag. |
+| `grund.menge_ungueltig` | Die Vertragsmenge liegt außerhalb der erlaubten Grenzen. |
+| `grund.kein_brennstoff` | Kein Brennstoff im Lager und kein Direktkauf mehr frei. |
+| `grund.vorrat_knapp` | Der Vorrat im Lager wird knapp. |
+| `grund.direktkauf_begrenzt` | Ohne Lager ist der monatliche Direktkauf begrenzt. |
+| `grund.ort_nicht_angeschlossen` | Dieser Betrieb ist noch nicht ans Stromnetz angeschlossen. |
+| `grund.zu_klein_abschaltvertrag` | Abschaltverträge gibt es erst ab 4 MW Anschlussleistung. |
+| `ereignis.vorrat_knapp` | Der Vorrat in {n} reicht nur noch kurz ({monate} Monate). |
+| `ereignis.lieferausfall` | Lieferausfall bei {lieferant}: {roh} bleibt für {dauer} Monate aus. |
+| `ereignis.kraftwerk_ohne_brennstoff` | {n} steht ohne Brennstoff still. |
+| `ereignis.liefervertrag_ende` | Der Liefervertrag mit {lieferant} ist ausgelaufen. |
+| `ereignis.leitung_knapp` | Die Leitung {a}–{b} ist im Monatsschnitt zu {auslastung} % ausgelastet. |
+| `menue.version` | Demo 0.7 |
+| `menue.protokoll_oeffnen` | Protokoll öffnen |
+| `menue.einfuehrung` | Einführung |
+| `menue.an` | An |
+| `menue.aus` | Aus |
+| `menue.einfuehrung_an_d` | Aiden begleitet dich durch die ersten Schritte und erklärt neue Bereiche, sobald sie wichtig werden. |
+| `menue.einfuehrung_aus_d` | Du startest direkt im freien Spiel ohne die Einführungsschritte. |
+| `menue.karte_nordland12` | Nordland |
+| `menue.karte_nordland12_d` | Auf dieser großen Karte wachsen zwölf Gebiete mit Hauptstadt, Industriebecken und Nordbucht zusammen. |
+| `opt.begleiter_an` | Aiden erklärt Neues |
+| `opt.begleiter_nochmal` | Einführung neu starten |

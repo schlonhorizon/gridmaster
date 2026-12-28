@@ -507,8 +507,16 @@ static func darf_reparieren(s: Dictionary, l: Dictionary) -> String:
 	for p: Dictionary in s["proj"]:
 		if String(p["t"]) == "fix" and int(p["id"]) == lid:
 			return "grund.reparatur_laeuft"
-	if RegelnR2.ist_r2(s) and not ist_leitung_umgestuerzt(s, l):
-		return "grund.nicht_umgestuerzt"
+	if RegelnR2.ist_r2(s):
+		if not ist_leitung_umgestuerzt(s, l):
+			return "grund.nicht_umgestuerzt"
+		if bool(s.get("over", 0)):
+			return "grund.spiel_beendet"
+		var kosten_r: float = reparaturkosten(l, s)
+		var spielraum: float = float(s["cash"]) - (RegelnR2.pleite_grenze(s) + 150.0)
+		if spielraum < kosten_r:
+			return "grund.kein_geld|%d" % int(ceil(kosten_r - spielraum))
+		return ""
 	return darf_zahlen(s, reparaturkosten(l, s))
 
 

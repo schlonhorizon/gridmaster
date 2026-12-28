@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–5 (`nordland12`, Brennstoff & Lager, R6-Restpunkte, Menü & Protokoll, Texte) bereit: ja** (145 Prüfungen, 0 Fehler; Modellprüfung 206 Modelle, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 komplett bereit: ja** (alle Abschnitte 1–6 fertig, Balancing für Buchtal & Nordland dokumentiert, 145 Prüfungen / 0 Fehler, 206 Modelle / 0 Fehler, 76 Stil-Dateien / 0 Verstöße, Windows-Export & CI grün) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
@@ -26,12 +26,21 @@
   - `spiel/regeln/protokoll.gd` (`RegelnProtokoll`, Schalter `"spielprotokoll": true` in `spiel/daten/ideen.json`): schreibt lokal nach `user://spielstaende/protokoll_<zeit>.json` (Begleiter-Schritte/-Themen + Dauer, Jahreswerte Kasse/Ausfälle/Gebautes, Spieldauer, Fehler; nichts verschickt, kein Benutzer-/Rechnername). Knopf **„Protokoll öffnen“** im Hauptmenü, Pausemenü und in den Optionen.
   - `spiel/menue/hauptmenue.gd`: dezente Versionsnummer (`Demo 0.7`) rechts unten.
   - `spiel/export_presets.cfg` & `.github/workflows/windows.yml`: eigenständige `Gridmaster.exe` (`embed_pck=true`, `export_console_wrapper=0`, `include_filter="*.json"`), mit zusätzlichem `windows-latest`-Prüfjob in CI, der die exportierte `Gridmaster.exe --headless --quit-after 3` ohne Godot startet.
-- **Abschnitt 5 (Texte nach `docs/TEXTE.md`) — bereit: ja:**
+- **Abschnitt 5 (Texte nach `docs/TEXTE.md`) — bereit: ja (`0dc2188`):**
   - Alle 50 Entwicklungs-Beschreibungen (`d` und `wirkung`) in `spiel/regeln/entwicklung.gd`, alle Bauwerks-Beschreibungen in `spiel/regeln/daten.gd`, Schwierigkeiten in `r2.gd`, Kreditarten in `finanz.gd`, Baufirmen in `baufirmen.gd`, Importverträge in `handel.gd` sowie Karten- und Schwierigkeitsbeschreibungen in `spiel/menue/menue_texte_standard.json` auf vollständige, natürlich lesbare Sätze umgestellt.
   - Alle Gedankenstriche als Pausen (`—`), abgehackten Fragmente und Werbewörter (`Effizienz`, `ideal`, `Rückgrat` u. a.) entfernt; alle Zahlen und Wirkungen gegen den Code geprüft und berichtigt (u. a. `boerse` +14 Import / +7 Export / +2 MW, `hafenhandel` +6 Export / +2 MW, `wasser_m`/`wasser_g` schalten 24/48 MW frei, `geo_sk`/`psw_sk` gelten im Gebirge für Buchtal und Nordland, `vertrag` −8 % auf Lieferverträge).
+- **Abschnitt 6 (Balancing auf Buchtal & Nordland, Doku & Abschluss) — bereit: ja:**
+  - Vier echte Regel-Fehler im Balancing aufgedeckt und behoben: Sommerfüllungs-Überlauf & April-Cash-Schock in `rohstoffe.gd`, Einstandspreis-/Steuerfehler bei Lieferverträgen, Krisen-Rückfall leerer Lager mit Tagespreis sowie die Sturmreparatur-Sperre im Dispo (`bauen.gd`).
+  - `RegelnR2.pleite_grenze(s)` (Anlagenwert-gebundener Dispo-Rahmen auf Entspannt/Normal, Hart unverändert −1.500 Tsd. €), gestaffelte Reserve-Umlage mit Baurabatt auch für Brennstofflager, sanfte Inflations-Abflachung ab Jahr 13 sowie angepasste Spätspiel-Gebietspreise in `nordland12.json`.
+  - Alle 3 Spielstile (`standard`, `mensch`, `planlos`) auf beiden Karten gelaufen (`buchtal2` 13 Jahre, `nordland12` 20 Jahre), plus `Entspannt`/`Hart`, reine Wind-/Sonnenpartie und Lager-Vergleich — vollständig mit echten Zahlen in `docs/status/balancing.md`:
+    - **Buchtal (`buchtal2`, 13 Jahre):** `Normal standard` **0 / 10 Pleiten**, `Normal mensch` **0 / 10 Pleiten**, `Normal planlos` **1 / 10 Pleiten** (Ziel ≤ 3 / 10; 8 / 10 J4–7 schwierig & gefangen), `Entspannt planlos` **0 / 10 Pleiten** (Ziel 0 / 10), reine Wind-/Sonnenpartie **0 / 5 Pleiten**.
+    - **Nordland (`nordland12`, 20 Jahre, Normal):** `standard` **0 / 5 Pleiten**, **4,80 Gebiete** in Jahr 8 (bis 8 Gebiete in J20, `planlos` **6,00** in J8, `mensch` bis **8 Gebiete** inkl. Meer 3/5), längste Ruhephase **3 Monate** (`planlos` 6 Monate, Ziel < 24 Monate), **94,6 Aktionen** in Jahr 13–20.
+    - **Lager-Vergleich (`--lager-test`, 5 Seeds × 24 Mon., 2× Gas):** **`+3.397 Tsd. €`** (**`+1.698 Tsd. €/Jahr`**) realer Nettovorteil mit `lager_g_m`, Eigen-Reserve **16,1 → 26,5 MW**.
+  - `spiel/regeln/REGELWERK2.md` (Abschnitt 15) und `spiel/regeln/TEXTSCHLUESSEL.md` für Runde 7 aktualisiert.
+  - Abschließender Check auf `origin/agent/welt` (`825ecad`): dort meldet `docs/status/welt.md` für Runde 7 noch „nein, Abschnitte 5 und 6 fehlen noch“ — daher wurde `origin/agent/welt` nicht verfrüht gemergt (der Spielstand-Stand aus Schritt 0 ist bereits drin).
 
 ## Runde 7 – Offen
-- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt, Lager-Rentabilität, reine Wind- und Sonnenpartie), Doku, abschließender Welt-Merge & CI
+- Nichts (alle Abschnitte 1–6 von Runde 7 sind fertig, geprüft, dokumentiert und gepusht; ein späterer Merge von `origin/agent/welt` erfolgt, sobald dort „Runde 7 bereit: ja“ gemeldet wird).
 
 ## Wünsche an andere (Runde 7)
 - **An `agent/welt` (Claude Code):**
@@ -276,9 +285,15 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - **Runde-6-Schalter in `spiel/daten/ideen.json` (alle abschaltbar gemäß `runde6-absprache.md`):** `vorsorge` (automatische Notfall-Vorsorge), `abschaltvertrag` (große Betriebe −12 % Preis, bis 4×/Jahr straffrei abschaltbar), `doppel_stromkreis` (`l.sys = 2` auf denselben Masten), `erdkabel` (`l.kabel = 1`, 20 kV bis 15 km, sturmsicher), `entlastung` (durchgerechnete Entlastungsvorschläge für volle Leitungen) und `planungsmodus` (`s.plan` mit automatischem Rückbau erst nach Fertigstellung aller Neubauten).
 
 ## Offen
-- Nichts (alle Abschnitte 1–7 von Runde 6 sind abgeschlossen, geprüft und gepusht).
+- Nichts (alle Abschnitte 1–6 von Runde 7 sind abgeschlossen, geprüft und gepusht).
 
 ## Selbst entschieden
+- **Runde 7:**
+  - `nordland12.json`: Späte Gebietspreise (`kohle 2400`, `hoch 3200`, `bucht 3500`, `stadt 3600` mit `ruhe: 3`, `becken 4600` mit `mw: 48`) an die progressive Gewinnsteuer und das 20-Jahres-Tempo angepasst, damit die zweite Kartenhälfte in Jahr 9–20 erschließbar bleibt.
+  - Sommerfüllung in `rohstoffe.gd` streckt die fehlende Menge gleichmäßig über die Restmonate des Fensters (max. 35 % Kapazität/Monat) und pausiert spekulatives Vorfüllen unter `−400 Tsd. €` Kasse; nicht abgerufene Liefervertragsmengen kosten 15 % Bereitschaftsgebühr statt 100 % Totalverlust.
+  - Insolvenzgrenze `RegelnR2.pleite_grenze(s)` skaliert auf Entspannt/Normal sanft mit dem Anlagenwert (`22 %` bzw. `14 %`), während `Hart` fest bei `−1.500 Tsd. €` bleibt; Sturmreparaturen (`darf_reparieren`) sind in R2 aus dem Dispo-Rahmen bezahlbar.
+  - Reserve-Umlage auf Normal zweistufig gestaffelt (6–16 MW mild, > 16 MW steil, Deckel 340 Tsd. €/Mon.) und ab Jahr 13 sanfte Inflations-Abflachung (`× 0,45` Bau/Unterhalt, `× 0,50` CO₂), damit 20-Jahres-Partien auf Nordland spielbar bleiben.
+  - Spielprotokoll (`spiel/regeln/protokoll.gd`) als einzeln abschaltbare Idee (`"spielprotokoll": true` in `spiel/daten/ideen.json`) umgesetzt.
 - **Runde 6:**
   - `buchtal2.json`: 5 Wasserstellen entlang des Bergflusses im Hochtal (`ws1`–`ws5`: 3× `wasser`, 1× `wasser_m`, 1× `wasser_g`, `winkel = atan2(dx, dz)` stromabwärts passend zu `spiel/welt/land.gd`); `nordland.json` analog auf `R = 50` mit 4 Wasserstellen im Hochgebirge.
   - Flächenparks (`windpark`, `solarpark`, `seepark`, `tagebau`): Sechseck-Raster `2,5 km` mit axialer ID `"q,r"`, Pacht je Zelle/Monat (`2,2` / `1,4` / `4,5` / `3,0` Tsd. €), Anlagengröße & Zellengrenze steigen mit `_m`/`_g`-Entwicklungsstufen; Modernisierung führt automatisch Repowering auf aktuelle Anlagenleistung aus.
@@ -296,6 +311,6 @@ Jede Idee ist einzeln über `spiel/daten/ideen.json` abschaltbar (`false` schalt
 - Bereich Welt (`spiel/welt/spiel.gd`): Nach Merge von `agent/regeln` können `Regeln.wasserstellen(s)`, `Regeln.parkzellen/park_vorschau/lege_park_an/erweitere_park/baue_anlagen`, `Regeln.setze_vorsorge/mangel/abschaltvertrag`, `Regeln.altern/plane_modernisierung`, `Regeln.zweites_system/entlastung/netzansicht/plan_*`, `Regeln.strom_jetzt(...).moeglich` und `Regeln.setze_gruppen/gruppenbild` direkt angebunden werden.
 
 ## Nicht getestet
-- Grafische Darstellung von `spiel/menue/` und den neuen Runde-6-Karten/Parks/Ansichten auf einem echten Bildschirm (nur Headless-Start `--import` / `--quit-after 5`, `pruefe.gd`, `pruefe_stil.gd` und 13-Jahres-Balancing mit `spieler.gd` geprüft).
-- Interaktive Nutzung der neuen Runde-6-Funktionen im Zusammenspiel mit den noch parallel entstehenden UI-/Welt-Erweiterungen in `agent/welt` und 3D-Modellen in `agent/modelle`.
-- Reiner Rohstoffverkauf-Test auf `buchtal2` (Tagebau wurde auf Flächenmodell umgestellt; `spieler.gd --rohstoff-test` wurde in Runde 6 nicht erneut ausgeführt).
+- Grafische Darstellung und interaktive Bedienung von `spiel/menue/` (inkl. neuer Einführung-Wahl, Aiden-Optionen, Protokoll-Knopf, Nordland-Kartenbild) sowie der 3D-Welt auf einem echten Bildschirm (geprüft wurden Headless `--import`, `--quit-after 5`, `pruefe.gd`, `pruefe_modelle.gd`, `pruefe_stil.gd`, Windows-CI-Start `Gridmaster.exe --headless --quit-after 3` und die 13-/20-Jahres-Balancing-Läufe mit `spieler.gd`).
+- `nordland12` auf den Schwierigkeiten `Entspannt` und `Hart` (auf `nordland12` wurden alle drei Spielstile auf `Normal` über 20 Jahre geprüft).
+- Zusammengemergter Endstand mit `origin/agent/welt` für Runde 7 (dort meldet `docs/status/welt.md` zum Zeitpunkt des Abschlusses noch „Runde 7 nein, Abschnitte 5 und 6 fehlen noch“).

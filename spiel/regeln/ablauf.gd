@@ -667,7 +667,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 				ev.append({"t": "warn_nah"})
 	elif sm % 12 == 5 and (s["lines"] as Array).size() > 1:
 		ev.append({"t": "warn"})
-	if float(s["cash"]) < -1500.0:
+	if float(s["cash"]) < RegelnR2.pleite_grenze(s):
 		s["over"] = 1
 		ev.append({"t": "over"})
 	s["wx"] = wetter(s, sm)

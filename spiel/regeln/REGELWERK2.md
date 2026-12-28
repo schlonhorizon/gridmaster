@@ -559,6 +559,53 @@ Regeln.gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dictionary
 - Dauerhaft negative Reserve (ab Monat 12, nach 2 Übergangsmonaten, Defizit > 2,5 MW) löst eine steigende Regelenergie-Umlage (`guv.reserve`, `reserve_knapp`) aus, halbiert während aktivem Neubau regelbarer Leistung/Speicher — chronischer Reservemangel wirft keine Rekordgewinne mehr ab.
 - `s["gruppen"] = [{id, name, orte: [ort_id]}]` und `gruppenbild(s, ids, tag)` rechnen einen 24-Stunden-Typtag (`soa..wic`) isoliert für die gewählte Auswahl aus Kunden, Kraftwerken, Speichern und Netzanschlüssen.
 
+---
+
+## 15. Runde 7: Karte Nordland (12 Gebiete), Brennstoff & Lager, R6-Restpunkte, Protokoll & Balancing
+
+### Karte Nordland (`nordland12.json`)
+- Neue große Karte `spiel/daten/karten/nordland12.json` (`R = 50`, im Menü freigeschaltet als „Nordland“): 12 zusammenhängende Gebiete (`alt`, `aue`, `marsch`, `west`, `huegel`, `hafen`, `see`, `kohle`, `stadt`, `becken`, `hoch`, `bucht`), Start identisch zu Buchtal (`alt`, `akw`, `muehl`, `saege`, `netz_start`), 4 feste Wasserstellen im Bergfluss (`hoch`).
+- Vorkommen in `spiel/regeln/vorkommen_nordland12.json`: Braun- und Steinkohle im `kohle`-Revier, Gas in `marsch` und `hafen`, Öl und Gas in `bucht`, Erdwärme in `hoch`.
+- Bedingungen und Preise sind so gestaffelt, dass ab Jahr 2 jederzeit mindestens zwei Nachbargebiete wählbar bleiben (`aue`/`marsch` → `huegel`/`west`/`see` → `hafen`/`kohle` → `hoch`/`bucht`/`stadt`/`becken`).
+
+### Brennstoff & Lager (`rohstoffe.gd`, `daten.gd`)
+Ersetzt den bisherigen unbegrenzten Zukauf und die landesweite Sofort-Förderung:
+- **9 Lagergrößen** (3 je Brennstoff, kleine Lager `lager_g`, `lager_k`, `lager_o` ohne Fähigkeit baubar; `_m` ab `lager_sk`; `_g` ab `vertrag`/`hafenhandel`, direkt vor Ort ausbaubar):
+  - Gas: `lager_g` (8.000 MWh), `lager_g_m` (24.000 MWh), `lager_g_g` (60.000 MWh)
+  - Kohle (Stein- oder Braunkohle wählbar über `roh`): `lager_k` (14.000 MWh), `lager_k_m` (42.000 MWh), `lager_k_g` (100.000 MWh)
+  - Öl: `lager_o` (10.000 MWh), `lager_o_m` (30.000 MWh), `lager_o_g` (75.000 MWh)
+- **Reichweite & Transport:** Lager und Förderung wirken bis **60 km** (`REICHWEITE`); die Entfernung verursacht Transportkosten (`min(12, dist * 0,14)` €/MWh) statt Leitungen auf der Karte.
+- **Voreinstellungen:** Ein neu gebautes Lager übernimmt automatisch freie passende Kraftwerke im 60-km-Umkreis, nutzt den Tagespreis und füllt günstig im Sommer (`ab = 4`, `bis = 9`, `ziel = 0,85`, gestreckt über die Restmonate des Fensters).
+- **Saisonpreise, Direktkauf-Grenze & Lieferanten:** Gas ist im Sommer deutlich günstiger (Faktor 0,78–0,88) als im Winter (bis 1,28). Ohne Lager gilt ein begrenzter Direktkauf mit +15 % Aufschlag (`DIREKT_GRENZE_NORMAL` / `DIREKT_GRENZE_KRISE`; Altdorfs Startkraftwerk `akw` bleibt davon auch in Gaskrisen unberührt). Feste Lieferanten bieten 12-Monats-Verträge mit Preis, Mindestmenge und Zuverlässigkeit (inkl. möglichem Lieferausfall `lieferausfall` und 15 % Bereitschaftsgebühr für nicht abgerufene Vertragsmengen).
+- **Knappheit & Reserve:** Bei knappem Vorrat bedient ein Lager seine Kraftwerke in der Reihenfolge von `ziele`; ein Kraftwerk ohne Brennstoff liefert 0 MW (`kraftwerk_ohne_brennstoff`). `Regeln.reserve()` zählt fossile Kraftwerke mit zugewiesenem Lager nur entsprechend dem tatsächlich vorhandenen Wintervorrat.
+```gdscript
+Regeln.lager(s: Dictionary, ort_id: String) -> Dictionary
+Regeln.setze_lager(s: Dictionary, ort_id: String, werte: Dictionary) -> String
+Regeln.lager_vorschau(s: Dictionary, k: String, x: float, z: float) -> Dictionary
+Regeln.versorgung(s: Dictionary, ort_id: String) -> Dictionary
+Regeln.vorrat_verlauf(s: Dictionary, ort_id: String = "", roh: String = "") -> Dictionary
+Regeln.lieferanten(s: Dictionary, roh: String) -> Array
+Regeln.schliesse_liefervertrag(s: Dictionary, lieferant_id: String, roh: String, menge: float) -> String
+Regeln.kuendige_liefervertrag(s: Dictionary, vertrag_id: String) -> bool
+```
+
+### Offene Punkte aus Runde 6
+- **Windpark-Abstand (`parks.gd`):** Windräder (`windpark`) halten mindestens eine Zelle Abstand zu Wohnorten (`grund.zu_nah_haus`).
+- **Spannungstrennung in `netze()` (`stromdaten.gd`):** Orte ohne Umspannwerk zwischen 20 kV, 110 kV und 380 kV werden wie in der Netzrechnung als getrennte Teilnetze geführt.
+- **Abschaltvertrag & Entlastung (`notfall.gd`, `netzwerk.gd`):** Neue Vorabprüfung `Regeln.darf_abschaltvertrag(s, ort_id) -> String`; `entlastung(s, l)` gibt bei mehreren betroffenen Betrieben alle benötigten Leitungen als `leitungen: Array` zurück.
+- **Tagebau-Radius (`daten.gd`):** Kollisionsradius `r = 6,5` passend zum 3D-Modell (`pruefe_modelle.gd`: 0 Fehler).
+- **Leitungs-Warnung (`ablauf.gd`):** Ereignis `leitung_knapp` ab 80 % Auslastung im Monatsschnitt der Spitzenstunde.
+
+### Spielprotokoll, Menü & Balancing-Anpassungen
+- **Lokales Spielprotokoll (`spiel/regeln/protokoll.gd`, abschaltbar über `ideen.json` `spielprotokoll`):** Schreibt nur lokal im Spielstände-Ordner (`user://spielstaende/protokolle/`) eine JSON-Datei mit Version, Karte, Schwierigkeit, Einführung An/Aus, Jahresständen, Aiden-Einblendungen und Fehlern — keine Rechnernamen, kein Netzverkehr.
+- **Menü (`spiel/menue/`):** Versionsnummer `Demo 0.7` im Hauptmenü, Einführung An/Aus in „Neues Spiel“, feste Aiden-Zeilen in den Optionen (Haupt- und Pausemenü) sowie Schaltfläche zum Öffnen des Protokollordners.
+- **Insolvenzgrenze, Sturmreparatur & gestaffelte Reserve-Umlage (`r2.gd`, `bauen.gd`, `ablauf.gd`):**
+  - `RegelnR2.pleite_grenze(s)` skaliert den Dispo-Rahmen in R2 sanft mit dem Anlagenwert (Hart bleibt fest bei −1.500 Tsd. €; Normal −2.600 bis −7.000 Tsd. € bei 14 %; Entspannt −3.000 bis −9.000 Tsd. € bei 16 %).
+  - Sturmreparaturen (`darf_reparieren`) bleiben in R2 aus dem Dispo-Rahmen bezahlbar, damit eine einzelne kaputte Leitung im Minus keine unauflösbare Abwärtsspirale auslöst.
+  - Die Reserve-Umlage (`reserve_abgabe`) ist auf Normal zweistufig gestaffelt (6–16 MW mild, > 16 MW steil, Deckel 340 Tsd. €/Mon., 50 %-Baurabatt gilt auch für Brennstofflager) und auf Entspannt mild (ab 12 MW, Deckel 120 Tsd. €/Mon.).
+  - Ab Jahr 13 flacht die Inflation (`_inflation_jahr`, `co2_preis`) sanft ab, damit 20-Jahres-Partien auf Nordland spielbar bleiben.
+
+
 
 
 

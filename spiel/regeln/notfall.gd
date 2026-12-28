@@ -17,8 +17,8 @@ const ABSCHALT_FREI_JAHR: int = 4
 
 # Zentrale Schwellen fuer dauerhaften Mangel je Schwierigkeit (Monate am Stueck).
 const MANGEL_SCHWELLEN: Dictionary = {
-	"entspannt": {"rabatt": 3, "keine_anfragen": 6, "warnung": 9, "kuendigung": 12, "rabatt_faktor": 0.15},
-	"normal": {"rabatt": 2, "keine_anfragen": 4, "warnung": 6, "kuendigung": 8, "rabatt_faktor": 0.25},
+	"entspannt": {"rabatt": 5, "keine_anfragen": 9, "warnung": 13, "kuendigung": 18, "rabatt_faktor": 0.10},
+	"normal": {"rabatt": 3, "keine_anfragen": 5, "warnung": 7, "kuendigung": 9, "rabatt_faktor": 0.18},
 	"hart": {"rabatt": 1, "keine_anfragen": 3, "warnung": 4, "kuendigung": 6, "rabatt_faktor": 0.35},
 }
 
@@ -124,11 +124,11 @@ static func hat_anfragen_stopp(s: Dictionary) -> bool:
 static func kuendigungsgrenze(s: Dictionary) -> int:
 	match String(s.get("schwierigkeit", "normal")):
 		"entspannt":
-			return 4
+			return 5
 		"hart":
 			return 2
 		_:
-			return 3
+			return 4
 
 
 static func notstrom_max_mw(s: Dictionary, peak_mw: float) -> float:
@@ -528,7 +528,9 @@ static func _entschaedigung_fuer_ort(s: Dictionary, o: Dictionary, von: int, bis
 	for h: int in range(maxi(0, von), mini(24, bis)):
 		mwh_fenster += RegelnDaten.bedarf(s, o, m, h, kaelte)
 	var tage_fak: float = 1.5 if ist_sturm else 3.0
-	var betrag: float = mwh_fenster * tage_fak * pr_eff * ENTSCHAEDIGUNG_FAKTOR * 0.001
+	var schw_e: String = String(s.get("schwierigkeit", "normal"))
+	var diff_e: float = 0.55 if schw_e == "entspannt" else (0.85 if schw_e == "normal" else 1.0)
+	var betrag: float = mwh_fenster * tage_fak * pr_eff * ENTSCHAEDIGUNG_FAKTOR * diff_e * 0.001
 	return float(RegelnLand.js_round(maxf(25.0, betrag) / 5.0) * 5)
 
 
@@ -549,7 +551,8 @@ static func optionen(s: Dictionary) -> Dictionary:
 
 	var max_mw: float = notstrom_max_mw(s, peak_mw)
 	var tage_fak: float = 1.5 if ist_sturm else 3.0
-	var diff_fak: float = 0.75 if String(s.get("schwierigkeit", "normal")) == "entspannt" else 1.0
+	var schw_nf: String = String(s.get("schwierigkeit", "normal"))
+	var diff_fak: float = 0.55 if schw_nf == "entspannt" else (0.85 if schw_nf == "normal" else 1.0)
 	var kosten_ns: float = float(RegelnLand.js_round((NOTSTROM_GRUNDKOSTEN * diff_fak + fehlt_mwh * tage_fak * NOTSTROM_PREIS_MWH * 0.001 * diff_fak) / 10.0) * 10)
 	var ns_moeglich: bool = fehlt_mw <= max_mw + 0.01
 	var ns_grund: String = "" if ns_moeglich else "grund.notstrom_zu_klein"

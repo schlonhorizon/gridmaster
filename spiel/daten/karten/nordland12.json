@@ -111,7 +111,7 @@
       "c": 2,
       "r": 1,
       "t": "W",
-      "preis": 1600,
+      "preis": 1500,
       "cond": {
         "k": "orte",
         "v": 5
@@ -123,7 +123,7 @@
       "c": 0,
       "r": 1,
       "t": "K",
-      "preis": 2200,
+      "preis": 1900,
       "cond": {
         "k": "mw",
         "v": 14
@@ -135,10 +135,10 @@
       "c": 3,
       "r": 2,
       "t": "C",
-      "preis": 2800,
+      "preis": 2400,
       "cond": {
         "k": "mw",
-        "v": 22
+        "v": 20
       },
       "d": "Hier liegen Braun- und Steinkohle direkt neben dem Stahlwerk."
     },
@@ -147,10 +147,10 @@
       "c": 1,
       "r": 3,
       "t": "S",
-      "preis": 4600,
+      "preis": 3600,
       "cond": {
         "k": "ruhe",
-        "v": 6
+        "v": 3
       },
       "d": "Die Hauptstadt hat einen sehr hohen Verbrauch und keine eigenen Kraftwerke."
     },
@@ -159,10 +159,10 @@
       "c": 2,
       "r": 4,
       "t": "G",
-      "preis": 4200,
+      "preis": 3200,
       "cond": {
         "k": "mw",
-        "v": 32
+        "v": 28
       },
       "d": "Am Bergfluss stehen vier Stellen für Wasserkraft, darunter liegt Erdwärme."
     },
@@ -171,10 +171,10 @@
       "c": 1,
       "r": 0,
       "t": "M",
-      "preis": 4800,
+      "preis": 3500,
       "cond": {
         "k": "mw",
-        "v": 36
+        "v": 32
       },
       "d": "Flaches Meer für Windparks auf See sowie Öl- und Gasvorkommen."
     },
@@ -183,10 +183,10 @@
       "c": 2,
       "r": 3,
       "t": "S",
-      "preis": 6200,
+      "preis": 4600,
       "cond": {
         "k": "mw",
-        "v": 55
+        "v": 48
       },
       "d": "Der Chemiepark braucht rund um die Uhr gleichmäßig viel Strom."
     }
