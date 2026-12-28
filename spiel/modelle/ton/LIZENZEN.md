@@ -24,3 +24,15 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | [auftrag.ogg](./auftrag.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx) · `paper_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_02.ogg` | CC0 |
 | [fertig.ogg](./fertig.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_01.ogg` | CC0 |
 | [abriss.ogg](./abriss.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_03.ogg` | CC0 |
+
+## Ereignisse
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [anfrage.ogg](./anfrage.ogg) | [Kenney](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) · `card-slide-1.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `bell_02.ogg` | CC0 |
+| [vertrag.ogg](./vertrag.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx) · `paper_03.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_03.ogg`<br>[Kenney](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) · `click1.wav` | CC0 |
+| [punkt.ogg](./punkt.ogg) | [Kenney](https://opengameart.org/content/interface-sounds) · `pluck_002.ogg`<br>[Kenney](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) · `click1.wav` | CC0 |
+| [strom_an.ogg](./strom_an.ogg) | [Kenney](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) · `switch3.wav`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `bell_01.ogg`<br>[Kenney](https://opengameart.org/content/interface-sounds) · `glass_004.ogg` | CC0 |
+| [warnung.ogg](./warnung.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `gong_02.ogg` | CC0 |
+| [notfall.ogg](./notfall.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `gong_02.ogg` | CC0 |
+| [geld.ogg](./geld.ogg) | [Kenney](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) · `chips-stack-2.ogg`<br>[Kenney](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) · `click2.wav` | CC0 |
