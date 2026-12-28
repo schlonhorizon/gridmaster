@@ -847,13 +847,13 @@
    ],
    "seiten": [
     {
-     "t": "In einem Lager heben wir Brennstoff für unsere Kraftwerke auf. Es sollte in ihrer Nähe stehen, weil jeder Kilometer Weg den Brennstoff teurer macht."
+     "t": "In einem Lager heben wir Brennstoff für unsere Kraftwerke auf. Nötig ist es nicht, denn jedes Kraftwerk kann seinen Brennstoff auch direkt einkaufen. Das ist nur etwas teurer."
     },
     {
-     "t": "Jedes Lager beliefert die Kraftwerke, die du ihm zuordnest. Am Anfang übernimmt es von selbst die nächstgelegenen, und du kannst das im Fenster des Lagers ändern."
+     "t": "Ein Lager füllt sich im Sommer, wenn Gas und Kohle günstiger sind, und gibt den Vorrat im Winter wieder ab. In einer Gaskrise hilft es uns ebenfalls, weil wir dann nur noch wenig Gas nachkaufen können."
     },
     {
-     "t": "Es lohnt sich, im Sommer zu füllen, weil Gas und Kohle dann meistens günstiger sind als im Winter."
+     "t": "Es beliefert von selbst die nächstgelegenen Kraftwerke. Auf der Karte siehst du schon vor dem Bauen, welche das wären. Später kannst du das im Fenster des Lagers ändern."
     }
    ]
   },
@@ -889,7 +889,11 @@
      "t": "Im Lager {lager} wird der Vorrat knapp. Er liegt noch bei {fuellstand} und reicht ungefähr bis {monat_leer}."
     },
     {
-     "t": "Du kannst das Lager jetzt zum Tagespreis auffüllen oder einem der Kraftwerke ein anderes Lager zuordnen. Ein Kraftwerk ohne Brennstoff liefert keinen Strom und zählt auch nicht mehr zur Reserve."
+     "t": "Das Kraftwerk läuft trotzdem weiter. Es kauft seinen Brennstoff dann direkt ein, und das ist etwas teurer. Im Sommer füllt sich das Lager von selbst wieder auf."
+    },
+    {
+     "t": "Schwierig wird ein leeres Lager erst in einer Gaskrise, weil wir dann nicht genug nachkaufen können. Deshalb ist es sinnvoll, einen Teil als Notvorrat zurückzuhalten.",
+     "zeige": "ui:lager_bezug"
     }
    ]
   },
@@ -937,7 +941,10 @@
      "t": "Der Gaspreis ist stark gestiegen. Unsere Ausgaben erhöhen sich dadurch um ungefähr {wirkung} im Monat."
     },
     {
-     "t": "Volle Gasspeicher helfen jetzt, weil wir das Gas darin noch günstig eingekauft haben. Auch Kraftwerke, die kein Gas brauchen, senken die Kosten."
+     "t": "Außerdem bekommen wir im Moment weniger Gas als sonst. Große Gaskraftwerke ohne Vorrat können deshalb nicht mehr mit voller Leistung laufen."
+    },
+    {
+     "t": "Volle Gasspeicher helfen jetzt, weil wir das Gas darin noch günstig eingekauft haben. Auch Kraftwerke, die kein Gas brauchen, entlasten uns."
     }
    ]
   },

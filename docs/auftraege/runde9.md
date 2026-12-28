@@ -1,4 +1,4 @@
-# Runde 9: Häfen, ehrliche Stromanzeige, drei Klänge, Bauen-Knopf
+# Runde 9: Häfen, ehrliche Stromanzeige, Lager, drei Klänge, Bauen-Knopf
 
 Ein Auftrag für Claude Code allein, letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.2026.
 
@@ -41,13 +41,41 @@ Bild: `runde9/widerspruch.png`. Eine umgestürzte Leitung schneidet einen Kunden
 
 **Prüfungen:** genug Erzeugung und ein Kunde abgeschnitten, zu wenig Erzeugung bei heilen Leitungen, beides zugleich, Kraftwerk abgeschnitten, Leitung zu klein, Doppelleitung mit einem Ausfall, zwei getrennte Netze. Die Spielstärke darf sich dadurch nicht ändern: Geld, Strafen und Notfälle rechnen wie bisher.
 
-## 5. Rand um den Bauen-Knopf
+## 5. Brennstoff: Ein leeres Lager darf nie schaden
+Bild: `runde9/lager_leer.png`. Leon hat einen Gasspeicher gebaut, im Dezember war er leer. Plötzlich stand die Reserve bei −13,8 MW und ein Feld auf „Vorrat fehlt“, obwohl beide Gaskraftwerke voll liefen. Nichts davon wurde erklärt.
+
+**An Leons Spielstand nachgerechnet**, alle Leitungen heil, Winterverbrauch 49,9 MW:
+
+| | Reserve |
+|---|---|
+| Lager leer | −13,8 MW |
+| gar kein Lager | +2,2 MW |
+| Lager voll | +20,5 MW |
+
+**Zwei Fehler** in `regeln/rohstoffe.gd`:
+1. `reserve_faktoren()` zählt ein Kraftwerk mit Lager nur mit dem Bestand. Der Direktkauf fehlt, den `kraftwerk_faktoren()` in Wirklichkeit erlaubt. Ohne Lager zählt nur, was in einer Gaskrise zu bekommen wäre. Beides steht nirgends.
+2. Das Lager füllt sich nie wieder. `max_monat_kauf` ist das Größere aus Verbrauch und 35 % der Kapazität. Verbraucht das Kraftwerk mehr, bleibt nichts zum Einlagern. In 14 simulierten Monaten blieb es leer, auch im Sommer.
+
+`runde9/lager.patch` ist eine Probe, die beides angeht. Die Reserve stimmt damit, das Lager füllt sich aber noch zu langsam. Als Hinweis verwenden, nicht ungeprüft übernehmen.
+
+**So soll es sein:**
+- **Reserve, sechs Felder, die Linien in der Tageskurve und „MW möglich“** zeigen, was wirklich zur Verfügung steht: Vorrat plus normaler Direktkauf. Der Zustand „Vorrat fehlt“ entfällt in den Feldern. Ein Lager macht die Reserve nie kleiner als ohne Lager.
+- **Gaskrise getrennt:** `Regeln.krisenreserve(s) -> Dictionary` `{reserve, fehlt_mwh, lager_reicht_monate}` rechnet mit den Krisengrenzen und dem jetzigen Bestand. 💡 In der Übersicht eine dritte Zeile „Winter, Gaskrise“, sobald es Gaskraftwerke gibt. Fehlt dort etwas, steht unter Anstehend „In einer Gaskrise fehlen 5 MW“ mit dem Weg zur Seite Rohstoffe. Das ist ein Hinweis und keine rote Warnung oben.
+- **Füllen:** Ein leeres Lager ist bei genug Geld nach einem Sommer mindestens zu 85 % voll, egal wie groß das Kraftwerk ist. Ist der Tagespreis die einzige Quelle, bremst ein Anteil unter 100 % das Füllen nicht.
+- **Notvorrat:** Neues Feld `fuellen.not`, voreingestellt 25 %. Diesen Teil gibt das Lager nur in einer Gaskrise oder bei einem Lieferausfall ab. Im Fenster des Lagers einstellbar, auch auf 0.
+- **Beim Bauen** steht neben den Bögen: welche Kraftwerke es beliefert, wie lange der volle Vorrat im Winter reicht und was es ungefähr im Jahr spart. Ist kein passendes Kraftwerk in Reichweite, steht „Kein Gaskraftwerk in Reichweite“ in Rot. Leon hat so einen Speicher gebaut, der niemanden belieferte.
+- **Fenster des Lagers:** Ist es leer, steht dort „Leer, das Kraftwerk kauft direkt ein“ mit dem Aufschlag in €.
+- **Aiden:** `lager`, `vorrat_knapp` und `krise` sind in `docs/texte/begleiter.json` neu geschrieben, bitte unverändert übernehmen. Tooltips an der Reserve und an den beiden Linien der Tageskurve sagen in einem Satz, was mitzählt.
+
+**Prüfungen:** leeres Lager nie schlechter als keines, Lager füllt sich mit kleinem und großem Kraftwerk, Notvorrat bleibt liegen und hilft in der Krise, Lager ohne Kraftwerk. Die Prüfung `R7.2 Reserve mit und ohne Vorrat` beschreibt das alte Verhalten und wird ersetzt. Danach die drei Spielstile auf beiden Karten laufen lassen und mit `docs/status/balancing.md` vergleichen. Lager sollen sich weiter lohnen.
+
+## 6. Rand um den Bauen-Knopf
 Der Halbkreis um das gelbe Sechseck wird selbst ein Sechseck, mit überall gleichem Abstand zum Knopf. Vorlage `runde9/knopfform.patch`, Bild `runde9/knopfform.png`, ausprobiert in Ruhe, beim Bauen und in der Leitwarte.
 - Der Schatten in `leistenschatten.gdshader` rechnet noch mit einem Kreis und braucht dieselbe Form.
 - Übergänge beim Öffnen und Schließen ansehen, dabei darf nichts springen.
 - Das Netzplan-Menü und die Hervorhebung von Aiden am Knopf prüfen.
 
-## 6. Klänge
+## 7. Klänge
 Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, unverändert nach `spiel/modelle/ton/` übernehmen.
 
 | Datei | Wann |
@@ -62,7 +90,7 @@ Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, u
 - Aiden klingt nur, wenn ein neuer Hinweis erscheint, nicht beim Weiterblättern. Kommt er direkt nach einem Klick zum Bauen, klingt nur das Bauen.
 - Herkunft in `LIZENZEN.md`: alle drei selbst berechnet mit `runde9/klaenge.py`.
 
-## 7. Zum Schluss
+## 8. Zum Schluss
 Im Spielprotokoll steht das Jahr 4 in Leons Datei doppelt (`jahre`, zweimal Monat 48). Jedes Jahr nur einmal eintragen.
 
 Versionsnummer auf „Demo 0.8“, damit man die Protokolle unterscheiden kann. Ein neues Spiel auf Nordland bis zum Hafen spielen. Alle Prüfungen und der Windows-Bau müssen grün sein.
