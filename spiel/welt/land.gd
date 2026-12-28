@@ -222,6 +222,19 @@ func bodenart(x: float, z: float) -> Color:
 	return _boden[j * nx + i]
 
 
+## Farbe der Flaeche, die an dieser Stelle gezeichnet wird
+func farbe_bei(x: float, z: float) -> Color:
+	var fx := clampf((x - x0) / SCHRITT, 0.0, nx - 1.001)
+	var fz := clampf((z - z0) / SCHRITT, 0.0, nz - 1.001)
+	var a := floori(fz) * nx + floori(fx)
+	var u := fposmod(fx, 1.0)
+	var v := fposmod(fz, 1.0)
+	## Dieselben Dreiecke wie in _baue_kachel
+	if (floori(fx) + floori(fz)) & 1:
+		return _farbe(a, a + 1, a + nx) if u + v < 1.0 else _farbe(a + 1, a + nx + 1, a + nx)
+	return _farbe(a, a + 1, a + nx + 1) if u > v else _farbe(a, a + nx + 1, a + nx)
+
+
 func _farbe(a: int, b: int, c: int) -> Color:
 	var ha := hoehen[a]
 	var hb := hoehen[b]
