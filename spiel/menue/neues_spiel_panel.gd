@@ -16,6 +16,8 @@ const KARTEN_BILDER: Dictionary = {
 var _karte: String = "buchtal2"
 var _schwierigkeit: String = "normal"
 var _einfuehrung: bool = true
+var _firma_eigen: bool = false
+var _firma_intern: bool = false
 var _firma_edit: LineEdit
 var _schw_desc: Label
 var _karte_desc: Label
@@ -91,7 +93,8 @@ func _baue_ui() -> void:
 	box.add_child(f_lbl)
 
 	_firma_edit = LineEdit.new()
-	_firma_edit.text = MenueTexte.t("menue.firma_standard")
+	_firma_edit.text = standard_firmenname(_karte)
+	_firma_edit.text_changed.connect(_bei_firma_geaendert)
 	box.add_child(_firma_edit)
 
 	# Schwierigkeit
@@ -180,16 +183,31 @@ func _baue_ui() -> void:
 	b_start.pressed.connect(func() -> void:
 		var fn: String = _firma_edit.text.strip_edges()
 		if fn.is_empty():
-			fn = MenueTexte.t("menue.firma_standard")
+			fn = standard_firmenname(_karte)
 		starten_gewaehlt.emit(_karte, fn, _schwierigkeit, 2, _einfuehrung)
 	)
 	akt_row.add_child(b_start)
+
+
+static func standard_firmenname(karte_id: String) -> String:
+	if karte_id.begins_with("nordland"):
+		return MenueTexte.t("menue.firma_nordland")
+	return MenueTexte.t("menue.firma_standard")
+
+
+func _bei_firma_geaendert(_neu: String) -> void:
+	if not _firma_intern:
+		_firma_eigen = true
 
 
 func _waehle_karte(id: String) -> void:
 	_karte = id
 	_karte_desc.text = MenueTexte.t("menue.karte_" + id + "_d")
 	_karte_bild.texture = _lade_oder_erzeuge_kartenbild(id)
+	if not _firma_eigen and _firma_edit != null:
+		_firma_intern = true
+		_firma_edit.text = standard_firmenname(id)
+		_firma_intern = false
 
 
 func _waehle_schwierigkeit(sch: String) -> void:

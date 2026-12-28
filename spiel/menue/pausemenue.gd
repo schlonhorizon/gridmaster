@@ -101,6 +101,13 @@ func _ready() -> void:
 	_staende_panel.speicher_modus = true
 	_staende_panel.visible = false
 	_staende_panel.laden_gewaehlt.connect(func(slot_id: String, daten: Dictionary) -> void:
+		RegelnProtokoll.beende_partie()
+		var s_d: Dictionary = daten.get("s", {}) if daten.get("s") is Dictionary else {}
+		var prot_name: String = String(daten.get("protokoll", s_d.get("protokoll", "")))
+		var karte_l: String = String(daten.get("karte", "buchtal2"))
+		var schw_l: String = String(daten.get("schwierigkeit", s_d.get("schwierigkeit", "normal")))
+		var einf_l: bool = int(s_d.get("einfuehrung", 1)) != 0
+		RegelnProtokoll.fortsetzen_oder_starte(prot_name, karte_l, schw_l, einf_l, Hauptmenue.VERSION)
 		MenueUebergabe.setze_spielstand(slot_id, daten)
 		spielstand_geladen.emit(slot_id, daten)
 		_schliessen()

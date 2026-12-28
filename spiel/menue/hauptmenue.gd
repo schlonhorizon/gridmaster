@@ -267,6 +267,12 @@ func _starte_neu(karte: String, firmenname: String, schwierigkeit: String, regel
 
 
 func _lade_stand(slot_id: String, daten: Dictionary) -> void:
+	var s_d: Dictionary = daten.get("s", {}) if daten.get("s") is Dictionary else {}
+	var prot_name: String = String(daten.get("protokoll", s_d.get("protokoll", "")))
+	var karte_l: String = String(daten.get("karte", "buchtal2"))
+	var schw_l: String = String(daten.get("schwierigkeit", s_d.get("schwierigkeit", "normal")))
+	var einf_l: bool = int(s_d.get("einfuehrung", 1)) != 0
+	RegelnProtokoll.fortsetzen_oder_starte(prot_name, karte_l, schw_l, einf_l, VERSION)
 	MenueUebergabe.setze_spielstand(slot_id, daten)
 	_wechsel_ins_spiel()
 
