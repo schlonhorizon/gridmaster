@@ -6,6 +6,7 @@ const HANDEL := [preload("res://modelle/symbole/import.svg"), preload("res://mod
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
+var _zeichen: Array[Texture2D] = []
 var _alter: bool = false
 var _ausschnitte: Array[Texture2D] = []
 var _vergleich: bool = false
@@ -27,6 +28,9 @@ var _pfad: String = ""
 
 func _ready() -> void:
 	var p: Dictionary = Probe.parameter()
+	if p.has("vorrat"):
+		for art: String in preload("res://modelle/symboltafel.gd").VORRAT:
+			_zeichen.append(load("res://modelle/symbole/%s.svg" % art))
 	if DisplayServer.get_name() == "headless":
 		_ende("Für die Kartenprobe wird ein Grafiktreiber benötigt.")
 		return
@@ -37,9 +41,13 @@ func _ready() -> void:
 		await get_tree().process_frame
 	Spiel.speichern_an = false
 	Spiel.set_process(false)
-	Spiel.karte_id = "buchtal"
+	Spiel.karte_id = p.get("karte", "buchtal")
 	Spiel.bereite_vor()
-	Spiel.s = JSON.parse_string(FileAccess.get_file_as_string(MenueWelt.STAND))
+	if Spiel.karte_id == "buchtal":
+		Spiel.s = JSON.parse_string(FileAccess.get_file_as_string(MenueWelt.STAND))
+	else:
+		Spiel.s = Regeln.neues_spiel(17, 2, "normal")
+		Spiel.s.own = Spiel.felder().keys()
 	Spiel.zeit = float(p.get("zeit", 10.5))
 	Spiel.s.m = int(p.get("monat", 4))
 	Spiel.tempo = 0
@@ -55,6 +63,16 @@ func _ready() -> void:
 	_abstand = float(p.get("abstand", 12))
 	var feld: Dictionary = Spiel.felder()[p.get("feld", "alt")]
 	_mitte = Vector2(float(p.get("x", feld.x)), float(p.get("z", feld.z)))
+	var ort: Dictionary = {}
+	if p.has("ort"):
+		for o: Dictionary in Regeln.karte().orte:
+			if o.id == p.ort:
+				ort = o
+				_mitte = Vector2(o.x, o.z)
+				Spiel.s.sites[o.id] = o
+		if ort.is_empty():
+			_ende("Unbekannter Ort " + str(p.ort))
+			return
 	if _liste.is_empty() or _abstand <= 0:
 		_ende("Leere Modellreihe oder ungültiger Abstand.")
 		return
@@ -69,6 +87,10 @@ func _ready() -> void:
 	_orte.land = _land
 	add_child(_orte)
 	_orte.set_process(false)
+	if not ort.is_empty() and ort.k in ["stadt", "gstadt"]:
+		_orte._lege_haeuser(ort)
+		_orte._plane_haeuser(true)
+		_orte._zeichne_haeuser(0)
 	add_child(_kamera)
 	_kamera.make_current()
 	_kamera.richte_ein()
@@ -89,7 +111,7 @@ func _ready() -> void:
 	ziel -= _kamera.basis.y * LEISTE * 0.5 / _kamera.massstab()
 	_kamera.position = ziel + _kamera.basis.z * _kamera.weite
 	_licht.stelle(0, _kamera)
-	print("Buchtal ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
+	print(Spiel.karte_id, " ", _mitte, ", Distanz %.1f, %s" % [_kamera.weite, _liste])
 	var vorschau: Array[String] = []
 	for art: String in _liste:
 		vorschau.append(_bildschluessel(art))
@@ -98,7 +120,7 @@ func _ready() -> void:
 		if Modellbilder.bild(_bildschluessel(art)) == null:
 			_ende("Vorschau fehlt für " + art)
 			return
-	if _alter:
+	if _alter or p.has("stand"):
 		await RenderingServer.frame_post_draw
 		var aufnahme: Image = get_viewport().get_texture().get_image()
 		var abstand: float = _abstand * _kamera.massstab()
@@ -133,8 +155,11 @@ func _bildschluessel(art: String) -> String:
 func _setze(art: String, i: int) -> float:
 	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
 	var m: Node3D = Groessen.erzeuge(art, 1)
+	if art.begins_with("lager_") and Probe.parameter().has("stand"):
+		var werte: PackedStringArray = str(Probe.parameter().stand).split(",")
+		Modelle.fuellstand(m, float(werte[i % werte.size()]), "braunkohle" if i == 2 else "steinkohle")
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
-	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
+	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["gastanker", "seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)
 	if art.begins_with("solarfeld_"):
 		y = _land.boden(p.x, p.y)
@@ -277,6 +302,18 @@ func _draw() -> void:
 	var y: float = groesse.y - LEISTE
 	draw_rect(Rect2(0, y, groesse.x, LEISTE), Werte.FLAECHE)
 	draw_line(Vector2(0, y), Vector2(groesse.x, y), Werte.KONTUR, Werte.STRICH)
+	if not _zeichen.is_empty():
+		for j: int in _zeichen.size():
+			var zeichen: Texture2D = _zeichen[j]
+			var ort := Vector2((j % 5 + 0.5) * groesse.x / 5, 48 if j < 5 else y - 46)
+			for k: int in 3:
+				var seite: float = [18, 32, 48][k]
+				var mitte: Vector2 = ort + Vector2((k - 1) * 55, 0)
+				draw_circle(mitte, seite * 0.59 + 3, Werte.FLAECHE)
+				draw_texture_rect(zeichen, Rect2(mitte - Vector2.ONE * seite / 2, Vector2.ONE * seite), false)
+			var pos := Vector2((j + 0.5) * groesse.x / 10, y + 50)
+			draw_texture_rect(zeichen, Rect2(pos - Vector2.ONE * 9, Vector2(18, 18)), false)
+		return
 	var breite: float = minf(groesse.x / _liste.size(), maxf(176, _abstand * _kamera.massstab()))
 	for i: int in _liste.size():
 		var art: String = _liste[i]

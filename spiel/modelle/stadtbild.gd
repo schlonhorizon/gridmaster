@@ -99,3 +99,63 @@ static func _fernsehturm(b: B) -> void:
 	b.zylinder(0, 11.17, 0, 2.34, 0.53, 0.96, P.KALK, 12)
 	for i: int in 5:
 		b.zylinder(0, 12.13 + i * 0.73, 0, 0.27 - i * 0.03, 0.24 - i * 0.03, 0.73, P.KLINKER if i % 2 else P.KALK)
+
+
+## Beide Wahrzeichen ersetzen das Rathaus im freigehaltenen Ortskern.
+static func wahrzeichen(b: B, art: String) -> void:
+	b.platte(0, 0, 0, 4.12, 0.21, 3.42, 0.57, P.STEIN)
+	if art == "wahrzeichen_seestadt":
+		_leuchtfeuer(b)
+		return
+	b.quader(0, 0.21, -0.21, 3.72, 2.45, 2.41, P.SAND)
+	b.quader(0, 2.66, -0.21, 3.94, 0.19, 2.62, P.KALK)
+	b.walmdach(0, 2.85, -0.21, 3.97, 0.75, 2.67, 1.98, P.PETROL)
+	for s: float in [-1, 1]:
+		b.fensterband(Vector3(1.87 * s, 0.83, 0.77 * s - 0.21), Vector3(1.87 * s, 0.83, -0.77 * s - 0.21), 1.39, 3, 0.15)
+		b.fensterband(Vector3(-1.75 * s, 0.83, 1.22 * s - 0.21), Vector3(1.75 * s, 0.83, 1.22 * s - 0.21), 1.39, 6, 0.19)
+	b.quader(0, 0.21, 1.04, 0.65, 1.43, 0.09, P.HOLZ)
+	for i: int in 3:
+		b.quader(0, 0.21 + i * 0.12, 1.33, 2.74 - i * 0.16, 0.12, 0.82 - i * 0.16, P.BETON)
+	for x: float in [-1.03, -0.46, 0.46, 1.03]:
+		b.zylinder(x, 0.57, 1.38, 0.131, 0.1, 1.94, P.KALK)
+	b.quader(0, 2.51, 1.35, 2.47, 0.18, 0.7, P.KALK)
+	b.dach(0, 2.69, 1.35, 2.56, 0.54, 0.74, P.PETROL, P.KALK)
+	for i: int in 3:
+		var y: float = 3.12 + i * 2.45
+		var w: float = 2.38 - i * 0.18
+		b.quader(0, y, -0.22, w, 2.45, w, P.PUTZ)
+		b.quader(0, y + 2.21, -0.22, w + 0.14, 0.24, w + 0.14, P.PETROL)
+		for s: float in [-1, 1]:
+			var rand: float = (w * 0.5 + 0.012) * s
+			b.fensterband(Vector3(-0.74 * s, y + 0.39, rand - 0.22), Vector3(0.74 * s, y + 0.39, rand - 0.22), 1.56, 3, 0.14)
+			b.fensterband(Vector3(rand, y + 0.39, 0.74 * s - 0.22), Vector3(rand, y + 0.39, -0.74 * s - 0.22), 1.56, 3, 0.14)
+	var krone := B.new()
+	krone.zylinder(0, 3.01, -0.22, 1.03, 1.03, 1.19, P.KALK, 12)
+	krone.zylinder(0, 3.61, -0.22, 1.04, 1.04, 0.45, P.GLAS, 12)
+	for i: int in 12:
+		var p := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12)
+		krone.quader(p.x, 3.59, p.z - 0.22, 0.14, 0.51, 0.14, P.KALK)
+	krone.zylinder(0, 4.2, -0.22, 1.21, 1.21, 0.19, P.PETROL, 12)
+	krone.kuppel(0, 4.39, -0.22, 1.18, 1.53, P.KESSEL, 12, 5)
+	krone.zylinder(0, 5.84, -0.22, 0.26, 0.23, 0.52, P.PETROL)
+	krone.zylinder(0, 6.36, -0.22, 0.22, 0.05, 0.73, P.GELB)
+	b.einsetzen(krone, Vector3(0, 6.04, 0.05), 0, 1.28)
+
+
+static func _leuchtfeuer(b: B) -> void:
+	var x: float = -0.61
+	b.zylinder(x, 0.21, 0, 1.25, 1.07, 0.63, P.GRANIT, 10)
+	for i: int in 5:
+		b.zylinder(x, 0.84 + i * 1.03, 0, 1.03 - 0.081 * i, 0.949 - 0.081 * i,
+				1.03, P.WEISS if i % 2 == 0 else P.ROT, 10)
+	b.zylinder(x, 5.99, 0, 0.67, 1.02, 0.26, P.EISEN, 12)
+	b.zylinder(x, 6.25, 0, 0.56, 0.56, 0.92, P.FENSTER, 10)
+	for i: int in 6:
+		var p := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6) * 0.56
+		b.quader(x + p.x, 6.25, p.z, 0.084, 0.92, 0.084, P.EISEN)
+	b.zylinder(x, 7.17, 0, 0.84, 0.1, 0.68, P.ROT, 10)
+	b.quader(x, 7.85, 0, 0.09, 0.68, 0.09, P.EISEN)
+	b.quader(1.02, 0.21, 0.19, 1.49, 1.58, 2.13, P.PUTZ)
+	b.dach(1.02, 1.79, 0.19, 1.72, 0.63, 2.34, P.ZIEGEL, P.SAND)
+	b.fenster(1.39, 0.84, 1.27, 0.47, 0.56)
+	b.quader(0.73, 0.21, 1.27, 0.51, 1.12, 0.09, P.PETROL)

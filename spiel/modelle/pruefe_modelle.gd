@@ -17,6 +17,9 @@ const ORTE := {
 	"kirche": 5.0, "rathaus": 5.0, "baustelle": 2.2, "fahne": 2.2,
 }
 const NEU := {
+	"tankwagen": 2.2, "kohlelaster": 2.2, "kohlezug_kurz": 6.2, "gastanker": 4.3,
+	"wahrzeichen_kessel": 2.8, "wahrzeichen_seestadt": 2.8,
+	"lager_k_m": 5, "lager_k_g": 6, "lager_g_m": 5, "lager_g_g": 6, "lager_o": 4, "lager_o_m": 5, "lager_o_g": 6,
 	"molkerei_2": 4, "baeckerei_2": 4, "papier_2": 5, "moebel_2": 5, "fahrrad_2": 5,
 	"tagebau_frei": 2.5, "tagebau_abbau": 2.5, "tagebau_leer": 2.5, "tagebau_gruen": 2.5, "bagger": 2.5,
 	"terrasse_gerade_1": 1.5, "terrasse_ecke_1": 1.5, "terrasse_ende_1": 1.5, "terrasse_gerade_2": 1.5, "terrasse_ecke_2": 1.5, "terrasse_ende_2": 1.5,
@@ -62,6 +65,9 @@ const SERIEN := {"dorfhaus": 4, "haus": 6, "stadthaus": 4, "hochhaus": 3, "nadel
 const SEILE := {"mast_20": 3, "mast_110": 4, "mast_380": 6, "portal_20": 3, "portal_110": 4, "portal_380": 6}
 const GEWERBE := ["molkerei", "baeckerei", "tischlerei", "papier", "moebel", "fahrrad", "saege", "kuehl", "fabrik", "hafen", "flug", "rz", "stahl", "chemie"]
 const FENSTER := [
+	"tankwagen", "kohlelaster", "kohlezug_kurz", "gastanker",
+	"wahrzeichen_kessel", "wahrzeichen_seestadt",
+	"lager_k_m", "lager_k_g",
 	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"einzelhof",
 	"kstadt_1", "kstadt_2", "kstadt_3", "kstadt_4",
@@ -75,7 +81,7 @@ const FENSTER := [
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"windrad": 1, "windrad_m": 1, "windrad_g": 1, "seerad": 1, "seerad_g": 1, "wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
-const SYMBOLE := [
+const SYMBOLE := preload("res://modelle/symboltafel.gd").VORRAT + [
 	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
@@ -190,6 +196,8 @@ func _init() -> void:
 				_pruefe(platz.richtung.is_normalized() and platz.ort.is_finite(), art + " Anschlusslage")
 				if art.begins_with("wasser") or art in ["hafen", "kohlehafen"]:
 					_pruefe(platz.richtung.y <= 0, art + " Anschluss im Wasser")
+	var nord := load("res://modelle/menue/karte_nordland.png") as Texture2D
+	_pruefe(nord != null and nord.get_size() == Vector2(840, 352), "Menükarte Nordland")
 	for name: String in ["gaskrise", "sturm", "flaute", "hitze", "kaelte", "notfall"]:
 		var bild: Texture2D = load("res://modelle/szenen/%s.png" % name)
 		_pruefe(bild != null and bild.get_size() == Vector2(960, 540), name + " Ereignisbild")
@@ -266,6 +274,16 @@ func _modell(art: String) -> void:
 			if is_instance_valid(kopie):
 				kopie.free()
 			continue
+		if art.begins_with("lager_"):
+			var teil := ort.get_child(1) as MeshInstance3D
+			var voll: Transform3D = teil.transform
+			var stein: Mesh = teil.mesh
+			Modelle.fuellstand(ort, -1.0, "braunkohle")
+			_pruefe(teil.transform != voll and kopie.get_child(1).transform == voll, name + " Füllstand")
+			if art.begins_with("lager_k"):
+				_pruefe(not teil.visible and teil.mesh != stein, name + " Kohlefarbe")
+			Modelle.fuellstand(ort, 2.0, "steinkohle")
+			_pruefe(teil.visible and teil.transform == voll and teil.mesh == stein, name + " Wiederbefüllung")
 		var m := Messung.new()
 		if ort.has_method("stelle"):
 			_bewegung(ort, art)
@@ -316,6 +334,12 @@ func _bewegung(ort: Node3D, art: String) -> void:
 
 func _knoten(name: String, art: String, ort: Node3D, kopie: Node3D, m: Messung) -> void:
 	var erwartet: Array[String] = ["Koerper"]
+	if art.begins_with("lager_k"):
+		erwartet.append("Halde")
+	elif art.begins_with("lager_"):
+		erwartet.append("Deckel")
+		if art.begins_with("lager_g"):
+			erwartet.append("Glocke")
 	var antriebe := {"bagger": ["Schaufelrad"], "tagebau": ["Schaufelrad"], "bergwerk": ["Rad"], "gasfeld": ["Wippe", "Flamme"],
 			"bohrinsel": ["Flamme"], "kohlehafen": ["Ausleger"]}
 	for teil: String in antriebe.get(art, []):
