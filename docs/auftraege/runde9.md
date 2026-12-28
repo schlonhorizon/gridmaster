@@ -15,6 +15,8 @@ Letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.202
 | 7 Quellen und Batterie | Einsatz der Batterie | Anzeige |
 | 8 Knopf, 9 Klänge | | alles |
 | 10 Schluss | Protokoll, Versionsnummer, Balancing | Probespiel |
+| 11 Altes Kraftwerk abreißen | Rechnung, `abriss_vorschau` | Anzeige |
+| 12 Netzanschluss verbinden | `plane_umhaengen`, `haenge_um` | Anzeige und Bedienung |
 
 Antigravity pusht zuerst alle neuen Funktionen und Feldnamen, das Feintuning danach. Claude Code beginnt mit 1, 3, 8 und 9, die von niemandem abhängen.
 
@@ -138,3 +140,36 @@ Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, u
 Im Spielprotokoll steht das Jahr 4 in Leons Datei doppelt (`jahre`, zweimal Monat 48). Jedes Jahr nur einmal eintragen.
 
 Versionsnummer auf „Demo 0.8“, damit man die Protokolle unterscheiden kann. Ein neues Spiel auf Nordland bis zum Hafen spielen. Alle Prüfungen und der Windows-Bau müssen grün sein.
+
+## 11. Nachtrag: Altes Dorfkraftwerk abreißen
+Nach zwei Modernisierungen lässt sich das alte Dorfkraftwerk nicht mehr erneuern, abreißen aber auch nicht. In Leons Partie steht es defekt in Altdorf. Die Regeln könnten es, nur `abreissbar()` in `ui/ortskarte.gd` lehnt alles ohne `b` ab.
+
+Am Kraftwerk hängen vier Leitungen, darunter die zum Netzanschluss. An Leons Spielstand nachgerechnet:
+
+| | Import möglich | Reserve |
+|---|---|---|
+| jetzt | 31 MW | 13,4 MW |
+| einfach abgerissen | 27 MW | 9,4 MW |
+| Schaltpunkt bleibt stehen | 31 MW | 13,4 MW |
+
+- **Abreißen erlauben**, sobald die Einführung vorbei oder ausgeschaltet ist.
+- **„Leitungen behalten“:** Hängen an einem Kraftwerk zwei oder mehr Leitungen derselben Spannung, bleibt beim Abriss auf Wunsch ein Schaltpunkt (`abzw`, Preis wie sonst) an derselben Stelle. Voreingestellt an. Gilt für alle Kraftwerke. Doppelleitungen bleiben erhalten.
+- **Vor dem Bestätigen** steht da, was sich ändert: Reserve vorher und nachher, Import, Orte ohne Strom, Kosten. Schadet es, steht es in Rot.
+- **Im Fenster des Kraftwerks** steht nach der zweiten Modernisierung statt eines grauen Knopfs: „Lässt sich nicht mehr modernisieren“, daneben „Abreißen“. Ist es alt und defekt, führt auch der Hinweis unter Probleme dorthin.
+- Danach nachsehen, dass nichts mehr das Kraftwerk `akw` voraussetzt: Aiden, Verkehr, Netzanschluss, Kamera beim Start eines alten Stands.
+
+Antigravity: `Regeln.reisse_ab(s, ort, behalten = false)` und `Regeln.abriss_vorschau(s, ort_id, behalten) -> Dictionary` `{reserve_vor, reserve_nach, import_vor, import_nach, ohne_strom: [id], kosten, kann_behalten}`. Claude Code: Anzeige.
+
+**Prüfungen:** Abriss mit und ohne Schaltpunkt, defektes Kraftwerk, laufende Modernisierung, Doppelleitung, neues Spiel während der Einführung.
+
+## 12. Nachtrag: Netzanschluss frei verbinden
+Leon ging davon aus, dass der Netzanschluss fest am alten Dorfkraftwerk hängt. Die Regeln erlauben längst andere Leitungen, in seiner Partie zum Beispiel zum Altdorf Schaltpunkt oder zum mittleren Gaskraftwerk. Das Umspannwerk liegt mit 46 km außer Reichweite, 20 kV reicht 32 km. Im Spiel sieht man davon nichts.
+
+- **Fenster des Netzanschlusses:** Knopf „Verbinden“. Er nimmt die Leitung in die Hand, auf der Karte leuchten alle Orte in Reichweite. Was zu weit weg ist, zeigt „46 km, 20 kV reicht 32 km“. Dazu der Hinweis, dass ein Schaltpunkt dazwischen hilft oder ab dem mittleren Netzanschluss 110 kV geht.
+- **Umhängen:** Im Fenster jeder Leitung lässt sich ein Ende an einen anderen Ort hängen. Man wählt das Ende und klickt das neue Ziel an, mit Preis vorher. Die alte Leitung bleibt in Betrieb, bis die neue steht, und verschwindet dann. Preis und Bauzeit wie bei einer neuen Leitung. Den Ablauf gibt es schon beim Abriss am Planende.
+- Ist der Netzanschluss mit nichts mehr verbunden, steht das unter Probleme: „Netzanschluss ist nicht verbunden, kein Import und Export“.
+- Gilt genauso für Grenzleitungen.
+
+Antigravity: `Regeln.plane_umhaengen(s, leitung_id, von_ort, zu_ort) -> Dictionary` `{e, c, km, v, monate}` und `Regeln.haenge_um(s, leitung_id, von_ort, zu_ort) -> String`. Claude Code: Anzeige und Bedienung.
+
+**Prüfungen:** Umhängen mit Doppelleitung, während eines Sturmschadens, zu weit, Abbruch während des Baus (die alte Leitung bleibt), Netzanschluss ohne Verbindung.
