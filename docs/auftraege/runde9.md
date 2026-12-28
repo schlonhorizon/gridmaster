@@ -15,6 +15,7 @@ Letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.202
 | 7 Quellen und Batterie | Einsatz der Batterie | Anzeige |
 | 8 Knopf, 9 Klänge | | alles |
 | 10 Schluss | Protokoll, Versionsnummer, Balancing | Probespiel |
+| 11 Altes Kraftwerk abreißen | Rechnung, `abriss_vorschau` | Anzeige |
 
 Antigravity pusht zuerst alle neuen Funktionen und Feldnamen, das Feintuning danach. Claude Code beginnt mit 1, 3, 8 und 9, die von niemandem abhängen.
 
@@ -138,3 +139,24 @@ Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, u
 Im Spielprotokoll steht das Jahr 4 in Leons Datei doppelt (`jahre`, zweimal Monat 48). Jedes Jahr nur einmal eintragen.
 
 Versionsnummer auf „Demo 0.8“, damit man die Protokolle unterscheiden kann. Ein neues Spiel auf Nordland bis zum Hafen spielen. Alle Prüfungen und der Windows-Bau müssen grün sein.
+
+## 11. Nachtrag: Altes Dorfkraftwerk abreißen
+Nach zwei Modernisierungen lässt sich das alte Dorfkraftwerk nicht mehr erneuern, abreißen aber auch nicht. In Leons Partie steht es defekt in Altdorf. Die Regeln könnten es, nur `abreissbar()` in `ui/ortskarte.gd` lehnt alles ohne `b` ab.
+
+Am Kraftwerk hängen vier Leitungen, darunter die zum Netzanschluss. An Leons Spielstand nachgerechnet:
+
+| | Import möglich | Reserve |
+|---|---|---|
+| jetzt | 31 MW | 13,4 MW |
+| einfach abgerissen | 27 MW | 9,4 MW |
+| Schaltpunkt bleibt stehen | 31 MW | 13,4 MW |
+
+- **Abreißen erlauben**, sobald die Einführung vorbei oder ausgeschaltet ist.
+- **„Leitungen behalten“:** Hängen an einem Kraftwerk zwei oder mehr Leitungen derselben Spannung, bleibt beim Abriss auf Wunsch ein Schaltpunkt (`abzw`, Preis wie sonst) an derselben Stelle. Voreingestellt an. Gilt für alle Kraftwerke. Doppelleitungen bleiben erhalten.
+- **Vor dem Bestätigen** steht da, was sich ändert: Reserve vorher und nachher, Import, Orte ohne Strom, Kosten. Schadet es, steht es in Rot.
+- **Im Fenster des Kraftwerks** steht nach der zweiten Modernisierung statt eines grauen Knopfs: „Lässt sich nicht mehr modernisieren“, daneben „Abreißen“. Ist es alt und defekt, führt auch der Hinweis unter Probleme dorthin.
+- Danach nachsehen, dass nichts mehr das Kraftwerk `akw` voraussetzt: Aiden, Verkehr, Netzanschluss, Kamera beim Start eines alten Stands.
+
+Antigravity: `Regeln.reisse_ab(s, ort, behalten = false)` und `Regeln.abriss_vorschau(s, ort_id, behalten) -> Dictionary` `{reserve_vor, reserve_nach, import_vor, import_nach, ohne_strom: [id], kosten, kann_behalten}`. Claude Code: Anzeige.
+
+**Prüfungen:** Abriss mit und ohne Schaltpunkt, defektes Kraftwerk, laufende Modernisierung, Doppelleitung, neues Spiel während der Einführung.
