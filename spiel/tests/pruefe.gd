@@ -50,6 +50,7 @@ func _initialize() -> void:
 	_pruefe_r7_abschnitt2()
 	_pruefe_r7_abschnitt3()
 	_pruefe_r7_abschnitt4()
+	_pruefe_r9_abschnitt4()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -4187,4 +4188,197 @@ func _pruefe_r7_abschnitt4() -> void:
 		"R7.A3 Neues Spiel: Nordland Stromwerke als Vorschlag, eigene Eingabe bleibt erhalten",
 		firma_ok,
 		"start=%s nord=%s eigen=%s" % [fn_start, fn_nord, fn_eigen_nord]
+	)
+
+
+func _pruefe_r9_abschnitt4() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# Grundnetz: Altdorf + Kuehlhaus + 12-MW-Gas (mit gefuelltem Lager) ueber 110-kV-UW -> genug Erzeugung
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s["cash"] = 60000.0
+	var ax: float = float(s["sites"]["alt"]["x"])
+	var az: float = float(s["sites"]["alt"]["z"])
+	var uw: Dictionary = RegelnBauen.ort_setzen(s, "uw", ax + 10.0, az - 4.0, {"f": "alt"})
+	var gas1: Dictionary = RegelnBauen.ort_setzen(s, "gas", ax + 18.0, az - 4.0, {"f": "alt"})
+	var lg1: Dictionary = RegelnBauen.ort_setzen(s, "lager_g", ax + 24.0, az - 4.0, {"f": "alt"})
+	lg1["stand"] = 12000.0
+	var kuehl: Dictionary = RegelnBauen.ort_setzen(s, "kuehl", ax + 10.0, az + 10.0, {"f": "alt", "mw": 2.6, "on": 1})
+	s["sites"]["alt"]["on"] = 1
+	var l_akw: Dictionary = Regeln.baue_leitung(s, "akw", "alt", 0)
+	var l_alt_uw: Dictionary = Regeln.baue_leitung(s, "alt", String(uw["id"]), 0)
+	var l_gas_uw: Dictionary = Regeln.baue_leitung(s, String(gas1["id"]), String(uw["id"]), 1)
+	var l_kuehl: Dictionary = Regeln.baue_leitung(s, String(kuehl["id"]), String(uw["id"]), 0)
+	for lx: Dictionary in [l_akw, l_alt_uw, l_gas_uw, l_kuehl]:
+		lx["st"] = "ok"
+	s["proj"] = []
+	var res_heil: Dictionary = Regeln.reserve(s)
+
+	# 1. Genug Erzeugung und ein Kunde abgeschnitten: Reserve & 6 Felder unveraendert, schaden() meldet genau den Kunden
+	l_kuehl["st"] = "aus"
+	Regeln.repariere(s, l_kuehl)
+	var res_ab: Dictionary = Regeln.reserve(s)
+	var tt_ab: Dictionary = Regeln.typtage(s)
+	var sch_ab: Dictionary = Regeln.schaden(s)
+	var sj_ab: Dictionary = Regeln.strom_jetzt(s, 12.0)
+	var alle_tt_ok: bool = true
+	for tk: String in ["soa", "sob", "soc", "wia", "wib", "wic"]:
+		if String(tt_ab[tk]["status"]) == "fehlt":
+			alle_tt_ok = false
+	var c1_ok: bool = (
+		absf(float(res_ab["reserve"]) - float(res_heil["reserve"])) < 0.05
+		and alle_tt_ok
+		and float(sch_ab["mw"]) > 2.0
+		and (sch_ab["orte"] as Array).has(String(kuehl["id"]))
+		and float(sch_ab["erzeugung_mw"]) < 0.05
+		and (sch_ab["leitungen"] as Array).size() == 1
+		and int(((sch_ab["leitungen"] as Array)[0] as Dictionary)["fertig_im"]) == int(s["m"]) + 1
+		and float(sj_ab["kommt_nicht_an"]) > 2.0
+		and float(sj_ab["fehlt"]) < 0.05
+	)
+	_bericht(
+		"R9.4.1 Schaden: Kunde abgeschnitten -> Reserve & 6 Felder unveraendert, schaden & kommt_nicht_an getrennt",
+		c1_ok,
+		"res=%.1f->%.1f sch_mw=%.2f erz=%.1f kna=%.2f fehlt=%.2f" % [
+			float(res_heil["reserve"]), float(res_ab["reserve"]), float(sch_ab["mw"]),
+			float(sch_ab["erzeugung_mw"]), float(sj_ab["kommt_nicht_an"]), float(sj_ab["fehlt"]),
+		]
+	)
+
+	# 2. Zu wenig Erzeugung bei heilen Leitungen: Reserve < 0, schaden leer
+	l_kuehl["st"] = "ok"
+	s["proj"] = []
+	var stahl: Dictionary = RegelnBauen.ort_setzen(s, "stahl", ax + 12.0, az - 16.0, {"f": "alt", "mw": 25.0, "on": 1})
+	var l_st: Dictionary = Regeln.baue_leitung(s, String(stahl["id"]), String(uw["id"]), 1)
+	l_st["st"] = "ok"
+	s["proj"] = []
+	var res_zu_wenig: Dictionary = Regeln.reserve(s)
+	var sch_zu_wenig: Dictionary = Regeln.schaden(s)
+	var sj_zu_wenig: Dictionary = Regeln.strom_jetzt(s, 19.0)
+	var c2_ok: bool = (
+		float(res_zu_wenig["reserve"]) < -5.0
+		and float(sch_zu_wenig["mw"]) == 0.0
+		and (sch_zu_wenig["leitungen"] as Array).is_empty()
+		and float(sj_zu_wenig["kommt_nicht_an"]) == 0.0
+		and float(sj_zu_wenig["fehlt"]) > 5.0
+	)
+	_bericht(
+		"R9.4.2 Schaden: Zu wenig Erzeugung bei heilen Leitungen -> Reserve negativ, schaden leer",
+		c2_ok,
+		"res=%.1f sch_mw=%.1f fehlt=%.1f kna=%.1f" % [float(res_zu_wenig["reserve"]), float(sch_zu_wenig["mw"]), float(sj_zu_wenig["fehlt"]), float(sj_zu_wenig["kommt_nicht_an"])]
+	)
+
+	# 3. Beides zugleich: zu wenig Erzeugung UND Kunde abgeschnitten -> beide getrennt
+	l_kuehl["st"] = "aus"
+	var res_beide: Dictionary = Regeln.reserve(s)
+	var sch_beide: Dictionary = Regeln.schaden(s)
+	var sj_beide: Dictionary = Regeln.strom_jetzt(s, 19.0)
+	var c3_ok: bool = (
+		absf(float(res_beide["reserve"]) - float(res_zu_wenig["reserve"])) < 0.05
+		and float(sch_beide["mw"]) > 1.5
+		and float(sj_beide["fehlt"]) > 5.0
+		and float(sj_beide["kommt_nicht_an"]) > 1.5
+	)
+	_bericht(
+		"R9.4.3 Schaden: Zu wenig Erzeugung + Kunde abgeschnitten getrennt ausgewiesen",
+		c3_ok,
+		"res=%.1f sch_mw=%.2f fehlt=%.2f kna=%.2f" % [float(res_beide["reserve"]), float(sch_beide["mw"]), float(sj_beide["fehlt"]), float(sj_beide["kommt_nicht_an"])]
+	)
+
+	# 4. Kraftwerk abgeschnitten: erzeugung_mw meldet die fehlende Kraftwerksleistung, Reserve bleibt heil
+	l_kuehl["st"] = "ok"
+	stahl["mw"] = 8.0 # mit Gas1 (12) + akw (3) + Import (4) = 19 MW >= ~13 MW -> heil genug!
+	var res_vor_kw: Dictionary = Regeln.reserve(s)
+	l_gas_uw["st"] = "aus"
+	var res_nach_kw: Dictionary = Regeln.reserve(s)
+	var sch_kw: Dictionary = Regeln.schaden(s)
+	var c4_ok: bool = (
+		float(res_vor_kw["reserve"]) > 0.0
+		and absf(float(res_nach_kw["reserve"]) - float(res_vor_kw["reserve"])) < 0.05
+		and float(sch_kw["erzeugung_mw"]) >= 11.5
+		and float(sch_kw["mw"]) > 2.0
+	)
+	_bericht(
+		"R9.4.4 Schaden: Kraftwerk abgeschnitten -> erzeugung_mw gemeldet, Reserve heil",
+		c4_ok,
+		"res=%.1f->%.1f erz=%.1f sch_mw=%.1f" % [float(res_vor_kw["reserve"]), float(res_nach_kw["reserve"]), float(sch_kw["erzeugung_mw"]), float(sch_kw["mw"])]
+	)
+	l_gas_uw["st"] = "ok"
+
+	# 5. Leitung zu klein (dauerhafter Engpass, keine defekte Leitung): Reserve negativ, schaden leer
+	var s_eng: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_eng["cash"] = 60000.0
+	var ax5: float = float(s_eng["sites"]["alt"]["x"])
+	var az5: float = float(s_eng["sites"]["alt"]["z"])
+	var g5: Dictionary = RegelnBauen.ort_setzen(s_eng, "gas", ax5 + 10.0, az5 - 4.0, {"f": "alt"})
+	var lg5: Dictionary = RegelnBauen.ort_setzen(s_eng, "lager_g", ax5 + 16.0, az5 - 4.0, {"f": "alt"})
+	lg5["stand"] = 12000.0
+	var f5: Dictionary = RegelnBauen.ort_setzen(s_eng, "fabrik", ax5 + 10.0, az5 + 10.0, {"f": "alt", "mw": 10.0, "on": 1})
+	var l5a: Dictionary = Regeln.baue_leitung(s_eng, String(g5["id"]), String(f5["id"]), 0) # 20 kV = 8 MW < 10 MW!
+	l5a["st"] = "ok"
+	s_eng["proj"] = []
+	var res_5: Dictionary = Regeln.reserve(s_eng)
+	var sch_5: Dictionary = Regeln.schaden(s_eng)
+	var c5_ok: bool = float(res_5["reserve"]) < -1.0 and float(sch_5["mw"]) == 0.0 and (sch_5["leitungen"] as Array).is_empty()
+	_bericht(
+		"R9.4.5 Schaden: Dauerhaft zu kleine Leitung zaehlt in Reserve, nicht als Schaden",
+		c5_ok,
+		"res=%.1f sch_mw=%.1f" % [float(res_5["reserve"]), float(sch_5["mw"])]
+	)
+
+	# 6. Doppelleitung (sys=2) mit einem Ausfall: bei kleiner Last 0 MW Schaden, bei >8 MW Last nur fehlender Anteil
+	l5a["sys"] = 2
+	var res_6_heil: Dictionary = Regeln.reserve(s_eng)
+	f5["mw"] = 6.0 # <= 8 MW -> ein Stromkreis reicht!
+	l5a["st"] = "aus"
+	var sch_6_klein: Dictionary = Regeln.schaden(s_eng)
+	f5["mw"] = 10.0 # > 8 MW -> 2 MW fehlen durch ausgefallenen 2. Stromkreis, Reserve heil > 0
+	var res_6_aus: Dictionary = Regeln.reserve(s_eng)
+	var sch_6_gross: Dictionary = Regeln.schaden(s_eng)
+	var c6_ok: bool = (
+		float(res_6_heil["reserve"]) > 0.0
+		and absf(float(res_6_aus["reserve"]) - float(res_6_heil["reserve"])) < 0.05
+		and float(sch_6_klein["mw"]) < 0.05
+		and (sch_6_klein["leitungen"] as Array).size() == 1
+		and float(sch_6_gross["mw"]) > 1.5
+	)
+	_bericht(
+		"R9.4.6 Schaden: Doppelleitung mit einem Ausfall (kleine vs. grosse Last, Reserve stabil)",
+		c6_ok,
+		"res=%.1f->%.1f klein=%.2f gross=%.2f" % [float(res_6_heil["reserve"]), float(res_6_aus["reserve"]), float(sch_6_klein["mw"]), float(sch_6_gross["mw"])]
+	)
+
+	# 7. Zwei getrennte Netze: Schaden in Netz 1 taucht nicht in Netz 0 auf
+	var s_n2: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_n2["cash"] = 80000.0
+	var ax7: float = float(s_n2["sites"]["alt"]["x"])
+	var az7: float = float(s_n2["sites"]["alt"]["z"])
+	s_n2["sites"]["alt"]["on"] = 1
+	var l_n0: Dictionary = Regeln.baue_leitung(s_n2, "akw", "alt", 0)
+	l_n0["st"] = "ok"
+	var g_i: Dictionary = RegelnBauen.ort_setzen(s_n2, "gas", ax7 + 20.0, az7 + 20.0, {"f": "alt"})
+	var lg_i: Dictionary = RegelnBauen.ort_setzen(s_n2, "lager_g", ax7 + 26.0, az7 + 20.0, {"f": "alt"})
+	lg_i["stand"] = 12000.0
+	var k_i: Dictionary = RegelnBauen.ort_setzen(s_n2, "kuehl", ax7 + 20.0, az7 + 10.0, {"f": "alt", "mw": 3.0, "on": 1})
+	var l_n1: Dictionary = Regeln.baue_leitung(s_n2, String(g_i["id"]), String(k_i["id"]), 0)
+	l_n1["st"] = "ok"
+	s_n2["proj"] = []
+	# Ermittle welches Netz g_i enthaelt (nach MW sortiert -> g_i-Netz ist 0, alt-Netz ist 1)
+	var n_liste: Array[Dictionary] = Regeln.netze(s_n2)
+	var idx_gi: int = 0 if (n_liste[0]["orte"] as Array).has(String(g_i["id"])) else 1
+	var idx_alt: int = 1 - idx_gi
+	l_n1["st"] = "aus"
+	var sch_n_alt: Dictionary = Regeln.schaden(s_n2, idx_alt)
+	var sch_n_gi: Dictionary = Regeln.schaden(s_n2, idx_gi)
+	var c7_ok: bool = (
+		n_liste.size() == 2
+		and float(sch_n_alt["mw"]) == 0.0
+		and (sch_n_alt["leitungen"] as Array).is_empty()
+		and float(sch_n_gi["mw"]) > 2.0
+		and (sch_n_gi["leitungen"] as Array).size() == 1
+	)
+	_bericht(
+		"R9.4.7 Schaden: Zwei getrennte Netze isoliert",
+		c7_ok,
+		"n_alt=%.1f n_gi=%.1f" % [float(sch_n_alt["mw"]), float(sch_n_gi["mw"])]
 	)

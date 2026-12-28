@@ -3,7 +3,7 @@
 **Bereit zum Einbauen:** Runde 9 Schnittstellen bereit (Feintuning & Abschnitte 4, 5, 6, 7, 2, 10 folgen sofort) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 9 – Fertig
-- **Schritt 0 (Merge `origin/main` + `origin/agent/welt`) & Schnittstellen-Vorab-Push — bereit für `agent/welt`:**
+- **Schritt 0 (Merge `origin/main` + `origin/agent/welt`) & Schnittstellen-Vorab-Push (`9e4ede1`) — bereit für `agent/welt`:**
   - `Regeln.schaden(s, netz_id = -1) -> {mw, leitungen: [{id, a, b, fertig_im}], orte: [id], erzeugung_mw}`
   - `Regeln.krisenreserve(s, netz_id = -1) -> {reserve, fehlt_mwh, lager_reicht_monate}`
   - `Regeln.lager(s)` / `setze_lager`: neues Feld `fuellen.not` (Standard `0.25`) sowie `direkt_aufschlag_tsd`; `lager_vorschau` ergänzt `spart_jahr`
@@ -14,9 +14,13 @@
   - `Regeln.kuendigungskosten(s, id) -> float`
   - `Regeln.strom_jetzt(s, h, netz_id)`: ergänzt `kommt_nicht_an` sowie je Quelle `moeglich`, `abgeregelt`, `abregeln_grund`
   - `Regeln.kohlehafen_platz(x, z, radius = 16.0) -> {ok, x, z, winkel}`
+- **Abschnitt 4 (Schaden vs. Erzeugungsmangel trennen) — bereit: ja:**
+  - `spiel/regeln/stromdaten.gd`: `typtage()` und `reserve()` rechnen auf dem heilen Netz (vorübergehend ausgefallene Leitungen `st == "aus"` / `s.hit` lassen weder die Reserve fallen noch die sechs Typtag-Felder rot werden; dauerhaft zu kleine Leitungen, volle Trafos und nie angeschlossene Kunden zählen unverändert weiter).
+  - `Regeln.schaden(s, netz_id)` liefert ausgefallene MW (inkl. physisch abgeschnittener Kunden auch bei gleichzeitigem Erzeugungsmangel), betroffene Leitungen samt Reparaturmonat `fertig_im`, betroffene Orte und abgeschnittene/gedrosselte `erzeugung_mw` (inkl. Doppelleitung `sys == 2`).
+  - `Regeln.strom_jetzt(s, h, netz_id)` trennt `kommt_nicht_an` (Leitungsschaden) sauber von `fehlt` (Erzeugungsmangel), bei unveränderter Summen-Invariante `sum(quellen) + fehlt + kommt_nicht_an == sum(abnehmer)`. Geld, Strafen und Notfälle bleiben unverändert.
+  - 7 neue Prüfungen `R9.4.1`–`R9.4.7` in `spiel/tests/pruefe.gd`: **155 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
 
 ## Runde 9 – Offen
-- Abschnitt 4: Vollständige Trennung Schaden vs. Erzeugungsmangel (`reserve`, `typtage`, `schaden`, `strom_jetzt`) + Prüfungen
 - Abschnitt 5: Lager-Reserve, Sommerfüllung, Notvorrat `fuellen.not`, `krisenreserve` + Prüfungen
 - Abschnitt 6: Lieferverträge (Verlängerung, `liefervertrag_bald`, Kündigungskosten, Vertrag ohne Lager, `vertrag_vorschau`, `menge_rat`) + Prüfungen
 - Abschnitt 7: Quellen `moeglich`/`abgeregelt`/`abregeln_grund` & sinnvoller Batterie-Einsatz über Spitzenstunden
