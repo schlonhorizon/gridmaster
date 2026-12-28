@@ -23,7 +23,7 @@ const STIMMEN := 8
 ## Welche Nachricht wie klingt. Was hier fehlt, kommt still.
 const EREIGNIS := {
 	feed = "fertig", join = "strom_an", ziel = "punkt",
-	ask = "anfrage", anfrage = "anfrage", wunsch_neu = "anfrage", vertrag = "anfrage", liefervertrag_ende = "anfrage", bauvertrag_ende = "anfrage",
+	ask = "anfrage", anfrage = "anfrage", wunsch_neu = "anfrage", vertrag = "anfrage", liefervertrag_ende = "anfrage", liefervertrag_bald = "anfrage", bauvertrag_ende = "anfrage",
 	wunsch_erfuellt = "geld", umwelt_strafe = "geld", bau_nachforderung = "geld",
 	weg = "warnung", defekt = "warnung", mangel_warnung = "warnung", kunde_kuendigt = "warnung", projekt_verwertet = "warnung", reserve_knapp = "warnung",
 	vorrat_knapp = "warnung", lieferausfall = "warnung", kraftwerk_ohne_brennstoff = "warnung", warn_nah = "warnung", warn = "warnung", krise = "warnung",

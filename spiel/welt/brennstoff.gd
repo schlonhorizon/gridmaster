@@ -104,6 +104,11 @@ static func lieferanten(roh: String) -> Array:
 	return _frage("l " + roh, func() -> Array: return Regeln.lieferanten(Spiel.s, roh)) if da() else []
 
 
+## Was ein Jahr mit diesem Vertrag, zum Tagespreis und in einer Krise kostet
+static func vertrag_vorschau(lieferant: String, roh: String, menge: float, jahre: int) -> Dictionary:
+	return Regeln.vertrag_vorschau(Spiel.s, lieferant, roh, menge, jahre)
+
+
 # ---------- Aendern, gibt den Grund, wenn es nicht geht ----------
 static func setze(id: String, werte: Dictionary) -> String:
 	var g := Regeln.setze_lager(Spiel.s, id, werte)
@@ -125,8 +130,12 @@ static func setze(id: String, werte: Dictionary) -> String:
 	return _fertig(g)
 
 
-static func schliesse_vertrag(lieferant: String, roh: String, menge: float) -> String:
-	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge), "vertrag")
+static func schliesse_vertrag(lieferant: String, roh: String, menge: float, jahre: int, verlaengern: bool) -> String:
+	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge, jahre, verlaengern), "vertrag")
+
+
+static func setze_vertrag(id: String, werte: Dictionary) -> String:
+	return _fertig(Regeln.setze_vertrag(Spiel.s, id, werte))
 
 
 static func kuendige_vertrag(id: String) -> String:

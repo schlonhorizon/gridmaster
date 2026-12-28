@@ -177,6 +177,9 @@ func _naechstes() -> Array:
 	var krise := float(Spiel.strom.krise.reserve)
 	if Brennstoff.gaswerke() and krise < -0.05 and krise < r - 0.05 and float(b.bedarf) > 0.0:
 		l.append({symbol = "flamme", ton = Werte.WARN, kopf = Texte.t("lw.krise_fehlt", [Texte.mw(-krise)]), text = Texte.t("lw.krise_text"), hin = func() -> void: lw.gehe("rohstoffe", "gas")})
+	for v: Dictionary in Spiel.s.get("liefervertraege", []):
+		if int(v.rest_monate) <= 2 and not v.get("verlaengern", true):
+			l.append({symbol = "brief", ton = Werte.WARN, kopf = Texte.t("meldung.liefervertrag_endet", [Texte.monat(posmod(int(v.get("ende_monat", 0)), 12))]), text = "%s, %s" % [v.get("name", ""), Texte.t("rohstoff." + str(v.roh))], hin = func() -> void: lw.gehe("rohstoffe", str(v.roh))})
 	var warten: Array = []
 	var genannt := 0
 	for id: String in Spiel.s.sites:

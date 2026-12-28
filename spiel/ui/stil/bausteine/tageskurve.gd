@@ -146,7 +146,8 @@ func _gui_input(e: InputEvent) -> void:
 		var f := _feld()
 		var p := (e as InputEventMouseMotion).position
 		var h := -1
-		if f.grow(4.0).has_point(p):
+		## Ueber der Beschriftung einer Linie steht deren Erklaerung.
+		if f.grow(4.0).has_point(p) and not marken.any(func(m: Dictionary) -> bool: return m.has("feld") and m.has("rect") and (m.rect as Rect2).has_point(p)):
 			h = clampi(int((p.x - f.position.x) / f.size.x * 24.0), 0, 23)
 		if h != _ueber:
 			_ueber = h

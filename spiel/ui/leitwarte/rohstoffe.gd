@@ -3,6 +3,9 @@ extends Seite
 ## Je Brennstoff eine Spalte: woher er kommt, wohin er geht, was er kostet und was mit dem Rest passiert.
 
 const ART := {braunkohle = ["braun", "kohle", ""], steinkohle = ["kohle", "kohle", "kohle"], gas = ["gas", "flamme", "gas"], oel = ["oel", "tropfen", ""]}
+## Bis zur Hoechstmenge eines Lieferanten
+const STUFEN := 20
+const BREIT := 380.0
 const REGELN: Array[String] = ["nichts", "ueberschuss", "alles"]
 
 
@@ -189,7 +192,14 @@ func _lieferanten(v: VBoxContainer, r: String) -> void:
 	var i := Stil.stapel(12)
 	i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.add_child(i)
-	for l: Dictionary in Brennstoff.lieferanten(r):
+	var alle := Brennstoff.lieferanten(r)
+	## Ohne Vertrag steht das erste moegliche Angebot offen da.
+	if not alle.any(func(l: Dictionary) -> bool: return l.vertrag is Dictionary or l.id == merk.get("auf", "")):
+		for l: Dictionary in alle:
+			if str(l.get("grund", "")).is_empty():
+				merk.auf = l.id
+				break
+	for l: Dictionary in alle:
 		i.add_child(_lieferant(l, r))
 
 
@@ -201,38 +211,88 @@ func _lieferant(l: Dictionary, r: String) -> Control:
 	var z := float(l.zuverlaessig)
 	h.add_child(Stil.text(Texte.t("vorrat.zuverlaessig", [roundi(z * 100.0)]), "Leise", Werte.GUT if z >= 0.92 else Werte.WARN if z >= 0.8 else Werte.ROT))
 	aus.add_child(h)
-	aus.add_child(Stil.text(Texte.t("vorrat.liefert", [roundi(l.preis), Texte.tausend(l.menge_max)]), "Klein"))
-	var da: Dictionary = l.vertrag if l.vertrag is Dictionary else {}
 	if int(l.get("ausfall_monate", 0)) > 0:
 		aus.add_child(Stil.text(Texte.t("vorrat.faellt_aus", [Texte.monate(int(l.ausfall_monate))]), "Klein", Werte.ROT))
-	if not da.is_empty():
-		var u := Stil.reihe(12)
-		var t := Stil.text(Texte.t("vorrat.vertrag", [Texte.tausend(da.get("menge", 0.0)), Texte.monate(int(da.get("rest_monate", 0)))]), "", Werte.GUT)
-		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		u.add_child(t)
-		u.add_child(Stil.luft())
-		knopf(u, Texte.t("vorrat.kuendigen"), "", func() -> void: _melde(Brennstoff.kuendige_vertrag(str(da.get("id", l.id)))))
-		aus.add_child(u)
+	if l.vertrag is Dictionary:
+		_vertrag(aus, l.vertrag)
 		return aus
-	var grund := str(l.get("grund", ""))
-	## Zehn Stufen bis zur Hoechstmenge. Vorgeschlagen wird nie mehr, als wirklich verbraucht wird, denn bezahlt wird alles.
-	var je := float(l.menge_max) / 10.0
-	var braucht := float((RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)[r] as Dictionary).verbrauch)
-	var n: Dictionary = merk.get_or_add("menge", {})
-	var start_: int = n.get(l.id, clampi(floori(braucht / maxf(je, 1.0)), 1, 10))
-	n[l.id] = start_
-	var kosten := Stil.text("", "Klein", Werte.LEISE)
-	var preis := func() -> void:
-		var mehr := je * int(n[l.id]) > braucht
-		kosten.text = Texte.t("vorrat.vertrag_kosten_mehr" if mehr else "vorrat.vertrag_kosten", [Texte.geld(je * int(n[l.id]) * float(l.preis) * 0.001)])
-		kosten.add_theme_color_override("font_color", Werte.WARN if mehr else Werte.LEISE)
-	aus.add_child(Zaehler.neu(Texte.t("vorrat.menge"), 1, 10, start_, func(x: int) -> void:
-		n[l.id] = x
-		preis.call(), func(x: int) -> String: return Texte.tausend(je * x), 130.0))
-	aus.add_child(kosten)
-	preis.call()
-	knopf(aus, Texte.t("vorrat.vertrag_ab"), grund, func() -> void: _melde(Brennstoff.schliesse_vertrag(l.id, r, je * int(n[l.id]))))
+	var u := Stil.reihe(12)
+	var t := Stil.text(Texte.t("vorrat.liefert", [roundi(l.preis), Texte.tausend(l.menge_max)]), "Klein")
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	u.add_child(t)
+	u.add_child(Stil.luft())
+	aus.add_child(u)
+	if str(merk.get("auf", "")) == str(l.id) and str(l.get("grund", "")).is_empty():
+		_angebot(aus, l, r)
+	else:
+		knopf(u, Texte.t("vorrat.angebot"), str(l.get("grund", "")), func() -> void:
+			merk.auf = l.id
+			lw.zeige_ruhig())
 	return aus
+
+
+## Laufender Vertrag: Menge, Preis, Ende, ob er sich verlaengert und was zu viel bestellt ist
+func _vertrag(aus: VBoxContainer, da: Dictionary) -> void:
+	aus.add_child(Stil.text(Texte.t("vorrat.vertrag", [Texte.tausend(da.menge), roundi(da.preis)]), "", Werte.GUT))
+	var ende := int(da.ende_monat)
+	aus.add_child(Stil.text(Texte.t("vorrat.vertrag_bis", [Texte.datum(ende), Texte.monate(int(da.rest_monate))]), "Klein", Werte.WARN if int(da.rest_monate) <= 2 and not da.verlaengern else Color.TRANSPARENT))
+	if float(da.zu_viel_kosten) > 0.05:
+		aus.add_child(Stil.text(Texte.t("vorrat.zu_viel", [Texte.tausend(da.zu_viel_mwh), Texte.geld(da.zu_viel_kosten)]), "Fett", Werte.WARN, BREIT))
+	var u := Stil.reihe(12)
+	u.add_child(_verlaengert(da.verlaengern, func(an: bool) -> void: _melde(Brennstoff.setze_vertrag(str(da.id), {verlaengern = an}))))
+	u.add_child(Stil.luft())
+	knopf(u, Texte.t("vorrat.kuendigen", [Texte.geld(Regeln.kuendigungskosten(Spiel.s, str(da.id)))]), "", func() -> void: _melde(Brennstoff.kuendige_vertrag(str(da.id))))
+	aus.add_child(u)
+
+
+static func _verlaengert(an: bool, tat: Callable) -> CheckButton:
+	var c := CheckButton.new()
+	c.text = Texte.t("vorrat.verlaengert")
+	c.focus_mode = Control.FOCUS_NONE
+	c.button_pressed = an
+	c.toggled.connect(tat)
+	return c
+
+
+## Menge und Laufzeit waehlen, darunter, was ein Jahr mit und ohne Vertrag kostet
+func _angebot(aus: VBoxContainer, l: Dictionary, r: String) -> void:
+	var je := float(l.menge_max) / STUFEN
+	var rat := float(Brennstoff.vertrag_vorschau(l.id, r, je, 1).menge_rat)
+	var w: Dictionary = merk.get_or_add("vertrag " + str(l.id), {menge = clampi(floori(rat / maxf(je, 1.0)), 1, STUFEN), jahre = 1, verlaengern = true})
+	var satz := Stil.stapel(2)
+	var zeige := func() -> void:
+		Stil.leere(satz)
+		var v := Brennstoff.vertrag_vorschau(l.id, r, je * int(w.menge), int(w.jahre))
+		if je * int(w.menge) > rat * 1.02:
+			satz.add_child(Stil.text(Texte.t("vorrat.mehr_als_ruhig", [Texte.tausend(rat)]), "Klein", Werte.WARN, BREIT))
+		if float(v.tagespreis_jahr) < 0.5:
+			return
+		var mit := float(v.kosten_jahr)
+		var ohne := float(v.tagespreis_jahr)
+		var krise := float(v.krise_jahr)
+		satz.add_child(Tipp.Reihe.neu([Texte.t("vorrat.mit_vertrag"), "Reihe", Texte.t("vorrat.im_jahr", [Texte.geld(mit)]), Color.TRANSPARENT, Werte.GUT if mit <= ohne else Werte.WARN]))
+		satz.add_child(Tipp.Reihe.neu([Texte.t("vorrat.ohne_vertrag"), "Reihe", Texte.t("vorrat.im_jahr", [Texte.geld(ohne)])]))
+		if krise > ohne * 1.01:
+			satz.add_child(Tipp.Reihe.neu([Texte.t("vorrat.in_gaskrise" if r == "gas" else "vorrat.in_krise"), "Reihe", Texte.t("vorrat.im_jahr", [Texte.geld(krise)])]))
+	aus.add_child(Zaehler.neu(Texte.t("vorrat.menge"), 1, STUFEN, int(w.menge), func(x: int) -> void:
+		w.menge = x
+		zeige.call(), func(x: int) -> String: return Texte.tausend(je * x), 130.0))
+	var lz: Array = l.laufzeiten
+	var s := Wahlschiene.neu(lz.map(func(x: Dictionary) -> Array: return [Texte.t("vorrat.jahr_1" if int(x.jahre) == 1 else "vorrat.jahr_n", [int(x.jahre)]), Texte.t("ort.euro", [Texte.zahl(x.preis, 0)]), true]), func(i: int) -> void:
+		w.jahre = int(lz[i].jahre)
+		zeige.call())
+	for i in lz.size():
+		if int(lz[i].jahre) == int(w.jahre):
+			s.wahl = i
+			s._wo = i
+	aus.add_child(s)
+	aus.add_child(satz)
+	zeige.call()
+	var u := Stil.reihe(12)
+	u.add_child(_verlaengert(w.verlaengern, func(an: bool) -> void: w.verlaengern = an))
+	u.add_child(Stil.luft())
+	knopf(u, Texte.t("vorrat.vertrag_ab"), "", func() -> void: _melde(Brennstoff.schliesse_vertrag(l.id, r, je * int(w.menge), int(w.jahre), w.verlaengern)), true)
+	aus.add_child(u)
 
 
 func _melde(g: String) -> void:

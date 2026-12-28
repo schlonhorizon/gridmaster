@@ -209,11 +209,11 @@ func _mach(was: String, wert: Variant) -> void:
 
 
 ## Leitwarte auf einer bestimmten Seite aufschlagen.
-func leitwarte(seite: String) -> void:
+func leitwarte(seite: String, auswahl: Variant = null) -> void:
 	if _fenster_offen() or not Begleiter.frei("leitwarte"):
 		return
 	leiste.oeffne("leitwarte")
-	leitstand.gehe(seite)
+	leitstand.gehe(seite, auswahl)
 
 
 ## Ist dieses Fenster offen? Namen wie in den Bedingungen des Begleiters: leitwarte, netzplan, planung, ort:alt, karte:wind, projektkredit ...
@@ -535,6 +535,11 @@ func _melde_ereignis(e: Dictionary) -> void:
 			meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
 		"lieferausfall" when Brennstoff.trifft_uns(str(e.lieferant), str(e.roh)):
 			meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
+		"liefervertrag_bald":
+			var neu := Texte.t("meldung.liefervertrag_preis", [e.name, roundi(e.preis_neu), roundi(e.preis_alt)])
+			meldungen.melde(Texte.t("meldung.liefervertrag_bald" if e.verlaengern else "meldung.liefervertrag_endet", [Texte.monat(posmod(int(e.ende_monat), 12))]), Werte.TEXT if e.verlaengern else Werte.WARN, func() -> void: leitwarte("rohstoffe", str(e.roh)), neu, "brief")
+		"liefervertrag_verlaengert":
+			meldungen.melde(Texte.t("meldung.liefervertrag_verlaengert"), Werte.TEXT, func() -> void: leitwarte("rohstoffe", str(e.roh)), Texte.t("meldung.liefervertrag_preis", [e.name, roundi(e.preis_neu), roundi(e.preis_alt)]), "brief")
 		"liefervertrag_ende":
 			meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
 		"kraftwerk_ohne_brennstoff" when _ist_neu("brennstoff " + str(e.ort)):

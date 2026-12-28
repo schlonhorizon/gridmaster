@@ -156,8 +156,9 @@ func _bau(b: Bauen) -> Array:
 	var k := b.gezeigt
 	var t: Dictionary = Spiel.arten[k]
 	var c := Spiel.kosten(k)
+	var lagert := Brennstoff.da() and Brennstoff.ist_lager(k)
 	if b.grund:
-		return [[Texte.grund(b.grund), Werte.ROT]]
+		return [[Texte.grund(b.grund), Werte.ROT]] + (_lagerplatz(boegen.bauvorschau()) if lagert and b.grund.begins_with("grund.kein_geld") else [])
 	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + k), Texte.geld(c)])]]
 	if not b.angebot.is_empty():
 		c = float(b.angebot.eigenanteil)
@@ -172,7 +173,7 @@ func _bau(b: Bauen) -> Array:
 			var v: Dictionary = Spiel.R.vorkommen(b.platz.x, b.platz.y)
 			o = {q = b.guete, roh = t.roh if t.roh != "gas_oel" else "oel" if float(v.oel) > float(v.gas) else "gas"}
 		z.append([LeisteBauen.rohstoffzeile(b.werkzeug, o)])
-		if Brennstoff.da() and Brennstoff.ist_lager(b.werkzeug):
+		if lagert:
 			z.append_array(_lagerplatz(boegen.bauvorschau()))
 		return z
 	if b.anschluss.is_empty():
