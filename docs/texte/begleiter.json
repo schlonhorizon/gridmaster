@@ -905,13 +905,13 @@
    ],
    "seiten": [
     {
-     "t": "Hier kannst du festlegen, bei wem wir Brennstoff einkaufen. Bei einem Liefervertrag bleibt der Preis für ein Jahr gleich, dafür müssen wir jeden Monat eine feste Menge abnehmen."
+     "t": "Hier legen wir fest, bei wem wir Brennstoff einkaufen. Mit einem Liefervertrag bleibt der Preis über die ganze Laufzeit gleich, auch wenn es eine Gaskrise gibt."
     },
     {
-     "t": "Der Tagespreis ist oft günstiger, kann im Winter aber stark steigen. Viele Versorger kaufen deshalb einen Teil über Verträge und den Rest zum Tagespreis."
+     "t": "Dafür zahlen wir eine Gebühr auf alles, was wir weniger abnehmen als vereinbart. Es ist deshalb sinnvoll, nur so viel fest zu bestellen, wie wir auch in einem ruhigen Monat verbrauchen."
     },
     {
-     "t": "Es ist außerdem sinnvoll, nicht alles vom selben Lieferanten zu beziehen. Wenn dort etwas ausfällt, haben wir dann noch eine zweite Quelle."
+     "t": "Den Rest kaufen wir zum Tagespreis dazu. Unter jedem Angebot siehst du, was es im Jahr ungefähr kostet und wie viel wir ohne Vertrag bezahlen würden."
     }
    ]
   },

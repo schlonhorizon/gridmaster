@@ -14,6 +14,8 @@ Aufträge: `docs/auftraege/runde7-*.md`
 | 🔵 | Häfen stehen am Wasser, alle Bauwerke geprüft (Runde 9, `docs/auftraege/runde9.md`) | Welt |
 | 🔵 | „Zu wenig Strom“ und „Strom kommt nicht an“ getrennt, Reserve ohne kurzfristige Schäden (Runde 9) | Welt |
 | 🔵 | Lager verständlich: füllen sich wirklich, schaden nie der Reserve, werden erklärt (Runde 9) | Welt |
+| 🔵 | Lieferverträge über 1, 3 oder 5 Jahre, verlängern sich, zeigen ihren Nutzen in € (Runde 9) | Regeln, Welt |
+| 🔵 | Quellen zeigen, was gerade möglich ist, Batterie arbeitet zur Abendspitze (Runde 9) | Regeln, Welt |
 | 🔵 | 💡 Eigene Anzeige, ob der Strom auch in einer Gaskrise reicht (Runde 9) | Welt |
 | 🔵 | Rand um den Bauen-Knopf folgt dem Sechseck (Runde 9) | Welt |
 | 🔵 | Eigene Klänge für fertige Leitungen und Kraftwerke, Aiden klingt ruhiger (Runde 9) | Welt |

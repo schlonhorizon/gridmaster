@@ -1,6 +1,22 @@
 # Runde 9: Häfen, ehrliche Stromanzeige, Lager, drei Klänge, Bauen-Knopf
 
-Ein Auftrag für Claude Code allein, letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.2026.
+Letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.2026.
+
+**Wer macht was**
+
+| Abschnitt | Antigravity (Regeln) | Claude Code (Welt und Oberfläche) |
+|---|---|---|
+| 1 Häfen | | alles, samt Eintrag `haf` in beiden Karten |
+| 2 Kohlehafen | Regel | Vorschau und Einrasten |
+| 3 Bauwerke prüfen | | alles, samt Prüfung in `spiel/tests/` und CI |
+| 4 Strom kommt nicht an | Rechnung, `schaden` | Anzeige |
+| 5 Lager | Rechnung, `krisenreserve`, Notvorrat | Anzeige, Fenster, Bauen |
+| 6 Lieferverträge | Rechnung, `vertrag_vorschau` | Anzeige |
+| 7 Quellen und Batterie | Einsatz der Batterie | Anzeige |
+| 8 Knopf, 9 Klänge | | alles |
+| 10 Schluss | Protokoll, Versionsnummer, Balancing | Probespiel |
+
+Antigravity pusht zuerst alle neuen Funktionen und Feldnamen, das Feintuning danach. Claude Code beginnt mit 1, 3, 8 und 9, die von niemandem abhängen.
 
 ## 1. Häfen ans Wasser
 Bild: `runde9/hafen.png`. Der Hafen steht mitten auf der Wiese, auf **beiden** Karten. Gemessen: Wasser beginnt 19 (Nordland) und 20 (Buchtal) Einheiten vom Mittelpunkt. Die Kaikante des Modells liegt aber 5,2 vor der Mitte.
@@ -69,13 +85,41 @@ Bild: `runde9/lager_leer.png`. Leon hat einen Gasspeicher gebaut, im Dezember wa
 
 **Prüfungen:** leeres Lager nie schlechter als keines, Lager füllt sich mit kleinem und großem Kraftwerk, Notvorrat bleibt liegen und hilft in der Krise, Lager ohne Kraftwerk. Die Prüfung `R7.2 Reserve mit und ohne Vorrat` beschreibt das alte Verhalten und wird ersetzt. Danach die drei Spielstile auf beiden Karten laufen lassen und mit `docs/status/balancing.md` vergleichen. Lager sollen sich weiter lohnen.
 
-## 6. Rand um den Bauen-Knopf
+## 6. Lieferverträge
+Leons Vertrag lief nach zwölf Monaten aus. Er hat ihn neu abgeschlossen, und die Reserve sprang von −17,2 auf +17,1 MW. Nachgerechnet: Der Vertrag hatte nur das leere Lager gefüllt. Mit der Korrektur aus Abschnitt 5 steht die Reserve mit und ohne Vertrag bei +17,1 MW. **Ein Vertrag ändert Kosten und Krisensicherheit, nie die normale Reserve.**
+
+- **Laufzeit wählbar:** 1, 3 oder 5 Jahre. Länger ist etwas günstiger, Vorschlag 3 % und 5 %.
+- **Verlängern:** Schalter „Verlängert sich“, voreingestellt an, zum dann gültigen Preis. Zwei Monate vorher kommt ein Hinweis mit altem und neuem Preis (`liefervertrag_bald`). Kein Vertrag läuft unbemerkt aus.
+- **Kündigen** kostet drei Monatsgebühren. Heute ist es umsonst, dadurch hätte eine lange Laufzeit keinen Nachteil.
+- **Menge:** Auf nicht abgenommene Mengen fallen 15 % des Preises an. Leon hatte 19.200 MWh im Monat bestellt und verbraucht im Schnitt etwa 9.600. Das kostet ihn rund 125 Tsd. € im Monat für nichts. Vorgeschlagen wird künftig der Verbrauch eines ruhigen Monats aus den letzten zwölf, nicht der letzte Monat. Zu viel bestellt steht deutlich da, mit Betrag.
+- **Ohne Lager** beliefert ein Vertrag die Kraftwerke direkt und spart den Aufschlag.
+- **In einer Gaskrise** gelten Preis und Menge weiter. Das ist der eigentliche Grund für einen Vertrag und zählt in `krisenreserve` mit.
+- **Angebot auf einen Blick:** „Mit Vertrag etwa 9,8 Mio. € im Jahr, zum Tagespreis 10,4 Mio. €, in einer Gaskrise 14 Mio. €“. Die Zahlen kommen aus den Regeln und müssen stimmen, auch wenn der Vertrag sich gerade nicht lohnt.
+
+Schnittstelle:
+- `lieferanten(s, roh)` zusätzlich `laufzeiten: [{jahre, preis}]`, im Vertrag `ende_monat`, `jahre`, `verlaengern`
+- `schliesse_liefervertrag(s, lieferant, roh, menge, jahre = 1, verlaengern = true)`, `setze_vertrag(s, id, {verlaengern})`
+- `vertrag_vorschau(s, lieferant, roh, menge, jahre) -> Dictionary` `{kosten_jahr, tagespreis_jahr, krise_jahr, gebuehr_monat, menge_rat}`
+- `kuendigungskosten(s, id) -> float`
+
+Aidens Thema `lieferant` ist in `docs/texte/begleiter.json` neu geschrieben.
+
+**Prüfungen:** Reserve mit und ohne Vertrag gleich, Verlängerung, Hinweis, Kündigung, Vertrag ohne Lager, zu viel bestellt, Vorschau gegen eine wirklich gespielte Partie über zwölf Monate.
+
+## 7. Quellen verständlich, Batterie sinnvoll
+Bild: `runde9/quellen.png`. Um 23 Uhr steht beim Windpark „13,7 von 28,3 MW“. Leon dachte, fast die Hälfte des Winds bliebe ungenutzt. In Wirklichkeit war nicht mehr Wind da. An seinem Spielstand über vier Monate nachgerechnet: Kein Windstrom wurde verschenkt.
+- **Tooltip der Quellen:** drei Spalten „Jetzt“, „Gerade möglich“ und „Installiert“. Beim Windpark also 13,7, 13,7 und 28,3. Ein Solarpark in der Nacht zeigt 0, 0 und 12,8. Bei Batterien steht in der zweiten Spalte, was der Ladestand hergibt.
+- Wird wirklich etwas abgeregelt, steht das in Gelb dabei: „4 MW abgeregelt, Leitung voll“ mit dem Grund.
+- Dieselbe Unterscheidung im Fenster des Windparks und auf der Seite Kraftwerke.
+- **Batterie:** Im August lädt sie nachts aus Wind und gibt um 16 Uhr alles in einer einzigen Stunde ab. In der Kurve ist das eine spitze grüne Zacke, und zur Abendspitze ist sie leer. Sie soll sich über die Stunden mit dem höchsten Restverbrauch verteilen, meist 17 bis 21 Uhr. Geladen wird aus Wind und Sonne, die sonst verloren gingen oder billig exportiert würden, nie aus Gas.
+
+## 8. Rand um den Bauen-Knopf
 Der Halbkreis um das gelbe Sechseck wird selbst ein Sechseck, mit überall gleichem Abstand zum Knopf. Vorlage `runde9/knopfform.patch`, Bild `runde9/knopfform.png`, ausprobiert in Ruhe, beim Bauen und in der Leitwarte.
 - Der Schatten in `leistenschatten.gdshader` rechnet noch mit einem Kreis und braucht dieselbe Form.
 - Übergänge beim Öffnen und Schließen ansehen, dabei darf nichts springen.
 - Das Netzplan-Menü und die Hervorhebung von Aiden am Knopf prüfen.
 
-## 7. Klänge
+## 9. Klänge
 Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, unverändert nach `spiel/modelle/ton/` übernehmen.
 
 | Datei | Wann |
@@ -90,7 +134,7 @@ Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, u
 - Aiden klingt nur, wenn ein neuer Hinweis erscheint, nicht beim Weiterblättern. Kommt er direkt nach einem Klick zum Bauen, klingt nur das Bauen.
 - Herkunft in `LIZENZEN.md`: alle drei selbst berechnet mit `runde9/klaenge.py`.
 
-## 8. Zum Schluss
+## 10. Zum Schluss
 Im Spielprotokoll steht das Jahr 4 in Leons Datei doppelt (`jahre`, zweimal Monat 48). Jedes Jahr nur einmal eintragen.
 
 Versionsnummer auf „Demo 0.8“, damit man die Protokolle unterscheiden kann. Ein neues Spiel auf Nordland bis zum Hafen spielen. Alle Prüfungen und der Windows-Bau müssen grün sein.
