@@ -267,11 +267,11 @@ func _linie(l: Dictionary) -> void:
 			_dunkel.add_theme_color_override("font_color", Werte.WARN))
 	var nach := Spiel.auftrag("line_sys2", id)
 	if not nach.is_empty():
-		_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.zweites_system"), bau_satz(nach)]))
+		_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.zweites_system"), _klein(bau_satz(nach))]))
 	## Eine zweite Leitung daneben ist eine eigene, sie entlastet erst, wenn sie steht.
 	for x: Dictionary in Spiel.s.lines:
 		if x.st == "bau" and int(x.id) != id and x.a in [l.a, l.b] and x.b in [l.a, l.b]:
-			_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.parallel_leitung"), bau_satz(Spiel.auftrag("line", int(x.id)))]))
+			_satz(Texte.t("leitung.plan2", [Texte.t("entlastung.parallel_leitung"), _klein(bau_satz(Spiel.auftrag("line", int(x.id))))]))
 	var vor := Stil.stapel(6)
 	vor.visible = false
 	inhalt.add_child(vor)
@@ -291,6 +291,11 @@ func _linie(l: Dictionary) -> void:
 	_abreissen(l)
 
 
+## Im Satz nach einem Komma geht es klein weiter.
+static func _klein(t: String) -> String:
+	return t.left(1).to_lower() + t.substr(1)
+
+
 static func _bestellt(a: String, b: String, v: int) -> bool:
 	return (Spiel.s.lines as Array).any(func(x: Dictionary) -> bool: return x.st == "bau" and int(x.v) == v and x.a in [a, b] and x.b in [a, b])
 
@@ -301,6 +306,8 @@ func _vorschlaege(hin: Control, id: int, liste: Array) -> void:
 	## Nachruesten und Verstaerken gehen nur sofort, nicht als Teil eines Plans.
 	liste = liste.filter(func(e: Dictionary) -> bool: return not Spiel.planung.an or not e.art in ["zweites_system", "verstaerken"])
 	## Was schon bestellt ist, wird nicht noch einmal vorgeschlagen.
+	if not Spiel.auftrag("line_sys2", id).is_empty():
+		liste = liste.filter(func(e: Dictionary) -> bool: return e.art != "zweites_system")
 	liste = liste.filter(func(e: Dictionary) -> bool: return not (e.get("leitungen", []) as Array).any(func(x: Dictionary) -> bool: return _bestellt(x.a, x.b, int(x.v))))
 	if l.is_empty() or liste.is_empty():
 		return

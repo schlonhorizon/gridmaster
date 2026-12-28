@@ -781,6 +781,13 @@ func auftrag(was: String, id: Variant) -> Dictionary:
 	return {}
 
 
+## Fuer diese Leitung ist Hilfe schon im Bau: ein zweiter Stromkreis oder eine zweite Leitung zwischen denselben Orten.
+func wird_entlastet(l: Dictionary) -> bool:
+	if not auftrag("line_sys2", l.id).is_empty():
+		return true
+	return (s.lines as Array).any(func(x: Dictionary) -> bool: return int(x.id) != int(l.id) and [x.a, x.b] in [[l.a, l.b], [l.b, l.a]] and not auftrag("line", x.id).is_empty())
+
+
 func hat(k: String) -> bool:
 	return bool(s.sk.get(k, 0))
 

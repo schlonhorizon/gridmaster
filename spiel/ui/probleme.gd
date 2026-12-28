@@ -135,7 +135,7 @@ func frische_auf() -> void:
 		l.append({schluessel = "ohne_leitung", symbol = "stecker", ton = Werte.WARN, kopf = Texte.t("problem.ohne_1") if ohne.size() == 1 else Texte.t("problem.ohne_n", [ohne.size()]), text = Spiel.ort(ohne[0]).n, mehr = _kuerze(ohne.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if ohne.size() > 1 else [], hin = func() -> void: bed.zeige("ort", ohne[0])})
 	var voll: Array = []
 	for x: Dictionary in Spiel.s.lines:
-		if x.st == "ok" and not Spiel.liegt(x) and not genannt.has(int(x.id)) and Spiel.spitze_linie(x) > Spiel.kapazitaet(x) * 0.985:
+		if x.st == "ok" and not Spiel.liegt(x) and not genannt.has(int(x.id)) and not Spiel.wird_entlastet(x) and Spiel.spitze_linie(x) > Spiel.kapazitaet(x) * 0.985:
 			voll.append(int(x.id))
 	if voll.size() == 1:
 		l.append(_volle_leitung(voll[0], "", Werte.WARN))
@@ -338,6 +338,10 @@ func _last(id: int) -> String:
 func _volle_leitung(id: int, folge: String, ton: Color) -> Dictionary:
 	var x := Spiel.leitung(id)
 	var e := {schluessel = "voll:%d" % id, symbol = "mast", ton = ton, kopf = Texte.t("problem.voll"), text = Merkzettel.name_linie(x) + (", " + folge if folge else ""), mehr = [[Texte.t("problem.spitze"), _last(id)]], hin = func() -> void: bed.zeige("linie", id)}
+	if Spiel.wird_entlastet(x):
+		e.ton = Werte.WARN
+		e.mehr.append([Texte.t("problem.hilfe"), Texte.t("problem.repariert_kurz"), Werte.WARN])
+		return e
 	var q := Spiel.plane(x.a, x.b, int(x.v))
 	if ton == Werte.ROT and int(q.get("v", -1)) == int(x.v) and int(q.get("n", 9)) < 2:
 		var g: String = q.e

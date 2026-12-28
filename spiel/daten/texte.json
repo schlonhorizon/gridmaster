@@ -608,6 +608,7 @@
 	"problem.ohne_1": "Kraftwerk ohne Leitung",
 	"problem.ohne_n": "{0} Kraftwerke ohne Leitung",
 	"problem.fehlt": "{0} fehlen",
+	"problem.hilfe": "Verstärkung",
 	"problem.repariert_kurz": "in Arbeit",
 	"problem.last": "{0} von {1}",
 	"problem.spitze": "Höchste Last",
