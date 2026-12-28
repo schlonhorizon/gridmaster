@@ -79,3 +79,13 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | [regen.ogg](./regen.ogg) | [WuxiaScrub](https://opengameart.org/content/rain-long-thunder) · `rain-thunder.ogg` | CC0 |
 | [meer.ogg](./meer.ogg) | [RandomMind](https://opengameart.org/content/sea-and-river-wave-sounds) · `VistulaShort_0.mp3`<br>[Eigensynthese](./meer.ogg) · Luftströmung | CC0 |
 | [fluss.ogg](./fluss.ogg) | [Thimras](https://opengameart.org/content/park-ambiences) · `park_ambience_river.wav`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_01.ogg` | CC0 |
+
+## Umgebung · einzeln
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [donner_1.ogg](./donner_1.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_thunder_01.ogg` | CC0 |
+| [donner_2.ogg](./donner_2.ogg) | [WuxiaScrub](https://opengameart.org/content/rain-long-thunder) · `rain-thunder.ogg` | CC0 |
+| [donner_3.ogg](./donner_3.ogg) | [WuxiaScrub](https://opengameart.org/content/rain-long-thunder) · `rain-thunder.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_thunder_01.ogg` | CC0 |
+| [kirchglocke.ogg](./kirchglocke.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx) · `bell_03.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `bell_01.ogg`<br>[Eigensynthese](./kirchglocke.ogg) · Glockennachhall | CC0 |
+| [schiffshorn.ogg](./schiffshorn.ogg) | [Eigensynthese](./schiffshorn.ogg) · Drucklufthorn mit Echo<br>[Eigensynthese](./schiffshorn.ogg) · Luftströmung<br>[YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3` | CC0 |
