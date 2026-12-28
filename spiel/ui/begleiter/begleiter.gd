@@ -135,4 +135,4 @@ static func _gesagt(e: Dictionary) -> Array:
 
 ## Der Grund eines Notfalls bleibt gemerkt, bis er behoben ist (siehe Problemliste).
 static func merke_notfall(n: Dictionary) -> void:
-	stand().notfall = str(n.ursache)
+	stand().notfall = Notfallfenster.ursache(n)

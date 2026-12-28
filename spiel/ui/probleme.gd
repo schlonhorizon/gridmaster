@@ -230,7 +230,19 @@ func _ohne_brennstoff(l: Array) -> void:
 			var lager: String = Brennstoff.versorgung(leer[0][3]).lager[0]
 			e.satz = Texte.t("problem.lager_leer", [Spiel.ort(lager).n])
 			e.loesung = [Texte.t("knopf.lager_zeigen"), func() -> void: bed.zeige("ort", lager), true]
+			_kaufe_sofort(e, lager, "problem.lager_kauft_nicht")
 		l.append(e)
+
+
+## Ausserhalb der Einkaufsmonate kommt gar nichts nach. Dann ist das ganze Jahr einkaufen die schnellste Hilfe.
+func _kaufe_sofort(e: Dictionary, lager: String, satz: String) -> void:
+	var f: Dictionary = Brennstoff.eines(lager).get("fuellen", {})
+	if f.is_empty() or RegelnRohstoffe.ist_im_fuellfenster(RegelnRohstoffe.kalender_monat(int(Spiel.s.m)), int(f.ab), int(f.bis)):
+		return
+	e.satz = Texte.t(satz, [Spiel.ort(lager).n, Texte.monat(int(f.ab) + 9)])
+	e.loesung = [Texte.t("knopf.sofort_einkaufen"), func() -> void:
+		Brennstoff.setze(lager, {fuellen = {ab = 1, bis = 12, ziel = float(f.ziel)}})
+		bed.zeige("ort", lager), true]
 
 
 ## Lager, die in den naechsten zwei Monaten leer sind
@@ -239,8 +251,10 @@ func _knapper_vorrat(l: Array) -> void:
 	knapp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.reicht_monate) < float(b.reicht_monate))
 	if not knapp.is_empty():
 		var x: Dictionary = knapp[0]
-		l.append({schluessel = "vorrat", symbol = Brennstoff.ART[x.roh][1], ton = Brennstoff.reicht_ton(float(x.reicht_monate)), kopf = Texte.t("problem.vorrat_1", [x.name]) if knapp.size() == 1 else Texte.t("problem.vorrat_n", [knapp.size()]), text = Brennstoff.reicht_satz(float(x.reicht_monate)),
-			mehr = _kuerze(knapp.map(func(y: Dictionary) -> Array: return [y.name, Brennstoff.reicht_text(float(y.reicht_monate)), Brennstoff.reicht_ton(float(y.reicht_monate))])) if knapp.size() > 1 else [], hin = func() -> void: bed.zeige("ort", x.id)})
+		var e := {schluessel = "vorrat", symbol = Brennstoff.ART[x.roh][1], ton = Brennstoff.reicht_ton(float(x.reicht_monate)), kopf = Texte.t("problem.vorrat_1", [x.name]) if knapp.size() == 1 else Texte.t("problem.vorrat_n", [knapp.size()]), text = Brennstoff.reicht_satz(float(x.reicht_monate)),
+			mehr = _kuerze(knapp.map(func(y: Dictionary) -> Array: return [y.name, Brennstoff.reicht_text(float(y.reicht_monate)), Brennstoff.reicht_ton(float(y.reicht_monate))])) if knapp.size() > 1 else [], hin = func() -> void: bed.zeige("ort", x.id)}
+		_kaufe_sofort(e, x.id, "problem.lager_kauft_spaeter")
+		l.append(e)
 
 
 ## Kraftwerke, deren Laufzeit in den naechsten zwei Jahren endet, mit Preis und Termin
@@ -294,10 +308,10 @@ func _notfall(l: Array) -> void:
 			lehre.erase("notfall")
 			return
 		## Fuer Leitungen steht der Grund schon als eigener Eintrag da.
-		if grund in ["sturm", "engpass"]:
+		if grund in ["sturm", "engpass", "brennstoff"]:
 			return
 	var n: Dictionary = Spiel.s.notfall if jetzt else {}
-	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + grund), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
+	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + (Notfallfenster.ursache(n) if jetzt else grund)), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
 	if jetzt:
 		e.mehr = [[Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT], [Texte.t("notfall.dauer"), Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])]]
 		for id: String in n.abgeschaltet:

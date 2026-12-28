@@ -7,7 +7,7 @@ signal entschieden
 
 const BREIT := 760.0
 const SCHMAL := 400.0
-const BILDER := {sturm = "sturm", flaute = "flaute", hitze = "hitze"}
+const BILDER := {sturm = "sturm", flaute = "flaute", hitze = "hitze", brennstoff = "gaskrise"}
 
 var bed: Bedienung
 ## Es werden gerade Orte gewaehlt
@@ -30,6 +30,12 @@ func zeige() -> void:
 	_frage()
 
 
+## Fehlt Kraftwerken der Brennstoff, ist das der Grund. Die Regeln nennen dann einen Engpass im Netz.
+static func ursache(n: Dictionary) -> String:
+	var u := str(n.ursache)
+	return "brennstoff" if u != "sturm" and Brennstoff.fehlt() else u
+
+
 # ---------- Die Frage ----------
 func _frage() -> void:
 	waehlt = false
@@ -38,12 +44,12 @@ func _frage() -> void:
 	weg_klickbar = false
 	var n: Dictionary = _o.notfall
 	var bild := TextureRect.new()
-	bild.texture = load("res://modelle/szenen/%s.png" % BILDER.get(n.ursache, "notfall"))
+	bild.texture = load("res://modelle/szenen/%s.png" % BILDER.get(ursache(n), "notfall"))
 	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bild.custom_minimum_size.y = 230
 	inhalt.add_child(bild)
-	titel(Texte.t("notfall.titel"), Texte.t("notfall.ursache." + str(n.ursache)), false)
+	titel(Texte.t("notfall.titel"), Texte.t("notfall.ursache." + ursache(n)), false)
 	var z := Stil.stapel(4)
 	z.add_child(Zeile.neu(Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT))
 	z.add_child(Zeile.neu(Texte.t("notfall.dauer"), Texte.t("notfall.ganztags") if int(n.von) == 0 and int(n.bis) == 24 else Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])))

@@ -154,6 +154,11 @@ static func ist_lager(k: String) -> bool:
 
 
 ## Eigene Kraftwerke, die diesen Brennstoff verbrennen
+## Steht gerade ein Kraftwerk still oder gedrosselt, weil Brennstoff fehlt?
+static func fehlt() -> bool:
+	return da() and _faktoren().values().any(func(x: float) -> bool: return x < 0.95)
+
+
 ## Leistung, die der Reserve fehlt, weil ohne Vorrat nicht sicher ist, dass der Brennstoff an einem Wintertag reicht
 static func ungesichert() -> float:
 	if not da():
