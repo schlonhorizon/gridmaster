@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - agent/regeln
+      - agent/welt
 
 jobs:
   windows:
@@ -53,6 +54,7 @@ jobs:
           test -s export/Gridmaster.exe
           ls -lh export/Gridmaster.exe
           grep -a -q "nordland12" export/Gridmaster.exe
+          grep -a -F -q "Schon erklärt" export/Gridmaster.exe
 
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4

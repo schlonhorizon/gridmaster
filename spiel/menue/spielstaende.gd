@@ -83,6 +83,13 @@ static func speichere(slot_id: String, daten: Dictionary, bild: Image = null, is
 		klein.save_png("%s/%s" % [ordner, bild_datei])
 
 	var m_val: int = int(s.get("m", 0))
+	var prot_name: String = RegelnProtokoll.aktueller_dateiname()
+	if not prot_name.is_empty():
+		RegelnProtokoll.speichere()
+	else:
+		prot_name = String(daten.get("protokoll", s.get("protokoll", "")))
+	if not prot_name.is_empty() and RegelnR2.ist_r2(s):
+		s["protokoll"] = prot_name
 	var paket: Dictionary = {
 		"version": VERSION,
 		"id": id,
@@ -96,6 +103,7 @@ static func speichere(slot_id: String, daten: Dictionary, bild: Image = null, is
 		"gespeichert_am": int(Time.get_unix_time_from_system()),
 		"autosave": ist_auto,
 		"bild": bild_datei,
+		"protokoll": prot_name,
 		"s": s,
 	}
 

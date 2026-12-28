@@ -8,6 +8,7 @@ const ORDNER: String = "user://spielstaende"
 
 static var _aktiv: bool = false
 static var _start_ms: int = 0
+static var _basis_dauer_sek: float = 0.0
 static var _datei: String = ""
 static var _daten: Dictionary = {}
 
@@ -16,23 +17,48 @@ static func aktiv() -> bool:
 	return RegelnIdeen.aktiv("spielprotokoll")
 
 
+static func aktueller_dateiname() -> String:
+	if not _aktiv or _datei.is_empty():
+		return ""
+	return _datei.get_file()
+
+
+static func aktueller_pfad() -> String:
+	return _datei if _aktiv else ""
+
+
 static func _dauer_sek() -> float:
-	if _start_ms <= 0:
-		return 0.0
-	return RegelnLand.runde_stellen(float(Time.get_ticks_msec() - _start_ms) / 1000.0, 1)
+	var laufend: float = float(Time.get_ticks_msec() - _start_ms) / 1000.0 if _start_ms > 0 else 0.0
+	return RegelnLand.runde_stellen(_basis_dauer_sek + maxf(0.0, laufend), 1)
+
+
+static func _eindeutiger_pfad(ordner: String, stempel: String) -> String:
+	var basis: String = "%s/protokoll_%s.json" % [ordner, stempel]
+	if not FileAccess.file_exists(basis):
+		return basis
+	var nr: int = 2
+	while nr < 1000:
+		var cand: String = "%s/protokoll_%s_%d.json" % [ordner, stempel, nr]
+		if not FileAccess.file_exists(cand):
+			return cand
+		nr += 1
+	return basis
 
 
 static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7", ordner: String = ORDNER) -> String:
 	if not aktiv():
 		_aktiv = false
+		_start_ms = 0
+		_basis_dauer_sek = 0.0
 		_datei = ""
 		_daten = {}
 		return ""
 	var zeit_utc: String = Time.get_datetime_string_from_system(true)
 	var stempel: String = zeit_utc.replace(":", "-").replace("T", "_")
 	_start_ms = Time.get_ticks_msec()
+	_basis_dauer_sek = 0.0
 	_aktiv = true
-	_datei = "%s/protokoll_%s.json" % [ordner, stempel]
+	_datei = _eindeutiger_pfad(ordner, stempel)
 	_daten = {
 		"format": 1,
 		"version": version,
@@ -40,6 +66,7 @@ static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: boo
 		"karte": karte,
 		"schwierigkeit": schwierigkeit,
 		"einfuehrung": einfuehrung,
+		"sitzungen": 1,
 		"spieldauer_sek": 0.0,
 		"monate_gespielt": 0,
 		"begleiter": [],
@@ -51,9 +78,43 @@ static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: boo
 	return _datei
 
 
+static func fortsetzen_oder_starte(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7", ordner: String = ORDNER) -> String:
+	if not aktiv():
+		_aktiv = false
+		_start_ms = 0
+		_basis_dauer_sek = 0.0
+		_datei = ""
+		_daten = {}
+		return ""
+	var sauber: String = dateiname.strip_edges().get_file()
+	if not sauber.is_empty():
+		var pfad: String = "%s/%s" % [ordner, sauber]
+		if FileAccess.file_exists(pfad):
+			var text: String = FileAccess.get_file_as_string(pfad)
+			var j: JSON = JSON.new()
+			if not text.is_empty() and j.parse(text) == OK and j.data is Dictionary:
+				var d: Dictionary = j.data
+				for k_arr: String in ["begleiter", "jahre", "ereignisse", "fehler"]:
+					if not (d.get(k_arr) is Array):
+						d[k_arr] = []
+				_datei = pfad
+				_daten = d
+				_basis_dauer_sek = maxf(0.0, float(_daten.get("spieldauer_sek", 0.0)))
+				_start_ms = Time.get_ticks_msec()
+				_aktiv = true
+				_daten["sitzungen"] = int(_daten.get("sitzungen", 1)) + 1
+				if String(_daten.get("version", "")).is_empty():
+					_daten["version"] = version
+				speichere(_datei)
+				return _datei
+	return starte_partie(karte, schwierigkeit, einfuehrung, version, ordner)
+
+
 static func beende_partie() -> void:
 	if _aktiv and not _datei.is_empty():
 		speichere(_datei)
+		_basis_dauer_sek = _dauer_sek()
+	_start_ms = 0
 	_aktiv = false
 
 
@@ -69,6 +130,7 @@ static func notiere_begleiter(art: String, id: String, monat: int, dauer_offen_s
 	}
 	(_daten["begleiter"] as Array).append(eintrag)
 	_daten["spieldauer_sek"] = _dauer_sek()
+	speichere(_datei)
 
 
 static func notiere_fehler(bereich: String, meldung: String, monat: int = -1) -> void:
@@ -90,6 +152,8 @@ static func notiere_monat(s: Dictionary, ev: Array) -> void:
 	var sm: int = int(s.get("m", 0))
 	_daten["monate_gespielt"] = sm
 	_daten["spieldauer_sek"] = _dauer_sek()
+	if RegelnR2.ist_r2(s) and not _datei.is_empty():
+		s["protokoll"] = _datei.get_file()
 
 	# Wichtige Ereignisse mitschreiben (ohne persoenliche Daten)
 	for e_v: Variant in ev:
@@ -143,7 +207,9 @@ static func notiere_monat(s: Dictionary, ev: Array) -> void:
 			"gebaut": gebaut,
 			"spieldauer_sek": _dauer_sek(),
 		})
-		speichere(_datei)
+
+	# Jeden Monat sichern, damit bei einem Absturz nichts Wichtiges fehlt.
+	speichere(_datei)
 
 
 static func speichere(pfad_vorgabe: String = "") -> String:
@@ -207,5 +273,6 @@ static func daten() -> Dictionary:
 static func zuruecksetzen_fuer_test() -> void:
 	_aktiv = false
 	_start_ms = 0
+	_basis_dauer_sek = 0.0
 	_datei = ""
 	_daten = {}

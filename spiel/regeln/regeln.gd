@@ -596,6 +596,10 @@ static func protokoll_starte(karte: String, schwierigkeit: String, einfuehrung: 
 	return RegelnProtokoll.starte_partie(karte, schwierigkeit, einfuehrung, version)
 
 
+static func protokoll_fortsetzen(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7") -> String:
+	return RegelnProtokoll.fortsetzen_oder_starte(dateiname, karte, schwierigkeit, einfuehrung, version)
+
+
 static func protokoll_begleiter(art: String, id: String, monat: int, dauer_offen_sek: float = 0.0) -> void:
 	RegelnProtokoll.notiere_begleiter(art, id, monat, dauer_offen_sek)
 

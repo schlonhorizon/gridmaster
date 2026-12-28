@@ -4097,3 +4097,94 @@ func _pruefe_r7_abschnitt4() -> void:
 		ueberg_ok and opt_ok and prot_ok and aus_ok,
 		"ueberg=%s opt=%s prot=%s aus=%s ver=%s" % [str(ueberg_ok), str(opt_ok), str(prot_ok), str(aus_ok), Hauptmenue.VERSION]
 	)
+
+	# 3. Spielprotokoll wird jeden Monat auf Platte gespeichert (nicht erst am Jahresende)
+	RegelnIdeen.setze_test_schalter({"spielprotokoll": true})
+	var p_mon_pfad: String = RegelnProtokoll.starte_partie("buchtal2", "normal", true, Hauptmenue.VERSION, test_ordner)
+	Regeln.lade_karte("buchtal2")
+	var s_mon: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	Regeln.monat_weiter(s_mon) # Monat 1 -> muss sofort gespeichert sein
+	var j_m1: JSON = JSON.new()
+	var m1_ok: bool = FileAccess.file_exists(p_mon_pfad) and j_m1.parse(FileAccess.get_file_as_string(p_mon_pfad)) == OK and int((j_m1.data as Dictionary).get("monate_gespielt", -1)) == 1
+	Regeln.monat_weiter(s_mon) # Monat 2 -> aktualisiert Datei sofort weiter
+	var j_m2: JSON = JSON.new()
+	var m2_ok: bool = FileAccess.file_exists(p_mon_pfad) and j_m2.parse(FileAccess.get_file_as_string(p_mon_pfad)) == OK and int((j_m2.data as Dictionary).get("monate_gespielt", -1)) == 2
+	var s_hat_prot: bool = String(s_mon.get("protokoll", "")) == p_mon_pfad.get_file()
+	_bericht(
+		"R7.A2 Protokoll speichert jeden Monat sofort auf Platte",
+		m1_ok and m2_ok and s_hat_prot,
+		"m1=%s m2=%s s_prot=%s" % [str(m1_ok), str(m2_ok), str(s_hat_prot)]
+	)
+
+	# 4. Protokoll nach Fortsetzen/Laden: Dateiname im Spielstand, gleiche Datei, Spieldauer zaehlt weiter, Fallback bei fehlender Datei
+	RegelnProtokoll.notiere_begleiter("schritt", "altdorf", 2, 5.0)
+	var save_ok: bool = Spielstaende.speichere("test_prot_slot", {
+		"karte": "buchtal2",
+		"firmenname": "Testwerke",
+		"regelwerk": 2,
+		"schwierigkeit": "normal",
+		"s": s_mon,
+	}, null, false, test_ordner)
+	var geladen: Dictionary = Spielstaende.lade("test_prot_slot", test_ordner)
+	var gespeicherter_name: String = String(geladen.get("protokoll", ""))
+	var stand_hat_name: bool = save_ok and gespeicherter_name == p_mon_pfad.get_file() and String((geladen.get("s", {}) as Dictionary).get("protokoll", "")) == gespeicherter_name
+	# Sitzung beenden und danach auf Platte eine 125.5 s lange Vor-Sitzung simulieren
+	RegelnProtokoll.beende_partie()
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	var j_edit: JSON = JSON.new()
+	if j_edit.parse(FileAccess.get_file_as_string(p_mon_pfad)) == OK and j_edit.data is Dictionary:
+		var ed_d: Dictionary = j_edit.data
+		ed_d["spieldauer_sek"] = 125.5
+		var fe: FileAccess = FileAccess.open(p_mon_pfad, FileAccess.WRITE)
+		if fe != null:
+			fe.store_string(JSON.stringify(ed_d, "  "))
+			fe.close()
+	var p_fort: String = RegelnProtokoll.fortsetzen_oder_starte(gespeicherter_name, "buchtal2", "normal", true, Hauptmenue.VERSION, test_ordner)
+	Regeln.monat_weiter(s_mon) # Monat 3 in zweiter Sitzung
+	var fort_daten: Dictionary = RegelnProtokoll.daten()
+	var gleiche_datei: bool = p_fort == p_mon_pfad and int(fort_daten.get("sitzungen", 0)) == 2 and (fort_daten.get("begleiter", []) as Array).size() == 1 and int(fort_daten.get("monate_gespielt", 0)) == 3
+	var dauer_weiter: bool = float(fort_daten.get("spieldauer_sek", 0.0)) >= 125.5
+	# Fehlt die alte Protokolldatei, wird sauber eine neue angelegt
+	RegelnProtokoll.beende_partie()
+	if FileAccess.file_exists(p_mon_pfad):
+		DirAccess.remove_absolute(p_mon_pfad)
+	var p_neu: String = RegelnProtokoll.fortsetzen_oder_starte(gespeicherter_name, "buchtal2", "normal", true, Hauptmenue.VERSION, test_ordner)
+	var fallback_ok: bool = not p_neu.is_empty() and FileAccess.file_exists(p_neu) and int(RegelnProtokoll.daten().get("sitzungen", 0)) == 1
+	RegelnIdeen.setze_test_schalter({})
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	Spielstaende.loesche("test_prot_slot", test_ordner)
+	if not p_neu.is_empty() and FileAccess.file_exists(p_neu):
+		DirAccess.remove_absolute(p_neu)
+	_bericht(
+		"R7.A1 Protokoll nach Fortsetzen/Laden: Dateiname im Stand, gleiche Datei, Spieldauer zaehlt weiter, Fallback",
+		stand_hat_name and gleiche_datei and dauer_weiter and fallback_ok,
+		"name=%s gleich=%s dauer=%.1f fallback=%s" % [str(stand_hat_name), str(gleiche_datei), float(fort_daten.get("spieldauer_sek", 0.0)), str(fallback_ok)]
+	)
+
+	# 5. NeuesSpielPanel: Firmenname-Vorschlag wechselt auf Nordland Stromwerke, aber nie nach eigener Eingabe
+	var np: NeuesSpielPanel = NeuesSpielPanel.new()
+	np._baue_ui()
+	var fn_start: String = np._firma_edit.text
+	np._waehle_karte("nordland12")
+	var fn_nord: String = np._firma_edit.text
+	np._waehle_karte("buchtal2")
+	var fn_zurueck: String = np._firma_edit.text
+	np._firma_edit.text = "Eigene Werke"
+	np._bei_firma_geaendert("Eigene Werke")
+	np._waehle_karte("nordland12")
+	var fn_eigen_nord: String = np._firma_edit.text
+	np._waehle_karte("buchtal2")
+	var fn_eigen_bucht: String = np._firma_edit.text
+	np.free()
+	var firma_ok: bool = (
+		fn_start == "Buchtaler Stromwerke"
+		and fn_nord == "Nordland Stromwerke"
+		and fn_zurueck == "Buchtaler Stromwerke"
+		and fn_eigen_nord == "Eigene Werke"
+		and fn_eigen_bucht == "Eigene Werke"
+	)
+	_bericht(
+		"R7.A3 Neues Spiel: Nordland Stromwerke als Vorschlag, eigene Eingabe bleibt erhalten",
+		firma_ok,
+		"start=%s nord=%s eigen=%s" % [fn_start, fn_nord, fn_eigen_nord]
+	)

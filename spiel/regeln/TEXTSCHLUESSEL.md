@@ -299,5 +299,6 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `menue.einfuehrung_aus_d` | Du startest direkt im freien Spiel ohne die Einführungsschritte. |
 | `menue.karte_nordland12` | Nordland |
 | `menue.karte_nordland12_d` | Auf dieser großen Karte wachsen zwölf Gebiete mit Hauptstadt, Industriebecken und Nordbucht zusammen. |
+| `menue.firma_nordland` | Nordland Stromwerke |
 | `opt.begleiter_an` | Aiden erklärt Neues |
 | `opt.begleiter_nochmal` | Einführung neu starten |
