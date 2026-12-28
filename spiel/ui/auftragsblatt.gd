@@ -93,7 +93,7 @@ static func datum(m: int) -> String:
 
 
 static func anteil(a: Dictionary) -> float:
-	return clampf(float(a.fortschritt) / maxf(0.001, float(a.ziel)), 0.0, 1.0)
+	return clampf(erreicht(a) / maxf(0.001, float(a.ziel)), 0.0, 1.0)
 
 
 ## Der guenstigste Anschluss ans Netz: {von, preis, grund, v} oder leer, wenn nichts in Reichweite ist.
@@ -206,9 +206,18 @@ func _anschluss(a: Dictionary) -> void:
 		Spiel.baue_leitung(n.von, a.ort), n.grund, true], zeigen])
 
 
+## Beim Oekostrom rechnen die Regeln erst zum Monatsende neu. Hier zaehlt der Anteil von heute, wie im Fenster des Orts.
+static func erreicht(a: Dictionary) -> float:
+	if a.get("k", "") == "gruen_anteil":
+		var o: Dictionary = (Spiel.R.gruenstrom(Spiel.s).get("orte", {}) as Dictionary).get(a.ort, {})
+		if not o.is_empty():
+			return roundf(float(o.anteil) * 100.0)
+	return float(a.fortschritt)
+
+
 func _wunsch(a: Dictionary) -> void:
 	if float(a.ziel) > 1.0:
-		add_child(Zielbalken.neu(float(a.fortschritt), float(a.ziel), a.k == "gruen_anteil"))
+		add_child(Zielbalken.neu(erreicht(a), float(a.ziel), a.k == "gruen_anteil"))
 	var taten: Array = []
 	if a.k == "gruen_anteil":
 		var g: Dictionary = RegelnOekostrom.berechne(Spiel.s, Spiel.d)

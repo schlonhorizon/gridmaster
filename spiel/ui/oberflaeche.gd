@@ -101,10 +101,15 @@ func _ready() -> void:
 	bed.daneben = func() -> bool:
 		if not leiste.gross_offen():
 			return false
-		leiste.oeffne("")
+		## Auch im Fenster gibt es Stellen, die nichts mit dem Klick anfangen.
+		if not leiste.flaeche().has_point(bed.maus):
+			leiste.oeffne("")
 		return true
 	bed.auswahl_neu.connect(frische_auf)
 	aufgaben.mach.connect(_mach)
+	leiste.gewechselt.connect(func(_b: String) -> void:
+		if leiste.gross_offen():
+			aufgaben.schliesse())
 	probleme.kraftwerk_bauen.connect(func() -> void:
 		leiste.oeffne("bauen")
 		leiste.bauen.waehle_kategorie("erneuerbar"))
@@ -485,7 +490,7 @@ func _ereignisse(liste: Array) -> void:
 					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
 			"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
 				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
-			"lieferausfall":
+			"lieferausfall" when Begleiterlage.hat_vertrag(str(e.lieferant)):
 				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
 			"liefervertrag_ende":
 				meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")

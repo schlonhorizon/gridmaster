@@ -12,6 +12,8 @@ var _kurve: Graph
 var _dunkel: Label
 var _kritisch_fuer := -1
 var _wer := ""
+## Stelle auf dem Boden, an der die Karte eines Gebiets haengt
+var _punkt := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -34,6 +36,10 @@ func baue() -> void:
 	if str(a) != _wer:
 		_wer = str(a)
 		_auf = 0.0
+		## Ein Gebiet ist oft groesser als das Bild. Die Karte steht deshalb dort, wo geklickt wurde, nicht in der Mitte.
+		if a.get("art", "") == "feld":
+			var f: Dictionary = Spiel.felder()[a.id]
+			_punkt = bed.boden if Spiel.feld_bei(bed.boden.x, bed.boden.y) == a.id else Vector2(f.x, f.z)
 	if not visible:
 		return
 	inhalt.custom_minimum_size.x = BREIT
@@ -56,8 +62,7 @@ func _stelle_im_bild() -> Array:
 		"linie":
 			var v := bed.linie_im_bild(Spiel.leitung(a.id))
 			return [size * 0.5, 0.0] if v.is_empty() else [v[v.size() >> 1], 14.0]
-	var f: Dictionary = Spiel.felder()[a.id]
-	return [bed.im_bild(f.x, f.z), 90.0]
+	return [bed.im_bild(_punkt.x, _punkt.y), 40.0]
 
 
 ## Nicht zwischen Druecken und Loslassen neu bauen, sonst geht der Klick verloren.
@@ -372,7 +377,7 @@ func _feld(id: String) -> void:
 	if wert < float(c.v):
 		inhalt.add_child(Zeile.neu(Texte.t("bedingung." + c.k, [int(c.v)]), Texte.t("ecke.von", [Texte.zahl(wert, 1 if c.k == "mw" else 0), int(c.v)]), Werte.WARN))
 	var g: String = Spiel.R.darf_feld(Spiel.s, id)
-	_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.freischalten"), Texte.geld(f.preis)]), g, func() -> void:
+	_knopf(Texte.t("feld.kaufen", [Texte.geld(f.preis)]), g, func() -> void:
 		if Spiel.kaufe_feld(id):
 			bed.waehle("", "")
 			bed.meldung.emit(Texte.t("meldung.feld", [f.n]), Werte.GUT), true)

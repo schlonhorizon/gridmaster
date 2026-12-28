@@ -367,7 +367,7 @@ func _wunsch(id: String) -> void:
 	_strich()
 	_satz(Texte.t("wunsch.titel") + ": " + Texte.t("wunsch." + str(wu.art), [int(wu.ziel)]), "Fett", Werte.STROM)
 	if int(wu.ziel) > 1:
-		_zeile("wunsch.z_stand", Texte.t("wunsch.stand_prozent" if wu.art == "gruen_anteil" else "wunsch.stand", [int(wu.fortschritt), int(wu.ziel)]))
+		_zeile("wunsch.z_stand", Texte.t("wunsch.stand_prozent" if wu.art == "gruen_anteil" else "wunsch.stand", [int(Auftragsblatt.erreicht({k = wu.art, ort = wu.ort, fortschritt = wu.fortschritt})), int(wu.ziel)]))
 	_zeile("wunsch.z_praemie", Texte.geld(wu.belohnung), Werte.GUT)
 	_zeile("wunsch.z_frist", Texte.monate(maxi(0, int(wu.bis) - int(Spiel.s.m))))
 

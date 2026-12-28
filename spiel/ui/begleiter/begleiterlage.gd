@@ -205,6 +205,15 @@ func hat_wind() -> bool:
 	return am_netz("windpark") or am_netz("seepark")
 
 
+## Ohne Vertrag mit diesem Lieferanten fehlt uns nichts.
+func e_lieferausfall() -> bool:
+	return _gemeldet.has("lieferausfall") and int(Spiel.s.m) <= int(_gemeldet.lieferausfall.m) + 1 and hat_vertrag(str(_gemeldet.lieferausfall.e.lieferant))
+
+
+static func hat_vertrag(lieferant: String) -> bool:
+	return (Spiel.s.get("liefervertraege", []) as Array).any(func(v: Dictionary) -> bool: return v.lieferant == lieferant)
+
+
 func e_hitze() -> bool:
 	return bool(Spiel.s.wx.get("hitze", 0))
 

@@ -129,7 +129,7 @@ func w_name() -> String:
 	if _hat("ereignis:alter"):
 		return Spiel.ort(lage.altes()).get("n", "")
 	if _hat("ereignis:lieferausfall"):
-		return str(lage.gemeldet("lieferausfall").get("n", lage.gemeldet("lieferausfall").get("lieferant", "")))
+		return str(lage.gemeldet("lieferausfall").get("name", ""))
 	if _hat("moeglich:abschaltvertrag"):
 		return Spiel.ort(lage.abschaltbar()).get("n", "")
 	return ""
