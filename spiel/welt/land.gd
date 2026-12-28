@@ -345,7 +345,7 @@ func _neuer_platz(e: Dictionary) -> Dictionary:
 			luft = maxf(0.4, luft)
 			y = clampf(y, float(p.y) - luft * STEIL * 0.7, float(p.y) + luft * STEIL * 0.7)
 	## Wand an Wand liegen beide gleich hoch.
-	if eng < 3.0:
+	if eng < 5.0:
 		y = gleich
 	y = maxf(y, SPIEGEL + UFER)
 	## Ein Kai liegt dicht ueber dem Wasser.
@@ -408,7 +408,8 @@ func _ebne() -> void:
 						## Der Fluss neben der Platte bleibt, wie er ist. Zum Wasser hin steht der Sockel.
 						continue
 					## Beruehren sich zwei Plaetze, zaehlt der, der naeher ist.
-					var tiefe := pow(0.1 - a, 3.0)
+					## Eine Bodenplatte braucht es ebener als ein Dorfrand.
+					var tiefe := pow(0.1 - a, 3.0) * (20.0 if (p.platte as Rect2).has_area() else 1.0)
 					var alt: Vector2 = kern.get(k, Vector2.ZERO)
 					kern[k] = Vector2(alt.x + y * tiefe, alt.y + tiefe)
 				else:

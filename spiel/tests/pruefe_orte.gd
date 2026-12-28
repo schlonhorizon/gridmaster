@@ -352,9 +352,24 @@ func _baue(k: String, x: float, z: float, neu: Array[String]) -> bool:
 	return true
 
 
+## Je Fleck Braunkohle eine Stelle
+func _wo_kohle_liegt() -> Array:
+	var aus: Array = []
+	for f: Dictionary in Regeln.karte().felder.values():
+		for i in range(-5, 6):
+			for j in range(-5, 6):
+				var p := Vector2(f.x + i * 8.0, f.z + j * 8.0)
+				if float(Regeln.vorkommen(p.x, p.y).get("braunkohle", 0.0)) > 0.35:
+					aus.append({x = p.x, z = p.y})
+	return aus
+
+
 func _lege_parks(k: String, stellen: Dictionary) -> Array[String]:
 	var neu: Array[String] = []
-	for art: String in ["hang", "fluss", "kueste", "rand", "beliebig"]:
+	## Braunkohle liegt nur an wenigen Stellen, dort suchen statt irgendwo.
+	if k == "tagebau":
+		stellen = {kohle = _wo_kohle_liegt()}
+	for art: String in stellen:
 		var versuche := 0
 		for p: Dictionary in stellen[art]:
 			versuche += 1
