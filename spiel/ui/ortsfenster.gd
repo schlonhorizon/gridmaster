@@ -131,7 +131,7 @@ func baue() -> void:
 		"bau":
 			if neu:
 				_rechts = bed.maus.x < get_viewport_rect().size.x * 0.5
-			_kopf(Texte.t("art." + str(s[1])), Texte.t("fenster.neues_kraftwerk"), false)
+			_kopf(Texte.t("art." + str(s[1])), Texte.t("fenster.neuer_speicher" if str(RegelnDaten.ARTEN[str(s[1])].get("src", "")) in Strombild.SPEICHER else "fenster.neues_kraftwerk"), false)
 			_vorschau(true)
 			_frage_nach(s)
 		_:

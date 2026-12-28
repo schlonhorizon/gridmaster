@@ -1070,6 +1070,7 @@
 	"rolle.immer": "Liefert Tag und Nacht.",
 	"rolle.umspannwerk": "Verbindet {0} und {1}.",
 	"fenster.neues_kraftwerk": "Neues Kraftwerk",
+	"fenster.neuer_speicher": "Neuer Speicher",
 	"kurve.mw": "MW",
 	"kurve.stunde": "{0} bis {1} Uhr",
 	"kurve.danach": "Verbrauch danach",
