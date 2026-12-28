@@ -46,6 +46,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt4()
 	_pruefe_r6_abschnitt5()
 	_pruefe_r6_abschnitt6()
+	_pruefe_r7_abschnitt1()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -3675,4 +3676,65 @@ func _pruefe_r6_abschnitt6() -> void:
 		"R6.6 Gruppen: setze_gruppen & gruppenbild (24h last/quellen/fehlt je Typtag)",
 		grp_ok,
 		"wia19=%.2f soc12=%.2f mit_gas19=%.2f" % [fehlt_wia_19, fehlt_soc_12, fehlt_gas_19]
+	)
+
+
+func _pruefe_r7_abschnitt1() -> void:
+	Regeln.lade_karte("nordland12")
+	var k: Dictionary = Regeln.karte()
+	var felder: Dictionary = k.get("felder", {})
+	var soll_felder: Array[String] = ["alt", "aue", "marsch", "west", "huegel", "hafen", "see", "kohle", "stadt", "becken", "hoch", "bucht"]
+	var felder_ok: bool = felder.size() == 12 and int(k.get("R", 0)) == 50
+	for fid: String in soll_felder:
+		if not felder.has(fid):
+			felder_ok = false
+	# Zusammenhang aller 12 Gebiete ueber Nachbarschaft pruefen
+	var besucht: Dictionary = {"alt": true}
+	var stapel: Array[String] = ["alt"]
+	while not stapel.is_empty():
+		var cur: String = stapel.pop_back()
+		for fid: String in felder:
+			if besucht.has(fid):
+				continue
+			if RegelnLand.abstand(felder[cur], felder[fid]) < 95.0:
+				besucht[fid] = true
+				stapel.append(fid)
+	var zusammenhaengend: bool = besucht.size() == 12
+	# Alle Orte sitzen in ihrem angegebenen Gebiet & Start ist identisch zu Buchtal
+	var s: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var orte_ok: bool = s["sites"].has("alt") and s["sites"].has("akw") and s["sites"].has("muehl") and s["sites"].has("saege") and s["sites"].has("netz_start")
+	for sid: String in s["sites"]:
+		var o: Dictionary = s["sites"][sid]
+		if sid == "netz_start":
+			continue
+		var fb: Variant = RegelnLand.feld_bei(float(o["x"]), float(o["z"]))
+		if String(fb) != String(o["f"]):
+			orte_ok = false
+	# Vorkommen in den geforderten Gebieten pruefen
+	var vk_kohle_b: float = float(RegelnLand.vorkommen(168.0, 12.0)["braunkohle"])
+	var vk_kohle_s: float = float(RegelnLand.vorkommen(160.0, -18.0)["steinkohle"])
+	var vk_marsch_g: float = float(RegelnLand.vorkommen(45.0, -72.0)["gas"])
+	var vk_hafen_g: float = float(RegelnLand.vorkommen(-42.0, -68.0)["gas"])
+	var vk_bucht_g: float = float(RegelnLand.vorkommen(14.0, -148.0)["gas"])
+	var vk_bucht_o: float = float(RegelnLand.vorkommen(-14.0, -152.0)["oel"])
+	var vk_hoch_w: float = float(RegelnLand.vorkommen(76.0, 148.0)["waerme"])
+	var vork_ok: bool = (
+		vk_kohle_b > 0.8 and vk_kohle_s > 0.8
+		and vk_marsch_g > 0.7 and vk_hafen_g > 0.7
+		and vk_bucht_g > 0.8 and vk_bucht_o > 0.8
+		and vk_hoch_w > 0.8
+	)
+	var ws_n12: Array = Regeln.wasserstellen(s)
+	# Nach Jahr 1 (m=12, 3 Orte) stehen mindestens 2 kaufbare Nachbargebiete offen
+	s["m"] = 12
+	s["cash"] = 50000.0
+	s["st"]["orte"] = 3
+	var offen_j1: int = 0
+	for fid: String in felder:
+		if fid != "alt" and Regeln.darf_feld(s, fid).is_empty():
+			offen_j1 += 1
+	_bericht(
+		"R7.1 Karte nordland12: 12 zusammenhaengende Gebiete, 4 Wasserstellen, Vorkommen & >=2 Startwege",
+		felder_ok and zusammenhaengend and orte_ok and vork_ok and ws_n12.size() == 4 and offen_j1 >= 2,
+		"felder=%d zus=%s orte=%s vork=%s ws=%d offen1=%d" % [felder.size(), str(zusammenhaengend), str(orte_ok), str(vork_ok), ws_n12.size(), offen_j1]
 	)

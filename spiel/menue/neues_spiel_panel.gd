@@ -9,6 +9,7 @@ signal zurueck_gewaehlt
 const KARTEN_BILDER: Dictionary = {
 	"buchtal2": "res://modelle/menue/karte_buchtal.png",
 	"buchtal": "res://modelle/menue/karte_buchtal.png",
+	"nordland12": "res://modelle/menue/karte_nordland.png",
 	"nordland": "res://modelle/menue/karte_nordland.png",
 }
 
@@ -60,8 +61,8 @@ func _baue_ui() -> void:
 	b_nord.toggle_mode = true
 	b_nord.button_group = k_gruppe
 	b_nord.theme_type_variation = &"KnopfWahl"
-	b_nord.text = "%s · %s" % [MenueTexte.t("menue.karte_nordland"), MenueTexte.t("menue.spaeter")]
-	b_nord.disabled = true
+	b_nord.text = MenueTexte.t("menue.karte_nordland12")
+	b_nord.pressed.connect(func() -> void: _waehle_karte("nordland12"))
 	k_row.add_child(b_nord)
 
 	var bild_rahmen: PanelContainer = PanelContainer.new()
@@ -179,10 +180,26 @@ func _erzeuge_karten_vorschau(id: String) -> ImageTexture:
 	var c_fremd: Color = Werte.FLAECHE.lightened(0.06)
 	var kf: float = RegelnLand.karten_faktor()
 	var start_id: String = String(Regeln.karte().get("start", "alt"))
+	var felder: Dictionary = Regeln.karte().get("felder", {})
+	var min_x: float = -62.0 * kf
+	var max_x: float = 96.0 * kf
+	var min_z: float = -78.0 * kf
+	var max_z: float = 78.0 * kf
+	if not felder.is_empty():
+		min_x = 1e9
+		max_x = -1e9
+		min_z = 1e9
+		max_z = -1e9
+		for fid: String in felder:
+			var fd: Dictionary = felder[fid]
+			min_x = minf(min_x, float(fd["x"]) - 48.0 * kf)
+			max_x = maxf(max_x, float(fd["x"]) + 48.0 * kf)
+			min_z = minf(min_z, float(fd["z"]) - 48.0 * kf)
+			max_z = maxf(max_z, float(fd["z"]) + 48.0 * kf)
 	for py: int in range(h):
-		var z: float = lerpf(-78.0 * kf, 78.0 * kf, float(py) / float(h - 1))
+		var z: float = lerpf(min_z, max_z, float(py) / float(h - 1))
 		for px: int in range(w):
-			var x: float = lerpf(-62.0 * kf, 96.0 * kf, float(px) / float(w - 1))
+			var x: float = lerpf(min_x, max_x, float(px) / float(w - 1))
 			var y_val: float = Regeln.hoehe(x, z)
 			var col: Color
 			if y_val < -0.5:
