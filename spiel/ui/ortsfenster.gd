@@ -714,6 +714,8 @@ func _brennstoff(id: String) -> void:
 	var l: Array = v.lager
 	if l.is_empty():
 		_zeile("vorrat.kommt_aus", Texte.t("vorrat.direkteinkauf"), Werte.TEXT, Texte.t("vorrat.direkt_tipp"))
+		if float(v.faktor) < 0.95:
+			_satz(Texte.t("vorrat.hilft_lager"))
 		return
 	for x: String in l:
 		inhalt.add_child(Klickzeile.neu(Texte.t("vorrat.kommt_aus"), Spiel.ort(x).get("n", ""), bed.zeige.bind("ort", x)))

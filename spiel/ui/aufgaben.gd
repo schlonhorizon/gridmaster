@@ -110,6 +110,8 @@ func _problemblatt(b: Auftragsblatt, p: Dictionary) -> void:
 	b.add_child(Stil.text(p.kopf, "Titel", p.ton))
 	if p.get("text", ""):
 		b.add_child(Stil.text(p.text, "Leise", Color.TRANSPARENT, Auftragsblatt.BREIT))
+	if p.has("satz"):
+		b.add_child(Stil.text(p.satz, "", Color.TRANSPARENT, Auftragsblatt.BREIT))
 	for z: Array in p.get("mehr", []):
 		b.add_child(Zeile.neu(z[0], z[1], z[2] if z.size() > 2 else Werte.TEXT))
 	var h := Stil.reihe(8)

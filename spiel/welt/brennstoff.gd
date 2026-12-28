@@ -147,6 +147,29 @@ static func ist_lager(k: String) -> bool:
 
 
 ## Eigene Kraftwerke, die diesen Brennstoff verbrennen
+## Leistung, die der Reserve fehlt, weil ohne Vorrat nicht sicher ist, dass der Brennstoff an einem Wintertag reicht
+static func ungesichert() -> float:
+	if not da():
+		return 0.0
+	return _frage("ungesichert", func() -> float:
+		var f: Dictionary = RegelnRohstoffe.reserve_faktoren(Spiel.s)
+		var mw := 0.0
+		for r: String in ART:
+			for id in werke(r):
+				mw += Spiel.hoechstleistung(Spiel.ort(id)) * (1.0 - float(f.get(id, 1.0)))
+		return mw)
+
+
+## Trifft uns der Ausfall eines Lieferanten? Mit Vertrag direkt, ohne Lager, weil der Tagesmarkt dann weniger hergibt.
+static func trifft_uns(lieferant: String, roh: String) -> bool:
+	return (Spiel.s.get("liefervertraege", []) as Array).any(func(v: Dictionary) -> bool: return v.lieferant == lieferant) or werke(roh).any(func(id: String) -> bool: return (versorgung(id).get("lager", []) as Array).is_empty())
+
+
+## Das kleine Lager fuer diesen Brennstoff
+static func lagerart(roh: String) -> String:
+	return "lager_g" if roh == "gas" else "lager_o" if roh == "oel" else "lager_k"
+
+
 static func werke(roh: String) -> Array[String]:
 	var l: Array[String] = []
 	for id: String in Spiel.s.sites:

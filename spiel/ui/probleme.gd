@@ -185,14 +185,24 @@ func _ohne_brennstoff(l: Array) -> void:
 		return
 	var leer: Array = []
 	var arten: Array[String] = []
+	## Das erste Kraftwerk ohne Lager und sein Brennstoff, dafuer gibt es gleich den Knopf.
+	var allein := ["", ""]
 	for r: String in Brennstoff.ART:
 		for id in Brennstoff.werke(r):
 			if float(Brennstoff.versorgung(id).faktor) < 0.95:
 				leer.append([Spiel.ort(id).n, Texte.t("rohstoff." + r), Werte.ROT, id])
+				if allein[0].is_empty() and (Brennstoff.versorgung(id).lager as Array).is_empty():
+					allein = [id, r]
 				if not arten.has(Texte.t("rohstoff." + r)):
 					arten.append(Texte.t("rohstoff." + r))
 	if not leer.is_empty():
-		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1") if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = leer[0][0] if leer.size() == 1 else ", ".join(arten), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
+		var e := {schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1") if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = leer[0][0] if leer.size() == 1 else ", ".join(arten), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])}
+		if allein[0]:
+			e.satz = Texte.t("problem.brennstoff_satz")
+			e.loesung = [Texte.t("knopf.lager_bauen"), func() -> void:
+				bed.zeige("ort", allein[0])
+				bauen.emit(Brennstoff.lagerart(allein[1])), true]
+		l.append(e)
 
 
 ## Lager, die in den naechsten zwei Monaten leer sind

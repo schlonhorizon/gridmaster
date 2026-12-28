@@ -21,6 +21,9 @@ static func hole(k: String) -> Array:
 			z.append([marke("import"), "Reihe", Texte.mw(r.import_max)])
 			z.append([Texte.t("begriff.hoechster_verbrauch"), "Reihe", Texte.mw(r.verbrauch_max)])
 			z.append([Texte.t("begriff.reserve"), "Reihe", Texte.mw(r.reserve) if float(r.reserve) >= 0.0 else "−" + Texte.mw(-float(r.reserve)), Color.TRANSPARENT, Kopfleiste.reserveton(r.reserve)])
+			var offen := Brennstoff.ungesichert()
+			if offen > 0.5:
+				z.append([Texte.t("begriff.ohne_vorrat", [Texte.mw(offen)]), "Klein", Werte.WARN])
 			if Spiel.netz_bilanz.get("netz_bremst", false):
 				z.append([Texte.t("ecke.netz_bremst", [Texte.mw(Spiel.netz_bilanz.kommt_an)]), "Klein", Werte.WARN])
 		"handel":

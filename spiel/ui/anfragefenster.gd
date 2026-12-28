@@ -11,6 +11,7 @@ var _spalten: Array[PanelContainer] = []
 var _platz := -1
 var _folge := Stil.text("", "Fett")
 var _ja: Button
+var _bild: TextureRect
 
 
 func _ready() -> void:
@@ -20,6 +21,13 @@ func _ready() -> void:
 	zu_gemacht.connect(func() -> void:
 		offen = ""
 		fahnen.hervor = "")
+
+
+## Wer zum ersten Mal anfragt, dessen Bild wird erst noch gemalt.
+func bild_da(art: String) -> void:
+	var q := frage(offen)
+	if is_instance_valid(_bild) and not q.is_empty() and Groessen.form(q) == art:
+		_bild.texture = Modellbilder.bild(art)
 
 
 static func frage(id: String) -> Dictionary:
@@ -43,6 +51,7 @@ func zeige(id: String) -> void:
 	var kopf := Stil.reihe(18)
 	var b := TextureRect.new()
 	b.texture = Modellbilder.bild(Groessen.form(q))
+	_bild = b
 	b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

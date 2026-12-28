@@ -148,6 +148,7 @@ func _ready() -> void:
 	Stil.passe_an(get_window())
 	get_window().size_changed.connect(func() -> void: Stil.passe_an(get_window()))
 	add_child(bilder)
+	bilder.fertig.connect(anfrage.bild_da)
 	bilder.fertig.connect(func(_k: String) -> void:
 		leiste.bauen.frische_auf())
 	var alle: Array[String] = []
@@ -490,7 +491,7 @@ func _ereignisse(liste: Array) -> void:
 					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
 			"vorrat_knapp" when float(Brennstoff.eines(e.lager).get("reicht_monate", 0.0)) < Brennstoff.KNAPP and _ist_neu("lager " + str(e.lager)):
 				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Brennstoff.reicht_satz(float(e.reicht_monate)), "tropfen")
-			"lieferausfall" when Begleiterlage.hat_vertrag(str(e.lieferant)):
+			"lieferausfall" when Brennstoff.trifft_uns(str(e.lieferant), str(e.roh)):
 				meldungen.melde(Texte.t("meldung.lieferausfall", [e.name]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
 			"liefervertrag_ende":
 				meldungen.melde(Texte.t("meldung.liefervertrag_ende"), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("rohstoff." + str(e.roh)), "brief")
