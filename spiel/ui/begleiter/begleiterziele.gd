@@ -113,6 +113,9 @@ func bereite_vor(z: String, frei: Rect2) -> void:
 				ui.leitwarte("strom")
 			elif t[1] == "netzansichten" and ui.bed.kamera.plan_an:
 				ui.netzplan.zeige("winter")
+			elif t[1] == "entwicklung" and ui.leiste.bereich == "bauen" and ui.bed.bauen.werkzeug.is_empty():
+				## Das Baumenue verdeckt das Symbol.
+				ui.leiste.oeffne("")
 
 
 func _fliege(ids: Array, frei: Rect2) -> void:

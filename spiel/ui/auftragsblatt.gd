@@ -258,7 +258,9 @@ func _bauplatz(a: Dictionary) -> void:
 	var q := Anfragefenster.frage(a.id)
 	if q.is_empty():
 		return
-	_zeile("ort.braucht" if Spiel.arten[q.k].t == "c" else "ort.leistung", Texte.mw_rund(q.mw))
+	## Am Winterabend braucht ein Ort mehr als an einem gewoehnlichen Tag. Daran haengt, ob die Reserve reicht.
+	var kunde: bool = Spiel.arten[q.k].t == "c"
+	_zeile("ort.braucht" if kunde else "ort.leistung", Texte.mw(Spiel.R.spitze(q)) if kunde else Texte.mw_rund(q.mw))
 	_zeile("auftrag.plaetze", str((q.spots as Array).size()))
 	if float(a.belohnung) > 0.0:
 		_zeile("auftrag.praemie", Texte.geld(Spiel.praemie(q.spots[0])), Werte.GUT)

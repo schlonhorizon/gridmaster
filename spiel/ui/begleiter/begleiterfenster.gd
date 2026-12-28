@@ -383,7 +383,8 @@ func _raeume_auf() -> void:
 		ui.bed.waehle("", "")
 
 
-## Alle Themen, die gerade zutreffen und noch nicht erklaert sind, das Dringendste zuerst.
+## Alle Themen, die gerade zutreffen und noch nicht erklaert sind, das Dringendste zuerst. Ein Ereignis ist naechsten Monat vorbei
+## und geht deshalb vor, wenn beides gleich dringend ist.
 func _sammle_themen() -> Array:
 	var l: Array = []
 	var fertig: Dictionary = Begleiter.stand().themen
@@ -400,7 +401,8 @@ func _sammle_themen() -> Array:
 		if not _seit.has(e.id):
 			_seit[e.id] = {m = int(Spiel.s.m), nr = _seit_nr}
 			_seit_nr += 1
-		l.append({e = e, wie = wie, prio = int(e.prio), nr = int(_seit[e.id].nr)})
+		var eilt := (e.get("wenn", []) as Array).any(func(b: String) -> bool: return b.begins_with("ereignis:"))
+		l.append({e = e, wie = wie, prio = int(e.prio), nr = int(_seit[e.id].nr) - (100000 if eilt else 0)})
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.nr < b.nr if a.prio == b.prio else a.prio < b.prio)
 	return l
 

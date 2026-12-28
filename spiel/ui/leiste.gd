@@ -149,7 +149,10 @@ func _fertig() -> bool:
 
 ## Rechteck eines Symbols oder des Knopfs, fuer die Einfuehrung.
 func symbolstelle(n: String) -> Rect2:
-	return _knopf.get_global_rect() if n == "bauen" else (_k[n] as Control).get_global_rect()
+	if n == "bauen":
+		return _knopf.get_global_rect()
+	## Hinter dem Baumenue sind die Symbole nicht zu sehen.
+	return Rect2() if bereich == "bauen" else (_k[n] as Control).get_global_rect()
 
 
 func gross_offen() -> bool:

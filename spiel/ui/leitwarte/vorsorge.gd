@@ -8,9 +8,9 @@ const GRENZEN: Array[int] = [0, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 20
 
 static func baue(s: Seite, sp: Array[VBoxContainer]) -> void:
 	var v: Dictionary = RegelnNotfall.vorsorge_holen(Spiel.s)
+	_notstrom(s, sp[0], v)
+	sp[0].add_child(Stil.strich())
 	_reihenfolge(s, sp[0], v)
-	_notstrom(s, sp[1], v)
-	sp[1].add_child(Stil.strich())
 	_vertraege(s, sp[1])
 
 

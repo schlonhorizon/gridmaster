@@ -212,6 +212,9 @@ func _process(dt: float) -> void:
 	if _takt <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Spiel.s.is_empty() and not Spiel.d.is_empty():
 		_takt = 0.5
 		_baue()
+	if _wahl and bed.bauen.werkzeug:
+		## Wer etwas zum Bauen in die Hand nimmt, braucht den Platz fuer die Vorschau.
+		schliesse()
 	_stelle(Stil.weich(dt))
 
 

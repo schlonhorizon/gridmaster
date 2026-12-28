@@ -54,7 +54,7 @@ func zeige(id: String) -> void:
 	v.add_child(Stil.text(q.n, "Titel"))
 	var breit := kasten.custom_minimum_size.x - 230.0
 	if t.t == "c":
-		v.add_child(Stil.text(Texte.t("anfrage.kunde" if spots.size() > 1 else "anfrage.kunde_fest", [Texte.mw_rund(q.mw)]), "Leise", Color.TRANSPARENT, breit))
+		v.add_child(Stil.text(Texte.t("anfrage.kunde" if spots.size() > 1 else "anfrage.kunde_fest", [Texte.mw(Spiel.R.spitze(q))]), "Leise", Color.TRANSPARENT, breit))
 	else:
 		v.add_child(Stil.text(Texte.t("anfrage.wind" if t.src == "wind" else "anfrage.sonne", [Texte.mw_rund(q.mw), int(t.mc)]), "Leise", Color.TRANSPARENT, breit))
 	v.add_child(_folge_neu())

@@ -499,6 +499,10 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 		_zeile("ort.leistung", Texte.mw_rund(hoechst))
 		_park(w)
 		return
+	if w.has("zellen") and not Spiel.leitungen_von(id).any(func(l: Dictionary) -> bool: return l.st == "ok"):
+		_satz(Texte.t("ort.ohne_leitung" if Spiel.leitungen_von(id).is_empty() else "ort.leitung_im_bau"), "Fett", Werte.WARN)
+	elif src == "wind" and Spiel.s.wx.get("calm", 0):
+		_satz(Texte.t("ort.flaute"), "Fett", Werte.WARN)
 	var g: Array = Spiel.d.gen[id]
 	var raus := g.map(func(v: float) -> float: return maxf(0.0, v))
 	var rein := g.map(func(v: float) -> float: return maxf(0.0, -v))
@@ -561,7 +565,7 @@ func _park(w: Dictionary) -> void:
 	if frei > 0:
 		var je := RegelnParks.kosten_je_anlage(Spiel.s, k)
 		var n := clampi(_nachbau if _nachbau_fuer == id else floori(float(Spiel.s.cash) / maxf(je, 1.0)), 1, frei)
-		var b := Stil.knopf("", Callable(), "KnopfHaupt")
+		var b := Stil.knopf("", Callable())
 		var schreibe := func(x: int) -> void:
 			_nachbau = x
 			_nachbau_fuer = id

@@ -126,7 +126,12 @@ static func hat_leitung(id: String) -> bool:
 	return not Spiel.leitungen_von(id).is_empty()
 
 
+## Bei Flaute stehen die Windraeder still, dann liefert auch ein fertiger Park nichts.
 func b_liefert(x: String) -> bool:
+	return am_netz(x) and not (x in ["windpark", "seepark"] and Spiel.s.wx.get("calm", 0))
+
+
+static func am_netz(x: String) -> bool:
 	return bauwerke(x).any(func(id: String) -> bool:
 		var w := Spiel.ort(id)
 		return w.st == "ok" and (not w.has("zellen") or (w.zellen as Array).any(func(z: Dictionary) -> bool: return z.st == "ok")) and Spiel.leitungen_von(id).any(func(l: Dictionary) -> bool: return l.st == "ok"))
@@ -197,7 +202,7 @@ func e_flaute() -> bool:
 
 
 func hat_wind() -> bool:
-	return b_liefert("windpark") or b_liefert("seepark")
+	return am_netz("windpark") or am_netz("seepark")
 
 
 func e_hitze() -> bool:
@@ -221,11 +226,12 @@ func e_anfrage() -> bool:
 
 
 func e_export() -> bool:
-	return Spiel.d.has("exp") and Strombild.summe(Spiel.d.exp) > 1.0
+	## Oben in der Leiste soll dann auch wirklich Export stehen.
+	return Spiel.d.has("exp") and Spiel.jetzt("exp") > 0.3 and Strombild.summe(Spiel.d.exp) > 1.0
 
 
 func e_abregeln() -> bool:
-	return hat_wind() and Spiel.d.has("load") and not Spiel.strom.abregeln.is_empty() and float(_einmal("abregeln", func() -> float: return Strombild.summe(Strombild.form(Spiel.d).abgeregelt))) > 1.0
+	return hat_wind() and Spiel.jetzt("lost") > 0.1 and Spiel.d.has("load") and not Spiel.strom.abregeln.is_empty() and float(_einmal("abregeln", func() -> float: return Strombild.summe(Strombild.form(Spiel.d).abgeregelt))) > 1.0
 
 
 func e_leitung_voll() -> bool:

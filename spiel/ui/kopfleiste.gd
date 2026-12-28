@@ -111,7 +111,7 @@ static func _reservezeilen() -> Array:
 static func _datum() -> Array:
 	var m := int(Spiel.s.m)
 	@warning_ignore("integer_division")
-	return [[Texte.t("zeit.datum", [Texte.monat(m), m / 12 + 1]), Werte.TEXT], ["%02d:%02d" % [int(Spiel.zeit) % 24, int(fmod(Spiel.zeit, 1.0) * 6.0) * 10] + "   " + Texte.t("wetter.jetzt_" + Spiel.wetterart()), Werte.LEISE], Spiel.wetterart()]
+	return [[Texte.t("zeit.datum", [Texte.monat(m), m / 12 + 1]), Werte.TEXT], ["%02d:%02d" % [int(Spiel.zeit) % 24, int(fmod(Spiel.zeit, 1.0) * 6.0) * 10] + "   " + Texte.t("wetter.jetzt_" + Spiel.wetterart()) + (Texte.t("wetter.jetzt_windstill") if Spiel.s.wx.get("calm", 0) else ""), Werte.LEISE], Spiel.wetterart()]
 
 
 # ---------- Erklaerung ----------

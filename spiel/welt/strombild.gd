@@ -168,8 +168,15 @@ static func auskunft(s: Dictionary, mit: Dictionary) -> Dictionary:
 	var k := _mit(s, mit)
 	var aus := {tage = R.typtage(k), reserve = reserve(k), ergebnis = float(R.geld_lage(k).erwartet), einzel = _einzel(k, mit)}
 	if mit.has("bau") and RegelnDaten.ARTEN[mit.bau].t == "g" and not str(RegelnDaten.ARTEN[mit.bau].src) in SPEICHER:
-		var w := RegelnStromdaten._typtag_wetter("wib")
-		aus.kosten_mwh = float(R.ertrag(k, k.sites["?"], RegelnNetz.rechne_tag(k, int(w.m), w.wx, {})).get("kosten_je_mwh", 0.0))
+		## Ueber Tage ohne, mit etwas und mit viel Wind. Ein windiger Tag allein laesst ein Gaskraftwerk viel zu teuer aussehen.
+		var geld := 0.0
+		var mwh := 0.0
+		for tag: String in ["wia", "wib", "wic", "sob"]:
+			var w := RegelnStromdaten._typtag_wetter(tag)
+			var e: Dictionary = R.ertrag(k, k.sites["?"], RegelnNetz.rechne_tag(k, int(w.m), w.wx, {}))
+			geld += float(e.get("ausgaben", 0.0))
+			mwh += float(e.get("mwh_monat", 0.0))
+		aus.kosten_mwh = geld * 1000.0 / mwh if mwh > 1.0 else 0.0
 	return aus
 
 

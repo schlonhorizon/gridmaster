@@ -214,7 +214,8 @@ func ist_offen(n: String) -> bool:
 		var w := Spiel.ort(str(bed.auswahl.id))
 		match n.substr(4):
 			"kraftwerk":
-				return not w.is_empty() and Spiel.art(w).t == "g" and w.st == "ok"
+				## Erst mit der Tageskurve, vorher gibt es in dem Fenster nichts zu erklaeren.
+				return not w.is_empty() and Spiel.art(w).t == "g" and w.st == "ok" and get_tree().get_nodes_in_group("tageskurve").any(func(k: Node) -> bool: return ort.is_ancestor_of(k))
 			"lager":
 				return not w.is_empty() and str(w.k).begins_with("lager_")
 		return bed.gewaehlt("ort", n.substr(4))
@@ -306,7 +307,7 @@ func _process(dt: float) -> void:
 	var k := bed.kamera
 	var gross := leiste.gross_offen()
 	meldungen.schmal = gross
-	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus)
+	merkzettel.still = gross and leiste.flaeche().has_point(bed.maus) or begleiter.flaechen().any(func(r: Rect2) -> bool: return r.has_point(bed.maus))
 	var belegt: Array[Rect2] = []
 	belegt.append_array(kopf.flaechen())
 	aufgaben.oben = Kopfleiste.HOCH + 14.0

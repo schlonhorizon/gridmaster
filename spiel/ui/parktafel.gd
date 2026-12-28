@@ -66,7 +66,7 @@ func _baue() -> void:
 		_zeile("park.anschluss", Texte.geld(p.anschluss_kosten))
 	_v.add_child(Stil.strich())
 	var bezahlbar := maxi(0, floori((float(Spiel.s.cash) - float(p.anschluss_kosten)) / maxf(je, 1.0)))
-	var jetzt := mini(n, _anzahl if _anzahl >= 0 else maxi(1, bezahlbar))
+	var jetzt := mini(n, _anzahl if _anzahl >= 0 else maxi(1, mini(bezahlbar, n if z.art != "windpark" or z.ort else _fuer_den_anfang(p, n))))
 	anzahl = jetzt
 	_v.add_child(Zaehler.neu(Texte.t("park.gleich_bauen"), 0, n, jetzt, func(w: int) -> void:
 		_anzahl = w
@@ -79,6 +79,15 @@ func _baue() -> void:
 	_v.add_child(b)
 	if grund:
 		_v.add_child(Stil.text(Texte.grund(grund), "Klein", Werte.ROT, INNEN))
+
+
+## In der Einfuehrung so viele, dass sie im Schnitt die Luecke zum hoechsten Verbrauch schliessen. Danach alles, was geht.
+func _fuer_den_anfang(p: Dictionary, n: int) -> int:
+	if not Begleiter.fuehrt() or n == 0:
+		return n
+	var schnitt := float(p.mwh_jahr) / 8760.0 / n
+	var r: Dictionary = Spiel.strom.reserve
+	return clampi(ceili((float(r.verbrauch_max) - float(r.eigen)) / maxf(schnitt, 0.01)), 1, n)
 
 
 func _zeile(k: String, w: String) -> void:

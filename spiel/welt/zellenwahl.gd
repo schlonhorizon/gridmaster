@@ -6,6 +6,8 @@ signal neu
 
 const BLOCK := 16.0
 const NACHBARN := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1)]
+## Drei mal zwei Zellen
+const GRUPPE: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)]
 
 var land: Land
 var orte: Orte
@@ -29,6 +31,12 @@ var _finger := MeshInstance3D.new()
 var _gewaehlt := MeshInstance3D.new()
 var _von := Vector2.INF
 var _vorher: Dictionary = {}
+## Vorschlag des Begleiters: die Zellen, ob er gerade gebraucht wird und ob die Kamera schon hingefahren ist
+var _tipp_zellen: Array = []
+var _tipp_gefragt := false
+var _tipp_flog := false
+var _tipp := MeshInstance3D.new()
+var _tipp_rand := MeshInstance3D.new()
 
 
 func _ready() -> void:
@@ -39,10 +47,11 @@ func _ready() -> void:
 	weiss.shader = preload("res://welt/shader/marke.gdshader")
 	weiss.set_shader_parameter("farbe", Color(1, 0.98, 0.92, 0.95))
 	weiss.render_priority = 2
-	for m in [_rand, _finger]:
+	for m in [_rand, _finger, _tipp_rand]:
 		m.material_override = weiss
 	_gewaehlt.material_override = _stoff_wahl
-	for m: MeshInstance3D in [_rand, _finger, _gewaehlt]:
+	_tipp.material_override = _stoff_wahl
+	for m: MeshInstance3D in [_rand, _finger, _gewaehlt, _tipp, _tipp_rand]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 	add_child(_bloecke)
@@ -61,6 +70,7 @@ func oeffne(k: String, ort_: String = "") -> void:
 	wahl = {}
 	unter = {}
 	visible = true
+	_tipp_flog = false
 	_lade()
 	_zeige_wahl()
 
@@ -101,6 +111,8 @@ func _lade() -> void:
 		k.queue_free()
 	_alle.clear()
 	_offen.clear()
+	_tipp_zellen = []
+	_zeige_tipp()
 	var r := float(Spiel.R.karte().R) + BLOCK * 0.5
 	var da := {}
 	var fern: Array = []
@@ -118,6 +130,9 @@ func _lade() -> void:
 
 
 func _process(_dt: float) -> void:
+	_tipp.visible = _tipp_gefragt
+	_tipp_rand.visible = _tipp_gefragt
+	_tipp_gefragt = false
 	var bis := Time.get_ticks_usec() + 4000
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
 		_block(_offen.pop_back())
@@ -273,27 +288,69 @@ func zieht() -> bool:
 	return _von != Vector2.INF
 
 
-## Gute freie Zellen in diesem Ausschnitt, von wo nach wo man ziehen koennte: [Bildpunkt, Bildpunkt]
+## Sechs gute freie Zellen nebeneinander in diesem Ausschnitt, hell markiert, und wie man darueber zieht: [Bildpunkt, Bildpunkt]
 func vorschlag(drin: Rect2, im_bild: Callable) -> Array:
-	var best := {}
-	var wert := -INF
-	for z: Dictionary in _alle.values():
-		var p: Vector2 = im_bild.call(z.x, z.z, land.hoehe(z.x, z.z))
-		## Lieber gut im Blick als ein wenig windiger.
-		var w := float(z.guete) - p.distance_to(drin.get_center()) / drin.size.x * 0.3
-		if z.frei and w > wert and drin.has_point(p):
-			wert = w
-			best = z
-	if best.is_empty():
+	if not _offen.is_empty():
 		return []
-	var a: Vector2 = im_bild.call(best.x, best.z, land.hoehe(best.x, best.z))
-	var b := a + Vector2(90, 60)
-	for z: Dictionary in _alle.values():
-		if z.frei and Vector2(z.x - best.x, z.z - best.z).length() < 14.0:
-			var q: Vector2 = im_bild.call(z.x, z.z, land.hoehe(z.x, z.z))
-			if q.distance_to(a) > b.distance_to(a):
-				b = q
+	var bild := func(z: Dictionary) -> Vector2: return im_bild.call(z.x, z.z, land.hoehe(z.x, z.z))
+	var passt := func(l: Array) -> bool: return not l.is_empty() and l.all(func(z: Dictionary) -> bool: return drin.has_point(bild.call(z)))
+	## Was einmal gezeigt wurde, bleibt, solange es zu sehen ist.
+	if not passt.call(_tipp_zellen):
+		_tipp_zellen = _beste_gruppe(func(l: Array) -> float: return absf((bild.call(l[0]) as Vector2).distance_to(drin.get_center())) / drin.size.x * 0.3 if passt.call(l) else INF)
+		if _tipp_zellen.is_empty() and not _tipp_flog:
+			## Im Bild ist nichts Passendes, dann faehrt die Kamera hin.
+			_tipp_flog = true
+			var weit := _beste_gruppe(func(l: Array) -> float: return Vector2(l[0].x, l[0].z).distance_to(kamera.ort) * 0.004)
+			if not weit.is_empty():
+				kamera.fliege(Vector2(weit[1].x, weit[1].z), 70.0)
+		_zeige_tipp()
+	if _tipp_zellen.is_empty():
+		return []
+	_tipp_gefragt = true
+	var punkte := _tipp_zellen.map(bild)
+	var a: Vector2 = punkte[0]
+	var b: Vector2 = punkte[1]
+	for x: Vector2 in punkte:
+		for y: Vector2 in punkte:
+			if y.x >= x.x and x.distance_to(y) > a.distance_to(b):
+				a = x
+				b = y
 	return [a, b]
+
+
+## abzug: was eine Gruppe schlechter macht, INF schliesst sie aus
+func _beste_gruppe(abzug: Callable) -> Array:
+	var bei := {}
+	for z: Dictionary in _alle.values():
+		bei[_qr(z.id)] = z
+	var best: Array = []
+	var wert := -INF
+	for q: Vector2i in bei:
+		var l: Array = []
+		for d: Vector2i in GRUPPE:
+			if bei.has(q + d):
+				l.append(bei[q + d])
+		if l.size() < GRUPPE.size():
+			continue
+		var w := float(l.reduce(func(s: float, z: Dictionary) -> float: return s + float(z.guete), 0.0)) / l.size() - float(abzug.call(l))
+		if w > wert:
+			wert = w
+			best = l
+	return best
+
+
+func _zeige_tipp() -> void:
+	if _tipp_zellen.is_empty():
+		_tipp.mesh = null
+		_tipp_rand.mesh = null
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var orte_ := _tipp_zellen.map(func(z: Dictionary) -> Vector2: return Vector2(z.x, z.z))
+	for m: Vector2 in orte_:
+		_sechseck(st, m, Color(1, 1, 1, 0.8), 0.34)
+	_tipp.mesh = st.commit()
+	_tipp_rand.mesh = orte.parks.band(Parkbild.umriss(orte_), 0.3, 0.5)
 
 
 ## Zu einer schon bekannten Stelle, zum Beispiel aus dem Auswahlrad
