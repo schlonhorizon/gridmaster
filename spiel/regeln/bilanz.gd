@@ -307,7 +307,11 @@ static func _zustand_signatur(s: Dictionary) -> String:
 	teile.append("S%d" % sites.size())
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		teile.append("%s:%s:%s:%d:%.1f:%d" % [id, String(o["k"]), String(o["st"]), int(bool(o.get("on", 0))), float(o.get("mw", 0.0)), int(o.get("mod", 0))])
+		var extra_lg: String = ""
+		if RegelnRohstoffe.ist_lager(String(o["k"])):
+			extra_lg = ":L%.0f:%s:%d" % [float(o.get("stand", 0.0)), String(o.get("roh", "")), (o.get("ziele", []) as Array).size()]
+		teile.append("%s:%s:%s:%d:%.1f:%d%s" % [id, String(o["k"]), String(o["st"]), int(bool(o.get("on", 0))), float(o.get("mw", 0.0)), int(o.get("mod", 0)), extra_lg])
+	teile.append("KR%d:LV%d:LA%d" % [int(s.get("kris", 0)), (s.get("liefervertraege", []) as Array).size(), (s.get("lieferausfaelle", {}) as Dictionary).size()])
 	var lines: Array = s.get("lines", [])
 	teile.append("L%d" % lines.size())
 	for l: Dictionary in lines:

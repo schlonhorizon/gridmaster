@@ -1,16 +1,21 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitt 1 (`nordland12`) bereit: ja** (134 Prüfungen, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–2 (`nordland12`, Brennstoff & Lager) bereit: ja** (140 Prüfungen, 0 Fehler; Stilprüfung 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
-- **Abschnitt 1 (Karte `nordland12.json`, Vorkommen & Menüauswahl) — bereit: ja:**
+- **Abschnitt 1 (Karte `nordland12.json`, Vorkommen & Menüauswahl) — bereit: ja (`98ff050`):**
   - `spiel/daten/karten/nordland12.json`: 12 zusammenhängende Gebiete aus `nordland.json` (`alt, aue, marsch, west, huegel, hafen, see, kohle, stadt, becken, hoch, bucht`), `R = 50`, 4 `wasserstellen` im Hochgebirge, identischer Start (`alt`, `akw`, `muehl`, `saege`) für die Einführung; Preise und Bedingungen schrittweise so gestaffelt, dass ab Jahr 2 stets mindestens zwei nächste Gebiete offenstehen.
   - `spiel/regeln/vorkommen_nordland12.json`: Braun- und Steinkohle im Kohlerevier, Gas in Marschen und Hafenküste, Öl und Gas in der Nordbucht, Erdwärme im Hochgebirge.
   - `spiel/menue/neues_spiel_panel.gd` & `menue_texte_standard.json`: `Nordland` (`nordland12`) neben `Buchtal` (`buchtal2`) wählbar, lädt `res://modelle/menue/karte_nordland.png` mit automatischer Relief-Vorschau über alle Gebiete als Fallback.
+- **Abschnitt 2 (Brennstoff und Lager) — bereit: ja:**
+  - `spiel/regeln/daten.gd`: 9 Lager-Bauwerke `lager_k`, `lager_k_m`, `lager_k_g` (Stein- oder Braunkohle), `lager_g`, `lager_g_m`, `lager_g_g` (Gas) und `lager_o`, `lager_o_m`, `lager_o_g` (Öl). Kleine Lager sind von Anfang an ohne Fähigkeit baubar; `lager_sk` schaltet `_m` und `_g` frei.
+  - `spiel/regeln/rohstoffe.gd` & `regeln.gd`: vollständiger Ersatz der alten Rohstofflogik (kein unbegrenztes Nachkaufen, keine landesweite Sofort-Förderung mehr). Reichweite `60 km`, Entfernung kostet Geld (`weg_eur` in Tsd. €/Monat), keine Strecken auf der Karte.
+  - Exakte Schnittstelle & Feldnamen: `Regeln.lager(s)`, `Regeln.setze_lager(s, id, werte)` (inkl. Sortenwechsel `roh` für Kohlelager), `Regeln.lager_vorschau(s, k, x, z)`, `Regeln.versorgung(s, kraftwerk_id)`, `Regeln.vorrat_verlauf(s, roh, id = "")`, `Regeln.lieferanten(s, roh)`, `Regeln.schliesse_liefervertrag(s, lieferant, roh, menge)` (`-> String`), `Regeln.kuendige_liefervertrag(s, id)` (`-> String`).
+  - Voreinstellungen beim Bau: übernimmt automatisch die nächsten passenden Kraftwerke in Reichweite, `tagespreis` (plus lokale Förderung im Umkreis) und Sommerfüllung (`fuellen = {ziel: 0.9, ab: 4, bis: 10}`). Saisonpreise (Gas im Sommer ~71 €/MWh, im Winter ~125 €/MWh); fiktive Lieferanten (2–3 je Brennstoff, Kohlehafen-Bonus); Ereignisse `vorrat_knapp`, `lieferausfall` und `kraftwerk_ohne_brennstoff`.
+  - Kraftwerke ohne Brennstoff stehen still (`kraftwerk_faktoren` in `netz.gd`); `reserve()` zählt fossile Kraftwerke nur, soweit Vorrat für einen Wintermonat reicht oder sicherer Direktkauf möglich ist (Altdorf ganz ohne Lager bleibt voll versorgt und voll in der Reserve). Einstandspreis-Korrektur für faire Gewinnsteuer bei Sommerfüllung (`+1.798 Tsd. €` Jahresvorteil bei 2 Gaskraftwerken, Ertrags-Invariante `0,000`).
 
 ## Runde 7 – Offen
-- Abschnitt 2: Brennstoff und Lager (`lager_k`/`lager_g`/`lager_o` in 3 Größen, Lieferanten, Zuordnung, Reserve-Bindung)
 - Abschnitt 3: Offene Punkte aus Runde 6 (`windpark`-Abstand, `netze()` nach Spannung, `darf_abschaltvertrag`, `entlastung`-Liste, `tagebau`-Radius, `leitung_knapp`)
 - Abschnitt 4: Menü und Testfassung (Einführung an/aus, Aiden-Zeilen in Optionen, Spielprotokoll, Versionsnummer, Windows-Export)
 - Abschnitt 5: Texte in `entwicklung.gd`, `daten.gd` und Menü nach `docs/TEXTE.md`

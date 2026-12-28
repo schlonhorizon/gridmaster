@@ -243,6 +243,8 @@ static func ort_setzen(s: Dictionary, k: String, x: float, z: float, extra: Dict
 		if String(t["t"]) == "g" and not bool(t.get("priv", 0)):
 			o["alter"] = 0.0
 			o["mod"] = 0
+		if RegelnRohstoffe.ist_lager(k):
+			RegelnRohstoffe.initialisiere_lager(s, o)
 	s["sites"][id] = o
 	return o
 

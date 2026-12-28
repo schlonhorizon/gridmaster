@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt5()
 	_pruefe_r6_abschnitt6()
 	_pruefe_r7_abschnitt1()
+	_pruefe_r7_abschnitt2()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -1257,9 +1258,9 @@ func _pruefe_r3_rohstoffe_und_bauwerke() -> void:
 	s_r["proj"] = []
 	var d_nah: Dictionary = Regeln.heute(s_r)
 	var transp_nah: float = RegelnRohstoffe.transportkosten(s_r, d_nah)
-	# Verschiebe Tagebau weiter weg -> Transportkosten steigen
-	tb["x"] = -20.0
-	tb["z"] = 60.0
+	# Verschiebe Tagebau weiter weg (innerhalb 60-km-Lagerreichweite) -> Transportkosten steigen
+	tb["x"] = 12.0
+	tb["z"] = 6.0
 	var transp_fern: float = RegelnRohstoffe.transportkosten(s_r, d_nah)
 	# Monatswechsel fuellt Lager und/oder verkauft Ueberschuss, historischer Posten vorhanden
 	tb["x"] = 56.0
@@ -3635,8 +3636,10 @@ func _pruefe_r6_abschnitt6() -> void:
 	for sid_r: String in s_r["sites"]:
 		sum_r += float(Regeln.ertrag(s_r, s_r["sites"][sid_r], dm_r)["netto"])
 	var diff_r: float = absf((sum_r + Regeln.firmenkosten_netto(s_r, dm_r)) - pf_mit_abgabe)
-	# Reserve schliessen -> Umlage verschwindet wieder
+	# Reserve schliessen (inkl. gefuelltem Gasspeicher fuer Wintervorrat) -> Umlage verschwindet wieder
 	var gas_r2: Dictionary = RegelnBauen.ort_setzen(s_r, "gas_g", float(s_r["sites"]["alt"]["x"]) + 14.0, float(s_r["sites"]["alt"]["z"]) - 4.0, {"f": "alt"})
+	var lg_r2: Dictionary = RegelnBauen.ort_setzen(s_r, "lager_g_g", float(s_r["sites"]["alt"]["x"]) + 14.0, float(s_r["sites"]["alt"]["z"]) - 12.0, {"f": "alt"})
+	lg_r2["stand"] = 60000.0
 	var lr2: Dictionary = Regeln.baue_leitung(s_r, String(gas_r2["id"]), String(uw_r["id"]), 1, {"sys": 2})
 	lr2["st"] = "ok"
 	s_r["proj"] = []
@@ -3737,4 +3740,206 @@ func _pruefe_r7_abschnitt1() -> void:
 		"R7.1 Karte nordland12: 12 zusammenhaengende Gebiete, 4 Wasserstellen, Vorkommen & >=2 Startwege",
 		felder_ok and zusammenhaengend and orte_ok and vork_ok and ws_n12.size() == 4 and offen_j1 >= 2,
 		"felder=%d zus=%s orte=%s vork=%s ws=%d offen1=%d" % [felder.size(), str(zusammenhaengend), str(orte_ok), str(vork_ok), ws_n12.size(), offen_j1]
+	)
+
+
+func _pruefe_r7_abschnitt2() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Altdorf ganz ohne Lager: funktioniert problemlos auch in einer Gaskrise
+	var s_alt: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_alt["cash"] = 15000.0
+	for paar_a: Array in [["akw", "alt"], ["alt", "muehl"], ["alt", "saege"]]:
+		s_alt["proj"] = []
+		var la: Dictionary = Regeln.baue_leitung(s_alt, String(paar_a[0]), String(paar_a[1]), 0)
+		la["st"] = "ok"
+	s_alt["sites"]["alt"]["on"] = 1
+	s_alt["sites"]["muehl"]["on"] = 1
+	s_alt["sites"]["saege"]["on"] = 1
+	s_alt["proj"] = []
+	var vers_alt: Dictionary = Regeln.versorgung(s_alt, "akw")
+	var fak_alt_norm: float = RegelnRohstoffe.kraftwerk_faktor(s_alt, s_alt["sites"]["akw"])
+	s_alt["kris"] = 5
+	var fak_alt_kris: float = RegelnRohstoffe.kraftwerk_faktor(s_alt, s_alt["sites"]["akw"])
+	var res_alt_kris: Dictionary = Regeln.reserve(s_alt)
+	_bericht(
+		"R7.2 Altdorf ganz ohne Lager: volle Leistung & Reserve auch bei Gaskrise",
+		String(vers_alt["roh"]) == "gas" and (vers_alt["lager"] as Array).is_empty() and fak_alt_norm == 1.0 and fak_alt_kris == 1.0 and float(res_alt_kris["eigen"]) >= 2.5,
+		"norm=%.2f kris=%.2f eigen=%.2f" % [fak_alt_norm, fak_alt_kris, float(res_alt_kris["eigen"])]
+	)
+
+	# 2. Zuordnung, Voreinstellungen, Bauarten (klein ohne Skill, _m/_g mit lager_sk), lager_vorschau & Reichweite
+	var s_z: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_z["cash"] = 80000.0
+	var ax: float = float(s_z["sites"]["alt"]["x"])
+	var az: float = float(s_z["sites"]["alt"]["z"])
+	var kl_ok: bool = (
+		not RegelnDaten.ARTEN["lager_k"].has("skill")
+		and not RegelnDaten.ARTEN["lager_g"].has("skill")
+		and not RegelnDaten.ARTEN["lager_o"].has("skill")
+		and String(RegelnDaten.ARTEN["lager_g_m"].get("skill", "")) == "lager_sk"
+		and String(RegelnDaten.ARTEN["lager_g_g"].get("skill", "")) == "lager_sk"
+		and String(RegelnDaten.ARTEN["lager_k_m"].get("skill", "")) == "lager_sk"
+		and String(RegelnDaten.ARTEN["lager_o_g"].get("skill", "")) == "lager_sk"
+	)
+	var g1: Dictionary = RegelnBauen.ort_setzen(s_z, "gas", ax + 10.0, az - 8.0, {"f": "alt"})
+	var g2: Dictionary = RegelnBauen.ort_setzen(s_z, "gas", ax + 24.0, az - 8.0, {"f": "alt"})
+	var g_fern: Dictionary = RegelnBauen.ort_setzen(s_z, "gas", ax + 90.0, az - 8.0, {"f": "alt"})
+	var vorschau_lg: Dictionary = Regeln.lager_vorschau(s_z, "lager_g", ax + 14.0, az - 14.0)
+	var lg_g: Dictionary = RegelnBauen.ort_setzen(s_z, "lager_g", ax + 14.0, az - 14.0, {"f": "alt"})
+	var lg_liste: Array = Regeln.lager(s_z)
+	var felder_lg_ok: bool = lg_liste.size() == 1
+	if felder_lg_ok:
+		var lg_e: Dictionary = lg_liste[0]
+		for pf_k: String in ["id", "name", "roh", "kap", "stand", "anteil", "zugang", "abgang", "reicht_monate", "leer_im", "ziele", "bezug", "fuellen", "reichweite"]:
+			if not lg_e.has(pf_k):
+				felder_lg_ok = false
+	# Reichweite > 60 km wird abgelehnt; gueltige Zuordnung & Kohlelager-Sortenwechsel klappen
+	var err_fern: String = Regeln.setze_lager(s_z, String(lg_g["id"]), {"ziele": [String(g_fern["id"])]})
+	var err_ok: String = Regeln.setze_lager(s_z, String(lg_g["id"]), {"ziele": [String(g2["id"]), String(g1["id"])], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10}})
+	var lg_k: Dictionary = RegelnBauen.ort_setzen(s_z, "lager_k", ax + 14.0, az + 14.0, {"f": "alt"})
+	var err_kohle_w: String = Regeln.setze_lager(s_z, String(lg_k["id"]), {"roh": "braunkohle"})
+	var kohle_ok: bool = err_kohle_w.is_empty() and String(lg_k["roh"]) == "braunkohle"
+	_bericht(
+		"R7.2 Zuordnung & Voreinstellungen: kleine Lager frei, Vorschau, Reichweite & Kohle-Sorte",
+		kl_ok and felder_lg_ok and (vorschau_lg["ziele"] as Array).has(String(g1["id"])) and (vorschau_lg["ziele"] as Array).has(String(g2["id"])) and not (vorschau_lg["ziele"] as Array).has(String(g_fern["id"])) and err_fern == "grund.zu_weit_lager" and err_ok.is_empty() and kohle_ok,
+		"vorschau=%s spart=%.1f err_fern=%s" % [str(vorschau_lg["ziele"]), float(vorschau_lg["spart_monat"]), err_fern]
+	)
+
+	# 3. Vorrang bei Knappheit & Kraftwerk ohne Brennstoff steht still
+	var s_p: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_p["cash"] = 80000.0
+	s_p["m"] = 10 # Januar -> Winter, ausserhalb Fuellfenster 4..10
+	var uw_p: Dictionary = RegelnBauen.ort_setzen(s_p, "uw", ax + 6.0, az, {"f": "alt"})
+	var kw_a: Dictionary = RegelnBauen.ort_setzen(s_p, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var kw_b: Dictionary = RegelnBauen.ort_setzen(s_p, "gas", ax + 14.0, az + 6.0, {"f": "alt"})
+	var st_p: Dictionary = RegelnBauen.ort_setzen(s_p, "stadt", ax - 10.0, az, {"f": "alt", "mw": 18.0, "on": 1})
+	for paar_p: Array in [[String(kw_a["id"]), String(uw_p["id"]), 1], [String(kw_b["id"]), String(uw_p["id"]), 1], [String(uw_p["id"]), String(st_p["id"]), 1]]:
+		s_p["proj"] = []
+		var lp: Dictionary = Regeln.baue_leitung(s_p, String(paar_p[0]), String(paar_p[1]), int(paar_p[2]))
+		lp["st"] = "ok"
+	s_p["proj"] = []
+	var lg_p: Dictionary = RegelnBauen.ort_setzen(s_p, "lager_g", ax + 22.0, az, {"f": "alt"})
+	lg_p["stand"] = 4200.0 # Reicht fuer kw_a (ca. 3888 MWh), NICHT fuer kw_b!
+	Regeln.setze_lager(s_p, String(lg_p["id"]), {"ziele": [String(kw_a["id"]), String(kw_b["id"])], "bezug": [], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10}})
+	var fak_a: float = RegelnRohstoffe.kraftwerk_faktor(s_p, kw_a)
+	var fak_b: float = RegelnRohstoffe.kraftwerk_faktor(s_p, kw_b)
+	# Jetzt Lager komplett leeren -> beide Kraftwerke ohne Brennstoff -> Leistung 0 & Ereignis
+	lg_p["stand"] = 0.0
+	var d_leer: Dictionary = Regeln.heute(s_p)
+	var gen_a_sum: float = 0.0
+	for v_g: float in d_leer["gen"][String(kw_a["id"])]:
+		gen_a_sum += v_g
+	var ev_leer: Array = Regeln.monat_weiter(s_p)
+	var hat_ohne_ev: bool = false
+	for ev_i: Dictionary in ev_leer:
+		if String(ev_i.get("t", "")) == "kraftwerk_ohne_brennstoff":
+			hat_ohne_ev = true
+			break
+	_bericht(
+		"R7.2 Vorrang bei Knappheit & Kraftwerk ohne Brennstoff steht still",
+		fak_a >= 0.95 and fak_b < 0.20 and gen_a_sum < 0.01 and hat_ohne_ev,
+		"prio=(%.2f,%.2f) leer_gen=%.2f ev=%s" % [fak_a, fak_b, gen_a_sum, str(hat_ohne_ev)]
+	)
+
+	# 4. Fuellen im Sommer (ab=4..10) spart gegenueber Winter-Direktkauf & Ertrags-Invariante exakt
+	var s_som: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_som["cash"] = 80000.0
+	s_som["m"] = 1 # April (Beginn Sommerfuellung, 12 Monate bis Ende Maerz nach dem Winter)
+	var p_sommer: float = RegelnRohstoffe.tagespreis(s_som, "gas", 4, false)
+	var p_winter: float = RegelnRohstoffe.tagespreis(s_som, "gas", 10, false)
+	var uw_s: Dictionary = RegelnBauen.ort_setzen(s_som, "uw", ax + 6.0, az, {"f": "alt"})
+	var kw_s1: Dictionary = RegelnBauen.ort_setzen(s_som, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var kw_s2: Dictionary = RegelnBauen.ort_setzen(s_som, "gas", ax + 14.0, az + 6.0, {"f": "alt"})
+	var st_s: Dictionary = RegelnBauen.ort_setzen(s_som, "stadt", ax - 10.0, az, {"f": "alt", "mw": 14.0, "on": 1})
+	for paar_s: Array in [[String(kw_s1["id"]), String(uw_s["id"]), 1], [String(kw_s2["id"]), String(uw_s["id"]), 1], [String(uw_s["id"]), String(st_s["id"]), 1]]:
+		s_som["proj"] = []
+		var ls: Dictionary = Regeln.baue_leitung(s_som, String(paar_s[0]), String(paar_s[1]), int(paar_s[2]))
+		ls["st"] = "ok"
+	s_som["proj"] = []
+	var s_ohne_lg: Dictionary = s_som.duplicate(true)
+	var lg_s: Dictionary = RegelnBauen.ort_setzen(s_som, "lager_g_m", ax + 22.0, az, {"f": "alt"})
+	Regeln.setze_lager(s_som, String(lg_s["id"]), {"ziele": [String(kw_s1["id"]), String(kw_s2["id"])], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10}})
+	# 12 Monate durchspielen (April..Oktober fuellt billig, November..Maerz entnimmt)
+	var cash_mit_start: float = float(s_som["cash"])
+	var cash_ohne_start: float = float(s_ohne_lg["cash"])
+	var stand_ende_sommer: float = 0.0
+	for step_s: int in range(12):
+		Regeln.monat_weiter(s_som)
+		Regeln.monat_weiter(s_ohne_lg)
+		if step_s == 6: # Ende Oktober (nach Sommerfuellung)
+			stand_ende_sommer = float(lg_s["stand"])
+	var rest_wert: float = float(lg_s["stand"]) * RegelnRohstoffe.tagespreis(s_som, "gas", int(s_som["m"]), false) * 0.001
+	var gewinn_mit: float = (float(s_som["cash"]) - cash_mit_start) + rest_wert
+	var gewinn_ohne: float = float(s_ohne_lg["cash"]) - cash_ohne_start
+	# Ertrags-Invariante mit Lager pruefen
+	var dm_inv: Dictionary = RegelnFinanzlage.monatsmix(s_som, Regeln.heute(s_som))
+	var erg_inv: float = Regeln.ergebnis(s_som, dm_inv)
+	var sum_inv: float = 0.0
+	for sid_i: String in s_som["sites"]:
+		sum_inv += float(Regeln.ertrag(s_som, s_som["sites"][sid_i], dm_inv)["netto"])
+	var diff_inv: float = absf((sum_inv + Regeln.firmenkosten_netto(s_som, dm_inv)) - erg_inv)
+	# vorrat_verlauf pruefen (12 gewesen, 12 voraus)
+	var verlauf_g: Dictionary = Regeln.vorrat_verlauf(s_som, "gas", String(lg_s["id"]))
+	var verlauf_ok: bool = (verlauf_g["gewesen"] as Array).size() == 12 and (verlauf_g["voraus"] as Array).size() == 12 and float(verlauf_g["kap"]) == 36000.0
+	_bericht(
+		"R7.2 Sommerfuellung lohnt sich (2 Gaskraftwerke), vorrat_verlauf & Ertrags-Invariante",
+		p_sommer < p_winter * 0.70 and stand_ende_sommer > 15000.0 and gewinn_mit > gewinn_ohne + 50.0 and diff_inv < 0.01 and verlauf_ok,
+		"p=%.0f/%.0f stand_okt=%.0f diff_jahr=+%.0f inv=%.3f" % [p_sommer, p_winter, stand_ende_sommer, gewinn_mit - gewinn_ohne, diff_inv]
+	)
+
+	# 5. Lieferanten, Liefervertrag, Kohlehafen-Bonus & Lieferausfall
+	var s_l: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_l["cash"] = 80000.0
+	var lief_g: Array = Regeln.lieferanten(s_l, "gas")
+	var lief_k_ohne: Array = Regeln.lieferanten(s_l, "steinkohle")
+	var see_ohne_grund: String = ""
+	for lk: Dictionary in lief_k_ohne:
+		if String(lk["id"]) == "kohle_see":
+			see_ohne_grund = String(lk["grund"])
+	var kh: Dictionary = RegelnBauen.ort_setzen(s_l, "kohlehafen", ax, az - 20.0, {"f": "alt"})
+	var lief_k_mit: Array = Regeln.lieferanten(s_l, "steinkohle")
+	var see_mit_grund: String = "x"
+	for lk2: Dictionary in lief_k_mit:
+		if String(lk2["id"]) == "kohle_see":
+			see_mit_grund = String(lk2["grund"])
+	var vt_err: String = Regeln.schliesse_liefervertrag(s_l, "gas_ost", "gas", 6000.0)
+	var lg_l: Dictionary = RegelnBauen.ort_setzen(s_l, "lager_g", ax + 14.0, az - 14.0, {"f": "alt"})
+	Regeln.setze_lager(s_l, String(lg_l["id"]), {"bezug": [{"art": "vertrag", "id": "gas_ost", "anteil": 1.0}], "fuellen": {"ziel": 0.9, "ab": 4, "bis": 10}})
+	# Normaler Monat: Vertrag liefert 6000 ins Lager
+	Regeln.monat_weiter(s_l)
+	var stand_nach_lief: float = float(lg_l["stand"])
+	# Lieferausfall bei gas_ost: Zugang faellt auf 0!
+	s_l["lieferausfaelle"]["gas_ost"] = {"roh": "gas", "monate": 2}
+	var lg_ausf_info: Dictionary = Regeln.lager(s_l)[0]
+	var zugang_ausfall: float = float(lg_ausf_info["zugang"])
+	var kuend_err: String = Regeln.kuendige_liefervertrag(s_l, "gas_ost")
+	_bericht(
+		"R7.2 Lieferanten, Vertrag, Kohlehafen-Bonus & Lieferausfall",
+		lief_g.size() == 3 and see_ohne_grund == "grund.braucht_kohlehafen" and see_mit_grund.is_empty() and vt_err.is_empty() and stand_nach_lief >= 5999.0 and zugang_ausfall < 0.1 and kuend_err.is_empty() and kh["st"] == "ok",
+		"lief=%d stand=%.0f ausf_zug=%.1f" % [lief_g.size(), stand_nach_lief, zugang_ausfall]
+	)
+
+	# 6. Reserve mit und ohne Vorrat (2 Gaskraftwerke)
+	var s_rv: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_rv["cash"] = 80000.0
+	var uw_rv: Dictionary = RegelnBauen.ort_setzen(s_rv, "uw", ax + 6.0, az, {"f": "alt"})
+	var kw_r1: Dictionary = RegelnBauen.ort_setzen(s_rv, "gas", ax + 14.0, az - 6.0, {"f": "alt"})
+	var kw_r2: Dictionary = RegelnBauen.ort_setzen(s_rv, "gas", ax + 14.0, az + 6.0, {"f": "alt"})
+	var st_rv: Dictionary = RegelnBauen.ort_setzen(s_rv, "stadt", ax - 10.0, az, {"f": "alt", "mw": 18.0, "on": 1})
+	for paar_r: Array in [[String(kw_r1["id"]), String(uw_rv["id"]), 1], [String(kw_r2["id"]), String(uw_rv["id"]), 1], [String(uw_rv["id"]), String(st_rv["id"]), 1]]:
+		s_rv["proj"] = []
+		var lr: Dictionary = Regeln.baue_leitung(s_rv, String(paar_r[0]), String(paar_r[1]), int(paar_r[2]))
+		lr["st"] = "ok"
+	s_rv["proj"] = []
+	var res_ohne_vorrat: Dictionary = Regeln.reserve(s_rv)
+	var lg_rv: Dictionary = RegelnBauen.ort_setzen(s_rv, "lager_g", ax + 22.0, az, {"f": "alt"})
+	lg_rv["stand"] = 0.0
+	var res_leer_vorrat: Dictionary = Regeln.reserve(s_rv)
+	lg_rv["stand"] = 12000.0
+	var res_mit_vorrat: Dictionary = Regeln.reserve(s_rv)
+	_bericht(
+		"R7.2 Reserve mit und ohne Vorrat: volle Winterreserve erst mit gefuelltem Lager",
+		float(res_ohne_vorrat["eigen"]) < 20.0 and float(res_leer_vorrat["eigen"]) < 1.0 and float(res_mit_vorrat["eigen"]) >= 23.5,
+		"ohne=%.1f leer=%.1f voll=%.1f" % [float(res_ohne_vorrat["eigen"]), float(res_leer_vorrat["eigen"]), float(res_mit_vorrat["eigen"])]
 	)

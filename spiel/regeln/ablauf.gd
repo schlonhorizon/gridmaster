@@ -270,7 +270,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var roh_monat: Dictionary = {}
 	var umw_monat: Dictionary = {}
 	if RegelnR2.ist_r2(s):
-		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true)
+		roh_monat = RegelnRohstoffe.berechne_monat(s, d_monat, true, ev)
 		umw_monat = RegelnUmwelt.buche_monat(s, d_monat, ev)
 		RegelnOekostrom.buche_monat(s, d_monat, ev)
 	s["cash"] = float(s["cash"]) + pf
@@ -379,6 +379,7 @@ static func monat_weiter(s: Dictionary) -> Array:
 	var proj: Array = s["proj"]
 	if RegelnR2.ist_r2(s):
 		RegelnHandel.buche_monat(s, ev)
+		RegelnRohstoffe.monat_fortschreiben(s, ev)
 		RegelnBaufirmen.pruefe_monat(s, ev)
 		var freie_trupps: int = RegelnDaten.bautrupps(s)
 		for p_akt: Dictionary in proj:
@@ -401,6 +402,8 @@ static func monat_weiter(s: Dictionary) -> Array:
 				var pid_s: String = String(p["id"])
 				if sites.has(pid_s):
 					sites[pid_s]["st"] = "ok"
+					if RegelnR2.ist_r2(s) and RegelnRohstoffe.ist_lager(String(sites[pid_s]["k"])):
+						RegelnRohstoffe.lager_fertig(s, sites[pid_s])
 			elif pt == "ausbau":
 				var pid_s: String = String(p["id"])
 				if sites.has(pid_s):
@@ -721,6 +724,9 @@ static func neues_spiel(seed_wert: int = 1, regelwerk: int = 1, schwierigkeit: S
 		s["st"]["pt_wartend"] = []
 		s["st"]["reserve_mangel_monate"] = 0
 		s["st"]["reserve_defizit_mw"] = 0.0
+		s["liefervertraege"] = []
+		s["lieferausfaelle"] = {}
+		s["roh_hist"] = {}
 	var sites: Dictionary = s["sites"]
 	for o: Dictionary in k["orte"]:
 		var kopie: Dictionary = o.duplicate(true)

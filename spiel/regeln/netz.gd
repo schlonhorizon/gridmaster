@@ -751,6 +751,7 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 	var u_sum: float = 0.0
 	var green_sum: float = 0.0
 
+	var brenn_fak_map: Dictionary = RegelnRohstoffe.kraftwerk_faktoren(s) if r2 else {}
 	var gen_c_buf: PackedFloat64Array = PackedFloat64Array()
 	gen_c_buf.resize(n_gen)
 	var gen_w_buf: PackedFloat64Array = PackedFloat64Array()
@@ -781,6 +782,8 @@ static func rechne_tag(s: Dictionary, m: int, wx: Dictionary, opt: Dictionary = 
 					w_val = 75.0 if (abend and rule_bat) else 600.0
 			else:
 				c_val = RegelnDaten.leistung(s, gs[gi], h, m, wx)
+				if r2 and brenn_fak_map.has(gs_id[gi]):
+					c_val *= float(brenn_fak_map[gs_id[gi]])
 				w_val = gs_mc[gi] + gs_ab_off[gi]
 				if src == "wind" or src == "solar":
 					pot += c_val

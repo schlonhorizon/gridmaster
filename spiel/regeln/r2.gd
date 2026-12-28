@@ -527,7 +527,7 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var umw_strafe: float = float(umw_monat.get("strafe", 0.0))
 	var res_abg: float = reserve_abgabe(s)
 	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - res_abg - fix_ges
-	var steuer: float = gewinnsteuer(s, pf_vor)
+	var steuer: float = gewinnsteuer(s, pf_vor + float(roh_monat.get("steuer_korrektur", 0.0)))
 
 	var kw_up: float = 0.0
 	var up_fak: float = unterhalt_faktor(s)
@@ -804,7 +804,7 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 			- RegelnDaten.fixkosten(s)
 			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"]) - res_abg
 		)
-		var steuer: float = gewinnsteuer(s, vor_steuer)
+		var steuer: float = gewinnsteuer(s, vor_steuer + float(roh_res.get("steuer_korrektur", 0.0)))
 		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - res_abg - steuer
 	return netto
 

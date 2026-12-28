@@ -118,8 +118,15 @@ const ARTEN: Dictionary = {
 	"gasfeld": {"b": "Rohstoffe", "t": "r", "roh": "gas", "art": "Gasförderung", "modell": "gasfeld", "stufe": 1, "rw": 2, "foerd": 9000.0, "c": 3400.0, "mon": 3, "up": 110.0, "lv": [], "r": 4.8, "vork": "gas", "umwelt": 8.0, "unzufrieden": 1, "skill": "gasfeld_sk", "d": "Fördert eigenes Erdgas und schützt vor Preissprüngen."},
 	"bohrinsel": {"b": "Rohstoffe", "t": "r", "roh": "gas_oel", "art": "Bohrinsel", "modell": "bohrinsel", "stufe": 1, "rw": 2, "foerd": 11000.0, "c": 6200.0, "mon": 5, "up": 175.0, "lv": [], "r": 6.5, "meer": 1, "vork": "gas_oel", "umwelt": 14.0, "skill": "bohrinsel_sk", "d": "Fördert Gas oder Öl im Meer."},
 	"kohlehafen": {"b": "Rohstoffe", "t": "r", "roh": "hafen", "art": "Kohlehafen", "modell": "kohlehafen", "stufe": 1, "rw": 2, "kap": 18000.0, "c": 3600.0, "mon": 4, "up": 65.0, "lv": [], "r": 5.8, "kueste": 1, "skill": "hafenhandel", "d": "Steinkohle günstiger einkaufen und besser ins Ausland verkaufen."},
-	"lager_k": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "art": "Kohlelager", "modell": "lager_k", "stufe": 1, "rw": 2, "kap": 25000.0, "c": 1400.0, "mon": 2, "up": 18.0, "lv": [], "r": 4.0, "skill": "lager_sk", "d": "Vorrat für Stein- und Braunkohle."},
-	"lager_g": {"b": "Rohstoffe", "t": "r", "roh": "gas", "art": "Gasspeicher", "modell": "lager_g", "stufe": 1, "rw": 2, "kap": 22000.0, "c": 1800.0, "mon": 2, "up": 24.0, "lv": [], "r": 4.2, "skill": "lager_sk", "d": "Vorrat für Erdgas und Öl, rettet durch die Gaskrise."},
+	"lager_k": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "lager": 1, "art": "Kohlelager", "modell": "lager_k", "stufe": 1, "naechste": "lager_k_m", "rw": 2, "kap": 22000.0, "c": 1100.0, "mon": 1, "up": 14.0, "lv": [], "r": 3.6, "d": "Kleines Lager für Stein- oder Braunkohle in der Nähe deiner Kraftwerke."},
+	"lager_k_m": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "lager": 1, "art": "Mittleres Kohlelager", "modell": "lager_k", "stufe": 2, "naechste": "lager_k_g", "rw": 2, "kap": 50000.0, "c": 2300.0, "mon": 2, "up": 26.0, "lv": [], "r": 4.6, "skill": "lager_sk", "d": "Mittleres Lager für Stein- oder Braunkohle, versorgt auch große Blöcke."},
+	"lager_k_g": {"b": "Rohstoffe", "t": "r", "roh": "steinkohle", "lager": 1, "art": "Großes Kohlelager", "modell": "lager_k", "stufe": 3, "rw": 2, "kap": 100000.0, "c": 4200.0, "mon": 3, "up": 44.0, "lv": [], "r": 5.6, "skill": "lager_sk", "d": "Großer Kohleplatz für mehrere Kraftwerke und lange Wintervorräte."},
+	"lager_g": {"b": "Rohstoffe", "t": "r", "roh": "gas", "lager": 1, "art": "Gasspeicher", "modell": "lager_g", "stufe": 1, "naechste": "lager_g_m", "rw": 2, "kap": 16000.0, "c": 1300.0, "mon": 1, "up": 16.0, "lv": [], "r": 3.6, "d": "Kleiner Gasspeicher für günstigen Einkauf im Sommer und Schutz im Winter."},
+	"lager_g_m": {"b": "Rohstoffe", "t": "r", "roh": "gas", "lager": 1, "art": "Mittlerer Gasspeicher", "modell": "lager_g", "stufe": 2, "naechste": "lager_g_g", "rw": 2, "kap": 36000.0, "c": 2800.0, "mon": 2, "up": 30.0, "lv": [], "r": 4.6, "skill": "lager_sk", "d": "Mittlerer Gasspeicher für mehrere Gaskraftwerke und längere Krisen."},
+	"lager_g_g": {"b": "Rohstoffe", "t": "r", "roh": "gas", "lager": 1, "art": "Großer Gasspeicher", "modell": "lager_g", "stufe": 3, "rw": 2, "kap": 72000.0, "c": 5200.0, "mon": 3, "up": 52.0, "lv": [], "r": 5.8, "skill": "lager_sk", "d": "Großer Erdgasspeicher, der ganze Kraftwerksgruppen über den Winter bringt."},
+	"lager_o": {"b": "Rohstoffe", "t": "r", "roh": "oel", "lager": 1, "art": "Öllager", "modell": "lager_o", "stufe": 1, "naechste": "lager_o_m", "rw": 2, "kap": 14000.0, "c": 1000.0, "mon": 1, "up": 12.0, "lv": [], "r": 3.4, "d": "Kleines Tanklager für Heizöl in der Nähe von Ölkraftwerken."},
+	"lager_o_m": {"b": "Rohstoffe", "t": "r", "roh": "oel", "lager": 1, "art": "Mittleres Öllager", "modell": "lager_o", "stufe": 2, "naechste": "lager_o_g", "rw": 2, "kap": 32000.0, "c": 2100.0, "mon": 2, "up": 22.0, "lv": [], "r": 4.4, "skill": "lager_sk", "d": "Mittleres Tanklager für Spitzenlast-Ölkraftwerke."},
+	"lager_o_g": {"b": "Rohstoffe", "t": "r", "roh": "oel", "lager": 1, "art": "Großes Öllager", "modell": "lager_o", "stufe": 3, "rw": 2, "kap": 65000.0, "c": 3900.0, "mon": 3, "up": 38.0, "lv": [], "r": 5.4, "skill": "lager_sk", "d": "Großes Tanklager für lange Flauten und Notfallreserven."},
 }
 
 const FIRMA: Dictionary = {
@@ -319,8 +326,23 @@ static func brennstoff_preis(s: Dictionary, src: String) -> float:
 
 static func brennstoff_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	var t: Dictionary = ARTEN[o["k"]]
-	var basis: float = float(t["mc"]) if t.has("mc") else brennstoff_preis(s, String(t["src"]))
-	if RegelnR2.ist_r2(s) and String(t.get("src", "")) == "gas" and not t.has("mc") and hat_faehigkeit(s, "gasturbine2"):
+	var r2: bool = RegelnR2.ist_r2(s)
+	var src: String = String(t.get("src", ""))
+	var basis: float
+	if t.has("mc"):
+		basis = float(t["mc"])
+		if r2 and String(o["k"]) == "alt" and int(s.get("kris", 0)) > 0:
+			basis += maxf(0.0, float((s.get("px", {}) as Dictionary).get("gas", 98)) - 98.0)
+	else:
+		basis = brennstoff_preis(s, src)
+		if r2 and RegelnRohstoffe.QUELLE_ZU_ROH.has(src):
+			var roh_k: String = String(RegelnRohstoffe.QUELLE_ZU_ROH[src])
+			basis = RegelnRohstoffe.tagespreis(s, roh_k, int(s.get("m", 0)), false)
+			if src == "gas" and (s.get("vt", {}) as Dictionary).has("gas"):
+				basis = float(s["vt"]["gas"]["p"])
+			elif src == "kohle" and (s.get("vt", {}) as Dictionary).has("kohle"):
+				basis = float(s["vt"]["kohle"]["p"])
+	if r2 and src == "gas" and not t.has("mc") and hat_faehigkeit(s, "gasturbine2"):
 		basis *= 0.82
 	return basis
 
