@@ -290,7 +290,7 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `ereignis.kraftwerk_ohne_brennstoff` | {n} steht ohne Brennstoff still. |
 | `ereignis.liefervertrag_ende` | Der Liefervertrag mit {lieferant} ist ausgelaufen. |
 | `ereignis.leitung_knapp` | Die Leitung {a}–{b} ist im Monatsschnitt zu {auslastung} % ausgelastet. |
-| `menue.version` | Demo 0.7 |
+| `menue.version` | Demo 0.8 |
 | `menue.protokoll_oeffnen` | Protokoll öffnen |
 | `menue.einfuehrung` | Einführung |
 | `menue.an` | An |
@@ -298,6 +298,15 @@ Format: `schluessel` oder `schluessel|wert1|wert2|...` (Vor dem ersten `|` steht
 | `menue.einfuehrung_an_d` | Aiden begleitet dich durch die ersten Schritte und erklärt neue Bereiche, sobald sie wichtig werden. |
 | `menue.einfuehrung_aus_d` | Du startest direkt im freien Spiel ohne die Einführungsschritte. |
 | `menue.karte_nordland12` | Nordland |
+| `menue.firma_nordland` | Nordland Stromwerke |
+
+## Runde 9 – Lieferverträge, Schaden, Abriss & Umhängen
+| Schlüssel | Bedeutung / kurzer Vorschlag |
+|---|---|
+| `ereignis.liefervertrag_bald` | Liefervertrag mit {name} läuft im Monat {ende_monat} aus ({preis_alt} → {preis_neu} €/MWh). |
+| `ereignis.liefervertrag_verlaengert` | Liefervertrag mit {name} wurde zum neuen Preis ({preis_neu} €/MWh) verlängert. |
+| `grund.unbekannte_leitung` | Diese Leitung gibt es nicht mehr. |
+| `grund.leitung_im_bau` | Eine Leitung im Bau lässt sich noch nicht umhängen. |
 | `menue.karte_nordland12_d` | Auf dieser großen Karte wachsen zwölf Gebiete mit Hauptstadt, Industriebecken und Nordbucht zusammen. |
 | `menue.firma_nordland` | Nordland Stromwerke |
 | `opt.begleiter_an` | Aiden erklärt Neues |

@@ -604,7 +604,33 @@ static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
 	return true
 
 
-static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
+static func _behalten_spannung(s: Dictionary, oid: String) -> int:
+	# Prueft, ob ein Kraftwerk in R2 mindestens 2 Leitungen derselben Spannung hat,
+	# die beim Abriss ueber einen Schaltpunkt (abzw) erhalten bleiben koennen.
+	if not RegelnR2.ist_r2(s):
+		return -1
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(oid):
+		return -1
+	var o: Dictionary = sites[oid]
+	var t: Dictionary = RegelnDaten.ARTEN.get(String(o.get("k", "")), {})
+	if String(t.get("t", "")) != "g":
+		return -1
+	var zaehler: Dictionary = {}
+	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
+		var v: int = int(l.get("v", 0))
+		zaehler[v] = int(zaehler.get(v, 0)) + 1
+	var best_v: int = -1
+	var best_n: int = 1
+	for v_k: int in zaehler:
+		var n_v: int = int(zaehler[v_k])
+		if n_v > best_n or (n_v == best_n and n_v >= 2 and v_k > best_v):
+			best_n = n_v
+			best_v = v_k
+	return best_v if best_n >= 2 else -1
+
+
+static func reisse_ab(s: Dictionary, o: Dictionary, behalten: bool = false) -> void:
 	var r2: bool = RegelnR2.ist_r2(s)
 	if o.has("a"):
 		var lid: int = int(o["id"])
@@ -616,7 +642,7 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 		var proj_neu: Array = []
 		for p: Dictionary in s["proj"]:
 			var pt: String = String(p["t"])
-			if (pt == "line" or pt == "fix") and int(p["id"]) == lid:
+			if (pt == "line" or pt == "fix" or pt == "line_sys2") and int(p["id"]) == lid:
 				if r2:
 					s["cash"] = float(s["cash"]) + _erstattung_projekt(s, p)
 				continue
@@ -624,8 +650,38 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 		s["proj"] = proj_neu
 		return
 	var oid: String = String(o["id"])
-	for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
-		reisse_ab(s, l)
+	var v_beh: int = _behalten_spannung(s, oid) if (r2 and behalten) else -1
+	if v_beh >= 0:
+		# Schaltpunkt (abzw) an derselben Stelle setzen und alle Leitungen dieser Spannung uebernehmen
+		var nl_a: int = int(s["nl"])
+		s["nl"] = nl_a + 1
+		var abzw_id: String = "b%d" % nl_a
+		var f_id: String = String(o.get("f", ""))
+		s["sites"][abzw_id] = {
+			"id": abzw_id,
+			"k": "abzw",
+			"f": f_id,
+			"n": name_fuer(s, "abzw", f_id),
+			"x": float(o["x"]),
+			"z": float(o["z"]),
+			"v": v_beh,
+			"st": "ok",
+			"m": int(s["m"]),
+			"stufe": 1,
+		}
+		var abzw_kosten: float = RegelnR2.baukosten_fuer(s, "abzw")
+		s["cash"] = float(s["cash"]) - abzw_kosten
+		for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
+			if int(l.get("v", 0)) == v_beh:
+				if String(l["a"]) == oid:
+					l["a"] = abzw_id
+				elif String(l["b"]) == oid:
+					l["b"] = abzw_id
+			else:
+				reisse_ab(s, l)
+	else:
+		for l: Dictionary in RegelnDaten.leitungen_von(s, oid):
+			reisse_ab(s, l)
 	if r2:
 		RegelnFinanz.haftung_bei_abriss(s, oid)
 	var hat_proj: bool = false
@@ -642,6 +698,120 @@ static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
 	if r2 and not hat_proj and String(o.get("k", "")) == "abzw" and int(o.get("m", -1)) == int(s["m"]):
 		s["cash"] = float(s["cash"]) + RegelnR2.baukosten_fuer(s, "abzw")
 	(s["sites"] as Dictionary).erase(oid)
+
+
+static func abriss_vorschau(s: Dictionary, ort_id: String, behalten: bool = false) -> Dictionary:
+	var sites: Dictionary = s.get("sites", {})
+	var res_vor: Dictionary = RegelnStromdaten.reserve(s)
+	var r_vor: float = float(res_vor.get("reserve", 0.0))
+	var i_vor: float = float(res_vor.get("import_ankommend", 0.0))
+	if not sites.has(ort_id):
+		return {
+			"reserve_vor": r_vor,
+			"reserve_nach": r_vor,
+			"import_vor": i_vor,
+			"import_nach": i_vor,
+			"ohne_strom": [] as Array[String],
+			"kosten": 0.0,
+			"kann_behalten": false,
+		}
+	var kann_beh: bool = _behalten_spannung(s, ort_id) >= 0
+	var beh_eff: bool = behalten and kann_beh
+	var kosten: float = RegelnR2.baukosten_fuer(s, "abzw") if beh_eff else 0.0
+
+	var s_nach: Dictionary = s.duplicate(true)
+	reisse_ab(s_nach, s_nach["sites"][ort_id], beh_eff)
+	var res_nach: Dictionary = RegelnStromdaten.reserve(s_nach)
+	var r_nach: float = float(res_nach.get("reserve", 0.0))
+	var i_nach: float = float(res_nach.get("import_ankommend", 0.0))
+
+	# Pruefen, welche bisher versorgten aktiven Kunden nach dem Abriss vom Netz abgeschnitten waeren
+	var err_vor: Dictionary = RegelnStromdaten._erreichbare_orte(RegelnStromdaten._heiler_zustand(s), {}, true)
+	var err_nach: Dictionary = RegelnStromdaten._erreichbare_orte(RegelnStromdaten._heiler_zustand(s_nach), {}, true)
+	var ohne_strom: Array[String] = []
+	for sid: String in s_nach.get("sites", {}):
+		var o_c: Dictionary = s_nach["sites"][sid]
+		var t_c: Dictionary = RegelnDaten.ARTEN[o_c["k"]]
+		if String(t_c["t"]) == "c" and bool(o_c.get("on", 0)):
+			if err_vor.has(sid) and not err_nach.has(sid):
+				ohne_strom.append(sid)
+	ohne_strom.sort()
+
+	return {
+		"reserve_vor": RegelnLand.runde_stellen(r_vor, 2),
+		"reserve_nach": RegelnLand.runde_stellen(r_nach, 2),
+		"import_vor": RegelnLand.runde_stellen(i_vor, 2),
+		"import_nach": RegelnLand.runde_stellen(i_nach, 2),
+		"ohne_strom": ohne_strom,
+		"kosten": RegelnLand.runde_stellen(kosten, 1),
+		"kann_behalten": kann_beh,
+	}
+
+
+static func plane_umhaengen(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> Dictionary:
+	if not RegelnR2.ist_r2(s):
+		return {"e": "grund.nur_regelwerk2", "c": 0.0, "km": 0.0, "v": 0, "monate": 0}
+	var l_gef: Dictionary = {}
+	for l_v: Variant in s.get("lines", []):
+		if l_v is Dictionary and int((l_v as Dictionary).get("id", -1)) == leitung_id:
+			l_gef = l_v
+			break
+	if l_gef.is_empty():
+		return {"e": "grund.unbekannte_leitung", "c": 0.0, "km": 0.0, "v": 0, "monate": 0}
+	if String(l_gef.get("st", "")) == "bau":
+		return {"e": "grund.leitung_im_bau", "c": 0.0, "km": 0.0, "v": int(l_gef.get("v", 0)), "monate": 0}
+	var la: String = String(l_gef["a"])
+	var lb: String = String(l_gef["b"])
+	if von_ort != la and von_ort != lb:
+		return {"e": "grund.anderer_ort", "c": 0.0, "km": 0.0, "v": int(l_gef.get("v", 0)), "monate": 0}
+	var fest_ort: String = lb if von_ort == la else la
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(zu_ort) or zu_ort == fest_ort or zu_ort == von_ort:
+		return {"e": "grund.anderer_ort", "c": 0.0, "km": 0.0, "v": int(l_gef.get("v", 0)), "monate": 0}
+	var sys_l: int = clampi(int(l_gef.get("sys", 1)), 1, 2)
+	var kabel_l: int = 1 if bool(l_gef.get("kabel", 0)) else 0
+	var v_alt: int = int(l_gef.get("v", 0))
+	var plan: Dictionary = plane_leitung(s, fest_ort, zu_ort, v_alt, {"sys": sys_l, "kabel": kabel_l})
+	var err: String = String(plan.get("e", ""))
+	if not err.is_empty():
+		var d_f: float = float(plan.get("d", RegelnLand.abstand(sites[fest_ort], sites[zu_ort])))
+		return {
+			"e": err,
+			"c": float(plan.get("c", 0.0)),
+			"km": RegelnLand.runde_stellen(d_f, 1),
+			"v": int(plan.get("v", v_alt)),
+			"monate": int(plan.get("mon", 0)),
+		}
+	return {
+		"e": "",
+		"c": float(plan["c"]),
+		"km": RegelnLand.runde_stellen(float(plan["d"]), 1),
+		"v": int(plan["v"]),
+		"monate": int(plan["mon"]),
+		"sys": sys_l,
+		"kabel": kabel_l,
+		"fest_ort": fest_ort,
+	}
+
+
+static func haenge_um(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> String:
+	var plan: Dictionary = plane_umhaengen(s, leitung_id, von_ort, zu_ort)
+	var err: String = String(plan.get("e", ""))
+	if not err.is_empty():
+		return err
+	var fest_ort: String = String(plan["fest_ort"])
+	var opt: Dictionary = {"sys": int(plan["sys"]), "kabel": int(plan["kabel"])}
+	var neu_l: Dictionary = baue_leitung(s, fest_ort, zu_ort, int(plan["v"]), opt)
+	if neu_l.is_empty():
+		return "grund.bau_fehlgeschlagen"
+	var neu_id: int = int(neu_l["id"])
+	# Das Projekt merkt sich die alte Leitung: sie bleibt in Betrieb, bis die neue fertig ist.
+	# Bei Abbruch des Neubaus wird das Projekt entfernt und die alte Leitung bleibt unangetastet.
+	for p: Dictionary in s.get("proj", []):
+		if String(p.get("t", "")) == "line" and int(p.get("id", -1)) == neu_id:
+			p["ersetzt_leitung"] = leitung_id
+			break
+	return ""
 
 
 static func kreditsumme(s: Dictionary) -> float:

@@ -2,7 +2,7 @@
 class_name Hauptmenue
 extends Control
 
-const VERSION: String = "Demo 0.7"
+const VERSION: String = "Demo 0.8"
 const LOGO_PFADE: Array[String] = [
 	"res://modelle/menue/schriftzug.png",
 	"res://modelle/menue/schriftzug.svg",
@@ -156,7 +156,7 @@ func _ready() -> void:
 	var version_lbl: Label = Label.new()
 	version_lbl.name = "VersionLabel"
 	version_lbl.theme_type_variation = &"Klein"
-	version_lbl.text = MenueTexte.t("menue.version")
+	version_lbl.text = VERSION
 	version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	version_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	version_lbl.offset_left = -220

@@ -605,6 +605,66 @@ Regeln.kuendige_liefervertrag(s: Dictionary, vertrag_id: String) -> bool
   - Die Reserve-Umlage (`reserve_abgabe`) ist auf Normal zweistufig gestaffelt (6–16 MW mild, > 16 MW steil, Deckel 340 Tsd. €/Mon., 50 %-Baurabatt gilt auch für Brennstofflager) und auf Entspannt mild (ab 12 MW, Deckel 120 Tsd. €/Mon.).
   - Ab Jahr 13 flacht die Inflation (`_inflation_jahr`, `co2_preis`) sanft ab, damit 20-Jahres-Partien auf Nordland spielbar bleiben.
 
+---
+
+## 16. Runde 9: Schaden vs. Mangel, Lager & Lieferverträge, Quellen & Batterie, Kohlehafen, Abriss & Umhängen
+
+### Schaden und Erzeugungsmangel trennen (`stromdaten.gd`)
+- `Regeln.typtage(s, mit, netz_id)` und `Regeln.reserve(s, mit, netz_id)` rechnen auf dem heilen Netz (`st == "aus"` und `s.hit` gelten als repariert): eine umgestürzte Leitung lässt die Reserve nicht mehr abstürzen und färbt die sechs Typtag-Felder nicht rot. Dauerhafte Engpässe (zu kleine Leitung, voller Trafo, nie angeschlossener Kunde) zählen unverändert weiter.
+- Geld, Ausfallstrafen und Notfälle bleiben unverändert auf dem echten Zustand.
+```gdscript
+Regeln.schaden(s: Dictionary, netz_id: int = -1) -> Dictionary
+# {"mw": float, "leitungen": [{"id", "a", "b", "fertig_im"}], "orte": [ort_id], "erzeugung_mw": float}
+```
+- `Regeln.strom_jetzt(s, h, netz_id)` trennt `kommt_nicht_an` (Leitungsschaden) sauber von `fehlt` (echter Erzeugungsmangel) bei exakter Summen-Invariante `sum(quellen) + fehlt + kommt_nicht_an == sum(abnehmer)`.
+
+### Brennstofflager, Notvorrat & Krisenreserve (`rohstoffe.gd`, `stromdaten.gd`, `netz.gd`)
+- `reserve_faktoren(s)` und normale `typtage()`/`reserve()` rechnen immer mit Lagerbestand plus normalem Direktkauf (`DIREKT_GRENZE_NORMAL`) für alle fossilen Kraftwerke (mit und ohne Lager): ein leeres Lager verschlechtert die Reserve nie unter den Stand ohne Lager; „Vorrat fehlt“ entfällt im Normalbetrieb.
+- **Krisenreserve getrennt:**
+```gdscript
+Regeln.krisenreserve(s: Dictionary, netz_id: int = -1) -> Dictionary
+# {"reserve": float, "fehlt_mwh": float, "lager_reicht_monate": float}
+```
+  Rechnet den Winterabend mit `DIREKT_GRENZE_KRISE`, vorhandenem Lagerbestand (inkl. Notvorrat) und aktiven Lieferverträgen.
+- **Sommerfüllung:** Ein leeres Lager füllt sich bei genug Geld in einem Sommer auf `>= 85 %` (Ziel `90 %`), auch bei großem Kraftwerk (`gas_g`) und wenn Tagespreis die einzige aktive Quelle ist (`anteil < 1.0` bremst nicht mehr).
+- **Notvorrat (`fuellen.not`, Standard `0.25`, bis `0.0` einstellbar):** Bleibt im normalen Winter geschützt (Restbedarf über Direktkauf/Vertrag) und wird nur in einer Gaskrise oder bei Lieferausfall freigegeben.
+- `lager()` ergänzt `direkt_aufschlag_tsd`; `lager_vorschau()` ergänzt realistisches `spart_jahr` und meldet `reicht_monate = 0.0` / `spart_jahr = 0.0`, wenn kein passendes Kraftwerk in Reichweite liegt.
+
+### Lieferverträge (`rohstoffe.gd`)
+- Ein Liefervertrag ändert Kosten und Krisensicherheit (`krisenreserve`), nie die normale `reserve()`.
+- **Laufzeiten:** 1, 3 oder 5 Jahre (`3 %` bzw. `5 %` Rabatt); `lieferanten(s, roh)` ergänzt `laufzeiten: [{jahre, preis}]` sowie im Vertrag `ende_monat`, `jahre`, `verlaengern`, `zu_viel_mwh`, `zu_viel_kosten`.
+- **Verlängerung & Hinweis:** `verlaengern` ist standardmäßig an; 2 Monate vor Ablauf erscheint das Ereignis `liefervertrag_bald` (`preis_alt`, `preis_neu`, `verlaengern`, `ende_monat`), bei Ablauf verlängert sich der Vertrag automatisch zum dann gültigen Preis (`liefervertrag_verlaengert`) oder läuft sauber aus (`liefervertrag_ende`).
+- **Kündigung & Direktbelieferung:** `kuendige_liefervertrag` bucht `kuendigungskosten` (= 3 Monatsgebühren) ab. Ohne Lager beliefert ein Vertrag passende Kraftwerke direkt und spart den +15-%-Direktaufschlag.
+- **Mengenvorschlag & Vorschau:** `vertrag_vorschau()` schlägt über `menge_rat` den ruhigen Monat (25.-Perzentil der letzten 12 Monate aus `roh_verbrauch_hist`) vor und rechnet `{kosten_jahr, tagespreis_jahr, krise_jahr, gebuehr_monat, menge_rat}` über 12 Monate durch.
+```gdscript
+Regeln.schliesse_liefervertrag(s, lieferant, roh, menge, jahre = 1, verlaengern = true) -> String
+Regeln.setze_vertrag(s, id, werte) -> String   # {"verlaengern": bool}
+Regeln.vertrag_vorschau(s, lieferant, roh, menge, jahre = 1) -> Dictionary
+Regeln.kuendigungskosten(s, id) -> float
+```
+
+### Quellen verständlich & sinnvoller Batterie-Einsatz (`stromdaten.gd`, `netz.gd`)
+- `strom_jetzt()` liefert je Quelle und Quellengruppe `mw` („Jetzt“), `moeglich` („Gerade möglich“), `hoechst` („Installiert“), `abgeregelt` (nur bei echter Wind-/Solar-Abregelung > 0,05 MW) und `abregeln_grund` (`"leitung"` oder `"ueberschuss"`).
+- Batterien und Pumpspeicher in R2 laden nur aus Wind-/Sonnen-Überschuss (nie aus Gas) und verteilen ihre Entladung proportional über die Stunden mit der höchsten Restlast (meist 17–21 Uhr) statt einer einzelnen 16-Uhr-Spitze.
+
+### Kohlehafen, Abriss mit Schaltpunkt, Leitungen umhängen & Protokoll (`land.gd`, `bauen.gd`, `protokoll.gd`)
+- **Kohlehafen:** `ist_kueste()` verlangt echtes Meer (`_meer_hoehe < -0,85`) an der gesamten Kaikante (`+4,0`, Ecken `±3,0`, Liegeplatz `+6,5`), trockenes Land dahinter (`-3,5` / `-6,0`) und `fluss_abstand >= 7,0` (Flussufer auf Buchtal ausgeschlossen). `Regeln.kohlehafen_platz(x, z, radius = 16.0)` rastet idempotent an der nächsten Küstenstelle samt `winkel` ein; `baue()` nutzt exakt diese Stelle ohne Raster-Drift.
+- **Altes Kraftwerk abreißen & Leitungen behalten:**
+```gdscript
+Regeln.reisse_ab(s: Dictionary, o: Dictionary, behalten: bool = false) -> void
+Regeln.abriss_vorschau(s: Dictionary, ort_id: String, behalten: bool = false) -> Dictionary
+# {"reserve_vor", "reserve_nach", "import_vor", "import_nach", "ohne_strom": [id], "kosten", "kann_behalten"}
+```
+  Hängen an einem Kraftwerk mindestens zwei Leitungen derselben Spannung, ersetzt `behalten = true` das Kraftwerk zum Preis eines Schaltpunkts (`abzw`) an derselben Stelle und erhält alle Leitungen dieser Spannung inkl. Doppelleitungen (`sys = 2`).
+- **Leitungen & Netzanschluss umhängen:**
+```gdscript
+Regeln.plane_umhaengen(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> Dictionary
+# {"e", "c", "km", "v", "monate"}
+Regeln.haenge_um(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> String
+```
+  Baut die neue Leitung (gleiche `sys`/`kabel`-Eigenschaften, auch bei Sturmschaden auf der alten Leitung); die alte Leitung bleibt aktiv, bis die neue fertig ist, und bleibt bei Bauabbruch unangetastet.
+- **Protokoll & Version:** `RegelnProtokoll` dedupliziert Jahreseinträge in `jahre` (kein doppeltes Jahr 4 mehr); Versionsnummer auf **Demo 0.8**.
+
 
 
 

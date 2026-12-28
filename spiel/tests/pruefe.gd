@@ -55,6 +55,8 @@ func _initialize() -> void:
 	_pruefe_r9_abschnitt6()
 	_pruefe_r9_abschnitt7()
 	_pruefe_r9_abschnitt2()
+	_pruefe_r9_abschnitt10()
+	_pruefe_r9_abschnitt11_12()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -4997,4 +4999,225 @@ func _pruefe_r9_abschnitt2() -> void:
 		"R9.2 Kohlehafen: Buchtal-Flussufer strikt verboten",
 		fluss_erlaubt == 0,
 		"fluss_erlaubt=%d" % fluss_erlaubt
+	)
+
+
+func _pruefe_r9_abschnitt10() -> void:
+	Regeln.lade_karte("buchtal2")
+	var test_ordner: String = ProjectSettings.globalize_path("res://.godot/test_protokoll_r9")
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	var pfad: String = RegelnProtokoll.starte_partie("nordland12", "normal", true, Hauptmenue.VERSION, test_ordner)
+	var s_p: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_p["m"] = 48
+	s_p["cash"] = 5000.0
+	RegelnProtokoll.notiere_monat(s_p, [])
+	# Nochmal Monat 48 (z. B. nach Laden eines Spielstands bei Monat 47 oder Spielende im selben Jahr) -> kein Duplikat!
+	s_p["cash"] = 6200.0
+	RegelnProtokoll.notiere_monat(s_p, [])
+	var d_p: Dictionary = RegelnProtokoll.daten()
+	var jahre_p: Array = d_p.get("jahre", [])
+	# Auch bestehende Datei mit doppeltem Jahr 4 beim Fortsetzen sauber bereinigen
+	var f_dup: FileAccess = FileAccess.open(pfad, FileAccess.WRITE)
+	if f_dup != null:
+		var raw_dup: Dictionary = d_p.duplicate(true)
+		(raw_dup["jahre"] as Array).append({"jahr": 4, "monat": 48, "kasse": 7777})
+		f_dup.store_string(JSON.stringify(raw_dup))
+		f_dup.close()
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	RegelnProtokoll.fortsetzen_oder_starte(pfad.get_file(), "nordland12", "normal", true, Hauptmenue.VERSION, test_ordner)
+	var d_nach: Dictionary = RegelnProtokoll.daten()
+	var jahre_nach: Array = d_nach.get("jahre", [])
+	RegelnProtokoll.zuruecksetzen_fuer_test()
+	if FileAccess.file_exists(pfad):
+		DirAccess.remove_absolute(pfad)
+	var std_txt: String = FileAccess.get_file_as_string("res://menue/menue_texte_standard.json")
+	var std_dict: Dictionary = JSON.parse_string(std_txt) if not std_txt.is_empty() else {}
+	_bericht(
+		"R9.10 Protokoll: Jedes Jahr nur einmal eingetragen & Version Demo 0.8",
+		jahre_p.size() == 1 and int((jahre_p[0] as Dictionary)["kasse"]) == 6200
+		and jahre_nach.size() == 1 and int((jahre_nach[0] as Dictionary)["kasse"]) == 7777
+		and Hauptmenue.VERSION == "Demo 0.8"
+		and String(std_dict.get("menue.version", "")) == "Demo 0.8",
+		"jahre=%d/%d ver=%s" % [jahre_p.size(), jahre_nach.size(), Hauptmenue.VERSION]
+	)
+
+
+func _pruefe_r9_abschnitt11_12() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# --- Abschnitt 11: Altes Kraftwerk abreissen & Leitungen behalten ---
+	# 1. Neues Spiel (Startzustand): akw haengt zwischen netz_start und alt (2 Leitungen 20 kV)
+	var s1: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s1["cash"] = 50000.0
+	s1["sites"]["alt"]["on"] = 1
+	var l_start: Dictionary = Regeln.baue_leitung(s1, "akw", "alt", 0)
+	l_start["st"] = "ok"
+	s1["proj"] = []
+	var vor_ohne: Dictionary = Regeln.abriss_vorschau(s1, "akw", false)
+	var vor_mit: Dictionary = Regeln.abriss_vorschau(s1, "akw", true)
+	var c11_1_ok: bool = (
+		bool(vor_ohne["kann_behalten"])
+		and bool(vor_mit["kann_behalten"])
+		and float(vor_ohne["kosten"]) == 0.0
+		and float(vor_mit["kosten"]) > 0.0
+		and (vor_ohne["ohne_strom"] as Array).has("alt")
+		and (vor_mit["ohne_strom"] as Array).is_empty()
+		and float(vor_ohne["import_nach"]) < 0.1
+		and absf(float(vor_mit["import_nach"]) - float(vor_mit["import_vor"])) < 0.1
+	)
+	_bericht(
+		"R9.11.1 Abriss-Vorschau (neues Spiel): ohne Schaltpunkt faellt alt/Import weg, mit Schaltpunkt bleibt alles",
+		c11_1_ok,
+		"imp_ohne=%.1f imp_mit=%.1f->%.1f ohne_strom=%s/%s kosten=%.0f" % [
+			float(vor_ohne["import_nach"]), float(vor_mit["import_vor"]), float(vor_mit["import_nach"]),
+			str(vor_ohne["ohne_strom"]), str(vor_mit["ohne_strom"]), float(vor_mit["kosten"]),
+		]
+	)
+
+	# 2. Echter Abriss mit Schaltpunkt (behalten=true) & Weiterlaufen ohne akw
+	var cash_vor_ab: float = float(s1["cash"])
+	Regeln.reisse_ab(s1, s1["sites"]["akw"], true)
+	var akw_weg: bool = not (s1["sites"] as Dictionary).has("akw")
+	var abzw_da: bool = false
+	var abzw_id_1: String = ""
+	for sid_a: String in s1["sites"]:
+		if String(s1["sites"][sid_a]["k"]) == "abzw":
+			abzw_da = true
+			abzw_id_1 = sid_a
+			break
+	var leit_an_abzw: int = RegelnDaten.leitungen_von(s1, abzw_id_1).size() if abzw_da else 0
+	var res_nach_ab: Dictionary = Regeln.reserve(s1)
+	Regeln.monat_weiter(s1) # Darf ohne akw nirgends abstuerzen!
+	_bericht(
+		"R9.11.2 Echter Abriss mit Schaltpunkt: abzw gesetzt, Leitungen erhalten, Spiel laeuft ohne akw weiter",
+		akw_weg and abzw_da and leit_an_abzw == 2
+		and absf((cash_vor_ab - float(s1["cash"])) - float(vor_mit["kosten"])) < 2000.0
+		and float(res_nach_ab["import_ankommend"]) > 1.0,
+		"abzw=%s leit=%d imp=%.1f" % [abzw_id_1, leit_an_abzw, float(res_nach_ab["import_ankommend"])]
+	)
+
+	# 3. Defektes Kraftwerk (mod=2), laufende Modernisierung & Doppelleitung (sys=2) bleiben erhalten
+	var s3: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s3["cash"] = 80000.0
+	var ax: float = float(s3["sites"]["alt"]["x"])
+	var az: float = float(s3["sites"]["alt"]["z"])
+	var g3: Dictionary = RegelnBauen.ort_setzen(s3, "gas", ax + 10.0, az - 4.0, {"f": "alt"})
+	var uw3: Dictionary = RegelnBauen.ort_setzen(s3, "uw", ax + 18.0, az - 4.0, {"f": "alt"})
+	var st3: Dictionary = RegelnBauen.ort_setzen(s3, "stadt", ax + 18.0, az + 8.0, {"f": "alt", "mw": 10.0, "on": 1})
+	var l3_dopp: Dictionary = Regeln.baue_leitung(s3, String(g3["id"]), String(uw3["id"]), 1, {"sys": 2})
+	l3_dopp["st"] = "ok"
+	var l3_st: Dictionary = Regeln.baue_leitung(s3, String(g3["id"]), String(st3["id"]), 1)
+	l3_st["st"] = "ok"
+	s3["proj"] = []
+	# Laufende Modernisierung simulieren + defekt/mod=2
+	g3["mod"] = 2
+	g3["alter"] = 300.0
+	g3["st"] = "umbau"
+	(s3["proj"] as Array).append({"t": "mod", "id": String(g3["id"]), "left": 2, "of": 2, "c": 500.0, "m": int(s3["m"])})
+	var cash_vor_3: float = float(s3["cash"])
+	Regeln.reisse_ab(s3, g3, true)
+	var mod_proj_weg: bool = true
+	for p3: Dictionary in s3["proj"]:
+		if String(p3["t"]) == "mod" and String(p3["id"]) == String(g3["id"]):
+			mod_proj_weg = false
+	var dopp_noch_2: bool = false
+	for lx3: Dictionary in s3["lines"]:
+		if int(lx3["id"]) == int(l3_dopp["id"]):
+			dopp_noch_2 = int(lx3.get("sys", 1)) == 2
+	var erstattung_ok: bool = float(s3["cash"]) > cash_vor_3 # 500 Mod-Erstattung > abzw-Kosten!
+	_bericht(
+		"R9.11.3 Defektes Kraftwerk / laufende Modernisierung abreissen: Doppelleitung sys=2 & Erstattung erhalten",
+		not (s3["sites"] as Dictionary).has(String(g3["id"])) and mod_proj_weg and dopp_noch_2 and erstattung_ok,
+		"mod_weg=%s sys2=%s cash_diff=%+.0f" % [str(mod_proj_weg), str(dopp_noch_2), float(s3["cash"]) - cash_vor_3]
+	)
+
+	# --- Abschnitt 12: Netzanschluss frei verbinden & Leitungen umhaengen ---
+	var s12: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s12["cash"] = 80000.0
+	s12["sites"]["alt"]["on"] = 1
+	var akw_x: float = float(s12["sites"]["akw"]["x"])
+	var akw_z: float = float(s12["sites"]["akw"]["z"])
+	# Start-Grenzleitung netz_start <-> akw finden
+	var netz_lid: int = -1
+	var netz_id_s: String = ""
+	for l_s: Dictionary in s12["lines"]:
+		var ta: String = String(RegelnDaten.ARTEN[s12["sites"][String(l_s["a"])]["k"]]["t"])
+		var tb: String = String(RegelnDaten.ARTEN[s12["sites"][String(l_s["b"])]["k"]]["t"])
+		if ta == "n" or tb == "n":
+			netz_lid = int(l_s["id"])
+			netz_id_s = String(l_s["a"]) if ta == "n" else String(l_s["b"])
+			break
+	var nx12: float = float(s12["sites"][netz_id_s]["x"]) if not netz_id_s.is_empty() else akw_x
+	var nz12: float = float(s12["sites"][netz_id_s]["z"]) if not netz_id_s.is_empty() else akw_z
+	var sp12: Dictionary = RegelnBauen.ort_setzen(s12, "sp", (nx12 + akw_x) * 0.5 + 3.0, (nz12 + akw_z) * 0.5 + 3.0, {"f": "alt"})
+	var fern12: Dictionary = RegelnBauen.ort_setzen(s12, "sp", nx12 + 46.0, nz12, {"f": "alt"})
+	# 1. Zu weit (> 32 km bei 20 kV) wird sauber abgelehnt
+	var pl_weit: Dictionary = Regeln.plane_umhaengen(s12, netz_lid, "akw", String(fern12["id"]))
+	# 2. Gueltiges Umhaengen von netz_start-Leitung (akw -> sp12): alte Leitung bleibt waehrend Bau, danach weg
+	var pl_ok: Dictionary = Regeln.plane_umhaengen(s12, netz_lid, "akw", String(sp12["id"]))
+	var err_um: String = Regeln.haenge_um(s12, netz_lid, "akw", String(sp12["id"]))
+	var alt_waehrend_bau: bool = false
+	var neu_lid: int = -1
+	for lx12: Dictionary in s12["lines"]:
+		if int(lx12["id"]) == netz_lid and String(lx12["st"]) == "ok":
+			alt_waehrend_bau = true
+		if String(lx12["st"]) == "bau":
+			neu_lid = int(lx12["id"])
+	# Abbruch-Test auf Kopie: neue Leitung abbrechen -> alte Leitung bleibt aktiv!
+	var s12_abbr: Dictionary = s12.duplicate(true)
+	for lx_a: Dictionary in (s12_abbr["lines"] as Array).duplicate():
+		if int(lx_a["id"]) == neu_lid:
+			Regeln.reisse_ab(s12_abbr, lx_a)
+			break
+	var alt_nach_abbruch: bool = false
+	for lx_a2: Dictionary in s12_abbr["lines"]:
+		if int(lx_a2["id"]) == netz_lid and String(lx_a2["st"]) == "ok":
+			alt_nach_abbruch = true
+	# Original fertigbauen lassen -> neue Leitung aktiv, alte automatisch weg!
+	for _step12: int in range(maxi(1, int(pl_ok["monate"])) + 1):
+		Regeln.monat_weiter(s12)
+	var alt_nach_fertig: bool = false
+	var neu_nach_fertig: bool = false
+	for lx_f: Dictionary in s12["lines"]:
+		if int(lx_f["id"]) == netz_lid:
+			alt_nach_fertig = true
+		if int(lx_f["id"]) == neu_lid and String(lx_f["st"]) == "ok":
+			neu_nach_fertig = true
+	_bericht(
+		"R9.12.1 Leitung/Netzanschluss umhaengen: Vorschau, alte aktiv im Bau, weg nach Fertigstellung, Abbruch sicher",
+		String(pl_weit["e"]).begins_with("grund.zu_weit")
+		and String(pl_ok["e"]).is_empty() and float(pl_ok["c"]) > 0.0 and int(pl_ok["monate"]) >= 1
+		and err_um.is_empty() and alt_waehrend_bau and alt_nach_abbruch
+		and not alt_nach_fertig and neu_nach_fertig,
+		"weit=%s ok_e=%s c=%.0f mon=%d abbruch=%s neu_ok=%s alt_weg=%s" % [
+			String(pl_weit["e"]), String(pl_ok["e"]), float(pl_ok["c"]), int(pl_ok["monate"]),
+			str(alt_nach_abbruch), str(neu_nach_fertig), str(not alt_nach_fertig),
+		]
+	)
+
+	# 3. Umhaengen mit Doppelleitung (sys=2) & waehrend eines Sturmschadens (st="aus")
+	var s12_d: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s12_d["cash"] = 80000.0
+	var g12: Dictionary = RegelnBauen.ort_setzen(s12_d, "gas", ax + 10.0, az - 4.0, {"f": "alt"})
+	var u12a: Dictionary = RegelnBauen.ort_setzen(s12_d, "uw", ax + 18.0, az - 4.0, {"f": "alt"})
+	var u12b: Dictionary = RegelnBauen.ort_setzen(s12_d, "uw", ax + 18.0, az + 6.0, {"f": "alt"})
+	var ld12: Dictionary = Regeln.baue_leitung(s12_d, String(g12["id"]), String(u12a["id"]), 1, {"sys": 2})
+	ld12["st"] = "aus" # Sturmschaden auf der alten Doppelleitung!
+	s12_d["proj"] = []
+	var err_ds: String = Regeln.haenge_um(s12_d, int(ld12["id"]), String(u12a["id"]), String(u12b["id"]))
+	var neu_sys2: bool = false
+	for lx_d: Dictionary in s12_d["lines"]:
+		if int(lx_d["id"]) != int(ld12["id"]) and String(lx_d["st"]) == "bau":
+			neu_sys2 = int(lx_d.get("sys", 1)) == 2
+	# 4. Netzanschluss ohne jede Verbindung -> import_max == 0, export_max == 0, wege leer
+	var s12_n: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	for lx_n: Dictionary in (s12_n["lines"] as Array).duplicate():
+		Regeln.reisse_ab(s12_n, lx_n)
+	var na_leer: Dictionary = Regeln.netzanschluss(s12_n)
+	_bericht(
+		"R9.12.2 Umhaengen mit Doppelleitung & Sturmschaden + Netzanschluss ohne Verbindung",
+		err_ds.is_empty() and neu_sys2
+		and float(na_leer["import_max"]) == 0.0 and float(na_leer["export_max"]) == 0.0
+		and (na_leer["wege"] as Array).is_empty(),
+		"err=%s sys2=%s na_imp=%.1f" % [err_ds, str(neu_sys2), float(na_leer["import_max"])]
 	)

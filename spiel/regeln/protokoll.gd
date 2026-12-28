@@ -45,7 +45,26 @@ static func _eindeutiger_pfad(ordner: String, stempel: String) -> String:
 	return basis
 
 
-static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7", ordner: String = ORDNER) -> String:
+static func _bereinige_jahre(jahre_arr: Array) -> Array:
+	# Dedupliziert Jahreseintraege (je Jahr genau ein Eintrag, neuester gewinnt).
+	var erg: Array = []
+	for e_v: Variant in jahre_arr:
+		if not (e_v is Dictionary):
+			continue
+		var ed: Dictionary = e_v
+		var j_nr: int = int(ed.get("jahr", 0))
+		var ersetzt: bool = false
+		for idx: int in range(erg.size()):
+			if int((erg[idx] as Dictionary).get("jahr", -1)) == j_nr:
+				erg[idx] = ed
+				ersetzt = true
+				break
+		if not ersetzt:
+			erg.append(ed)
+	return erg
+
+
+static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.8", ordner: String = ORDNER) -> String:
 	if not aktiv():
 		_aktiv = false
 		_start_ms = 0
@@ -78,7 +97,7 @@ static func starte_partie(karte: String, schwierigkeit: String, einfuehrung: boo
 	return _datei
 
 
-static func fortsetzen_oder_starte(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7", ordner: String = ORDNER) -> String:
+static func fortsetzen_oder_starte(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.8", ordner: String = ORDNER) -> String:
 	if not aktiv():
 		_aktiv = false
 		_start_ms = 0
@@ -97,6 +116,7 @@ static func fortsetzen_oder_starte(dateiname: String, karte: String, schwierigke
 				for k_arr: String in ["begleiter", "jahre", "ereignisse", "fehler"]:
 					if not (d.get(k_arr) is Array):
 						d[k_arr] = []
+				d["jahre"] = _bereinige_jahre(d["jahre"] as Array)
 				_datei = pfad
 				_daten = d
 				_basis_dauer_sek = maxf(0.0, float(_daten.get("spieldauer_sek", 0.0)))
@@ -194,8 +214,9 @@ static func notiere_monat(s: Dictionary, ev: Array) -> void:
 				if tt == "g" or tt == "k" or tt == "r":
 					gebaut[k] = int(gebaut.get(k, 0)) + 1
 		var st: Dictionary = s.get("st", {})
-		(_daten["jahre"] as Array).append({
-			"jahr": int(ceil(float(sm) / 12.0)),
+		var jahr_nr: int = int(ceil(float(sm) / 12.0))
+		var eintrag_j: Dictionary = {
+			"jahr": jahr_nr,
 			"monat": sm,
 			"kasse": RegelnLand.js_round(float(s.get("cash", 0.0))),
 			"gebiete": (s.get("own", []) as Array).size(),
@@ -206,7 +227,16 @@ static func notiere_monat(s: Dictionary, ev: Array) -> void:
 			"spitze_mw": RegelnLand.runde_stellen(float(st.get("mw", 0.0)), 1),
 			"gebaut": gebaut,
 			"spieldauer_sek": _dauer_sek(),
-		})
+		}
+		var jahre_arr: Array = _daten["jahre"]
+		var j_ersetzt: bool = false
+		for j_i: int in range(jahre_arr.size()):
+			if jahre_arr[j_i] is Dictionary and int((jahre_arr[j_i] as Dictionary).get("jahr", -1)) == jahr_nr:
+				jahre_arr[j_i] = eintrag_j
+				j_ersetzt = true
+				break
+		if not j_ersetzt:
+			jahre_arr.append(eintrag_j)
 
 	# Jeden Monat sichern, damit bei einem Absturz nichts Wichtiges fehlt.
 	speichere(_datei)

@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** Runde 9 Schnittstellen bereit (Feintuning & Abschnitte 4, 5, 6, 7, 2, 10 folgen sofort) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** **Runde 9 Regeln & Nachträge (Abschnitte 2, 4, 5, 6, 7, 10, 11, 12) bereit: ja** (finales Balancing-Protokoll & `agent/welt`-Endmerge folgen nach Abschluss der Nordland-Balancing-Läufe) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 9 – Fertig
 - **Schritt 0 (Merge `origin/main` + `origin/agent/welt`) & Schnittstellen-Vorab-Push (`9e4ede1`) — bereit für `agent/welt`:**
@@ -40,9 +40,25 @@
   - `spiel/regeln/land.gd`: `_meer_hoehe()` trennt echtes Meer eindeutig von Flussufern; `kuesten_pruefung()` und `ist_kueste()` erlauben den Kohlehafen nur an Stellen, an denen die gesamte Kaikante (`+4,0` vor Mitte, Ecken `±3,0` und Liegeplatz `+6,5`) wirklich im Meer (`< -0,85`) liegt, das Land dahinter (`-3,5` / `-6,0`) trocken ist und `fluss_abstand >= 7,0` gilt (Buchtal-Flussufer strikt verboten).
   - `Regeln.kohlehafen_platz(x, z, radius = 16.0)` sucht idempotent die nächste gültige Küstenstelle samt meerwärts gerichteter Drehung `winkel` (`atan2(dx, dz)`); `RegelnBauen.baue()` übernimmt exakt Position und `winkel` ohne Raster-Drift (Vorschau == fertiges Bauwerk).
   - 3 neue Prüfungen `R9.2` (Buchtal 40 erlaubte Stellen, Nordland 54 erlaubte Stellen, jeweils 0 Kai-/Land-/Fluss-Fehler, `snap == true`, `bau_gleich == true`, Buchtal-Flussufer `0` erlaubt): **174 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Abschnitt 10 (Protokoll-Duplikat, Demo 0.8 & Doku) — bereit: ja:**
+  - `spiel/regeln/protokoll.gd`: `_bereinige_jahre()` und Ersetzen nach `jahr` in `notiere_monat()` stellen sicher, dass jedes Jahr (auch nach Laden oder Spielende im selben Jahr) nur einmal in `jahre` erscheint.
+  - Versionsnummer auf **`Demo 0.8`** (`Hauptmenue.VERSION`, `spiel/menue/menue_texte_standard.json`, `protokoll.gd`/`regeln.gd`, `REGELWERK2.md`, `TEXTSCHLUESSEL.md`).
+- **Abschnitt 11 (Nachtrag: Altes Kraftwerk abreißen & „Leitungen behalten“) — bereit: ja:**
+  - `Regeln.reisse_ab(s, ort, behalten = false)`: bei `behalten = true` auf Kraftwerken mit mindestens 2 Leitungen derselben Spannung entsteht an derselben Stelle ein Schaltpunkt (`abzw`, Preis wie sonst) und übernimmt alle Leitungen dieser Spannung inkl. Doppelleitungen (`sys = 2`); laufende Modernisierungen werden sauber abgebrochen und erstattet.
+  - `Regeln.abriss_vorschau(s, ort_id, behalten = false) -> {reserve_vor, reserve_nach, import_vor, import_nach, ohne_strom, kosten, kann_behalten}`.
+  - Geprüft, dass kein Regelmodul `s["sites"]["akw"]` voraussetzt (`monat_weiter` läuft ohne `akw` fehlerfrei).
+- **Abschnitt 12 (Nachtrag: Netzanschluss frei verbinden & Leitungen umhängen) — bereit: ja:**
+  - `Regeln.plane_umhaengen(s, leitung_id, von_ort, zu_ort) -> {e, c, km, v, monate}` und `Regeln.haenge_um(s, leitung_id, von_ort, zu_ort) -> String`.
+  - Baut die neue Leitung (mit gleicher Spannung, `sys`/`kabel`, auch für Grenzleitungen und bei Sturmschaden auf der alten Leitung); die alte Leitung bleibt während des Baus aktiv, verschwindet erst bei Fertigstellung (`p["ersetzt_leitung"]` in `ablauf.gd`) und bleibt bei Bauabbruch erhalten.
+  - 6 neue Prüfungen `R9.10`, `R9.11.1`–`R9.11.3`, `R9.12.1`–`R9.12.2`: alle fachlichen Prüfungen **OK** (Gesamt-Prüflauf auf freier CPU folgt nach Abschluss der letzten Nordland-Balancing-Läufe).
 
 ## Runde 9 – Offen
-- Abschnitt 10: Doppeltes Jahr im Protokoll beheben, Versionsnummer `Demo 0.8`, Balancing auf beiden Karten & finaler Welt-Merge
+- Abschluss-Balancing (`nordland12` `standard` & `mensch` laufen noch), `docs/status/balancing.md` aktualisieren, finaler `origin/agent/welt`-Merge sobald Runde 9 dort bereit, und CI + Windows-Bau grün bestätigen.
+
+## Wünsche an andere (Runde 9)
+- **An `agent/welt` (Claude Code):**
+  - `menue.version` in `spiel/daten/texte.json` bitte ebenfalls auf `"Demo 0.8"` aktualisieren (`Hauptmenue` zeigt `VERSION` bereits direkt als `"Demo 0.8"` an).
+  - Neue Ereignisse in `spiel/regeln/TEXTSCHLUESSEL.md` dokumentiert: `ereignis.liefervertrag_bald`, `ereignis.liefervertrag_verlaengert`, `grund.unbekannte_leitung`, `grund.leitung_im_bau`.
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
