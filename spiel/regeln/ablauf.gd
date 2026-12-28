@@ -441,6 +441,13 @@ static func monat_weiter(s: Dictionary) -> Array:
 					if int(l["id"]) == pid_i:
 						l["st"] = "ok"
 						break
+				if RegelnR2.ist_r2(s) and p.has("ersetzt_leitung"):
+					var alt_lid: int = int(p["ersetzt_leitung"])
+					for lx: Dictionary in (s["lines"] as Array).duplicate():
+						if int(lx["id"]) == alt_lid:
+							RegelnBauen.reisse_ab(s, lx)
+							break
+					lines_arr = s["lines"]
 			if RegelnR2.ist_r2(s):
 				RegelnBaufirmen.baustelle_fertig(s, p)
 			ev.append({"t": "done", "p": p})

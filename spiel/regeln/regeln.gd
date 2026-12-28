@@ -294,8 +294,20 @@ static func nimm_zurueck(s: Dictionary, p: Dictionary) -> bool:
 	return RegelnBauen.nimm_zurueck(s, p)
 
 
-static func reisse_ab(s: Dictionary, o: Dictionary) -> void:
-	RegelnBauen.reisse_ab(s, o)
+static func reisse_ab(s: Dictionary, o: Dictionary, behalten: bool = false) -> void:
+	RegelnBauen.reisse_ab(s, o, behalten)
+
+
+static func abriss_vorschau(s: Dictionary, ort_id: String, behalten: bool = false) -> Dictionary:
+	return RegelnBauen.abriss_vorschau(s, ort_id, behalten)
+
+
+static func plane_umhaengen(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> Dictionary:
+	return RegelnBauen.plane_umhaengen(s, leitung_id, von_ort, zu_ort)
+
+
+static func haenge_um(s: Dictionary, leitung_id: int, von_ort: String, zu_ort: String) -> String:
+	return RegelnBauen.haenge_um(s, leitung_id, von_ort, zu_ort)
 
 
 static func darf_feld(s: Dictionary, f: String) -> String:
@@ -618,11 +630,11 @@ static func kohlehafen_platz(x: float, z: float, radius: float = 16.0) -> Dictio
 
 # --- Runde 7: Lokales Spielprotokoll (abschaltbar ueber ideen.json -> spielprotokoll) ---
 
-static func protokoll_starte(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7") -> String:
+static func protokoll_starte(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.8") -> String:
 	return RegelnProtokoll.starte_partie(karte, schwierigkeit, einfuehrung, version)
 
 
-static func protokoll_fortsetzen(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7") -> String:
+static func protokoll_fortsetzen(dateiname: String, karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.8") -> String:
 	return RegelnProtokoll.fortsetzen_oder_starte(dateiname, karte, schwierigkeit, einfuehrung, version)
 
 
