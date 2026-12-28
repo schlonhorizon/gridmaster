@@ -719,6 +719,7 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 		for vt: Dictionary in RegelnHandel.aktive_importvertraege(s_eff):
 			vt_sum += float(vt["mw"])
 
+	var res_fak_map: Dictionary = RegelnRohstoffe.reserve_faktoren(s_eff) if r2 else {}
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		var ost_r: String = String(o.get("st", ""))
@@ -740,7 +741,7 @@ static func reserve(s: Dictionary, mit: Dictionary = {}, netz_id: int = -1) -> D
 				var haltbar_mw: float = minf(b_mw, (b_mwh * 0.55) / 5.0)
 				cap_mw = haltbar_mw
 			else:
-				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi)
+				cap_mw = RegelnDaten.leistung(s_eff, o, spitzen_h, m_wi, wx_wi) * float(res_fak_map.get(id, 1.0))
 			if cap_mw > 0.001:
 				gen_eigen.append({"o": o, "c": cap_mw, "w": 10.0})
 				raw_eigen += cap_mw

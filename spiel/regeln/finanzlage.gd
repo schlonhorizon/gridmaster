@@ -262,7 +262,7 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 	for lx_s: Dictionary in s.get("lines", []):
 		sys_sum += int(lx_s.get("sys", 1)) + (10 if bool(lx_s.get("kabel", 0)) else 0)
 	var st_s: Dictionary = s.get("st", {})
-	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d|s%d|rm%d:%.1f" % [
+	var extra: String = "|k%d|p%d:%d:%d|v%d|l%d|r%s|a%d:%d|s%d|rm%d:%.1f|lv%s|la%s" % [
 		int(s.get("kris", 0)),
 		int(px.get("gas", 98)),
 		int(px.get("kohle", 68)),
@@ -275,6 +275,8 @@ static func _signatur(s: Dictionary, mit_wetter: bool) -> String:
 		sys_sum,
 		int(st_s.get("reserve_mangel_monate", 0)),
 		float(st_s.get("reserve_defizit_mw", 0.0)),
+		str(s.get("liefervertraege", [])),
+		str(s.get("lieferausfaelle", {})),
 	]
 	if mit_wetter:
 		var wx: Dictionary = s.get("wx", {})
@@ -355,7 +357,8 @@ static func ergebnis_aus_mix(s: Dictionary, d_mix: Dictionary) -> float:
 		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d_mix)
 		var res_abg: float = RegelnR2.reserve_abgabe(s)
 		vor_steuer += float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"]) - res_abg
-		return vor_steuer - RegelnR2.gewinnsteuer(s, vor_steuer)
+		var steuer_basis: float = vor_steuer + float(roh_res.get("steuer_korrektur", 0.0))
+		return vor_steuer - RegelnR2.gewinnsteuer(s, steuer_basis)
 	return vor_steuer
 
 

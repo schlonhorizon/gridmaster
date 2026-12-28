@@ -550,3 +550,37 @@ static func rohstoffe(s: Dictionary) -> Dictionary:
 
 static func setze_rohstoffhandel(s: Dictionary, rohstoff: String, regel: String) -> bool:
 	return RegelnRohstoffe.setze_rohstoffhandel(s, rohstoff, regel)
+
+
+# --- Runde 7: Brennstoff und Lager ---
+
+static func lager(s: Dictionary) -> Array:
+	return RegelnRohstoffe.lager(s)
+
+
+static func setze_lager(s: Dictionary, id: String, werte: Dictionary) -> String:
+	return RegelnRohstoffe.setze_lager(s, id, werte)
+
+
+static func lager_vorschau(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	return RegelnRohstoffe.lager_vorschau(s, k, x, z)
+
+
+static func versorgung(s: Dictionary, kraftwerk_id: String) -> Dictionary:
+	return RegelnRohstoffe.versorgung(s, kraftwerk_id)
+
+
+static func vorrat_verlauf(s: Dictionary, roh: String, id: String = "") -> Dictionary:
+	return RegelnRohstoffe.vorrat_verlauf(s, roh, id)
+
+
+static func lieferanten(s: Dictionary, roh: String) -> Array:
+	return RegelnRohstoffe.lieferanten(s, roh)
+
+
+static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float) -> String:
+	return RegelnRohstoffe.schliesse_liefervertrag(s, lieferant, roh, menge)
+
+
+static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
+	return RegelnRohstoffe.kuendige_liefervertrag(s, id)

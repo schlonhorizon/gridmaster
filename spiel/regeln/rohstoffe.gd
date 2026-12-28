@@ -1,5 +1,6 @@
-# Rohstoffe (Abschnitt 4): Foerderung, Lager, Transportkosten, Rohstoffhandel & Kohlehafen.
-# Reihenfolge: eigene Foerderung -> Vorrat -> Einkauf; Ueberschuss nach Regel verkaufen.
+# Rohstoffe & Lager (Runde 7): Brennstofflager, Lieferanten, Saisonpreise, Zuordnung & Engpaesse.
+# Keine Strecken auf der Karte: Entfernung kostet Geld bis zur Reichweite (60 km).
+# Reihenfolge: Lager (nach Vorrang in ziele) -> begrenzter Direktkauf mit Aufschlag (ohne Lager).
 # Verkaufspreis liegt immer strikt unter effektivem Einkaufspreis (kein Arbitrage-Gewinn).
 class_name RegelnRohstoffe
 extends RefCounted
@@ -12,6 +13,132 @@ const QUELLE_ZU_ROH: Dictionary = {
 	"gas": "gas",
 	"oel": "oel",
 }
+const REICHWEITE: float = 60.0
+const DIREKT_AUFSCHLAG: float = 0.15
+const HANDVORRAT_MONATE: float = 0.35
+
+# Begrenzter Direktkauf je Brennstoff (MWh/Monat): kein unbegrenztes Nachkaufen mehr.
+# Altdorfs Startkraftwerk (3 MW, max. 2160 MWh/Monat) liegt selbst in einer Krise darunter.
+const DIREKT_GRENZE_NORMAL: Dictionary = {
+	"gas": 14000.0,
+	"steinkohle": 22000.0,
+	"braunkohle": 24000.0,
+	"oel": 12000.0,
+}
+const DIREKT_GRENZE_KRISE: Dictionary = {
+	"gas": 5200.0,
+	"steinkohle": 4000.0,
+	"braunkohle": 4000.0,
+	"oel": 2500.0,
+}
+
+# Typische mittlere Monatsauslastung fuer Bedarfs- und Reserveschaetzung
+const TYP_LAST: Dictionary = {
+	"gas": 0.45,
+	"kohle": 0.60,
+	"braun": 0.65,
+	"oel": 0.20,
+}
+const WINTER_LAST: Dictionary = {
+	"gas": 0.45,
+	"kohle": 0.55,
+	"braun": 0.60,
+	"oel": 0.20,
+}
+
+# Transportkosten in EUR je MWh und km (kein Weg auf der Karte)
+const TRANSPORT_SATZ: Dictionary = {
+	"gas": 0.14,
+	"steinkohle": 0.18,
+	"braunkohle": 0.34,
+	"oel": 0.16,
+}
+
+# Erfundene Lieferanten je Brennstoff (keine echten Laender oder Firmen)
+const LIEFERANTEN_KATALOG: Dictionary = {
+	"gas": [
+		{"id": "gas_nord", "name": "Nordgas Kontor", "preis_fak": 0.96, "menge_max": 24000.0, "zuverlaessig": 0.94, "hafen": false},
+		{"id": "gas_ost", "name": "Fernleitung Ost", "preis_fak": 0.88, "menge_max": 32000.0, "zuverlaessig": 0.82, "hafen": false},
+		{"id": "gas_see", "name": "Küstengas Kontor", "preis_fak": 1.05, "menge_max": 28000.0, "zuverlaessig": 0.98, "hafen": false},
+	],
+	"steinkohle": [
+		{"id": "kohle_tal", "name": "Bergland Kohlehandel", "preis_fak": 0.98, "menge_max": 28000.0, "zuverlaessig": 0.93, "hafen": false},
+		{"id": "kohle_bahn", "name": "Schienenkohle Süd", "preis_fak": 0.92, "menge_max": 24000.0, "zuverlaessig": 0.85, "hafen": false},
+		{"id": "kohle_see", "name": "Seehandel Nord", "preis_fak": 0.82, "menge_max": 45000.0, "zuverlaessig": 0.96, "hafen": true},
+	],
+	"braunkohle": [
+		{"id": "braun_revier", "name": "Revierkontor Mitte", "preis_fak": 0.97, "menge_max": 30000.0, "zuverlaessig": 0.92, "hafen": false},
+		{"id": "braun_mulde", "name": "Mulde Grubenhandel", "preis_fak": 0.91, "menge_max": 24000.0, "zuverlaessig": 0.84, "hafen": false},
+	],
+	"oel": [
+		{"id": "oel_kueste", "name": "Küstentank Kontor", "preis_fak": 0.95, "menge_max": 20000.0, "zuverlaessig": 0.95, "hafen": false},
+		{"id": "oel_raff", "name": "Raffinerie Werk Nord", "preis_fak": 0.89, "menge_max": 24000.0, "zuverlaessig": 0.86, "hafen": false},
+	],
+}
+
+
+# --- Grundfunktionen: Kalender, Saisonpreise, Lager-Typen ---
+
+static func kalender_monat(m: int) -> int:
+	# Spielmonat 0 = Maerz (3), 1 = April (4), ..., 7 = Oktober (10), 10 = Januar (1), 11 = Februar (2)
+	return ((m % 12) + 2) % 12 + 1
+
+
+static func ist_im_fuellfenster(km: int, ab: int, bis: int) -> bool:
+	var a: int = clampi(ab, 1, 12)
+	var b: int = clampi(bis, 1, 12)
+	if a <= b:
+		return km >= a and km <= b
+	return km >= a or km <= b
+
+
+static func saison_preis_faktor(m: int, rohstoff: String) -> float:
+	# Januar (km=1) teuer, Juli (km=7) guenstig. Gas schwankt stark, Kohle/Oel moderat.
+	var km: int = kalender_monat(m)
+	var phase: float = cos(float(km - 1) * PI / 6.0)
+	match rohstoff:
+		"gas":
+			return 1.0 + 0.28 * phase
+		"steinkohle":
+			return 1.0 + 0.14 * phase
+		"braunkohle":
+			return 1.0 + 0.08 * phase
+		"oel":
+			return 1.0 + 0.15 * phase
+		_:
+			return 1.0
+
+
+static func ist_lager(k: String) -> bool:
+	if not RegelnDaten.ARTEN.has(k):
+		return false
+	return bool(RegelnDaten.ARTEN[k].get("lager", 0))
+
+
+static func ist_kohlelager(k: String) -> bool:
+	return k == "lager_k" or k == "lager_k_m" or k == "lager_k_g"
+
+
+static func lager_roh_erlaubt(k: String) -> Array[String]:
+	if ist_kohlelager(k):
+		return ["steinkohle", "braunkohle"]
+	if k.begins_with("lager_g"):
+		return ["gas"]
+	if k.begins_with("lager_o"):
+		return ["oel"]
+	return []
+
+
+static func kraftwerk_roh(o: Dictionary) -> String:
+	var t: Dictionary = RegelnDaten.ARTEN.get(String(o.get("k", "")), {})
+	if String(t.get("t", "")) != "g":
+		return ""
+	var src: String = String(t.get("src", ""))
+	return String(QUELLE_ZU_ROH.get(src, ""))
+
+
+static func transport_satz(roh: String) -> float:
+	return float(TRANSPORT_SATZ.get(roh, 0.16))
 
 
 static func standard_regel(s: Dictionary, rohstoff: String) -> String:
@@ -36,24 +163,26 @@ static func hafen_kapazitaet(s: Dictionary) -> float:
 	var sites: Dictionary = s.get("sites", {})
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) == "ok" and String(o["k"]) == "kohlehafen":
+		if String(o.get("st", "")) == "ok" and String(o.get("k", "")) == "kohlehafen":
 			kap += float(RegelnDaten.ARTEN["kohlehafen"]["kap"])
 	return kap
 
 
 static func lager_kapazitaet(s: Dictionary, rohstoff: String) -> float:
-	var ziel_k: String = "lager_k" if (rohstoff == "braunkohle" or rohstoff == "steinkohle") else "lager_g"
 	var kap: float = 0.0
 	var sites: Dictionary = s.get("sites", {})
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) == "ok" and String(o["k"]) == ziel_k:
-			kap += float(RegelnDaten.ARTEN[ziel_k]["kap"])
+		if String(o.get("st", "")) != "ok":
+			continue
+		var k: String = String(o.get("k", ""))
+		if ist_lager(k) and lager_roh(o) == rohstoff:
+			kap += float(RegelnDaten.ARTEN[k]["kap"])
 	return kap
 
 
 static func marktpreis(s: Dictionary, rohstoff: String) -> float:
-	var px: Dictionary = s.get("px", {"gas": 98, "kohle": 68})
+	var px: Dictionary = s.get("px", {"gas": 98, "kohle": 68, "oel": 132})
 	match rohstoff:
 		"braunkohle":
 			return 46.0
@@ -67,9 +196,19 @@ static func marktpreis(s: Dictionary, rohstoff: String) -> float:
 			return 0.0
 
 
+static func tagespreis(s: Dictionary, rohstoff: String, m_vorgabe: int = -1, mit_hafen: bool = false) -> float:
+	var m_eff: int = m_vorgabe if m_vorgabe >= 0 else int(s.get("m", 0))
+	var basis: float = marktpreis(s, rohstoff)
+	if RegelnR2.ist_r2(s):
+		basis *= saison_preis_faktor(m_eff, rohstoff)
+	if mit_hafen and rohstoff == "steinkohle":
+		basis *= 0.85
+	return RegelnLand.runde_stellen(basis, 1)
+
+
 static func einkaufspreis(s: Dictionary, rohstoff: String, mit_hafen: bool = false) -> float:
 	var vt: Dictionary = s.get("vt", {})
-	var basis: float = marktpreis(s, rohstoff)
+	var basis: float = tagespreis(s, rohstoff, -1, false)
 	if rohstoff == "steinkohle" and vt.has("kohle"):
 		basis = float(vt["kohle"]["p"])
 	elif rohstoff == "gas" and vt.has("gas"):
@@ -80,11 +219,328 @@ static func einkaufspreis(s: Dictionary, rohstoff: String, mit_hafen: bool = fal
 
 
 static func verkaufspreis(s: Dictionary, rohstoff: String, mit_hafen: bool = false) -> float:
-	# Verkaufspreis folgt Marktpreis, liegt aber IMMER strikt unter jedem moeglichen Einkaufspreis (auch mit Vertrag/Hafen).
-	var m_p: float = marktpreis(s, rohstoff)
+	# Verkaufspreis folgt Marktpreis, liegt aber IMMER strikt unter jedem moeglichen Einkaufspreis.
+	var m_p: float = tagespreis(s, rohstoff, -1, false)
 	var min_einkauf: float = minf(einkaufspreis(s, rohstoff, false), einkaufspreis(s, rohstoff, true))
 	var roh_v: float = m_p * (0.78 if (mit_hafen and rohstoff == "steinkohle") else 0.68)
 	return RegelnLand.runde_stellen(minf(roh_v, min_einkauf * 0.92), 1)
+
+
+# --- Lager-Initialisierung & Voreinstellungen ---
+
+static func lager_roh(o: Dictionary) -> String:
+	var k: String = String(o.get("k", ""))
+	if o.has("roh") and LISTE.has(String(o["roh"])):
+		var r: String = String(o["roh"])
+		if lager_roh_erlaubt(k).has(r):
+			return r
+	var t: Dictionary = RegelnDaten.ARTEN.get(k, {})
+	return String(t.get("roh", "steinkohle"))
+
+
+static func auto_roh_fuer_lager(s: Dictionary, k: String, x: float, z: float) -> String:
+	if not ist_kohlelager(k):
+		return String(RegelnDaten.ARTEN[k].get("roh", "gas"))
+	var best_braun: float = 1e9
+	var best_stein: float = 1e9
+	var sites: Dictionary = s.get("sites", {})
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) == "bau":
+			continue
+		var r_kw: String = kraftwerk_roh(o)
+		var r_foerd: String = ""
+		var t_o: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t_o["t"]) == "r" and t_o.has("foerd"):
+			r_foerd = String(o.get("roh", t_o.get("roh", "")))
+		var dist: float = RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z)
+		if dist <= REICHWEITE:
+			if r_kw == "braunkohle" or r_foerd == "braunkohle":
+				best_braun = minf(best_braun, dist)
+			if r_kw == "steinkohle" or r_foerd == "steinkohle":
+				best_stein = minf(best_stein, dist)
+	if best_braun < best_stein:
+		return "braunkohle"
+	if best_stein < 1e8:
+		return "steinkohle"
+	var vk: Dictionary = RegelnLand.vorkommen(x, z)
+	if float(vk.get("braunkohle", 0.0)) >= 0.30 and float(vk.get("braunkohle", 0.0)) >= float(vk.get("steinkohle", 0.0)):
+		return "braunkohle"
+	return "steinkohle"
+
+
+static func _standard_bezug(s: Dictionary, roh: String, x: float, z: float) -> Array:
+	var bezug: Array = []
+	var sites: Dictionary = s.get("sites", {})
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t["t"]) == "r" and t.has("foerd"):
+			var f_roh: String = String(o.get("roh", t.get("roh", "")))
+			if f_roh == roh and RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) <= REICHWEITE:
+				bezug.append({"art": "foerderung", "id": sid, "anteil": 1.0})
+	bezug.append({"art": "tagespreis", "id": "", "anteil": 1.0})
+	return bezug
+
+
+static func initialisiere_lager(s: Dictionary, o: Dictionary) -> void:
+	var k: String = String(o.get("k", ""))
+	if not ist_lager(k):
+		return
+	var rx: float = float(o.get("x", 0.0))
+	var rz: float = float(o.get("z", 0.0))
+	if not o.has("roh") or not lager_roh_erlaubt(k).has(String(o["roh"])):
+		o["roh"] = auto_roh_fuer_lager(s, k, rx, rz)
+	if not o.has("stand"):
+		o["stand"] = 0.0
+	if not o.has("einstandspreis"):
+		o["einstandspreis"] = marktpreis(s, String(o["roh"]))
+	if not o.has("ziele") or not (o["ziele"] is Array):
+		o["ziele"] = []
+	if not o.has("bezug") or not (o["bezug"] is Array):
+		o["bezug"] = _standard_bezug(s, String(o["roh"]), rx, rz)
+	if not o.has("fuellen") or not (o["fuellen"] is Dictionary):
+		o["fuellen"] = {"ziel": 0.9, "ab": 4, "bis": 10}
+	if not o.has("stand_hist") or not (o["stand_hist"] is Array):
+		o["stand_hist"] = []
+
+
+static func lager_fertig(s: Dictionary, o: Dictionary) -> void:
+	# Wird beim Fertigstellen einer Lager-Baustelle gerufen:
+	# Ist der Bau im Winter fertig und Tagespreis aktiv, kauft es einen kleinen Startpuffer (30%),
+	# damit bestehende Kraftwerke nicht ploetzlich trockenlaufen.
+	initialisiere_lager(s, o)
+	var k: String = String(o["k"])
+	var roh: String = lager_roh(o)
+	var kap: float = float(RegelnDaten.ARTEN[k]["kap"])
+	var fuellen: Dictionary = o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10})
+	var km: int = kalender_monat(int(s.get("m", 0)))
+	if float(o.get("stand", 0.0)) > 0.01:
+		return
+	var hat_tagespreis: bool = false
+	for b_v: Variant in o.get("bezug", []):
+		if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+			hat_tagespreis = true
+			break
+	if not hat_tagespreis:
+		return
+	var ziel_mwh: float = kap * (float(fuellen.get("ziel", 0.9)) * 0.45 if ist_im_fuellfenster(km, int(fuellen.get("ab", 4)), int(fuellen.get("bis", 10))) else 0.30)
+	var preis: float = tagespreis(s, roh, int(s.get("m", 0)), hafen_kapazitaet(s) > 0.0)
+	var kosten_tsd: float = ziel_mwh * preis * 0.001
+	if float(s.get("cash", 0.0)) >= kosten_tsd + 200.0:
+		s["cash"] = float(s["cash"]) - kosten_tsd
+		o["stand"] = RegelnLand.runde_stellen(ziel_mwh, 1)
+
+
+static func _effektive_ziele_ids(s: Dictionary, o: Dictionary) -> Array[String]:
+	var roh: String = lager_roh(o)
+	var sites: Dictionary = s.get("sites", {})
+	var lx: float = float(o["x"])
+	var lz: float = float(o["z"])
+	var manuell: bool = bool(o.get("ziele_manuell", 0))
+	var roh_ziele: Array = o.get("ziele", [])
+	if manuell or not roh_ziele.is_empty():
+		var erg_m: Array[String] = []
+		for zid_v: Variant in roh_ziele:
+			var zid: String = String(zid_v)
+			if not sites.has(zid) or erg_m.has(zid):
+				continue
+			var kw: Dictionary = sites[zid]
+			if String(kw.get("st", "")) != "ok":
+				continue
+			if kraftwerk_roh(kw) != roh:
+				continue
+			if RegelnLand.hypot(float(kw["x"]) - lx, float(kw["z"]) - lz) <= REICHWEITE + 0.01:
+				erg_m.append(zid)
+		return erg_m
+
+	# Automatische Voreinstellung: naechste passende Kraftwerke in Reichweite
+	var kand: Array[Dictionary] = []
+	for sid: String in sites:
+		var kw: Dictionary = sites[sid]
+		if String(kw.get("st", "")) != "ok":
+			continue
+		if kraftwerk_roh(kw) != roh:
+			continue
+		var dist: float = RegelnLand.hypot(float(kw["x"]) - lx, float(kw["z"]) - lz)
+		if dist <= REICHWEITE + 0.01:
+			kand.append({"id": sid, "d": dist})
+	kand.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var dd: float = float(a["d"]) - float(b["d"])
+		if absf(dd) > 1e-6:
+			return dd < 0.0
+		return String(a["id"]) < String(b["id"])
+	)
+	var erg: Array[String] = []
+	for k_e: Dictionary in kand:
+		erg.append(String(k_e["id"]))
+	return erg
+
+
+# --- Lieferanten, Vertraege und Ausfaelle ---
+
+static func _lieferant_eintrag(lid: String) -> Dictionary:
+	for roh: String in LIEFERANTEN_KATALOG:
+		for l_d: Dictionary in LIEFERANTEN_KATALOG[roh]:
+			if String(l_d["id"]) == lid:
+				var kopie: Dictionary = l_d.duplicate()
+				kopie["roh"] = roh
+				return kopie
+	return {}
+
+
+static func hat_lieferausfall(s: Dictionary, roh: String) -> bool:
+	var ausf: Dictionary = s.get("lieferausfaelle", {})
+	for lid: String in ausf:
+		var a_d: Variant = ausf[lid]
+		if a_d is Dictionary and String((a_d as Dictionary).get("roh", "")) == roh and int((a_d as Dictionary).get("monate", 0)) > 0:
+			return true
+	return false
+
+
+static func lieferant_ausfall_monate(s: Dictionary, lid: String) -> int:
+	var ausf: Dictionary = s.get("lieferausfaelle", {})
+	if ausf.has(lid) and ausf[lid] is Dictionary:
+		return maxi(0, int((ausf[lid] as Dictionary).get("monate", 0)))
+	return 0
+
+
+static func _aktiver_liefervertrag_fuer(s: Dictionary, lid: String) -> Variant:
+	for v_v: Variant in s.get("liefervertraege", []):
+		if v_v is Dictionary:
+			var vd: Dictionary = v_v
+			if String(vd.get("lieferant", "")) == lid and int(vd.get("rest_monate", 0)) > 0:
+				return vd
+	return null
+
+
+static func lieferanten(s: Dictionary, roh: String) -> Array:
+	var erg: Array = []
+	if not LIEFERANTEN_KATALOG.has(roh):
+		return erg
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
+	var hat_vt_skill: bool = r2 and RegelnDaten.hat_faehigkeit(s, "vertrag")
+	var basis_p: float = marktpreis(s, roh)
+	for vorl: Dictionary in LIEFERANTEN_KATALOG[roh]:
+		var lid: String = String(vorl["id"])
+		var braucht_hafen: bool = bool(vorl.get("hafen", false))
+		var ausf_m: int = lieferant_ausfall_monate(s, lid)
+		var grund: String = ""
+		if not r2:
+			grund = "grund.nur_regelwerk2"
+		elif braucht_hafen and not hat_hafen:
+			grund = "grund.braucht_kohlehafen"
+		elif ausf_m > 0:
+			grund = "grund.lieferausfall"
+		var p_fak: float = float(vorl["preis_fak"])
+		if roh == "steinkohle" and hat_hafen and not braucht_hafen:
+			p_fak *= 0.90
+		if hat_vt_skill:
+			p_fak *= 0.92
+		var angebot_p: float = RegelnLand.runde_stellen(basis_p * p_fak, 1)
+		var menge_max: float = float(vorl["menge_max"])
+		if roh == "steinkohle" and hat_hafen and not braucht_hafen:
+			menge_max *= 1.35
+		var vt_raw: Variant = _aktiver_liefervertrag_fuer(s, lid)
+		var vt_out: Variant = null
+		if vt_raw is Dictionary:
+			var vd: Dictionary = vt_raw
+			vt_out = {
+				"id": String(vd["id"]),
+				"roh": String(vd["roh"]),
+				"menge": float(vd["menge"]),
+				"preis": float(vd["preis"]),
+				"rest_monate": int(vd["rest_monate"]),
+			}
+		erg.append({
+			"id": lid,
+			"name": String(vorl["name"]),
+			"preis": float((vt_raw as Dictionary)["preis"]) if vt_raw is Dictionary else angebot_p,
+			"menge_max": RegelnLand.runde_stellen(menge_max, 0),
+			"zuverlaessig": float(vorl["zuverlaessig"]),
+			"vertrag": vt_out,
+			"grund": grund,
+			"ausfall_monate": ausf_m,
+		})
+	return erg
+
+
+static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	if bool(s.get("over", 0)):
+		return "grund.spiel_beendet"
+	if not LIEFERANTEN_KATALOG.has(roh):
+		return "grund.rohstoff_ungueltig"
+	var liste: Array = lieferanten(s, roh)
+	var eintrag: Dictionary = {}
+	for l_d: Dictionary in liste:
+		if String(l_d["id"]) == lieferant:
+			eintrag = l_d
+			break
+	if eintrag.is_empty():
+		return "grund.unbekannter_lieferant"
+	var grund: String = String(eintrag.get("grund", ""))
+	if not grund.is_empty():
+		return grund
+	if eintrag.get("vertrag", null) != null:
+		return "grund.vertrag_laeuft"
+	var max_m: float = float(eintrag["menge_max"])
+	if menge <= 0.0 or menge > max_m + 0.1:
+		return "grund.menge_ungueltig"
+	if not s.has("liefervertraege") or not (s["liefervertraege"] is Array):
+		s["liefervertraege"] = []
+	var nl: int = int(s.get("nl", 1))
+	s["nl"] = nl + 1
+	var vid: String = "lv_%s_%d" % [lieferant, nl]
+	(s["liefervertraege"] as Array).append({
+		"id": vid,
+		"lieferant": lieferant,
+		"name": String(eintrag["name"]),
+		"roh": roh,
+		"menge": RegelnLand.runde_stellen(menge, 1),
+		"preis": float(eintrag["preis"]),
+		"rest_monate": 12,
+	})
+	return ""
+
+
+static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	if not s.has("liefervertraege") or not (s["liefervertraege"] is Array):
+		return "grund.unbekannter_vertrag"
+	var neu: Array = []
+	var gefunden: bool = false
+	for v_v: Variant in s["liefervertraege"]:
+		if not (v_v is Dictionary):
+			continue
+		var vd: Dictionary = v_v
+		if not gefunden and (String(vd.get("id", "")) == id or String(vd.get("lieferant", "")) == id):
+			gefunden = true
+			continue
+		neu.append(vd)
+	if not gefunden:
+		return "grund.unbekannter_vertrag"
+	s["liefervertraege"] = neu
+	return ""
+
+
+# --- Foerderung & Dorfunzufriedenheit ---
+
+static func foerderung_ort(s: Dictionary, o: Dictionary, buchen: bool = false) -> float:
+	if String(o.get("st", "")) != "ok":
+		return 0.0
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	if String(t["t"]) != "r" or not t.has("foerd"):
+		return 0.0
+	if String(o["k"]) == "tagebau" and RegelnParks.ist_park(o):
+		return RegelnParks.tagebau_foerderung_ort(s, o, buchen)
+	var q_val: float = clampf(float(o.get("q", 0.75)), 0.30, 1.0)
+	return float(t["foerd"]) * q_val
 
 
 static func foerderung_map(s: Dictionary) -> Dictionary:
@@ -92,7 +548,7 @@ static func foerderung_map(s: Dictionary) -> Dictionary:
 	var sites: Dictionary = s.get("sites", {})
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
+		if String(o.get("st", "")) != "ok":
 			continue
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 		if String(t["t"]) != "r" or not t.has("foerd"):
@@ -100,11 +556,7 @@ static func foerderung_map(s: Dictionary) -> Dictionary:
 		var roh: String = String(o.get("roh", t.get("roh", "")))
 		if not erg.has(roh):
 			continue
-		if String(o["k"]) == "tagebau" and RegelnParks.ist_park(o):
-			erg["braunkohle"] = float(erg["braunkohle"]) + RegelnParks.tagebau_foerderung_ort(s, o, false)
-			continue
-		var q_val: float = clampf(float(o.get("q", 0.75)), 0.30, 1.0)
-		erg[roh] = float(erg[roh]) + float(t["foerd"]) * q_val
+		erg[roh] = float(erg[roh]) + foerderung_ort(s, o, false)
 	return erg
 
 
@@ -118,7 +570,7 @@ static func dorf_zufriedenheit_faktor(s: Dictionary, kunde: Dictionary) -> float
 	var sites: Dictionary = s.get("sites", {})
 	for id: String in sites:
 		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
+		if String(o.get("st", "")) != "ok":
 			continue
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 		if bool(t.get("unzufrieden", 0)):
@@ -128,189 +580,1157 @@ static func dorf_zufriedenheit_faktor(s: Dictionary, kunde: Dictionary) -> float
 
 
 static func transportkosten(s: Dictionary, d: Dictionary) -> float:
-	# Entfernung zwischen Foerderanlage (oder Hafen/Grenze) und Kraftwerk kostet Transport (in Tsd. EUR/Monat).
+	# Berechnet Transportkosten in Tsd. EUR/Monat (Lager->Kraftwerk, Foerderung->Lager, bzw. Fallback Foerderung->Kraftwerk in Reichweite).
 	if not RegelnR2.ist_r2(s):
 		return 0.0
+	var sim: Dictionary = _simuliere_monat(s, d, false, [])
+	return float(sim["transport"])
+
+
+# --- Zentrale Brennstoff- & Lager-Simulation ---
+
+static func _kraftwerk_bedarf_schaetzung(s: Dictionary, o: Dictionary, fuer_winter: bool = false) -> float:
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	var src: String = String(t.get("src", ""))
+	var mw: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else float(t.get("mw", 0.0))
+	var z_fak: float = float(RegelnR2.zustand(s, o)["leistung_fak"]) if RegelnR2.ist_r2(s) else 1.0
+	var gas_fak: float = 1.12 if (RegelnR2.ist_r2(s) and src == "gas" and String(o["k"]) != "alt" and RegelnDaten.hat_faehigkeit(s, "gasturbine1")) else 1.0
+	var last_f: float = float(WINTER_LAST.get(src, 0.45)) if fuer_winter else float(TYP_LAST.get(src, 0.45))
+	var nom: float = mw * z_fak * gas_fak * 24.0 * 30.0 * last_f
+	if not fuer_winter and o.has("letzter_verbrauch") and float(o["letzter_verbrauch"]) > 1.0:
+		return maxf(float(o["letzter_verbrauch"]), nom * 0.5)
+	return nom
+
+
+static func _kraftwerk_bedarf_aus_d(s: Dictionary, o: Dictionary, d: Dictionary) -> float:
+	var id: String = String(o["id"])
+	var gen_d: Dictionary = d.get("gen", {})
+	if gen_d.has(id):
+		var sum_tag: float = 0.0
+		for v: float in gen_d[id]:
+			sum_tag += v
+		return sum_tag * 30.0
+	return 0.0
+
+
+static func _lager_zuordnung_info(s: Dictionary) -> Dictionary:
+	# Liefert pro Lager die effektiven Ziele, pro Kraftwerk die zugeordneten Lager und alle aktiven Lager.
 	var sites: Dictionary = s.get("sites", {})
-	var quellen_je_roh: Dictionary = {"braunkohle": [], "steinkohle": [], "gas": [], "oel": []}
-	for id: String in sites:
-		var o: Dictionary = sites[id]
-		if String(o["st"]) != "ok":
+	var lager_ids: Array[String] = []
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) == "ok" and ist_lager(String(o["k"])):
+			lager_ids.append(sid)
+	lager_ids.sort()
+
+	var ziele_je_lager: Dictionary = {}
+	var lager_je_kw: Dictionary = {}
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var z_ids: Array[String] = _effektive_ziele_ids(s, lo)
+		ziele_je_lager[lid] = z_ids
+		for kw_id: String in z_ids:
+			if not lager_je_kw.has(kw_id):
+				lager_je_kw[kw_id] = []
+			(lager_je_kw[kw_id] as Array).append(lid)
+	return {
+		"lager_ids": lager_ids,
+		"ziele_je_lager": ziele_je_lager,
+		"lager_je_kw": lager_je_kw,
+	}
+
+
+static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], buchen: bool) -> Dictionary:
+	# Berechnet fuer jedes Lager den moeglichen Monatszugang aus foerderung, vertrag und tagespreis
+	# sowie die dabei anfallenden Einkaufs- und Transportkosten (Tsd. EUR) und Foerder-Ueberschuesse.
+	var sites: Dictionary = s.get("sites", {})
+	var m_akt: int = int(s.get("m", 0))
+	var km_akt: int = kalender_monat(m_akt)
+	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
+
+	# 1. Verfuegbare eigene Foerderung je Foerderort
+	var foerd_rest: Dictionary = {}
+	var foerd_roh: Dictionary = {}
+	var foerd_ges: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
 			continue
 		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 		if String(t["t"]) == "r" and t.has("foerd"):
-			var roh: String = String(o.get("roh", t.get("roh", "")))
-			if quellen_je_roh.has(roh):
-				(quellen_je_roh[roh] as Array).append(o)
-		elif String(o["k"]) == "kohlehafen":
-			(quellen_je_roh["steinkohle"] as Array).append(o)
+			var r_f: String = String(o.get("roh", t.get("roh", "")))
+			var menge_f: float = foerderung_ort(s, o, buchen)
+			foerd_rest[sid] = menge_f
+			foerd_roh[sid] = r_f
+			if foerd_ges.has(r_f):
+				foerd_ges[r_f] = float(foerd_ges[r_f]) + menge_f
 
-	var gen_dict: Dictionary = d.get("gen", {})
-	var kosten_eur: float = 0.0
-	for id: String in gen_dict:
-		if not sites.has(id):
+	# 2. Aktive Liefervertraege (nur wenn Lieferant nicht im Ausfall!)
+	var vertrag_rest: Dictionary = {}
+	var vertrag_info: Dictionary = {}
+	var vertrag_kosten_fix_tsd: float = 0.0
+	for v_v: Variant in s.get("liefervertraege", []):
+		if not (v_v is Dictionary):
 			continue
-		var o: Dictionary = sites[id]
-		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
-		var src: String = String(t.get("src", ""))
-		if not QUELLE_ZU_ROH.has(src):
+		var vd: Dictionary = v_v
+		if int(vd.get("rest_monate", 0)) <= 0:
 			continue
-		var roh: String = String(QUELLE_ZU_ROH[src])
-		var q_liste: Array = quellen_je_roh[roh]
-		if q_liste.is_empty():
+		var vid: String = String(vd["id"])
+		var lid_sup: String = String(vd["lieferant"])
+		var ausf: int = lieferant_ausfall_monate(s, lid_sup)
+		var liefer_menge: float = 0.0 if ausf > 0 else float(vd["menge"])
+		vertrag_rest[vid] = liefer_menge
+		vertrag_info[vid] = vd
+		# Feste Abnahmeverpflichtung wird bezahlt, sofern der Lieferant liefert
+		if liefer_menge > 0.0:
+			vertrag_kosten_fix_tsd += liefer_menge * float(vd["preis"]) * 0.001
+
+	# 3. Pro Lager Eingaenge nach bezug-Liste sammeln
+	var zugang_je_lager: Dictionary = {}
+	var einkauf_kosten_je_lager: Dictionary = {}
+	var transport_in_je_lager: Dictionary = {}
+	var tages_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	var vertrag_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	var foerd_genutzt_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var roh: String = lager_roh(lo)
+		var kap: float = float(RegelnDaten.ARTEN[lo["k"]]["kap"])
+		var stand: float = clampf(float(lo.get("stand", 0.0)), 0.0, kap)
+		var fuellen: Dictionary = lo.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10})
+		var ziel_mwh: float = clampf(float(fuellen.get("ziel", 0.9)), 0.0, 1.0) * kap
+		var im_fenster: bool = ist_im_fuellfenster(km_akt, int(fuellen.get("ab", 4)), int(fuellen.get("bis", 10)))
+		var bezug_liste: Array = lo.get("bezug", [{"art": "tagespreis", "id": "", "anteil": 1.0}])
+		var zugang: float = 0.0
+		var eink_tsd: float = 0.0
+		var transp_tsd: float = 0.0
+		var platz_gesamt: float = maxf(0.0, kap - stand)
+
+		# a) Explizite Foerderung in bezug (nur innerhalb REICHWEITE)
+		for b_v: Variant in bezug_liste:
+			if not (b_v is Dictionary):
+				continue
+			var bd: Dictionary = b_v
+			if String(bd.get("art", "")) != "foerderung":
+				continue
+			var fid: String = String(bd.get("id", ""))
+			if not foerd_rest.has(fid) or String(foerd_roh[fid]) != roh:
+				continue
+			var fo: Dictionary = sites[fid]
+			var dist_f: float = RegelnLand.abstand(lo, fo)
+			if dist_f > REICHWEITE + 0.01:
+				continue
+			var ant: float = clampf(float(bd.get("anteil", 1.0)), 0.0, 1.0)
+			var wunsch: float = float(foerd_rest[fid]) * ant
+			var genommen: float = minf(wunsch, platz_gesamt)
+			if genommen > 0.0:
+				foerd_rest[fid] = float(foerd_rest[fid]) - genommen
+				zugang += genommen
+				platz_gesamt -= genommen
+				foerd_genutzt_je_roh[roh] = float(foerd_genutzt_je_roh[roh]) + genommen
+				transp_tsd += genommen * dist_f * transport_satz(roh) * 0.001
+
+		# b) Explizite Vertraege in bezug
+		for b_v: Variant in bezug_liste:
+			if not (b_v is Dictionary):
+				continue
+			var bd: Dictionary = b_v
+			if String(bd.get("art", "")) != "vertrag":
+				continue
+			var bid: String = String(bd.get("id", ""))
+			var ant: float = clampf(float(bd.get("anteil", 1.0)), 0.0, 1.0)
+			for vid: String in vertrag_rest:
+				var vd: Dictionary = vertrag_info[vid]
+				if String(vd["roh"]) != roh:
+					continue
+				if vid != bid and String(vd["lieferant"]) != bid:
+					continue
+				var wunsch_v: float = float(vertrag_rest[vid]) * ant
+				var genommen_v: float = minf(wunsch_v, platz_gesamt)
+				if genommen_v > 0.0:
+					vertrag_rest[vid] = float(vertrag_rest[vid]) - genommen_v
+					zugang += genommen_v
+					platz_gesamt -= genommen_v
+					vertrag_einkauf_je_roh[roh] = float(vertrag_einkauf_je_roh[roh]) + genommen_v
+
+		# c) Automatische Aufnahme freier eigener Foerderung im Umkreis (wenn bezug Standard/Tagespreis enthaelt)
+		var hat_tagespreis: bool = false
+		for b_v: Variant in bezug_liste:
+			if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+				hat_tagespreis = true
+				break
+		if hat_tagespreis and platz_gesamt > 0.0:
+			for fid: String in foerd_rest:
+				if String(foerd_roh[fid]) != roh or float(foerd_rest[fid]) <= 0.01:
+					continue
+				var fo: Dictionary = sites[fid]
+				var dist_f: float = RegelnLand.abstand(lo, fo)
+				if dist_f > REICHWEITE + 0.01:
+					continue
+				var genommen_auto: float = minf(float(foerd_rest[fid]), platz_gesamt)
+				if genommen_auto > 0.0:
+					foerd_rest[fid] = float(foerd_rest[fid]) - genommen_auto
+					zugang += genommen_auto
+					platz_gesamt -= genommen_auto
+					foerd_genutzt_je_roh[roh] = float(foerd_genutzt_je_roh[roh]) + genommen_auto
+					transp_tsd += genommen_auto * dist_f * transport_satz(roh) * 0.001
+
+		# d) Noch nicht zugewiesene Vertragsmenge desselben Rohstoffs aufnehmen
+		for vid: String in vertrag_rest:
+			if platz_gesamt <= 0.01:
+				break
+			var vd: Dictionary = vertrag_info[vid]
+			if String(vd["roh"]) != roh or float(vertrag_rest[vid]) <= 0.01:
+				continue
+			var genommen_vr: float = minf(float(vertrag_rest[vid]), platz_gesamt)
+			if genommen_vr > 0.0:
+				vertrag_rest[vid] = float(vertrag_rest[vid]) - genommen_vr
+				zugang += genommen_vr
+				platz_gesamt -= genommen_vr
+				vertrag_einkauf_je_roh[roh] = float(vertrag_einkauf_je_roh[roh]) + genommen_vr
+
+		# e) Tagespreis-Einkauf im Fuellfenster bis ziel_mwh (beruecksichtigt laufenden Monatsabgang)
+		if hat_tagespreis and im_fenster:
+			var erw_abg_l: float = 0.0
+			for zid_e: String in _effektive_ziele_ids(s, lo):
+				erw_abg_l += _kraftwerk_bedarf_schaetzung(s, sites[zid_e], false)
+			var stand_nach_fest: float = stand + zugang
+			var ziel_mit_abg: float = ziel_mwh + minf(erw_abg_l, kap * 0.45)
+			var fehlt_bis_ziel: float = maxf(0.0, ziel_mit_abg - stand_nach_fest)
+			var tages_anteil: float = 0.0
+			for b_v: Variant in bezug_liste:
+				if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+					tages_anteil = maxf(tages_anteil, clampf(float((b_v as Dictionary).get("anteil", 1.0)), 0.0, 1.0))
+			var max_monat_kauf: float = kap * 0.65 * tages_anteil
+			var ist_engpass: bool = (roh == "gas" and int(s.get("kris", 0)) > 0) or hat_lieferausfall(s, roh)
+			if ist_engpass:
+				max_monat_kauf *= 0.50
+			var kauf_mwh: float = minf(fehlt_bis_ziel, max_monat_kauf)
+			if kauf_mwh > 0.01:
+				var p_tag: float = tagespreis(s, roh, m_akt, hat_hafen)
+				zugang += kauf_mwh
+				eink_tsd += kauf_mwh * p_tag * 0.001
+				tages_einkauf_je_roh[roh] = float(tages_einkauf_je_roh[roh]) + kauf_mwh
+
+		zugang_je_lager[lid] = zugang
+		einkauf_kosten_je_lager[lid] = eink_tsd
+		transport_in_je_lager[lid] = transp_tsd
+
+	return {
+		"zugang_je_lager": zugang_je_lager,
+		"einkauf_kosten_je_lager": einkauf_kosten_je_lager,
+		"transport_in_je_lager": transport_in_je_lager,
+		"vertrag_kosten_fix_tsd": vertrag_kosten_fix_tsd,
+		"foerd_rest": foerd_rest,
+		"foerd_roh": foerd_roh,
+		"foerd_ges": foerd_ges,
+		"foerd_genutzt_je_roh": foerd_genutzt_je_roh,
+		"tages_einkauf_je_roh": tages_einkauf_je_roh,
+		"vertrag_einkauf_je_roh": vertrag_einkauf_je_roh,
+		"vertrag_rest": vertrag_rest,
+		"vertrag_info": vertrag_info,
+	}
+
+
+static func kraftwerk_faktoren(s: Dictionary) -> Dictionary:
+	# Liefert fuer jedes fossile Kraftwerk den verfuegbaren Leistungsfaktor 0.0..1.0 fuer diesen Monat.
+	# In Regelwerk 1 immer 1.0 (unveraendert).
+	var erg: Dictionary = {}
+	if not RegelnR2.ist_r2(s):
+		return erg
+	var sites: Dictionary = s.get("sites", {})
+	var zuord: Dictionary = _lager_zuordnung_info(s)
+	var lager_ids: Array[String] = zuord["lager_ids"]
+	var ziele_je_lager: Dictionary = zuord["ziele_je_lager"]
+	var lager_je_kw: Dictionary = zuord["lager_je_kw"]
+	var zugaenge: Dictionary = _berechne_lager_zugaenge(s, lager_ids, false)
+	var zugang_map: Dictionary = zugaenge["zugang_je_lager"]
+
+	# Geschaetzter Monatsbedarf je fossilem Kraftwerk
+	var bedarf_kw: Dictionary = {}
+	var gedeckt_kw: Dictionary = {}
+	var kw_ohne_lager: Dictionary = {"braunkohle": [], "steinkohle": [], "gas": [], "oel": []}
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
 			continue
-		var mwh_tag: float = 0.0
-		for v: float in gen_dict[id]:
-			mwh_tag += v
-		if mwh_tag <= 1e-6:
+		var roh: String = kraftwerk_roh(o)
+		if roh.is_empty():
 			continue
-		var min_d: float = 1e9
-		for qo: Dictionary in q_liste:
-			var dist: float = RegelnLand.abstand(o, qo)
-			if dist < min_d:
-				min_d = dist
-		var eur_mwh: float = minf(12.0, min_d * 0.14)
-		kosten_eur += mwh_tag * 30.0 * eur_mwh
-	return kosten_eur * 0.001
+		var bed: float = _kraftwerk_bedarf_schaetzung(s, o, false)
+		bedarf_kw[sid] = bed
+		gedeckt_kw[sid] = 0.0
+		if not lager_je_kw.has(sid):
+			(kw_ohne_lager[roh] as Array).append(sid)
 
+	# 1. Lager verteilen ihren Bestand + Zugang strikt nach Vorrang (Reihenfolge in ziele)
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var verf: float = float(lo.get("stand", 0.0)) + float(zugang_map.get(lid, 0.0))
+		for kw_id: String in ziele_je_lager[lid]:
+			if verf <= 0.01:
+				break
+			var offen: float = maxf(0.0, float(bedarf_kw.get(kw_id, 0.0)) - float(gedeckt_kw.get(kw_id, 0.0)))
+			var gib: float = minf(offen, verf)
+			gedeckt_kw[kw_id] = float(gedeckt_kw.get(kw_id, 0.0)) + gib
+			verf -= gib
 
-static func berechne_monat(s: Dictionary, d: Dictionary, buchen: bool = false) -> Dictionary:
-	# Berechnet (und bucht optional) Foerderung, Vorrat, Einkauf, Verkauf, Ersparnis & Transport in Tsd. EUR.
-	var foerd_map: Dictionary = foerderung_map(s)
-	if buchen:
-		for sid_tb: String in s.get("sites", {}):
-			var o_tb: Dictionary = s["sites"][sid_tb]
-			if String(o_tb.get("st", "")) == "ok" and String(o_tb.get("k", "")) == "tagebau" and RegelnParks.ist_park(o_tb):
-				RegelnParks.tagebau_foerderung_ort(s, o_tb, true)
-	var vorrat: Dictionary = (s.get("vorrat", {}) as Dictionary).duplicate() if not buchen else (s["vorrat"] if s.has("vorrat") and s["vorrat"] is Dictionary else {})
-	if buchen and not s.has("vorrat"):
-		s["vorrat"] = vorrat
-
-	var hafen_rest: float = hafen_kapazitaet(s)
-	var hat_hafen: bool = hafen_rest > 0.0
-	var verbrauch_map: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
-	var fuel_kosten_map: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
-	var d_fuel: Dictionary = d.get("fuel", {})
-	for qk: String in QUELLE_ZU_ROH:
-		var r_ziel: String = String(QUELLE_ZU_ROH[qk])
-		if d.has(qk):
-			var sum_h: float = 0.0
-			for v: float in d[qk]:
-				sum_h += v
-			verbrauch_map[r_ziel] = sum_h * 30.0
-		if d_fuel.has(qk):
-			fuel_kosten_map[r_ziel] = float(d_fuel[qk])
-
-	var ersparnis_tsd: float = 0.0
-	var verkauf_tsd: float = 0.0
-	var details: Dictionary = {}
-
-	for r: String in LISTE:
-		var foerd: float = float(foerd_map[r])
-		var verb: float = float(verbrauch_map[r])
-		var vorr: float = float(vorrat.get(r, 0.0))
-		var kap: float = lager_kapazitaet(s, r)
-		var regel: String = standard_regel(s, r)
-		var p_markt: float = einkaufspreis(s, r, false)
-		var p_hafen: float = einkaufspreis(s, r, true)
-		var p_verk_in: float = verkaufspreis(s, r, false)
-		var p_verk_ex: float = verkaufspreis(s, r, true)
-		var eff_fuel_p: float = minf(p_markt, (float(fuel_kosten_map[r]) * 1000.0) / verb) if verb > 1e-6 else p_markt
-		var ist_teuer: bool = (
-			int(s.get("kris", 0)) > 0
-			or (r == "gas" and p_markt > 108.0)
-			or (r == "steinkohle" and p_markt > 74.0)
-			or (r == "oel" and p_markt > 142.0)
+	# 2. Kraftwerke OHNE Lager (und Restbedarf bei Lagern mit Tagespreis) kaufen direkt bis zur Direktgrenze
+	for roh: String in LISTE:
+		var liste: Array = kw_ohne_lager[roh]
+		liste.sort_custom(func(a: String, b: String) -> bool:
+			var ba: float = float(bedarf_kw.get(a, 0.0))
+			var bb: float = float(bedarf_kw.get(b, 0.0))
+			if absf(ba - bb) > 1e-6:
+				return ba < bb
+			return a < b
 		)
-		var ist_guenstig: bool = (
-			int(s.get("kris", 0)) <= 0
-			and (
-				(r == "gas" and p_markt <= 102.0)
-				or (r == "steinkohle" and p_markt <= 70.0)
-				or (r == "oel" and p_markt <= 135.0)
-			)
-		)
+		var ist_engpass: bool = (roh == "gas" and int(s.get("kris", 0)) > 0) or hat_lieferausfall(s, roh)
+		var pool: float = float(DIREKT_GRENZE_KRISE[roh]) if ist_engpass else float(DIREKT_GRENZE_NORMAL[roh])
+		for kw_id: String in liste:
+			var bed: float = float(bedarf_kw[kw_id])
+			var gib_d: float = minf(bed, pool)
+			gedeckt_kw[kw_id] = gib_d
+			pool = maxf(0.0, pool - gib_d)
+		# Falls nach den Kraftwerken ohne Lager noch Direkt-Kontingent frei ist (kein Engpass),
+		# duerfen Kraftwerke mit Lager-Tagespreis-Bezug fehlende Restmengen teuer direkt zukaufen.
+		if not ist_engpass and pool > 0.1:
+			for kw_id: String in bedarf_kw:
+				if not lager_je_kw.has(kw_id):
+					continue
+				if kraftwerk_roh(sites[kw_id]) != roh:
+					continue
+				var offen_l: float = maxf(0.0, float(bedarf_kw[kw_id]) - float(gedeckt_kw[kw_id]))
+				if offen_l <= 0.1:
+					continue
+				var darf_tp: bool = false
+				for lid_k: Variant in lager_je_kw[kw_id]:
+					var lo_k: Dictionary = sites[String(lid_k)]
+					for b_v: Variant in lo_k.get("bezug", []):
+						if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+							darf_tp = true
+							break
+					if darf_tp:
+						break
+				if not darf_tp:
+					continue
+				var gib_fb: float = minf(offen_l, pool)
+				gedeckt_kw[kw_id] = float(gedeckt_kw[kw_id]) + gib_fb
+				pool = maxf(0.0, pool - gib_fb)
 
-		var aus_foerd: float = 0.0
-		var aus_vorr: float = 0.0
-		var einkauf: float = 0.0
-		var verkauf: float = 0.0
-
-		if regel == "alles":
-			# Alles eigene verkaufen, Verbrauch komplett einkaufen (mit Hafenrabatt falls Steinkohle)
-			verkauf = foerd
-			einkauf = verb
+	for kw_id: String in bedarf_kw:
+		var bed: float = float(bedarf_kw[kw_id])
+		if bed <= 1e-6:
+			erg[kw_id] = 1.0
 		else:
-			# 1. Eigene Foerderung deckt eigenen Verbrauch (spart bereits in d.fuels gebuchten Brennstoff)
-			aus_foerd = minf(foerd, verb)
-			var rest_verb: float = verb - aus_foerd
-			var ueberschuss: float = foerd - aus_foerd
+			var fak: float = clampf(float(gedeckt_kw[kw_id]) / bed, 0.0, 1.0)
+			erg[kw_id] = 0.0 if fak < 0.02 else fak
+	return erg
 
-			# 2. Vorrat deckt verbleibenden Verbrauch (bei eigener Foerderung immer, sonst in teuren Monaten/Krise)
-			if rest_verb > 0.0 and vorr > 0.0 and (foerd > 0.0 or ist_teuer):
-				aus_vorr = minf(vorr, rest_verb)
-				vorr -= aus_vorr
-				rest_verb -= aus_vorr
-			einkauf = rest_verb
 
-			# 3. Ueberschuss: erst Lager fuellen, Rest nach Regel verkaufen
-			if ueberschuss > 0.0:
-				if kap > vorr:
-					var einlagern: float = minf(ueberschuss, kap - vorr)
-					vorr += einlagern
-					ueberschuss -= einlagern
-				if regel == "ueberschuss" and ueberschuss > 0.0:
-					verkauf = ueberschuss
+static func kraftwerk_faktor(s: Dictionary, o: Dictionary) -> float:
+	if not RegelnR2.ist_r2(s):
+		return 1.0
+	var roh: String = kraftwerk_roh(o)
+	if roh.is_empty():
+		return 1.0
+	var map: Dictionary = kraftwerk_faktoren(s)
+	return float(map.get(String(o.get("id", "")), 1.0))
 
-			# 4. Lager bei guenstigen Marktpreisen automatisch nachfuellen (als Schutz fuer Krisen/teure Monate)
-			if kap > vorr and ist_guenstig and (verb > 0.0 or regel == "nichts"):
-				var nachkauf: float = minf(kap - vorr, kap * 0.25)
-				vorr += nachkauf
-				einkauf += nachkauf
-				ersparnis_tsd -= nachkauf * p_markt * 0.001
 
-		# Brennstoffersparnis durch eigene Foerderung & Lagerentnahme (gegen tatsaechliche Brennstoffkosten in d.fuels)
-		ersparnis_tsd += (aus_foerd + aus_vorr) * eff_fuel_p * 0.001
+static func reserve_faktoren(s: Dictionary) -> Dictionary:
+	# Zur Reserve zaehlt ein fossiles Kraftwerk nur, soweit der Vorrat fuer einen Wintermonat reicht
+	# oder direkter Einkauf (auch in Krise/Engpass) sicher moeglich ist.
+	var erg: Dictionary = {}
+	if not RegelnR2.ist_r2(s):
+		return erg
+	var sites: Dictionary = s.get("sites", {})
+	var zuord: Dictionary = _lager_zuordnung_info(s)
+	var lager_ids: Array[String] = zuord["lager_ids"]
+	var ziele_je_lager: Dictionary = zuord["ziele_je_lager"]
+	var lager_je_kw: Dictionary = zuord["lager_je_kw"]
 
-		# Kohlehafen-Rabatt beim Einkauf (begrenzt durch Hafenkapazitaet)
-		if r == "steinkohle" and hat_hafen and einkauf > 0.0 and hafen_rest > 0.0:
-			var h_ein: float = minf(einkauf, hafen_rest)
-			hafen_rest -= h_ein
-			ersparnis_tsd += h_ein * (p_markt - p_hafen) * 0.001
+	var winter_bedarf: Dictionary = {}
+	var gedeckt_res: Dictionary = {}
+	var kw_ohne_lager: Dictionary = {"braunkohle": [], "steinkohle": [], "gas": [], "oel": []}
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var roh: String = kraftwerk_roh(o)
+		if roh.is_empty():
+			continue
+		var wb: float = _kraftwerk_bedarf_schaetzung(s, o, true)
+		winter_bedarf[sid] = wb
+		gedeckt_res[sid] = 0.0
+		if not lager_je_kw.has(sid):
+			(kw_ohne_lager[roh] as Array).append(sid)
 
-		# Verkaufserloese (Steinkohle ueber Hafen zu besserem Exportpreis bis Kapazitaet)
-		if verkauf > 0.0:
+	# 1. Vorhandener Lagerbestand (plus eigene Foerderung im Umkreis) nach Vorrang verteilen
+	var zugaenge_fest: Dictionary = _berechne_lager_zugaenge(s, lager_ids, false)
+	var foerd_in: Dictionary = {}
+	# Nur echter Bestand im Lager zaehlt als sicherer Wintervorrat!
+	var _unused_z: Dictionary = zugaenge_fest
+	var _unused_f: Dictionary = foerd_in
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var stand: float = maxf(0.0, float(lo.get("stand", 0.0)))
+		for kw_id: String in ziele_je_lager[lid]:
+			if stand <= 0.01:
+				break
+			var offen: float = maxf(0.0, float(winter_bedarf.get(kw_id, 0.0)) - float(gedeckt_res.get(kw_id, 0.0)))
+			var gib: float = minf(offen, stand)
+			gedeckt_res[kw_id] = float(gedeckt_res.get(kw_id, 0.0)) + gib
+			stand -= gib
+
+	# 2. Kraftwerke ohne Lager: nur bis zur krisensicheren Direktgrenze (kleine / alt zuerst)
+	for roh: String in LISTE:
+		var liste: Array = kw_ohne_lager[roh]
+		if liste.is_empty():
+			continue
+		liste.sort_custom(func(a: String, b: String) -> bool:
+			var ba: float = float(winter_bedarf.get(a, 0.0))
+			var bb: float = float(winter_bedarf.get(b, 0.0))
+			if absf(ba - bb) > 1e-6:
+				return ba < bb
+			return a < b
+		)
+		var sicher_pool: float = float(DIREKT_GRENZE_KRISE[roh])
+		for kw_id: String in liste:
+			var wb: float = float(winter_bedarf[kw_id])
+			var gib_s: float = minf(wb, sicher_pool)
+			gedeckt_res[kw_id] = gib_s
+			sicher_pool = maxf(0.0, sicher_pool - gib_s)
+
+	for kw_id: String in winter_bedarf:
+		var wb: float = float(winter_bedarf[kw_id])
+		if wb <= 1e-6:
+			erg[kw_id] = 1.0
+		else:
+			erg[kw_id] = clampf(float(gedeckt_res[kw_id]) / wb, 0.0, 1.0)
+	return erg
+
+
+static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Array) -> Dictionary:
+	var sites: Dictionary = s.get("sites", {})
+	var m_akt: int = int(s.get("m", 0))
+	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
+	var zuord: Dictionary = _lager_zuordnung_info(s)
+	var lager_ids: Array[String] = zuord["lager_ids"]
+	var ziele_je_lager: Dictionary = zuord["ziele_je_lager"]
+	var lager_je_kw: Dictionary = zuord["lager_je_kw"]
+
+	var zugaenge: Dictionary = _berechne_lager_zugaenge(s, lager_ids, buchen)
+	var zugang_map: Dictionary = zugaenge["zugang_je_lager"]
+	var eink_lager_map: Dictionary = zugaenge["einkauf_kosten_je_lager"]
+	var transp_in_map: Dictionary = zugaenge["transport_in_je_lager"]
+
+	# Tatsaechlicher Monatsverbrauch je fossilem Kraftwerk aus d.gen
+	var verbrauch_kw: Dictionary = {}
+	var d_fuel_kw_tsd: float = 0.0
+	var verbrauch_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	var kw_ids_fossil: Array[String] = []
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var roh: String = kraftwerk_roh(o)
+		if roh.is_empty():
+			continue
+		kw_ids_fossil.append(sid)
+		var verb: float = _kraftwerk_bedarf_aus_d(s, o, d)
+		verbrauch_kw[sid] = verb
+		verbrauch_je_roh[roh] = float(verbrauch_je_roh[roh]) + verb
+		var mc_o: float = RegelnDaten.brennstoff_kosten_je_mwh(s, o)
+		d_fuel_kw_tsd += verb * mc_o * 0.001
+		if buchen and verb > 0.1:
+			o["letzter_verbrauch"] = RegelnLand.runde_stellen(verb, 1)
+
+	# 1. Lager beliefern ihre zugeordneten Kraftwerke in Vorrang-Reihenfolge
+	var stand_neu: Dictionary = {}
+	var abgang_je_lager: Dictionary = {}
+	var ziele_details_je_lager: Dictionary = {}
+	var gedeckt_aus_lager: Dictionary = {}
+	var transport_out_tsd: float = 0.0
+	var transport_in_tsd: float = 0.0
+
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var roh: String = lager_roh(lo)
+		var kap: float = float(RegelnDaten.ARTEN[lo["k"]]["kap"])
+		var verf: float = maxf(0.0, float(lo.get("stand", 0.0)) + float(zugang_map.get(lid, 0.0)))
+		var abg: float = 0.0
+		var z_det: Array[Dictionary] = []
+		transport_in_tsd += float(transp_in_map.get(lid, 0.0))
+
+		for kw_id: String in ziele_je_lager[lid]:
+			var kw: Dictionary = sites[kw_id]
+			var km: float = RegelnLand.abstand(lo, kw)
+			var offen: float = maxf(0.0, float(verbrauch_kw.get(kw_id, 0.0)) - float(gedeckt_aus_lager.get(kw_id, 0.0)))
+			var gib: float = minf(offen, verf)
+			var weg_tsd: float = gib * km * transport_satz(roh) * 0.001
+			verf -= gib
+			abg += gib
+			transport_out_tsd += weg_tsd
+			gedeckt_aus_lager[kw_id] = float(gedeckt_aus_lager.get(kw_id, 0.0)) + gib
+			z_det.append({
+				"id": kw_id,
+				"menge": RegelnLand.runde_stellen(gib, 1),
+				"km": RegelnLand.runde_stellen(km, 1),
+				"weg_eur": RegelnLand.runde_stellen(weg_tsd, 2),
+			})
+		stand_neu[lid] = clampf(verf, 0.0, kap)
+		abgang_je_lager[lid] = abg
+		ziele_details_je_lager[lid] = z_det
+
+	# 2. Direktkauf fuer Kraftwerke ohne Lager (Tagespreis + Aufschlag)
+	var direkt_kw: Dictionary = {}
+	var direkt_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	var direkt_kosten_tsd: float = 0.0
+	for kw_id: String in kw_ids_fossil:
+		var verb: float = float(verbrauch_kw[kw_id])
+		var aus_lg: float = float(gedeckt_aus_lager.get(kw_id, 0.0))
+		var rest: float = maxf(0.0, verb - aus_lg)
+		direkt_kw[kw_id] = rest
+		if rest > 0.01:
+			var kw: Dictionary = sites[kw_id]
+			var roh: String = kraftwerk_roh(kw)
+			var p_dir: float = tagespreis(s, roh, m_akt, hat_hafen) * (1.0 + DIREKT_AUFSCHLAG)
+			if String(kw["k"]) == "alt":
+				# Altdorfs Startkraftwerk bleibt im Startfeld planbar, spuert aber eine Gaskrise
+				p_dir = RegelnDaten.brennstoff_kosten_je_mwh(s, kw)
+			direkt_kosten_tsd += rest * p_dir * 0.001
+			direkt_einkauf_je_roh[roh] = float(direkt_einkauf_je_roh[roh]) + rest
+
+	# 3. Ueberschuss aus eigener Foerderung verkaufen (nach roh_regel)
+	var verkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	var verkauf_tsd: float = 0.0
+	var foerd_rest: Dictionary = zugaenge["foerd_rest"]
+	var foerd_roh: Dictionary = zugaenge["foerd_roh"]
+	var hafen_rest: float = hafen_kapazitaet(s)
+	for fid: String in foerd_rest:
+		var ueb: float = float(foerd_rest[fid])
+		if ueb <= 0.01:
+			continue
+		var r_f: String = String(foerd_roh[fid])
+		var regel: String = standard_regel(s, r_f)
+		if regel == "ueberschuss" or regel == "alles":
+			verkauf_je_roh[r_f] = float(verkauf_je_roh[r_f]) + ueb
+	for r: String in LISTE:
+		var vk_m: float = float(verkauf_je_roh[r])
+		if vk_m > 0.01:
+			var p_vk_in: float = verkaufspreis(s, r, false)
+			var p_vk_ex: float = verkaufspreis(s, r, true)
 			if r == "steinkohle" and hat_hafen and hafen_rest > 0.0:
-				var h_aus: float = minf(verkauf, hafen_rest)
+				var h_aus: float = minf(vk_m, hafen_rest)
 				hafen_rest -= h_aus
-				verkauf_tsd += h_aus * p_verk_ex * 0.001 + (verkauf - h_aus) * p_verk_in * 0.001
+				verkauf_tsd += h_aus * p_vk_ex * 0.001 + (vk_m - h_aus) * p_vk_in * 0.001
 			else:
-				verkauf_tsd += verkauf * p_verk_in * 0.001
+				verkauf_tsd += vk_m * p_vk_in * 0.001
 
-		vorrat[r] = minf(vorr, kap) if kap > 0.0 else 0.0
-		var reicht: float = (float(vorrat[r]) / verb) if verb > 1e-6 else (99.0 if float(vorrat[r]) > 0.0 else 0.0)
+	# 4. Tatsaechliche Brennstoffausgaben zusammenfassen & Einstandswert fuer faire Gewinnsteuer
+	var lager_kauf_tsd: float = 0.0
+	var lager_verbrauch_einstand_tsd: float = 0.0
+	var einstand_neu: Dictionary = {}
+	for lid: String in lager_ids:
+		var lo: Dictionary = sites[lid]
+		var roh_e: String = lager_roh(lo)
+		var stand_alt: float = maxf(0.0, float(lo.get("stand", 0.0)))
+		var p_alt: float = float(lo.get("einstandspreis", marktpreis(s, roh_e)))
+		var zug_l: float = float(zugang_map.get(lid, 0.0))
+		var eink_l: float = float(eink_lager_map.get(lid, 0.0))
+		lager_kauf_tsd += eink_l
+		var ges_mwh: float = stand_alt + zug_l
+		var p_mix: float = ((stand_alt * p_alt + eink_l * 1000.0) / ges_mwh) if ges_mwh > 0.1 else p_alt
+		einstand_neu[lid] = p_mix
+		lager_verbrauch_einstand_tsd += float(abgang_je_lager.get(lid, 0.0)) * p_mix * 0.001
+	var vertrag_kauf_tsd: float = float(zugaenge["vertrag_kosten_fix_tsd"])
+	var echte_brenn_ausgaben_tsd: float = lager_kauf_tsd + vertrag_kauf_tsd + direkt_kosten_tsd
+	# Anpassung gegenueber d["fuels"] (in d["fuels"] wurden d_fuel_kw_tsd gebucht)
+	var ersparnis_tsd: float = d_fuel_kw_tsd - echte_brenn_ausgaben_tsd
+	var transport_ges_tsd: float = transport_in_tsd + transport_out_tsd
+	# Steuer-Korrektur: Vorratskauf ist kein Betriebsverlust und Entnahme kein Scheingewinn
+	var steuer_korrektur: float = (lager_kauf_tsd + vertrag_kauf_tsd) - lager_verbrauch_einstand_tsd
+
+	# 5. Beim Buchen: Lagerstaende, Historie & Ereignisse schreiben
+	if buchen:
+		var vorrat_sum: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+		for lid: String in lager_ids:
+			var lo: Dictionary = sites[lid]
+			var roh: String = lager_roh(lo)
+			var kap: float = float(RegelnDaten.ARTEN[lo["k"]]["kap"])
+			var st_n: float = RegelnLand.runde_stellen(float(stand_neu[lid]), 1)
+			lo["stand"] = st_n
+			lo["einstandspreis"] = RegelnLand.runde_stellen(float(einstand_neu.get(lid, marktpreis(s, roh))), 2)
+			vorrat_sum[roh] = float(vorrat_sum[roh]) + st_n
+			if not lo.has("stand_hist") or not (lo["stand_hist"] is Array):
+				lo["stand_hist"] = []
+			var sh: Array = lo["stand_hist"]
+			sh.append(st_n)
+			if sh.size() > 12:
+				lo["stand_hist"] = sh.slice(sh.size() - 12)
+			var abg_l: float = float(abgang_je_lager.get(lid, 0.0))
+			var reicht_l: float = (st_n / abg_l) if abg_l > 0.1 else (99.0 if st_n > 0.1 else 0.0)
+			if abg_l > 0.1 and (reicht_l < 1.5 or (kap > 0.0 and st_n / kap < 0.15 and reicht_l < 2.5)):
+				var leer_m: int = m_akt + maxi(1, int(ceil(reicht_l))) if st_n > 0.1 else m_akt
+				ev.append({
+					"t": "vorrat_knapp",
+					"lager": lid,
+					"name": String(lo.get("n", lid)),
+					"reicht_monate": RegelnLand.runde_stellen(reicht_l, 1),
+					"anteil": RegelnLand.runde_stellen(st_n / kap if kap > 0.0 else 0.0, 3),
+					"leer_im": leer_m,
+				})
+		s["vorrat"] = vorrat_sum
+		if not s.has("roh_hist") or not (s["roh_hist"] is Dictionary):
+			s["roh_hist"] = {}
+		var rh: Dictionary = s["roh_hist"]
+		for r: String in LISTE:
+			if not rh.has(r) or not (rh[r] is Array):
+				rh[r] = []
+			var arr_r: Array = rh[r]
+			arr_r.append(RegelnLand.runde_stellen(float(vorrat_sum[r]), 1))
+			if arr_r.size() > 12:
+				rh[r] = arr_r.slice(arr_r.size() - 12)
+
+		# Ereignis fuer Kraftwerke ohne ausreichenden Brennstoff
+		var kw_fak: Dictionary = kraftwerk_faktoren(s)
+		for kw_id: String in kw_ids_fossil:
+			var fak_k: float = float(kw_fak.get(kw_id, 1.0))
+			if fak_k < 0.95:
+				var kw: Dictionary = sites[kw_id]
+				ev.append({
+					"t": "kraftwerk_ohne_brennstoff",
+					"ort": kw_id,
+					"name": String(kw.get("n", kw_id)),
+					"roh": kraftwerk_roh(kw),
+					"faktor": RegelnLand.runde_stellen(fak_k, 2),
+				})
+
+	# 6. Aggregierte Details je Brennstoff (kompatibel zu Regeln.rohstoffe(s))
+	var vorrat_ansicht: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
+	for lid: String in lager_ids:
+		var r_l: String = lager_roh(sites[lid])
+		vorrat_ansicht[r_l] = float(vorrat_ansicht[r_l]) + float(stand_neu[lid])
+
+	var foerd_ges_map: Dictionary = zugaenge["foerd_ges"]
+	var tages_eink: Dictionary = zugaenge["tages_einkauf_je_roh"]
+	var vertrag_eink: Dictionary = zugaenge["vertrag_einkauf_je_roh"]
+	var details: Dictionary = {}
+	for r: String in LISTE:
+		var verb_r: float = float(verbrauch_je_roh[r])
+		var vorr_r: float = float(vorrat_ansicht[r])
+		var reicht_r: float = (vorr_r / verb_r) if verb_r > 1e-6 else (99.0 if vorr_r > 0.0 else 0.0)
+		var eink_ges: float = float(tages_eink[r]) + float(vertrag_eink[r]) + float(direkt_einkauf_je_roh[r])
 		details[r] = {
-			"foerderung": RegelnLand.runde_stellen(foerd, 1),
-			"verbrauch": RegelnLand.runde_stellen(verb, 1),
-			"vorrat": RegelnLand.runde_stellen(float(vorrat[r]), 1),
-			"reicht_monate": RegelnLand.runde_stellen(reicht, 1),
-			"preis": p_hafen if (r == "steinkohle" and hat_hafen) else p_markt,
-			"einkauf": RegelnLand.runde_stellen(einkauf, 1),
-			"verkauf": RegelnLand.runde_stellen(verkauf, 1),
-			"verkaufspreis": p_verk_ex if (r == "steinkohle" and hat_hafen) else p_verk_in,
-			"regel": regel,
+			"foerderung": RegelnLand.runde_stellen(float(foerd_ges_map[r]), 1),
+			"verbrauch": RegelnLand.runde_stellen(verb_r, 1),
+			"vorrat": RegelnLand.runde_stellen(vorr_r, 1),
+			"reicht_monate": RegelnLand.runde_stellen(reicht_r, 1),
+			"preis": tagespreis(s, r, m_akt, hat_hafen),
+			"einkauf": RegelnLand.runde_stellen(eink_ges, 1),
+			"verkauf": RegelnLand.runde_stellen(float(verkauf_je_roh[r]), 1),
+			"verkaufspreis": verkaufspreis(s, r, hat_hafen),
+			"regel": standard_regel(s, r),
 		}
 
-	var transp: float = transportkosten(s, d)
 	return {
 		"details": details,
 		"ersparnis": ersparnis_tsd,
 		"verkauf_erloes": verkauf_tsd,
-		"transport": transp,
-		"netto": ersparnis_tsd + verkauf_tsd - transp,
+		"transport": transport_ges_tsd,
+		"netto": ersparnis_tsd + verkauf_tsd - transport_ges_tsd,
+		"steuer_korrektur": steuer_korrektur,
+		"zugang_je_lager": zugang_map,
+		"abgang_je_lager": abgang_je_lager,
+		"stand_neu": stand_neu,
+		"ziele_details_je_lager": ziele_details_je_lager,
+		"verbrauch_kw": verbrauch_kw,
+		"gedeckt_aus_lager": gedeckt_aus_lager,
+		"direkt_kw": direkt_kw,
+		"lager_je_kw": lager_je_kw,
+	}
+
+
+static func berechne_monat(s: Dictionary, d: Dictionary, buchen: bool = false, ev: Array = []) -> Dictionary:
+	return _simuliere_monat(s, d, buchen, ev)
+
+
+static func monat_fortschreiben(s: Dictionary, ev: Array) -> void:
+	# Vertraege und Ausfaelle um 1 Monat fortschreiben, neue Ausfaelle pruefen.
+	if not RegelnR2.ist_r2(s):
+		return
+	# 1. Liefervertraege
+	if s.has("liefervertraege") and s["liefervertraege"] is Array:
+		var neu_vt: Array = []
+		for v_v: Variant in s["liefervertraege"]:
+			if not (v_v is Dictionary):
+				continue
+			var vd: Dictionary = v_v
+			var r_n: int = int(vd.get("rest_monate", 0)) - 1
+			vd["rest_monate"] = r_n
+			if r_n > 0:
+				neu_vt.append(vd)
+			else:
+				ev.append({"t": "liefervertrag_ende", "id": String(vd.get("id", "")), "lieferant": String(vd.get("lieferant", "")), "roh": String(vd.get("roh", ""))})
+		s["liefervertraege"] = neu_vt
+
+	# 2. Bestehende Ausfaelle herunterzaehlen
+	if not s.has("lieferausfaelle") or not (s["lieferausfaelle"] is Dictionary):
+		s["lieferausfaelle"] = {}
+	var ausf: Dictionary = s["lieferausfaelle"]
+	var ausf_keys: Array = ausf.keys()
+	for lid: String in ausf_keys:
+		var ad: Variant = ausf[lid]
+		if not (ad is Dictionary):
+			ausf.erase(lid)
+			continue
+		var m_rest: int = int((ad as Dictionary).get("monate", 0)) - 1
+		if m_rest <= 0:
+			ausf.erase(lid)
+		else:
+			(ad as Dictionary)["monate"] = m_rest
+
+	# 3. Neue Lieferausfaelle ab Jahr 2 (m >= 12), hoechstens 1 pro Quartal (nicht im ersten Jahr)
+	var sm: int = int(s.get("m", 0))
+	if sm < 12 or not ausf.is_empty():
+		return
+	var quartal_id: int = int(sm / 3)
+	if int(s.get("letztes_ereignis_quartal", -10)) == quartal_id:
+		return
+
+	# Nur relevante Brennstoffe pruefen (mind. 1 aktives Kraftwerk oder aktiver Liefervertrag)
+	var genutzte_roh: Dictionary = {}
+	for sid: String in s.get("sites", {}):
+		var o: Dictionary = s["sites"][sid]
+		if String(o.get("st", "")) == "ok":
+			var rk: String = kraftwerk_roh(o)
+			if not rk.is_empty() and String(o["k"]) != "alt":
+				genutzte_roh[rk] = true
+	for v_v: Variant in s.get("liefervertraege", []):
+		if v_v is Dictionary and int((v_v as Dictionary).get("rest_monate", 0)) > 0:
+			genutzte_roh[String((v_v as Dictionary).get("roh", ""))] = true
+
+	if genutzte_roh.is_empty():
+		return
+
+	for roh: String in LISTE:
+		if not genutzte_roh.has(roh):
+			continue
+		for vorl: Dictionary in LIEFERANTEN_KATALOG[roh]:
+			var lid: String = String(vorl["id"])
+			var zuv: float = float(vorl["zuverlaessig"])
+			var hat_vt: bool = _aktiver_liefervertrag_fuer(s, lid) != null
+			var chance: float = (1.0 - zuv) * (0.18 if hat_vt else 0.05)
+			if RegelnLand.zufall(s) < chance:
+				var dauer: int = 2 + int(floor(RegelnLand.zufall(s) * 3.0))
+				ausf[lid] = {"roh": roh, "monate": dauer}
+				s["letztes_ereignis_quartal"] = quartal_id
+				ev.append({
+					"t": "lieferausfall",
+					"lieferant": lid,
+					"name": String(vorl["name"]),
+					"roh": roh,
+					"monate": dauer,
+				})
+				return
+
+
+# --- Oeffentliche Abfrage- und Steuerfunktionen (Runde 7) ---
+
+static func _berechne_leer_im(s: Dictionary, stand: float, zugang: float, abgang: float) -> int:
+	var sm: int = int(s.get("m", 0))
+	if abgang <= 0.1:
+		return -1
+	if stand <= 0.1 and zugang < abgang:
+		return sm
+	var netto_abgang: float = abgang - zugang
+	if netto_abgang <= 0.1:
+		return -1
+	var mon: int = maxi(1, int(ceil(stand / netto_abgang)))
+	return sm + mon if mon <= 24 else -1
+
+
+static func lager(s: Dictionary) -> Array:
+	var erg: Array = []
+	var sites: Dictionary = s.get("sites", {})
+	var d: Dictionary = RegelnFinanzlage.monatsmix(s) if RegelnR2.ist_r2(s) else RegelnBilanz._heute_gecached(s)
+	var sim: Dictionary = _simuliere_monat(s, d, false, [])
+	var zugang_map: Dictionary = sim["zugang_je_lager"]
+	var abgang_map: Dictionary = sim["abgang_je_lager"]
+	var ziele_det_map: Dictionary = sim["ziele_details_je_lager"]
+
+	var ids: Array[String] = []
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if ist_lager(String(o.get("k", ""))):
+			ids.append(sid)
+	ids.sort()
+
+	for lid: String in ids:
+		var o: Dictionary = sites[lid]
+		initialisiere_lager(s, o)
+		var roh: String = lager_roh(o)
+		var kap: float = float(RegelnDaten.ARTEN[o["k"]]["kap"])
+		var stand: float = clampf(float(o.get("stand", 0.0)), 0.0, kap)
+		var anteil: float = stand / kap if kap > 0.0 else 0.0
+		var zug: float = float(zugang_map.get(lid, 0.0))
+		var abg: float = float(abgang_map.get(lid, 0.0))
+		var reicht: float = (stand / abg) if abg > 0.1 else (99.0 if stand > 0.1 else 0.0)
+		var leer_im: int = _berechne_leer_im(s, stand, zug, abg)
+		var z_det: Array = ziele_det_map.get(lid, [])
+		erg.append({
+			"id": lid,
+			"name": String(o.get("n", lid)),
+			"roh": roh,
+			"kap": kap,
+			"stand": RegelnLand.runde_stellen(stand, 1),
+			"anteil": RegelnLand.runde_stellen(anteil, 3),
+			"zugang": RegelnLand.runde_stellen(zug, 1),
+			"abgang": RegelnLand.runde_stellen(abg, 1),
+			"reicht_monate": RegelnLand.runde_stellen(reicht, 1),
+			"leer_im": leer_im,
+			"ziele": z_det,
+			"bezug": (o.get("bezug", []) as Array).duplicate(true),
+			"fuellen": (o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10}) as Dictionary).duplicate(true),
+			"reichweite": REICHWEITE,
+		})
+	return erg
+
+
+static func setze_lager(s: Dictionary, id: String, werte: Dictionary) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(id):
+		return "grund.kein_lager"
+	var o: Dictionary = sites[id]
+	var k: String = String(o.get("k", ""))
+	if not ist_lager(k):
+		return "grund.kein_lager"
+	initialisiere_lager(s, o)
+
+	# 1. Optional: Rohstoff beim Kohlelager wechseln (steinkohle <-> braunkohle)
+	if werte.has("roh"):
+		var neu_roh: String = String(werte["roh"])
+		if not lager_roh_erlaubt(k).has(neu_roh):
+			return "grund.rohstoff_ungueltig"
+		if neu_roh != lager_roh(o):
+			o["roh"] = neu_roh
+			o["stand"] = 0.0
+			o["ziele"] = []
+			o["ziele_manuell"] = 0
+			o["bezug"] = _standard_bezug(s, neu_roh, float(o["x"]), float(o["z"]))
+
+	var roh: String = lager_roh(o)
+	var lx: float = float(o["x"])
+	var lz: float = float(o["z"])
+
+	# 2. Ziele pruefen und uebernehmen (Reihenfolge = Vorrang)
+	if werte.has("ziele"):
+		if not (werte["ziele"] is Array):
+			return "grund.ungueltig"
+		var neu_ziele: Array[String] = []
+		for zid_v: Variant in werte["ziele"]:
+			var zid: String = String(zid_v)
+			if neu_ziele.has(zid):
+				continue
+			if not sites.has(zid):
+				return "grund.anderer_ort"
+			var kw: Dictionary = sites[zid]
+			if kraftwerk_roh(kw) != roh:
+				return "grund.rohstoff_passt_nicht"
+			if RegelnLand.hypot(float(kw["x"]) - lx, float(kw["z"]) - lz) > REICHWEITE + 0.01:
+				return "grund.zu_weit_lager"
+			neu_ziele.append(zid)
+		o["ziele"] = neu_ziele
+		o["ziele_manuell"] = 0 if bool(werte.get("auto", false)) else 1
+
+	# 3. Bezug pruefen und uebernehmen
+	if werte.has("bezug"):
+		if not (werte["bezug"] is Array):
+			return "grund.ungueltig"
+		var neu_bezug: Array = []
+		for b_v: Variant in werte["bezug"]:
+			if not (b_v is Dictionary):
+				return "grund.ungueltig"
+			var bd: Dictionary = b_v
+			var art: String = String(bd.get("art", ""))
+			var bid: String = String(bd.get("id", ""))
+			var ant: float = clampf(float(bd.get("anteil", 1.0)), 0.0, 1.0)
+			if art == "foerderung":
+				if not sites.has(bid):
+					return "grund.anderer_ort"
+				var fo: Dictionary = sites[bid]
+				var ft: Dictionary = RegelnDaten.ARTEN[fo["k"]]
+				if String(ft["t"]) != "r" or not ft.has("foerd"):
+					return "grund.ungueltig"
+				if String(fo.get("roh", ft.get("roh", ""))) != roh:
+					return "grund.rohstoff_passt_nicht"
+				if RegelnLand.hypot(float(fo["x"]) - lx, float(fo["z"]) - lz) > REICHWEITE + 0.01:
+					return "grund.zu_weit_lager"
+			elif art == "vertrag":
+				var gefunden: bool = false
+				for v_v: Variant in s.get("liefervertraege", []):
+					if v_v is Dictionary:
+						var vd: Dictionary = v_v
+						if String(vd.get("roh", "")) == roh and (String(vd.get("id", "")) == bid or String(vd.get("lieferant", "")) == bid):
+							gefunden = true
+							break
+				if not gefunden:
+					var l_info: Dictionary = _lieferant_eintrag(bid)
+					if l_info.is_empty() or String(l_info["roh"]) != roh:
+						return "grund.unbekannter_vertrag"
+			elif art == "tagespreis":
+				bid = ""
+			else:
+				return "grund.ungueltig"
+			neu_bezug.append({"art": art, "id": bid, "anteil": RegelnLand.runde_stellen(ant, 2)})
+		o["bezug"] = neu_bezug
+
+	# 4. Fuellziel und Fuellmonate
+	if werte.has("fuellen"):
+		if not (werte["fuellen"] is Dictionary):
+			return "grund.ungueltig"
+		var fd: Dictionary = werte["fuellen"]
+		var alt_f: Dictionary = o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10})
+		o["fuellen"] = {
+			"ziel": RegelnLand.runde_stellen(clampf(float(fd.get("ziel", alt_f.get("ziel", 0.9))), 0.0, 1.0), 2),
+			"ab": clampi(int(fd.get("ab", alt_f.get("ab", 4))), 1, 12),
+			"bis": clampi(int(fd.get("bis", alt_f.get("bis", 10))), 1, 12),
+		}
+
+	return ""
+
+
+static func lager_vorschau(s: Dictionary, k: String, x: float, z: float) -> Dictionary:
+	if not ist_lager(k):
+		return {"ziele": [], "km": 0.0, "reicht_monate": 0.0, "spart_monat": 0.0}
+	var t: Dictionary = RegelnDaten.ARTEN[k]
+	var kap: float = float(t["kap"])
+	var roh: String = auto_roh_fuer_lager(s, k, x, z)
+	var sites: Dictionary = s.get("sites", {})
+	var kand: Array[Dictionary] = []
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) == "bau":
+			continue
+		if kraftwerk_roh(o) != roh:
+			continue
+		var dist: float = RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z)
+		if dist <= REICHWEITE + 0.01:
+			kand.append({"id": sid, "km": dist, "bedarf": _kraftwerk_bedarf_schaetzung(s, o, false)})
+	kand.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["km"]) < float(b["km"])
+	)
+	var ziele_ids: Array[String] = []
+	var bedarf_sum: float = 0.0
+	var km_gew: float = 0.0
+	for e: Dictionary in kand:
+		ziele_ids.append(String(e["id"]))
+		var b_e: float = float(e["bedarf"])
+		bedarf_sum += b_e
+		km_gew += float(e["km"]) * b_e
+	var km_schnitt: float = (km_gew / bedarf_sum) if bedarf_sum > 1e-6 else 0.0
+	var reicht: float = (kap * 0.9 / bedarf_sum) if bedarf_sum > 1e-6 else 99.0
+
+	# Geschaetzte monatliche Ersparnis (Tsd. EUR/Monat) bei Sommerfuellung vs. Direktkauf mit Aufschlag
+	var basis_p: float = marktpreis(s, roh)
+	var sommer_p: float = basis_p * saison_preis_faktor(4, roh) # Juli (m=4)
+	var winter_dir_p: float = basis_p * (1.0 + (saison_preis_faktor(10, roh) - 1.0) * 0.5) * (1.0 + DIREKT_AUFSCHLAG)
+	var weg_mwh: float = km_schnitt * transport_satz(roh)
+	var gedeckte_menge: float = minf(bedarf_sum, kap * 0.40)
+	var up_fak: float = RegelnR2.unterhalt_faktor(s) if RegelnR2.ist_r2(s) else 1.0
+	var up_lager: float = float(t.get("up", 16.0)) * up_fak
+	var spart: float = gedeckte_menge * (winter_dir_p - sommer_p - weg_mwh) * 0.001 - up_lager
+
+	return {
+		"ziele": ziele_ids,
+		"km": RegelnLand.runde_stellen(km_schnitt, 1),
+		"reicht_monate": RegelnLand.runde_stellen(reicht, 1),
+		"spart_monat": RegelnLand.runde_stellen(spart, 1),
+		"roh": roh,
+		"reichweite": REICHWEITE,
+	}
+
+
+static func versorgung(s: Dictionary, kraftwerk_id: String) -> Dictionary:
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(kraftwerk_id):
+		return {"roh": "", "lager": [], "bedarf": 0.0, "gedeckt": 0.0, "direkt": 0.0, "reicht_monate": 0.0, "grund": "grund.anderer_ort"}
+	var o: Dictionary = sites[kraftwerk_id]
+	var roh: String = kraftwerk_roh(o)
+	if roh.is_empty():
+		return {"roh": "", "lager": [], "bedarf": 0.0, "gedeckt": 0.0, "direkt": 0.0, "reicht_monate": 0.0, "grund": ""}
+
+	var d: Dictionary = RegelnFinanzlage.monatsmix(s) if RegelnR2.ist_r2(s) else RegelnBilanz._heute_gecached(s)
+	var sim: Dictionary = _simuliere_monat(s, d, false, [])
+	var lager_je_kw: Dictionary = sim["lager_je_kw"]
+	var lg_ids: Array = lager_je_kw.get(kraftwerk_id, [])
+	var lg_out: Array[String] = []
+	var vorrat_sum: float = 0.0
+	for lid_v: Variant in lg_ids:
+		var lid: String = String(lid_v)
+		lg_out.append(lid)
+		if sites.has(lid):
+			vorrat_sum += float(sites[lid].get("stand", 0.0))
+
+	var kw_fak: float = kraftwerk_faktor(s, o)
+	var verbrauch_ist: float = float((sim["verbrauch_kw"] as Dictionary).get(kraftwerk_id, 0.0))
+	var bedarf_schaetz: float = _kraftwerk_bedarf_schaetzung(s, o, false)
+	var bedarf: float = maxf(verbrauch_ist, bedarf_schaetz) if kw_fak < 0.99 else verbrauch_ist
+	var aus_lager: float = float((sim["gedeckt_aus_lager"] as Dictionary).get(kraftwerk_id, 0.0))
+	var direkt: float = float((sim["direkt_kw"] as Dictionary).get(kraftwerk_id, 0.0))
+	var gedeckt: float = aus_lager + direkt
+	if verbrauch_ist < 0.1 and kw_fak > 0.0:
+		# Kraftwerk steht nur aus Lastgruenden still, waere aber versorgt
+		bedarf = bedarf_schaetz
+		if lg_out.is_empty():
+			direkt = bedarf * kw_fak
+			gedeckt = direkt
+		else:
+			gedeckt = minf(bedarf, vorrat_sum)
+			direkt = 0.0
+
+	var reicht: float = 0.0
+	if bedarf > 0.1:
+		if not lg_out.is_empty():
+			reicht = vorrat_sum / bedarf
+		elif kw_fak >= 0.95:
+			reicht = HANDVORRAT_MONATE
+	elif vorrat_sum > 0.1:
+		reicht = 99.0
+
+	var grund: String = ""
+	if kw_fak < 0.05:
+		grund = "grund.kein_brennstoff"
+	elif kw_fak < 0.95:
+		grund = "grund.direktkauf_begrenzt" if lg_out.is_empty() else "grund.vorrat_knapp"
+	elif not lg_out.is_empty() and reicht < 1.5 and bedarf > 0.1:
+		grund = "grund.vorrat_knapp"
+	elif lg_out.is_empty():
+		grund = "grund.kein_lager"
+
+	return {
+		"roh": roh,
+		"lager": lg_out,
+		"bedarf": RegelnLand.runde_stellen(bedarf, 1),
+		"gedeckt": RegelnLand.runde_stellen(gedeckt, 1),
+		"direkt": RegelnLand.runde_stellen(direkt, 1),
+		"reicht_monate": RegelnLand.runde_stellen(reicht, 1),
+		"grund": grund,
+	}
+
+
+static func vorrat_verlauf(s: Dictionary, roh: String, id: String = "") -> Dictionary:
+	var sites: Dictionary = s.get("sites", {})
+	var sm: int = int(s.get("m", 0))
+	var gew_raw: Array = []
+	var kap: float = 0.0
+	var stand_start: float = 0.0
+	var relevante_lager: Array[Dictionary] = []
+
+	if not id.is_empty():
+		if sites.has(id) and ist_lager(String(sites[id]["k"])):
+			var lo: Dictionary = sites[id]
+			initialisiere_lager(s, lo)
+			roh = lager_roh(lo)
+			kap = float(RegelnDaten.ARTEN[lo["k"]]["kap"])
+			stand_start = clampf(float(lo.get("stand", 0.0)), 0.0, kap)
+			gew_raw = (lo.get("stand_hist", []) as Array).duplicate()
+			relevante_lager.append(lo)
+	else:
+		var rh: Dictionary = s.get("roh_hist", {})
+		gew_raw = (rh.get(roh, []) as Array).duplicate()
+		for sid: String in sites:
+			var o: Dictionary = sites[sid]
+			if String(o.get("st", "")) == "ok" and ist_lager(String(o["k"])) and lager_roh(o) == roh:
+				initialisiere_lager(s, o)
+				var kl: float = float(RegelnDaten.ARTEN[o["k"]]["kap"])
+				kap += kl
+				stand_start += clampf(float(o.get("stand", 0.0)), 0.0, kl)
+				relevante_lager.append(o)
+
+	# Genau 12 historische Werte (aeltester zuerst, vorn mit 0.0 auffuellen)
+	var gewesen: Array[float] = []
+	var pad: int = maxi(0, 12 - gew_raw.size())
+	for _i: int in range(pad):
+		gewesen.append(0.0)
+	var start_i: int = maxi(0, gew_raw.size() - 12)
+	for i: int in range(start_i, gew_raw.size()):
+		gewesen.append(RegelnLand.runde_stellen(float(gew_raw[i]), 1))
+
+	# 12 Monate voraussimulieren (Saisonbedarf, Fuellfenster, feste Foerderung & laufende Vertraege)
+	var d: Dictionary = RegelnFinanzlage.monatsmix(s) if RegelnR2.ist_r2(s) else RegelnBilanz._heute_gecached(s)
+	var sim: Dictionary = _simuliere_monat(s, d, false, [])
+	var abg_map: Dictionary = sim["abgang_je_lager"]
+	var basis_abg: float = 0.0
+	var foerd_mon: float = 0.0
+	for lo: Dictionary in relevante_lager:
+		var lid: String = String(lo["id"])
+		var abg_l: float = float(abg_map.get(lid, 0.0))
+		if abg_l <= 0.1:
+			# Falls Kraftwerk gerade stillsteht, typischen Bedarf der Ziele ansetzen
+			for zid: String in _effektive_ziele_ids(s, lo):
+				abg_l += _kraftwerk_bedarf_schaetzung(s, sites[zid], false)
+		basis_abg += abg_l
+		for b_v: Variant in lo.get("bezug", []):
+			if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "foerderung":
+				var fid: String = String((b_v as Dictionary).get("id", ""))
+				if sites.has(fid) and String(sites[fid].get("st", "")) == "ok":
+					foerd_mon += foerderung_ort(s, sites[fid], false) * clampf(float((b_v as Dictionary).get("anteil", 1.0)), 0.0, 1.0)
+
+	var voraus: Array[float] = []
+	var cur: float = stand_start
+	var leer_im: int = -1
+	for step: int in range(12):
+		var m_sim: int = sm + step
+		var km_sim: int = kalender_monat(m_sim)
+		# Saisonale Bedarfsmodulation (Winter hoeher, Sommer niedriger)
+		var saison_last: float = 1.0 + 0.22 * cos(float(km_sim - 1) * PI / 6.0)
+		var abg_m: float = basis_abg * saison_last
+		var zug_m: float = foerd_mon
+
+		# Laufende Liefervertraege in diesem Zukunftsmonat
+		for v_v: Variant in s.get("liefervertraege", []):
+			if v_v is Dictionary:
+				var vd: Dictionary = v_v
+				if String(vd.get("roh", "")) == roh and int(vd.get("rest_monate", 0)) > step:
+					var ausf_v: int = lieferant_ausfall_monate(s, String(vd.get("lieferant", "")))
+					if step >= ausf_v:
+						var ant_v: float = (1.0 / float(relevante_lager.size())) if (not id.is_empty() and not relevante_lager.is_empty()) else 1.0
+						zug_m += float(vd["menge"]) * ant_v
+
+		# Tagespreis-Fuellung fuer jedes beteiligte Lager im Fuellfenster
+		for lo: Dictionary in relevante_lager:
+			var kl: float = float(RegelnDaten.ARTEN[lo["k"]]["kap"])
+			var fl: Dictionary = lo.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10})
+			var hat_tp: bool = false
+			for b_v: Variant in lo.get("bezug", []):
+				if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
+					hat_tp = true
+					break
+			if hat_tp and ist_im_fuellfenster(km_sim, int(fl.get("ab", 4)), int(fl.get("bis", 10))):
+				var ziel_sum: float = kl * clampf(float(fl.get("ziel", 0.9)), 0.0, 1.0)
+				var anteil_l: float = kl / kap if kap > 0.0 else 1.0
+				var cur_l: float = cur * anteil_l + zug_m * anteil_l
+				if cur_l < ziel_sum:
+					zug_m += minf(ziel_sum - cur_l, kl * 0.55)
+
+		cur = clampf(cur + zug_m - abg_m, 0.0, kap)
+		voraus.append(RegelnLand.runde_stellen(cur, 1))
+		if leer_im < 0 and cur <= 0.1 and abg_m > 0.1:
+			leer_im = m_sim
+
+	return {
+		"gewesen": gewesen,
+		"voraus": voraus,
+		"kap": kap,
+		"leer_im": leer_im,
 	}
 
 
 static func uebersicht(s: Dictionary, d_tag: Dictionary = {}) -> Dictionary:
-	var d: Dictionary = d_tag if not d_tag.is_empty() else RegelnBilanz._heute_gecached(s)
+	var d: Dictionary = d_tag if not d_tag.is_empty() else (RegelnFinanzlage.monatsmix(s) if RegelnR2.ist_r2(s) else RegelnBilanz._heute_gecached(s))
 	return berechne_monat(s, d, false)["details"]
