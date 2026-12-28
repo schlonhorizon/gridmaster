@@ -194,10 +194,11 @@ func _zug(b: Bauen) -> Array:
 		var d := Vector2(von.x, von.z).distance_to(b.zug.punkt)
 		return [[Texte.km(d)]]
 	var p: Dictionary = b.zug.plan
-	if not p.has("d"):
-		return [[Texte.grund(p.get("e", "")), Werte.ROT]]
-	if p.e:
-		return [[Texte.grund(p.e), Werte.ROT]]
+	if not p.has("d") or p.e:
+		var g := str(p.get("e", ""))
+		return [[Texte.grund(g), Werte.ROT]] + (_weiter_weg(b) if g.begins_with("grund.zu_weit") else [])
+	if b.zug.has("um"):
+		return [[Texte.t("leitung.plan2", [Spiel.ort(b.zug.nach).n, Texte.geld(p.c)])], [Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])], [Texte.t("umhaengen.alte_bleibt"), Werte.LEISE]]
 	var z: Array = [[Texte.t("leitung.plan2", [Spiel.ort(b.zug.nach).n, Texte.geld(p.c)])],
 		[Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])]]
 	if (p.opts as Array).size() > 1:
@@ -208,6 +209,16 @@ func _zug(b: Bauen) -> Array:
 		z.insert(1, [Texte.t("leitungsart.%d" % b.zug.wie)])
 	if arten.size() > 1:
 		z.append([Texte.t("leitung.wechsel_art", [Texte.t("leitungsart.%d" % arten[(arten.find(b.zug.wie) + 1) % arten.size()])])])
+	return z
+
+
+## Was hilft, wenn ein Ort zu weit weg ist
+static func _weiter_weg(b: Bauen) -> Array:
+	var z: Array = [[Texte.t("leitung.hilft_schaltpunkt"), Werte.LEISE]]
+	for id: String in [b.zug.von, b.zug.nach]:
+		var t := Spiel.art(Spiel.ort(id))
+		if t.t == "n" and not (t.lv as Array).any(func(v: Variant) -> bool: return int(v) >= 1):
+			z.append([Texte.t("leitung.hilft_netzanschluss"), Werte.LEISE])
 	return z
 
 

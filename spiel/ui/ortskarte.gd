@@ -233,6 +233,7 @@ func _linie(l: Dictionary) -> void:
 			_satz(Texte.grund(r.grund))
 		if not r.laeuft:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
+		_umhaengen(l)
 		_abreissen(l)
 		return
 	if not p.is_empty():
@@ -293,7 +294,31 @@ func _linie(l: Dictionary) -> void:
 		_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.zweite"), Texte.geld(q.c)]), q.e, func() -> void: bed.verbinde(l.a, l.b, int(l.v)))
 	if m <= 0.8 and Spiel.r2() and not l.get("verstaerkt", 0) and int(Spiel.s.m) >= 5:
 		_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, l))]), Spiel.R.darf_verstaerken(Spiel.s, l), func() -> void: Spiel.verstaerke(id))
+	_umhaengen(l)
 	_abreissen(l)
+
+
+## Ein Ende an einen anderen Ort haengen: Ende waehlen, dann auf der Karte das neue Ziel anklicken
+func _umhaengen(l: Dictionary) -> void:
+	if not Spiel.r2() or Spiel.planung.an or Begleiter.fuehrt():
+		return
+	var id := int(l.id)
+	var neu := Spiel.ersatz_fuer(id)
+	if not neu.is_empty():
+		_satz(Texte.t("umhaengen.laeuft", [_klein(bau_satz(neu))]), "Fett", Werte.GUT)
+		return
+	_satz(Texte.t("umhaengen.ende"))
+	var h := Stil.stapel(6)
+	for ort: String in [l.a, l.b]:
+		var b := Stil.knopf(Spiel.ort(ort).get("n", ort), func() -> void:
+			bed.waehle("", "")
+			bed.bauen.fass_ende(id, ort))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		Tipp.an(b, Spiel.ort(ort).get("n", ort))
+		h.add_child(b)
+	inhalt.add_child(h)
 
 
 ## Im Satz nach einem Komma geht es klein weiter.

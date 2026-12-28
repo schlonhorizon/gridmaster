@@ -433,11 +433,7 @@ func fass_an(von: String) -> void:
 	Ton.spiele("leitung_ansetzen")
 	zug = {von = von, nach = "", wunsch = w0, wie = wie, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
-	var weit := 0.0
-	for v: Variant in Spiel.art(a).lv:
-		var sp: Dictionary = Spiel.spannungen[int(v)]
-		if not sp.has("skill") or Spiel.hat(sp.skill):
-			weit = maxf(weit, sp.max)
+	var weit := _weit(a)
 	reichweite = weit
 	moeglich.clear()
 	var n := 0
@@ -451,6 +447,34 @@ func fass_an(von: String) -> void:
 			moeglich.append(id)
 			n += 1
 	_zeige_reichweite(n, weit, a)
+
+
+## So weit reicht die hoechste Spannung, die ein Ort kann und die freigeschaltet ist.
+static func _weit(w: Dictionary) -> float:
+	var weit := 0.0
+	for v: Variant in Spiel.art(w).lv:
+		var sp: Dictionary = Spiel.spannungen[int(v)]
+		if not sp.has("skill") or Spiel.hat(sp.skill):
+			weit = maxf(weit, sp.max)
+	return weit
+
+
+## Ein Ende einer Leitung in die Hand nehmen, das andere bleibt, wo es ist
+func fass_ende(id: int, ende: String) -> void:
+	lege_weg()
+	Ton.spiele("leitung_ansetzen")
+	var l := Spiel.leitung(id)
+	var fest: String = l.b if str(l.a) == ende else l.a
+	zug = {von = fest, nach = "", wunsch = int(l.v), wie = Leitungsart.von(l), plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO, um = id, ende = ende}
+	reichweite = _weit(Spiel.ort(fest))
+	moeglich.clear()
+	var n := 0
+	for ort: String in Bedienung._alle_orte():
+		if not ort in [fest, ende] and Spiel.meins(Spiel.ort(ort)) and str(Spiel.plane_umhaengen(id, ende, ort).e).get_slice("|", 0) in ["", "grund.kein_geld"]:
+			_ring(n, _ring_ja, Spiel.ort(ort), 0.0)
+			moeglich.append(ort)
+			n += 1
+	_zeige_reichweite(n, reichweite, Spiel.ort(fest))
 
 
 ## Aus einer bestehenden Leitung eine neue herausziehen
@@ -567,7 +591,9 @@ func zeige_weg(punkte: Array, farbe: Color) -> void:
 
 
 func plane_neu() -> void:
-	if zug.linie >= 0:
+	if zug.has("um"):
+		zug.plan = Spiel.plane_umhaengen(zug.um, zug.ende, zug.nach) if zug.nach else {}
+	elif zug.linie >= 0:
 		var ort: String = zug.nach if zug.nach else zug.von
 		zug.plan = Spiel.plane_abzweig(zug.linie, zug.stelle, ort) if ort else {}
 	else:
@@ -587,7 +613,7 @@ func wechsle_spannung() -> void:
 
 ## Einzelleitung, zwei Stromkreise, Erdkabel: was bei dieser Spannung geht
 func wechsle_art() -> void:
-	if zug.is_empty() or zug.linie >= 0:
+	if zug.is_empty() or zug.linie >= 0 or zug.has("um"):
 		return
 	var l := Leitungsart.moeglich(int(zug.plan.get("v", -1)))
 	zug.wie = l[(l.find(zug.wie) + 1) % l.size()]

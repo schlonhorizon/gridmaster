@@ -174,6 +174,10 @@ func frische_auf() -> void:
 			kaputt.append(id)
 	if not kaputt.is_empty():
 		l.append({schluessel = "defekt", symbol = "werkzeug", ton = Werte.ROT, kopf = Texte.t("problem.defekt_1") if kaputt.size() == 1 else Texte.t("problem.defekt_n", [kaputt.size()]), text = Texte.t("problem.defekt_text", [Spiel.ort(kaputt[0]).n]) if kaputt.size() == 1 else "", mehr = _kuerze(kaputt.map(func(id: String) -> Array: return [Spiel.ort(id).n, ""])) if kaputt.size() > 1 else [], hin = func() -> void: bed.zeige("ort", kaputt[0])})
+	## Haengt kein Netzanschluss mehr an etwas, gibt es weder Import noch Export.
+	var grenzen: Array = Spiel.s.sites.keys().filter(func(id: String) -> bool: return Spiel.art(Spiel.ort(id)).t == "n" and Spiel.meins(Spiel.ort(id)))
+	if not grenzen.is_empty() and not Begleiter.fuehrt() and grenzen.all(func(id: String) -> bool: return Spiel.leitungen_von(id).is_empty()):
+		l.append({schluessel = "netzanschluss", symbol = "stecker", ton = Werte.WARN, kopf = Texte.t("problem.netz_ohne"), text = Texte.t("problem.netz_ohne_text"), hin = func() -> void: bed.zeige("ort", grenzen[0])})
 	## Ein Kraftwerk ohne Leitung liefert nichts und kostet trotzdem Unterhalt.
 	var ohne: Array = Spiel.s.sites.keys().filter(func(id: String) -> bool:
 		var o := Spiel.ort(id)

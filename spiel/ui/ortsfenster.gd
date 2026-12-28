@@ -667,7 +667,9 @@ func _grenze(w: Dictionary) -> void:
 	_kopf(w.n, Texte.t("begriff.handel"))
 	if not Spiel.d.gen.has(id):
 		inhalt.add_child(Erklaertext.neu(Texte.t("begriff.netzanschluss.ohne"), INNEN, Werte.NORMAL))
-		_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
+		if not (Spiel.art(w).lv as Array).any(func(v: Variant) -> bool: return int(v) == 0):
+			_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
+		_verbinden(id)
 		return
 	var g: Array = Spiel.d.gen[id]
 	var n: Dictionary = {import_max = 0.0, export_max = 0.0}
@@ -683,6 +685,16 @@ func _grenze(w: Dictionary) -> void:
 	_zeile("ort.z_export_max", Texte.mw_rund(n.export_max))
 	_zeile("begriff.import_kostet", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.import[clampi(int(Spiel.zeit), 0, 23)])]))
 	_zeile("begriff.export_bringt", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.export[clampi(int(Spiel.zeit), 0, 23)])]))
+	_verbinden(id)
+
+
+## Nimmt eine Leitung in die Hand, auf der Karte leuchten die Orte in Reichweite.
+func _verbinden(id: String) -> void:
+	if Begleiter.fuehrt() or not Spiel.meins(Spiel.ort(id)):
+		return
+	_knopf(Texte.t("knopf.verbinden"), "", func() -> void:
+		bed.waehle("", "")
+		bed.bauen.fass_an(id))
 
 
 ## Foerderanlage, Lager oder Hafen: was herauskommt und was sie kostet

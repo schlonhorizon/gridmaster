@@ -323,7 +323,7 @@ func _process(_dt: float) -> void:
 		elif not bauen.zug.is_empty():
 			if not rad_offen:
 				var z := triff_ort(maus, true)
-				var l := _abzweigbar(maus) if z.is_empty() and bauen.zug.von else -1
+				var l := _abzweigbar(maus) if z.is_empty() and bauen.zug.von and not bauen.zug.has("um") else -1
 				bauen.zieh(boden, z if z != bauen.zug.von else "", l, stelle_auf(l, maus) if l >= 0 else Vector2.ZERO)
 		elif not _schiebt:
 			var o := triff_ort(maus)
@@ -460,6 +460,17 @@ func _los(p: Vector2, frei: bool) -> void:
 func _lass_leitung_los(p: Vector2, frei: bool) -> void:
 	var von: String = bauen.zug.von
 	var nach := triff_ort(p, true)
+	if bauen.zug.has("um"):
+		var um: int = bauen.zug.um
+		var ende: String = bauen.zug.ende
+		bauen.lass_leitung()
+		if frei and nach and nach != ende:
+			var g := Spiel.haenge_um(um, ende, nach)
+			if g:
+				meldung.emit(Texte.grund(g), Werte.ROT)
+			else:
+				zeige("linie", um)
+		return
 	if bauen.zug.linie >= 0:
 		var ort := nach if von.is_empty() else von
 		var plan: Dictionary = bauen.zug.plan

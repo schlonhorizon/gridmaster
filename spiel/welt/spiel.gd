@@ -1280,6 +1280,33 @@ func plane(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFAC
 	return R.plane_leitung(planung.stand(), a, b, wunsch, Leitungsart.werte(wie))
 
 
+## Ein Ende einer Leitung an einen anderen Ort haengen, in der Form von plane
+func plane_umhaengen(id: int, ende: String, nach: String) -> Dictionary:
+	var l := leitung(id)
+	var fest: String = l.b if str(l.a) == ende else l.a
+	var p: Dictionary = R.plane_umhaengen(s, id, ende, nach)
+	if float(p.get("km", 0.0)) <= 0.0:
+		return {e = p.e}
+	var weg: Array = plane(fest, nach, int(p.v), Leitungsart.von(l)).get("weg", [])
+	return {e = p.e, c = p.c, d = p.km, v = p.v, mon = p.monate, opts = [p.v], n = 0, weg = weg}
+
+
+## Die alte Leitung bleibt in Betrieb, bis die neue steht.
+func haenge_um(id: int, ende: String, nach: String) -> String:
+	var g: String = R.haenge_um(s, id, ende, nach)
+	if g.is_empty():
+		_geaendert("leitung_fertig")
+	return g
+
+
+## Auftrag, der diese Leitung ersetzt, sonst leer
+func ersatz_fuer(id: int) -> Dictionary:
+	for p: Dictionary in s.proj:
+		if int(p.get("ersetzt_leitung", -1)) == id:
+			return p
+	return {}
+
+
 func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:
 	return R.plane_abzweig(s, id, stelle.x, stelle.y, nach)
 
