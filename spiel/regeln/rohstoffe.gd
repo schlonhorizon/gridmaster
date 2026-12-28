@@ -100,6 +100,9 @@ static func foerderung_map(s: Dictionary) -> Dictionary:
 		var roh: String = String(o.get("roh", t.get("roh", "")))
 		if not erg.has(roh):
 			continue
+		if String(o["k"]) == "tagebau" and RegelnParks.ist_park(o):
+			erg["braunkohle"] = float(erg["braunkohle"]) + RegelnParks.tagebau_foerderung_ort(s, o, false)
+			continue
 		var q_val: float = clampf(float(o.get("q", 0.75)), 0.30, 1.0)
 		erg[roh] = float(erg[roh]) + float(t["foerd"]) * q_val
 	return erg
@@ -174,6 +177,11 @@ static func transportkosten(s: Dictionary, d: Dictionary) -> float:
 static func berechne_monat(s: Dictionary, d: Dictionary, buchen: bool = false) -> Dictionary:
 	# Berechnet (und bucht optional) Foerderung, Vorrat, Einkauf, Verkauf, Ersparnis & Transport in Tsd. EUR.
 	var foerd_map: Dictionary = foerderung_map(s)
+	if buchen:
+		for sid_tb: String in s.get("sites", {}):
+			var o_tb: Dictionary = s["sites"][sid_tb]
+			if String(o_tb.get("st", "")) == "ok" and String(o_tb.get("k", "")) == "tagebau" and RegelnParks.ist_park(o_tb):
+				RegelnParks.tagebau_foerderung_ort(s, o_tb, true)
 	var vorrat: Dictionary = (s.get("vorrat", {}) as Dictionary).duplicate() if not buchen else (s["vorrat"] if s.has("vorrat") and s["vorrat"] is Dictionary else {})
 	if buchen and not s.has("vorrat"):
 		s["vorrat"] = vorrat

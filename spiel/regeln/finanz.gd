@@ -325,14 +325,28 @@ static func projektangebot(s: Dictionary, k: String, x: float, z: float) -> Dict
 	if _zaehle_art(s, "projekt") >= 4:
 		return _projekt_leer("grund.kredit_limit")
 
-	var pos: Array = RegelnLand.einrasten(x, z)
-	var rx: float = float(pos[0])
-	var rz: float = float(pos[1])
-	var bau_grund: String = RegelnBauen.darf_bauen(s, k, rx, rz)
+	var ist_wasser: bool = k == "wasser" or String(t.get("modell", "")) == "wasser"
+	var eff_k: String = k
+	var rx: float
+	var rz: float
+	if ist_wasser and not RegelnLand.wasserstellen_karte().is_empty():
+		var ws: Dictionary = RegelnLand.finde_wasserstelle(x, z, 4.5)
+		if ws.is_empty():
+			return _projekt_leer("grund.nur_wasserstelle")
+		rx = float(ws["x"])
+		rz = float(ws["z"])
+		eff_k = String(ws.get("groesse", "wasser"))
+		if RegelnDaten.ARTEN.has(eff_k):
+			t = RegelnDaten.ARTEN[eff_k]
+	else:
+		var pos: Array = RegelnLand.einrasten(x, z)
+		rx = float(pos[0])
+		rz = float(pos[1])
+	var bau_grund: String = RegelnBauen.darf_bauen(s, eff_k, rx, rz)
 	if not bau_grund.is_empty():
 		return _projekt_leer(bau_grund)
 
-	var baukosten: float = RegelnR2.baukosten_fuer(s, k)
+	var baukosten: float = RegelnR2.baukosten_fuer(s, eff_k)
 	var bon: Dictionary = bonitaet(s)
 	var sd: Dictionary = RegelnR2.schwierigkeit_daten(s)
 	var zins_fak: float = float(sd["zins_fak"])

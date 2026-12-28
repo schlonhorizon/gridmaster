@@ -121,32 +121,37 @@ func _baue_zeile(meta: Dictionary) -> PanelContainer:
 	else:
 		geld_txt = MenueTexte.t("menue.stand.geld", [int(round(geld_wert))])
 
+	var veraltet: bool = bool(meta.get("veraltet", false))
 	var l2: Label = Label.new()
 	l2.theme_type_variation = &"Beschriftung"
-	l2.text = "%s · %s · %s" % [
-		karte_name,
-		String(meta.get("datum_spiel", "")),
-		geld_txt,
-	]
+	if veraltet:
+		l2.text = MenueTexte.t("menue.stand.veraltet")
+	else:
+		l2.text = "%s · %s · %s" % [
+			karte_name,
+			String(meta.get("datum_spiel", "")),
+			geld_txt,
+		]
 	info.add_child(l2)
 
 	var slot_id: String = String(meta["id"])
-	if speicher_modus and not bool(meta.get("autosave", false)):
-		var b_sp: Button = Button.new()
-		b_sp.theme_type_variation = &"KnopfLeise"
-		b_sp.text = MenueTexte.t("menue.stand.speichern")
-		b_sp.pressed.connect(func() -> void: _speichere_auf(slot_id))
-		hbox.add_child(b_sp)
+	if not veraltet:
+		if speicher_modus and not bool(meta.get("autosave", false)):
+			var b_sp: Button = Button.new()
+			b_sp.theme_type_variation = &"KnopfLeise"
+			b_sp.text = MenueTexte.t("menue.stand.speichern")
+			b_sp.pressed.connect(func() -> void: _speichere_auf(slot_id))
+			hbox.add_child(b_sp)
 
-	var b_lad: Button = Button.new()
-	b_lad.theme_type_variation = &"KnopfHaupt"
-	b_lad.text = MenueTexte.t("menue.stand.laden")
-	b_lad.pressed.connect(func() -> void:
-		var daten: Dictionary = Spielstaende.lade(slot_id)
-		if not daten.is_empty():
-			laden_gewaehlt.emit(slot_id, daten)
-	)
-	hbox.add_child(b_lad)
+		var b_lad: Button = Button.new()
+		b_lad.theme_type_variation = &"KnopfHaupt"
+		b_lad.text = MenueTexte.t("menue.stand.laden")
+		b_lad.pressed.connect(func() -> void:
+			var daten: Dictionary = Spielstaende.lade(slot_id)
+			if not daten.is_empty():
+				laden_gewaehlt.emit(slot_id, daten)
+		)
+		hbox.add_child(b_lad)
 
 	var b_del: Button = Button.new()
 	b_del.theme_type_variation = &"KnopfLeise"

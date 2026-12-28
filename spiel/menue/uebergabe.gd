@@ -23,7 +23,7 @@ static func setze_spielstand(slot_id: String, daten: Dictionary) -> void:
 	_auftrag = {
 		"art": "laden",
 		"slot_id": slot_id,
-		"karte": String(daten.get("karte", "buchtal")),
+		"karte": String(daten.get("karte", "buchtal2")),
 		"firmenname": String(daten.get("firmenname", "")),
 		"schwierigkeit": String(daten.get("schwierigkeit", "normal")),
 		"regelwerk": int(daten.get("regelwerk", 1)),

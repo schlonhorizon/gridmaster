@@ -59,9 +59,16 @@ static func _finde_startplatz(s: Dictionary) -> Array[float]:
 	var best_score: float = -1e18
 	var gefunden: bool = false
 
+	var kf: float = RegelnLand.karten_faktor()
+	var such_r: int = int(ceil(32.0 * kf))
+	var schritt: int = maxi(2, int(round(2.0 * kf)))
+	var min_d_akw: float = 8.5 * kf
+	var max_d_akw: float = 18.5 * kf
+	var ziel_d_akw: float = 13.0 * kf
+
 	# Am aeusseren Rand des Startfelds in 20-kV-Reichweite zum alten Kraftwerk suchen
-	for dx_i: int in range(-32, 33, 2):
-		for dz_i: int in range(-32, 33, 2):
+	for dx_i: int in range(-such_r, such_r + 1, schritt):
+		for dz_i: int in range(-such_r, such_r + 1, schritt):
 			var pos: Array = RegelnLand.einrasten(fx + float(dx_i), fz + float(dz_i))
 			var rx: float = float(pos[0])
 			var rz: float = float(pos[1])
@@ -74,7 +81,7 @@ static func _finde_startplatz(s: Dictionary) -> Array[float]:
 			if RegelnLand.fluss_abstand(rx, rz) < 6.0:
 				continue
 			var d_akw: float = RegelnLand.hypot(rx - ref_x, rz - ref_z)
-			if d_akw < 8.5 or d_akw > 18.5:
+			if d_akw < min_d_akw or d_akw > max_d_akw:
 				continue
 			var zu_nah: bool = false
 			var r_netz: float = float(RegelnDaten.ARTEN["netz"]["r"])
@@ -89,7 +96,7 @@ static func _finde_startplatz(s: Dictionary) -> Array[float]:
 			# Moeglichst nah am West-/Nordrand des Startfelds (Kartenrand), gut erreichbar ab akw
 			var rand_dist: float = RegelnLand.hypot(rx - fx, rz - fz)
 			var west_bonus: float = maxf(0.0, ref_x - rx) * 0.6
-			var score: float = rand_dist + west_bonus - absf(d_akw - 13.0) * 0.4
+			var score: float = rand_dist + west_bonus - absf(d_akw - ziel_d_akw) * 0.4
 			if not gefunden or score > best_score:
 				gefunden = true
 				best_score = score
@@ -136,7 +143,7 @@ static func stelle_netzanschluss_sicher(s: Dictionary) -> void:
 	if sites.has("akw") and String(sites["akw"].get("st", "")) == "ok":
 		ziel_id = "akw"
 	else:
-		var best_d: float = 20.5
+		var best_d: float = float(RegelnDaten.spannungen_fuer(s)[0]["max"])
 		for sid: String in sites:
 			if sid == nid:
 				continue

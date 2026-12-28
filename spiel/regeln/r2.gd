@@ -137,6 +137,69 @@ static func co2_kosten_je_mwh(s: Dictionary, o: Dictionary) -> float:
 	return co2_je_mwh(s, o) * co2_preis(s)
 
 
+static func reserve_abgabe(s: Dictionary) -> float:
+	# Runde 6 Abschnitt 6: Dauerhaft negative Reserve kostet Regelenergie-Umlage (Tsd. EUR/Monat),
+	# damit chronischer Mangel keine Rekordgewinne mehr abwirft (ab 3. Mangelmonat, >2,5 MW Defizit).
+	# Wer bereits aktiv ein regelbares Kraftwerk oder einen Speicher baut, zahlt waehrend der Bauzeit nur die Haelfte.
+	if not ist_r2(s):
+		return 0.0
+	var st: Dictionary = s.get("st", {})
+	var mon: int = int(st.get("reserve_mangel_monate", 0))
+	var def_mw: float = float(st.get("reserve_defizit_mw", 0.0))
+	if mon < 3 or def_mw <= 2.5:
+		return 0.0
+	var schw: String = String(s.get("schwierigkeit", "normal"))
+	var satz: float = 11.0
+	if schw == "entspannt":
+		satz = 7.0
+	elif schw == "hart":
+		satz = 16.0
+	var dauer_fak: float = minf(1.8, 0.60 + float(mon - 2) * 0.20)
+	var bau_rabatt: float = 1.0
+	var sites: Dictionary = s.get("sites", {})
+	for p: Dictionary in s.get("proj", []):
+		var pt: String = String(p.get("t", ""))
+		if pt == "site" or pt == "ausbau":
+			var pid: String = String(p.get("id", ""))
+			if sites.has(pid):
+				var src_p: String = String(RegelnDaten.ARTEN[sites[pid]["k"]].get("src", ""))
+				if src_p == "gas" or src_p == "oel" or src_p == "kohle" or src_p == "braun" or src_p == "wasser" or src_p == "bio" or src_p == "geo" or src_p == "atom" or src_p == "bat" or src_p == "psw":
+					bau_rabatt = 0.5
+					break
+	return def_mw * satz * dauer_fak * bau_rabatt * unterhalt_faktor(s)
+
+
+static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
+	if not ist_r2(s):
+		return
+	var st: Dictionary = s.get("st", {})
+	var sm: int = int(s.get("m", 0))
+	if sm < 12 or RegelnDaten.kunden(s).is_empty():
+		st["reserve_mangel_monate"] = 0
+		st["reserve_defizit_mw"] = 0.0
+		return
+	var res_d: Dictionary = RegelnStromdaten.reserve(s)
+	var res_mw: float = float(res_d.get("reserve", 0.0))
+	if res_mw < -2.5:
+		var mon_neu: int = int(st.get("reserve_mangel_monate", 0)) + 1
+		var def_mw: float = RegelnLand.runde_stellen(absf(res_mw), 2)
+		st["reserve_mangel_monate"] = mon_neu
+		st["reserve_defizit_mw"] = def_mw
+		if mon_neu == 2 or mon_neu == 3 or mon_neu % 6 == 0:
+			ev.append({
+				"t": "reserve_knapp",
+				"defizit": def_mw,
+				"monate": mon_neu,
+				"abgabe": RegelnLand.runde_stellen(reserve_abgabe(s), 1),
+			})
+	else:
+		var mon_alt: int = int(st.get("reserve_mangel_monate", 0))
+		var mon_neu: int = maxi(0, mon_alt - 2)
+		st["reserve_mangel_monate"] = mon_neu
+		if mon_neu == 0:
+			st["reserve_defizit_mw"] = 0.0
+
+
 static func gewinnsteuer(s: Dictionary, pf_vor_steuer: float) -> float:
 	# Progressive Unternehmenssteuer/Regulierungsabgabe ab 120 Tsd. EUR Monatsgewinn (gleich fuer alle Schwierigkeiten).
 	if not ist_r2(s) or pf_vor_steuer <= 120.0:
@@ -181,15 +244,18 @@ static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
 	if wert < 0.70:
 		unterhalt_fak = RegelnLand.lerp64(2.2, 1.0, RegelnLand.clamp64((wert - 0.15) / 0.55, 0.0, 1.0))
 
+	var monate_rest: float = maxf(0.0, leben - alter)
 	var ausfall_risiko: float = 0.0
-	if wert < 0.45:
+	# Runde 6: Niemand faellt wegen Alters aus, bevor die 24-Monate-Warnung kam und die Laufzeit abgelaufen ist.
+	if alter >= leben and bool(o.get("alter_gewarnt", 0)):
 		var sd: Dictionary = schwierigkeit_daten(s)
-		var roh_risiko: float = RegelnLand.lerp64(0.24, 0.02, RegelnLand.clamp64((wert - 0.15) / 0.30, 0.0, 1.0))
+		var roh_risiko: float = RegelnLand.lerp64(0.24, 0.04, RegelnLand.clamp64((wert - 0.15) / 0.30, 0.0, 1.0))
 		ausfall_risiko = RegelnLand.clamp64(roh_risiko * float(sd["alter_ausfall_fak"]), 0.0, 0.45)
 
 	return {
 		"alter": alter,
 		"leben": leben,
+		"monate_rest": int(ceil(monate_rest)),
 		"wert": wert,
 		"max_wert": max_wert,
 		"leistung_fak": leistung_fak,
@@ -199,7 +265,71 @@ static func zustand(s: Dictionary, o: Dictionary) -> Dictionary:
 	}
 
 
+static func altern(s: Dictionary) -> Array:
+	var erg: Array = []
+	if not ist_r2(s):
+		return erg
+	var sites: Dictionary = s.get("sites", {})
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		var st_s: String = String(o.get("st", ""))
+		if st_s == "bau":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if String(t["t"]) != "g" or bool(t.get("priv", 0)):
+			continue
+		if RegelnParks.ist_park(o) and RegelnParks.zaehle_zellen(o, "ok") <= 0:
+			continue
+		var z: Dictionary = zustand(s, o)
+		var rest: int = int(z.get("monate_rest", 999))
+		if rest <= 24:
+			erg.append({
+				"id": sid,
+				"monate_rest": rest,
+				"kosten": modernisierungskosten(s, o),
+				"geplant": int(o.get("mod_geplant", -1)),
+			})
+	erg.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["monate_rest"]) != int(b["monate_rest"]):
+			return int(a["monate_rest"]) < int(b["monate_rest"])
+		return String(a["id"]) < String(b["id"])
+	)
+	return erg
+
+
+static func plane_modernisierung(s: Dictionary, ort_id: String, monat: int) -> String:
+	if not ist_r2(s):
+		return "grund.nur_regelwerk2"
+	var sites: Dictionary = s.get("sites", {})
+	if not sites.has(ort_id):
+		return "grund.anderer_ort"
+	var o: Dictionary = sites[ort_id]
+	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+	if String(t["t"]) != "g" or bool(t.get("priv", 0)):
+		return "grund.nicht_modernisierbar"
+	if monat < 0:
+		o.erase("mod_geplant")
+		return ""
+	var z: Dictionary = zustand(s, o)
+	if int(z["mod"]) >= 2:
+		return "grund.max_modernisiert"
+	var sm: int = int(s.get("m", 0))
+	if monat < sm:
+		return "grund.monat_vergangen"
+	if monat == sm:
+		var g_mod: String = darf_modernisieren(s, o)
+		if not g_mod.is_empty():
+			return g_mod
+		modernisiere(s, o)
+		o.erase("mod_geplant")
+		return ""
+	o["mod_geplant"] = monat
+	return ""
+
+
 static func modernisierungskosten(s: Dictionary, o: Dictionary) -> float:
+	if RegelnParks.ist_park(o):
+		return RegelnParks.modernisierungskosten(s, o)
 	var k: String = String(o["k"])
 	var t: Dictionary = RegelnDaten.ARTEN[k]
 	var basis_c: float = baukosten_fuer(s, k)
@@ -259,10 +389,13 @@ static func modernisiere(s: Dictionary, o: Dictionary) -> bool:
 
 static func bauarten(s: Dictionary) -> Array[String]:
 	var rw: int = int(s.get("regelwerk", 1))
+	const VERALTET_R2: Array[String] = ["wind", "wind_m", "wind_g", "solar", "solar_m", "solar_g", "off", "off_g", "wasser_m", "wasser_g"]
 	var erg: Array[String] = []
 	for k: String in RegelnDaten.ARTEN:
 		var t: Dictionary = RegelnDaten.ARTEN[k]
 		if t.has("b") and int(t.get("rw", 1)) <= rw:
+			if rw >= 2 and VERALTET_R2.has(k):
+				continue
 			erg.append(k)
 	return erg
 
@@ -392,7 +525,8 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 	var roh_ersp: float = float(roh_monat.get("ersparnis", 0.0))
 	var roh_transp: float = float(roh_monat.get("transport", 0.0))
 	var umw_strafe: float = float(umw_monat.get("strafe", 0.0))
-	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - fix_ges
+	var res_abg: float = reserve_abgabe(s)
+	var pf_vor: float = rev + expr + roh_verk + roh_ersp - fuels - co2c - impc - ppa - comp - lossc - roh_transp - umw_strafe - res_abg - fix_ges
 	var steuer: float = gewinnsteuer(s, pf_vor)
 
 	var kw_up: float = 0.0
@@ -428,6 +562,7 @@ static func monatsverlauf_details(s: Dictionary, d: Dictionary, zinsen: float, t
 			"verlust": RegelnLand.runde_stellen(lossc, 2),
 			"transport": RegelnLand.runde_stellen(roh_transp, 2),
 			"umwelt": RegelnLand.runde_stellen(umw_strafe, 2),
+			"reserve": RegelnLand.runde_stellen(res_abg, 2),
 			"unterhalt": RegelnLand.runde_stellen(unterhalt, 2),
 			"zinsen": RegelnLand.runde_stellen(zinsen, 2),
 			"tilgung": RegelnLand.runde_stellen(tilgung, 2),
@@ -490,7 +625,8 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		var basis_pr: float = float(o["pr"]) if (o.has("pr") and float(o["pr"]) != 0.0) else float(t["pr"])
 		var gv: Dictionary = RegelnIdeen.vertrag_fuer_kunde(s, id) if r2 else {}
 		var zuf_fak: float = RegelnRohstoffe.dorf_zufriedenheit_faktor(s, o) if r2 else 1.0
-		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0))) * zuf_fak
+		var nf_preis_fak: float = RegelnNotfall.kunde_preis_faktor(s, o) if r2 else 1.0
+		var pr_eff: float = basis_pr * (kundenpreis_faktor(s) if r2 else 1.0) * (1.0 + float(gv.get("bonus", 0.0))) * zuf_fak * nf_preis_fak
 		var strafe: float = (float(schwierigkeit_daten(s)["ausfall_strafe"]) if r2 else 150.0) * float(gv.get("strafe_fak", 1.0))
 		var ein: float = s_sum * pr_eff * 0.03
 		if r2 and bool(o.get("on", 0)) and RegelnOekostrom.tarif_von(o) == "gruen":
@@ -537,14 +673,15 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		else:
 			brenn = mwh_tag * f_mc * 0.03
 		var co2_k: float = mwh_tag * c_mc * 0.03
+		var basis_up_g: float = RegelnParks.unterhalt_basis(s, o) if (r2 and RegelnParks.ist_park(o)) else float(t.get("up", 0.0))
 		var kw_up_fak: float = float(schwierigkeit_daten(s).get("kw_up_fak", 1.0)) if r2 else 1.0
 		var off_fak: float = 2.0 if (r2 and String(t.get("modell", "")) == "off" and int(t.get("stufe", 1)) == 1) else 1.0
-		var up_k: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
+		var up_k: float = basis_up_g * kw_up_fak * off_fak * up_fak * float(z["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 		var ausgaben: float = brenn + ppa_k + co2_k + up_k
 		var mwh_monat: float = mwh_tag * 30.0
 		var kosten_mwh: float = (ausgaben * 1000.0) / mwh_monat if mwh_monat > 1e-6 else 0.0
 
-		var up_frisch: float = float(t.get("up", 0.0)) * kw_up_fak * off_fak * up_fak
+		var up_frisch: float = basis_up_g * kw_up_fak * off_fak * up_fak
 		var ersparnis_mod: float = maxf(0.0, up_k - up_frisch)
 		var empfehlung: String = "ok"
 		if r2 and not bool(t.get("priv", 0)):
@@ -614,7 +751,8 @@ static func ertrag(s: Dictionary, o: Dictionary, d_vorgabe: Dictionary = {}) -> 
 		}
 
 	var z_k: Dictionary = zustand(s, o) if r2 else {"unterhalt_fak": 1.0}
-	var up_n: float = float(t.get("up", 0.0)) * up_fak * float(z_k["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
+	var basis_up_n: float = RegelnParks.unterhalt_basis(s, o) if (r2 and RegelnParks.ist_park(o)) else float(t.get("up", 0.0))
+	var up_n: float = basis_up_n * up_fak * float(z_k["unterhalt_fak"]) if String(o["st"]) == "ok" else 0.0
 	var ausl_tr: float = 0.0
 	if t.has("tr") and (d.get("tr", {}) as Dictionary).has(id):
 		var cap_tr: float = float(t["tr"]) * (1.5 if RegelnDaten.hat_faehigkeit(s, "trafo") else 1.0)
@@ -645,7 +783,7 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 	var leitungen_up: float = 0.0
 	for l: Dictionary in s.get("lines", []):
 		if String(l["st"]) == "ok":
-			leitungen_up += float(l["d"]) * RegelnDaten.LEITUNG_UNTERHALT[int(l["v"])] * up_fak
+			leitungen_up += RegelnDaten.leitung_unterhalt_wert(s, l, up_fak)
 	var kredite: float = RegelnFinanz.monatsrate_summe(s) if r2 else 0.0
 	if not r2:
 		for x: Dictionary in s.get("loans", []):
@@ -657,24 +795,31 @@ static func firmenkosten_netto(s: Dictionary, d: Dictionary) -> float:
 		var roh_res: Dictionary = RegelnRohstoffe.berechne_monat(s, d, false)
 		var umw_res: Dictionary = RegelnUmwelt.berechne(s, d)
 		var oeko_res: Dictionary = RegelnOekostrom.tarif_netto_tsd(s, d)
+		var res_abg: float = reserve_abgabe(s)
 		var vor_steuer: float = (
 			float(d["rev"]) + float(d["expr"])
 			- float(d["fuels"]) - float(d.get("co2c", 0.0))
 			- float(d["impc"]) - float(d["ppa"])
 			- float(d["comp"]) - float(d["lossc"])
 			- RegelnDaten.fixkosten(s)
-			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"])
+			+ float(roh_res["netto"]) - float(umw_res["strafe"]) + float(oeko_res["delta"]) - res_abg
 		)
 		var steuer: float = gewinnsteuer(s, vor_steuer)
-		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - steuer
+		netto += float(roh_res["netto"]) - float(umw_res["strafe"]) - res_abg - steuer
 	return netto
 
 
 # --- Sturmvorsorge (B7) ---
 
 static func sturm_vorlauf(s: Dictionary) -> Dictionary:
-	var m_mod: int = int(s["m"]) % 12
-	var rest: int = (7 - m_mod + 12) % 12
+	var sm: int = int(s["m"])
+	var rest: int
+	if ist_r2(s):
+		var naechster: int = int(s.get("naechster_sturm", 31))
+		rest = maxi(0, naechster - sm)
+	else:
+		var m_mod: int = sm % 12
+		rest = (7 - m_mod + 12) % 12
 	var aktiv: bool = rest <= 2 and (s["lines"] as Array).size() >= 2
 	return {
 		"aktiv": aktiv,
@@ -686,6 +831,8 @@ static func sturm_vorlauf(s: Dictionary) -> Dictionary:
 
 
 static func sturm_gewicht_leitung(s: Dictionary, l: Dictionary) -> float:
+	if bool(l.get("kabel", 0)):
+		return 0.0
 	var base: float = float(l["d"]) * RegelnDaten.STURM_GEWICHT[int(l["v"])]
 	if not ist_r2(s):
 		return base
@@ -696,7 +843,12 @@ static func sturm_gewicht_leitung(s: Dictionary, l: Dictionary) -> float:
 	var mz: float = (float(a["z"]) + float(b["z"])) * 0.5
 	var wind_fak: float = RegelnLand.wind(mx, mz)
 	var verst_fak: float = 0.25 if bool(l.get("verstaerkt", 0)) else 1.0
-	return base * wind_fak * verst_fak
+	# Runde 6: Alte und lange ueberlastete Leitungen sind deutlich sturmgefaehrdeter.
+	var alter_m: float = float(l.get("alter", 0.0))
+	var alter_fak: float = 1.0 + RegelnLand.clamp64((alter_m - 36.0) / 84.0, 0.0, 1.6)
+	var ueber_m: float = float(l.get("ueberlast_monate", 0.0))
+	var ueber_fak: float = 1.0 + RegelnLand.clamp64(ueber_m * 0.35, 0.0, 2.2)
+	return base * wind_fak * verst_fak * alter_fak * ueber_fak
 
 
 static func verstaerken_kosten(s: Dictionary, l: Dictionary) -> float:
@@ -739,6 +891,8 @@ static func gefaehrdet(s: Dictionary) -> Array:
 		return []
 	var fak: float = 0.5 if RegelnDaten.hat_faehigkeit(s, "sturm") else 1.0
 	var treffer_erw: int = maxi(1, RegelnLand.js_round((1.0 + float(aktive.size()) / 14.0) * fak))
+	if ist_r2(s):
+		treffer_erw = mini(2 if RegelnDaten.hat_faehigkeit(s, "sturm") else 3, treffer_erw)
 	var gewichte: PackedFloat64Array = PackedFloat64Array()
 	gewichte.resize(aktive.size())
 	var summe: float = 0.0

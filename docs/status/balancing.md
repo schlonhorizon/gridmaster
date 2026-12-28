@@ -1,90 +1,86 @@
-# Balancing-Bericht: Regelwerk 2 (Stand Runde 5)
+# Balancing-Bericht: Regelwerk 2 (Stand Runde 6)
 
-Alle Läufe mit `spiel/tests/spieler.gd` auf Karte `buchtal`, jeweils **20 Partien × 96 Monate (8 Jahre)** mit beiden Spielstilen unter den Runde-5-Regeln (Start-Netzanschluss mit teurem Import und günstigem Export, Importverträge, Abregelungs-Reihenfolge, Notfälle mit Notstrom/Abschalten/Kündigung/Lizenzverlust, ruhigeres Anfrage-Tempo, geskriptetes Jahr 1 und P90-Projektkredit):
-- **`standard`**: disziplinierter Ausbau nach Rendite (inkl. Flauten-Bewertung), Erneuerbare als Grundlast, gezielte gesicherte Reserve gegen Notfälle, Brennstoff- und Importverträge, Abregelung, Projektkredite mit Schuldendisziplin.
-- **`mensch`**: spielt offensiver wie ein starker Mensch (frühe Windparks über Projektkredit, frühe 110-kV-Anbindung und schnelle Felderschließung bis ins Meerfeld).
-
----
-
-## 1. Drei Schwierigkeiten im Überblick (je 20 × 96 Monate)
-
-| Schwierigkeit | Spieler | Pleiten | Jahr-5 Median | Max. Median-Kasse | Jahr-8 Median | Meerfeld | Ausb. / Mod. | Pt J2 / J8 | Gewinn J2 | Zweig voll | R5 (ImpVt / NetzA / Abreg / Notst / Absch / Künd / Liz) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Entspannt** | `standard` | **0 / 20** (Ziel ≤ 1) | 4.189 Tsd. € | 6.525 Tsd. € | 6.451 Tsd. € | 19 / 20 | 46 / 27 | 6,0 / 22,0 | 266 Tsd. €/M | nie | 99 / 33 / 74 / 159 / 12 / 0 / 0 |
-| **Entspannt** | `mensch` | **1 / 20** (Ziel ≤ 1) | 2.578 Tsd. € | 8.540 Tsd. € | 8.540 Tsd. € | 20 / 20 | 39 / 24 | 6,5 / 22,0 | 303 Tsd. €/M | nie | 81 / 28 / 58 / 112 / 27 / 1 / 0 |
-| **Normal** | `standard` | **2 / 20** (Ziel ≤ 4) | **2.564 Tsd. €** | **6.705 Tsd. €** | 4.107 Tsd. € | 17 / 20 | 28 / 34 | **6,0** / 21,0 | **246 Tsd. €/M** | **nie** | 90 / 18 / 72 / 119 / 9 / 0 / 0 |
-| **Normal** | `mensch` | **0 / 20** (Ziel ≤ 4) | **2.610 Tsd. €** | **4.612 Tsd. €** | 4.404 Tsd. € | 19 / 20 | 38 / 33 | **7,0** / 23,0 | **271 Tsd. €/M** | **nie** | 96 / 23 / 72 / 181 / 16 / 0 / 0 |
-| **Hart** | `standard` | **4 / 20** | 2.215 Tsd. € | 5.280 Tsd. € | 2.685 Tsd. € | 12 / 20 | 35 / 61 | 6,0 / 22,0 | 217 Tsd. €/M | nie | 59 / 10 / 69 / 85 / 15 / 0 / 0 |
-| **Hart** | `mensch` | **11 / 20** | 1.699 Tsd. € | 3.797 Tsd. € | 2.753 Tsd. € | 9 / 20 | 16 / 46 | 6,0 / 16,5 | 233 Tsd. €/M | nie | 42 / 6 / 52 / 91 / 16 / 10 / **1** |
-
-### Einordnung der Ziele (Runde 5)
-- **Geld in Jahr 5 deutlich enger (gegen fast 10 Mio. €):** Auf `Normal` liegt die Median-Kasse in Jahr 5 bei **2.564 Tsd. €** (`standard`) bzw. **2.610 Tsd. €** (`mensch`) und bleibt über alle 8 Jahre klar unter 7 Mio. € (Max. **6.705** bzw. **4.612 Tsd. €**, knapp bis Median Monat 68 bzw. 82).
-- **Wirtschaft mit teurem Import & niedrigerem Export neu kalibriert:** Nach Umstellung auf realistische R5-Handelspreise (Import ~190–280 €/MWh > eigene Kraftwerke, Export ~38–70 €/MWh < Kundenpreis), langsameres Anfragen-Tempo (≥ 8 Monate, max. 1 offen) und bereinigte Batterie-Startladung (`0,0` statt Phantom-Energie bei Neubau in R2) wurden Netz- und Kraftwerks-Unterhalt sowie Unterhalts-Inflation in `spiel/regeln/r2.gd` sauber nachjustiert (weiterhin streng monoton Entspannt → Normal → Hart).
-- **Notfälle selten, aber ernst:** Über alle 120 achtjährigen Partien traten im Schnitt **~6,2 Notstrom-Einsätze** und **~0,8 Abschaltungen** je 8-Jahres-Partie auf (< 1 Notfall pro Jahr). Auf `Hart` führten wiederholte Ausfälle zu **10 Kundenkündigungen** und **1 echten Lizenzverlust** (Seed 693 trotz positiver Kasse von +4.673 Tsd. €).
-- **Geskripteter Anfang & Jahr 1:** Alle 120 Partien verbringen Jahr 1 vollständig auf dem Startfeld (`Felder = 1,00`) mit **0,00 Ausfällen** und **0,00 % Fehlstrom**. Die 6 kausalen Schritte (Altdorf → Mühlbach+Sägewerk mit 22,2 MWh/Tag Import → erster Windpark senkt Import auf 1,6 MWh/Tag → Einführungs-Flaute hebt Import auf 23,1 MWh/Tag bei freier Wahl zwischen Speicher und Gas → frühes Umspannwerk gegen 20-kV-Engpass → erster Winter & genau 1 Anfrage, 0 Defekte, 0 Stürme) sind deterministisch in `pruefe.gd` (`R5 Einfuehrung`) geprüft.
-- **Runde-5-Funktionen im Dauereinsatz (120 Partien):** Importverträge **467×**, Netzanschluss-Ausbau **118×**, Abregelung **397×**, Notstrom **747×**, Abschalten **95×**, Kundenkündigungen **11×**, Lizenzverlust **1×** (sowie R4: 583 Abzweige, 3.933 Ökostrom-Zuteilungen, 2.743 Aufträge, 893 Projektkredite).
-- **Entwicklungstempo:** Auf `Normal` nach Jahr 2 im Median **6,0–7,0 Punkte**, **kein Zweig vor Jahr 6 fertig** (`Zweig voll ab M -1` in allen 120 Partien).
-- **Ruhige Monatsrechnung (`pruefe.gd`):** Maximale Abweichung eines ruhigen Monats vom 6-Monats-Umfeld **13,7 % / 8,9 % / 6,6 %** (klein / mittel / groß, alle ≤ 20 %).
-- **Wichtiger Fehlerfund beim Balancing:** Durch die R5-Bereinigung von `ertrag()` (0 € Einnahmen bei Kraftwerken gegen Doppelzählung) bewertete `finanz.gd` Projektkredite zunächst dauerhaft negativ und verwertete laufende Windparks nach 6 Monaten. Nach Korrektur über den realen Stromwert der erzeugten MWh (ohne Doppelzählung in `ertrag()`) verschwanden die Fehl-Verwertungen komplett.
+Alle Läufe mit `spiel/tests/spieler.gd` auf der neuen größeren Karte **`buchtal2.json` (`R = 50`)** über **156 Monate (13 Jahre)** unter den vollständigen Runde-6-Regeln (Flächenparks `windpark`/`solarpark`/`seepark`, feste Wasserstellen im Bergfluss, Vorsorge statt Einzelfragen, Abschaltverträge, eskalierende Mangelfolgen, seltenere Stürme ab Jahr 3 mit max. 3 Treffern, Laufzeiten 15–30 Jahre samt geplanter Modernisierung, Doppel-Stromkreis `sys = 2`, Ökostrom-Jahresgrenze, Entwicklungspunkte max. 3 je 6 Monate, Reserve-Gewinnbremse):
+- **`standard`** (10 × 156 Monate auf `Normal`, je 5 × 156 Monate auf `Entspannt` & `Hart`): vorausschauender Ausbau mit Flächenparks, Wasserstellen, Doppel-Stromkreisen, Abschaltverträgen, geplanter Modernisierung und Reserve-Disziplin.
+- **`mensch`** (10 × 156 Monate auf `Normal`): offensiverer Start (früher Windpark, schnelle Expansion bis ins Meerfeld).
+- **`planlos`** (10 × 156 Monate auf `Normal`): spielt wie Leon in seiner 13-Jahres-Partie — sagt jeder Anfrage zu, verkettet 20-kV-Leitungen, baut zunächst nur bei steigendem Import günstige Parks und reagiert erst bei Engpass, Ausfall oder Reserve-Umlage mit Gas, Umspannwerk und zweitem Stromkreis.
 
 ---
 
-## 2. Jahresverlauf Normal (`standard` vs. `mensch`)
+## 1. Überblick über alle Runde-6-Läufe (bis Jahr 13 / 156 Monate)
 
-### Normal – `standard`
+| Schwierigkeit | Stil | Spiele | Pleiten | J5 Med. | J8 Med. | J13 Med. | Notfallfenster/J (Schnitt / Max) | Frei Startgebiet J8 | Max Pt / 6M | Parks (Anl.) | `sys=2` | AbschV / ModPl | Res.-Umlage (Ø/Spiel) | J4–7 schwierig (gefangen) |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---:|---|---:|---|
+| **Entspannt** | `standard` | 5 | **0 / 5** | 3.038 | 10.387 | 24.804 | **0,11 / 1** | **45,6 %** | **3** | 14 (33) | 29 | 20 / 6 | 2.356 Tsd. € | 5/5 (5 gef.) |
+| **Normal** | `standard` | 10 | **1 / 10** | **3.503** | **3.867** | **11.947** | **0,10 / 1** | **43,2 %** | **3** | 50 (140) | 109 | 38 / 11 | 3.184 Tsd. € | 9/10 (8 gef.) |
+| **Normal** | `mensch` | 10 | **4 / 10** | 1.540 | 5.631 | 21.503 | **0,13 / 1** | **43,9 %** | **3** | 32 (109) | 74 | 24 / 9 | 3.774 Tsd. € | 10/10 (6 gef.) |
+| **Normal** | `planlos` | 10 | **7 / 10** | 1.391 | 902 | 1.381 | **0,25 / 2** | **49,0 %** | **3** | 134 (573) | 72 | 0 / 0 | 7.010 Tsd. € | **10/10 (3 gef.)** |
+| **Hart** | `standard` | 5 | **5 / 5** | 1.850 | 7.216 | – | **0,14 / 2** | **53,2 %** | **3** | 18 (51) | 36 | 10 / 4 | 7.183 Tsd. € | 5/5 (0 gef.) |
+
+---
+
+## 2. Abgleich mit den Runde-6-Zielen auf „Normal“
+
+| Ziel aus `docs/auftraege/runde6-regeln.md` | Gemessen (Normal, 13 Jahre) | Stand |
+|---|---|---|
+| `standard` kommt gut durch | **9 / 10** Partien überstehen alle 13 Jahre, Fehlstrom **0,00 % – 0,88 %**, Median-Kasse bleibt über alle 13 Jahre fordernd (**1,6 – 11,9 Mio. €**), **10 / 10** erschließen das Meerfeld, nur **3** Kündigungen in 130 Spieljahren | **erreicht** |
+| `planlos` gerät in Jahr 4–7 sichtbar in Schwierigkeiten, kann sich aber fangen | **10 / 10** Partien geraten in Jahr 4–7 deutlich in Schwierigkeiten (Kasse sinkt auf 1,3–1,5 Mio. €, Fehlstrom steigt auf **14,7 % – 15,3 %**, **24** Kundenkündigungen, **7.010 Tsd. €** Reserve-Umlage Ø/Partie); **3 / 10** Partien (`Seed 231`, `308`, `693`) fangen sich danach und erreichen Jahr 13 mit 0,44 % Fehlstrom | **erreicht** |
+| Notfallfenster höchstens 2 im Jahr, im Schnitt unter 1 | `standard`: **0,10 / Jahr** (Max **1**) · `mensch`: **0,13 / Jahr** (Max **1**) · `planlos`: **0,25 / Jahr** (Max **2**) | **erreicht** |
+| In Jahr 8 sind im Startgebiet (`alt`) noch mindestens 25 % der Fläche frei | Gemessen über freien Bauplatz für einen kleinen Speicher (`bat`) auf Landfeldern in `alt` in Monat 96: `standard` **43,2 %**, `mensch` **43,9 %**, `planlos` **49,0 %** (vorher bei Leon: 9 %) | **erreicht** |
+| Entwicklungspunkte: nie mehr als 3 Punkte in 6 Monaten | **Max. 3 Punkte** in jedem rollierenden 6-Monats-Fenster über alle 40 Läufe (520 Spieljahre) | **erreicht** |
+
+### Ehrliche Hinweise zu offenen Punkten / Beobachtungen
+- **`Hart` über 13 Jahre (`5 / 5` Pleiten bei `standard`):** Auf `Hart` übersteht der automatische Spieler 8 Jahre noch teilweise (`Seed 385` erreicht Jahr 9 mit 110,7 MW und 5 Feldern), scheitert im 13-Jahres-Lauf aber an der Kombination aus hoher Unterhalts-Inflation (6,4 %/Jahr), strengen CO₂-Grenzwerten (bis 0,22 t/MWh) und 16 Tsd. €/MW Reserve-Umlage. Für einen menschlichen Spieler auf `Hart` bleibt das Ende nach Jahr 8 damit sehr eng.
+- **`mensch` auf `Normal` (`4 / 10` Pleiten über 13 Jahre):** Durch den offensiven Frühstart mit frühem Windpark-Ausbau und schneller Felderschließung geraten 4 von 10 Partien bei unglücklichen Gaskrisen/Engpässen in Jahr 5–9 in Zahlungsnot; die übrigen 6 Partien landen bei 21,5 Mio. € Median-Kasse in Jahr 13.
+
+---
+
+## 3. Jahresverlauf Normal (13 Jahre: `standard` vs. `planlos`)
+
+### Normal – `standard` (10 × 156 Monate)
 | Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 6.705 | 6.526 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
-| 2 | 3.466 | 3.543 | 4,5 | 10,2 | 1,35 | 1,20 % | 2,05 |
-| 3 | 2.073 | 2.380 | 7,0 | 21,0 | 1,05 | 0,99 % | 2,90 |
-| 4 | 2.228 | 2.450 | 9,5 | 36,0 | 1,55 | 1,50 % | 3,50 |
-| 5 | 2.564 | 2.763 | 10,6 | 48,1 | 2,26 | 1,23 % | 4,11 |
-| 6 | 4.185 | 4.069 | 11,6 | 56,8 | 1,95 | 1,40 % | 4,47 |
-| 7 | 3.508 | 4.139 | 11,8 | 64,3 | 2,28 | 0,68 % | 4,61 |
-| 8 | 4.107 | 4.571 | 12,9 | 74,9 | 2,94 | 0,72 % | 4,72 |
+| 1 | 5.484 | 4.935 | 3,7 | 5,0 | 0,00 | 0,00 % | 1,00 |
+| 2 | 1.603 | 2.216 | 4,6 | 10,6 | 0,30 | 0,00 % | 1,70 |
+| 3 | 1.821 | 1.970 | 7,5 | 21,0 | 2,00 | 1,85 % | 2,50 |
+| 4 | 3.263 | 3.416 | 10,3 | 37,1 | 0,20 | 0,00 % | 3,50 |
+| 5 | 3.503 | 3.654 | 12,5 | 51,4 | 1,90 | 0,24 % | 4,30 |
+| 6 | 3.530 | 3.877 | 14,1 | 63,3 | 1,90 | 0,22 % | 4,60 |
+| 7 | 4.721 | 4.747 | 15,6 | 77,1 | 0,90 | 0,03 % | 4,80 |
+| 8 | 3.867 | 4.426 | 16,6 | 89,0 | 2,50 | 0,24 % | 4,90 |
+| 9 | 5.973 | 7.588 | 17,0 | 93,3 | 1,78 | 0,20 % | 5,00 |
+| 10 | 5.657 | 8.975 | 17,7 | 106,9 | 3,33 | 0,63 % | 5,00 |
+| 11 | 9.815 | 9.980 | 18,8 | 114,7 | 3,44 | 0,83 % | 5,00 |
+| 12 | 9.832 | 13.167 | 19,3 | 125,8 | 3,67 | 0,88 % | 5,00 |
+| 13 | 11.947 | 16.055 | 19,6 | 134,6 | 3,78 | 0,75 % | 5,00 |
 
-### Normal – `mensch`
+### Normal – `planlos` (10 × 156 Monate)
 | Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 4.612 | 4.465 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
-| 2 | 4.062 | 3.885 | 4,7 | 9,4 | 1,35 | 2,98 % | 2,30 |
-| 3 | 1.829 | 1.999 | 8,0 | 22,3 | 2,40 | 2,39 % | 3,15 |
-| 4 | 2.071 | 2.295 | 9,9 | 37,4 | 2,45 | 2,09 % | 3,75 |
-| 5 | 2.610 | 2.743 | 11,2 | 51,8 | 2,15 | 1,29 % | 4,35 |
-| 6 | 2.879 | 3.286 | 12,3 | 60,7 | 2,10 | 1,13 % | 4,70 |
-| 7 | 3.772 | 3.722 | 13,1 | 70,0 | 3,05 | 0,85 % | 4,75 |
-| 8 | 4.404 | 4.832 | 13,7 | 78,5 | 4,30 | 1,13 % | 4,90 |
+| 1 | 4.730 | 4.622 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
+| 2 | 3.563 | 3.679 | 4,3 | 9,6 | 1,10 | 0,36 % | 2,00 |
+| 3 | 3.165 | 3.467 | 4,4 | 11,0 | 1,50 | 1,58 % | 2,70 |
+| 4 | 1.497 | 1.220 | 4,9 | 12,9 | 0,80 | 2,34 % | 2,70 |
+| 5 | 1.391 | 1.493 | 4,7 | 12,3 | 2,22 | 3,13 % | 2,56 |
+| 6 | 1.346 | 1.320 | 5,8 | 15,7 | 4,63 | **14,73 %** | 2,50 |
+| 7 | 1.286 | 1.138 | 6,0 | 16,8 | 6,63 | **15,29 %** | 2,50 |
+| 8 | 902 | 912 | 5,8 | 17,2 | 6,75 | 12,86 % | 2,50 |
+| 9 | 1.243 | 1.050 | 5,9 | 18,5 | 5,50 | 8,66 % | 2,50 |
+| 10 | 514 | 604 | 6,0 | 19,2 | 6,63 | 13,89 % | 2,50 |
+| 11 | 1.314 | 918 | 6,5 | 22,6 | 6,33 | 9,31 % | 2,83 |
+| 12 | 783 | 1.185 | 6,8 | 23,8 | 6,00 | 5,79 % | 3,00 |
+| 13 | 1.381 | 1.290 | 6,3 | 24,1 | 3,00 | **0,44 %** | 3,00 |
 
 ---
 
-## 3. Rohstoffverkauf vs. Stromversorgung
-
-Aufruf: `spieler.gd -- --rohstoff-test --schwierigkeit=normal --monate=96`
-- **Reiner Rohstoffverkauf** (1 Tagebau im Kesselrevier, 1 Gasfeld, 1 Kohlehafen an der Küste, alle Rohstoffe auf `"alles"` verkaufen, keine neuen Stromkunden angeschlossen, Startkapital 6.000 Tsd. €):
-  - Endkasse nach 96 Monaten: **8.783 Tsd. €**
-  - Durchschnittlicher Monatsgewinn: **+67,6 Tsd. €/Monat**
-- **Vergleich Stromversorgung (Normal):**
-  - Bereits in Jahr 2 liegt der Monatsgewinn bei **+246 bis +271 Tsd. €/Monat** (rund das 3,8-Fache).
-- **Anti-Arbitrage (`pruefe.gd`):** Sowohl bei Rohstoffen (`verkaufspreis < einkaufspreis`) als auch beim Strom-Außenhandel (`preis_export < preis_import`) ist reiner Durchhandel dauerhaft ausgeschlossen.
-
----
-
-## 4. Kalibrierte Stellschrauben (`spiel/regeln/r2.gd`)
-
-Alle Parameter verlaufen streng monoton von Entspannt → Normal → Hart; die progressive Unternehmenssteuer (`gewinnsteuer`: 0 % bis 120 Tsd. €, 35 % bis 340, 72 % bis 700, 88 % darüber) gilt identisch für alle Schwierigkeiten.
+## 4. Kalibrierte Stellschrauben (Runde 6)
 
 | Parameter | Entspannt | Normal | Hart |
 |---|---:|---:|---:|
-| Startgeld (Tsd. €) | 5.800 | 5.200 | 4.200 |
-| Kundenpreis-Faktor | 1,06 | 1,00 | 0,94 |
-| Zinsfaktor | 0,70 | 0,92 | 1,15 |
-| Ausfallstrafe (€/MWh) | 110 | 150 | 210 |
-| Netzunterhalt (€/MW) | 6,5 | 7,8 | 9,8 |
-| Kraftwerks-Unterhalt | 0,92× | 0,98× | 1,10× |
-| Inflation Bau / Unterhalt / Preis | 3,8 % / 4,2 % / 1,8 % | 5,0 % / 5,2 % / 1,4 % | 6,0 % / 6,4 % / 1,0 % |
-| CO₂-Preis Start / Jahr (€/t) | 15 / +7 | 20 / +9 | 24 / +11 |
-| CO₂-Grenzwert Jahr 0 → 8 (t/MWh) | keiner (0,0) | 0,68 → 0,36 | 0,48 → 0,22 |
-| Feldkauf-Abstand ab Feld 3 (Monate) | 8 | 10 | 12 |
-| Anfrage-Abstand / Bauplatz / Anschluss (Mon.) | 9 / 15 / 28 | 8 / 12 / 24 | 8 / 9 / 18 |
+| Karte / Radius / Spannungs-Reichweiten | `buchtal2` / `R = 50` / 32, 100, 235 km | `buchtal2` / `R = 50` / 32, 100, 235 km | `buchtal2` / `R = 50` / 32, 100, 235 km |
+| Reserve-Umlage (ab 3. Mangelmonat, > 2,5 MW Defizit) | 7 Tsd. €/MW/Mon. (½ bei Bau) | 11 Tsd. €/MW/Mon. (½ bei Bau) | 16 Tsd. €/MW/Mon. (½ bei Bau) |
+| Mangel-Schwellen (Rabatt / Stopp / Warnung / Kündigung) | 4 / 7 / 9 / 11 Mon. | 3 / 5 / 7 / 9 Mon. | 2 / 4 / 5 / 7 Mon. |
+| Stürme (ab Jahr 3, alle 2–3 Jahre) | max. 3 Leitungen (2 mit `sturm`) | max. 3 Leitungen (2 mit `sturm`) | max. 3 Leitungen (2 mit `sturm`) |
+| Laufzeiten (Speicher / Wind+Solar / Fossil+Bio / Wasser+Geo+Atom) | 15 / 20 / 25 / 30 Jahre | 15 / 20 / 25 / 30 Jahre | 15 / 20 / 25 / 30 Jahre |
+| Entwicklungspunkte (rollierendes 6-Monats-Fenster) | max. 3 Punkte / 6 Mon. | max. 3 Punkte / 6 Mon. | max. 3 Punkte / 6 Mon. |
 | Kunden-Kündigungsgrenze (Ausfälle) | 4 | 3 | 2 |
-| Notstrom-Grundkosten / Arbeitspreis | 0,75× (49 Tsd. € / 360 €/MWh) | 65 Tsd. € / 480 €/MWh | 65 Tsd. € / 480 €/MWh (0,8× MW-Limit) |
