@@ -95,21 +95,167 @@ static func vorkommen(x: float, z: float) -> Dictionary:
 	return erg
 
 
+const MEER_SPIEGEL: float = -0.85
+
+
+static func _meer_hoehe(x: float, z: float) -> float:
+	# Gelaendehoehe OHNE Fluss-Einschnitt: unterscheidet echtes Meer eindeutig von Flussufern.
+	var w: Dictionary = gelaende(x, z)
+	var land: float = 1.0 - float(w["M"])
+	var y: float = (
+		0.5
+		+ float(w["W"]) * (1.5 + 7.0 * noise(x / 17.0, z / 17.0))
+		+ float(w["G"]) * (5.0 + 24.0 * pow(noise(x / 19.0 + 3.0, z / 19.0), 1.6) + 5.0 * noise(x / 7.0, z / 7.0))
+		+ float(w["C"]) * (-1.2 if noise(x / 8.0, z / 8.0) > 0.62 else 0.6)
+		+ float(w["K"]) * 1.2 * noise(x / 20.0, z / 20.0)
+	)
+	return lerp64(-3.5, y, ss(0.36, 0.56, land))
+
+
+static func kuesten_pruefung(x: float, z: float) -> Dictionary:
+	# Strenge Kuestenregel fuer den Kohlehafen:
+	# - kein Flussufer (fluss_abstand >= 7.0, und Wasserpruefung ueber reines Meer ohne Fluss)
+	# - Mitte und Landseite (-3.5 / -6.0) trocken ueber MEER_SPIEGEL (-0.85)
+	# - Kaikante (+4.0 vor Mitte sowie linke/rechte Ecke +-3.0) wirklich im Meer (< -0.85)
+	if fluss_abstand(x, z) < 7.0:
+		return {"ok": false, "winkel": 0.0}
+	if hoehe(x, z) <= MEER_SPIEGEL + 0.10 or _meer_hoehe(x, z) <= MEER_SPIEGEL + 0.10:
+		return {"ok": false, "winkel": 0.0}
+	var sx: float = 0.0
+	var sz: float = 0.0
+	for a: int in range(16):
+		var w_rad: float = float(a) * PI / 8.0
+		var rx: float = sin(w_rad)
+		var rz: float = cos(w_rad)
+		if _meer_hoehe(x + rx * 4.5, z + rz * 4.5) < MEER_SPIEGEL - 0.05:
+			sx += rx * 1.4
+			sz += rz * 1.4
+		if _meer_hoehe(x + rx * 7.5, z + rz * 7.5) < MEER_SPIEGEL - 0.15:
+			sx += rx
+			sz += rz
+	var slen: float = hypot(sx, sz)
+	if slen < 0.35:
+		return {"ok": false, "winkel": 0.0}
+	var dx: float = sx / slen
+	var dz: float = sz / slen
+	var tx: float = dz
+	var tz: float = -dx
+	# Kaikante (~4.0 vor Mitte, halbe Breite ~3.0) und Liegeplatz (+6.5) muessen im Meer liegen
+	if _meer_hoehe(x + dx * 4.0, z + dz * 4.0) >= MEER_SPIEGEL - 0.05:
+		return {"ok": false, "winkel": 0.0}
+	if _meer_hoehe(x + dx * 6.5, z + dz * 6.5) >= MEER_SPIEGEL - 0.25:
+		return {"ok": false, "winkel": 0.0}
+	if _meer_hoehe(x + dx * 4.4 + tx * 3.0, z + dz * 4.4 + tz * 3.0) >= MEER_SPIEGEL:
+		return {"ok": false, "winkel": 0.0}
+	if _meer_hoehe(x + dx * 4.4 - tx * 3.0, z + dz * 4.4 - tz * 3.0) >= MEER_SPIEGEL:
+		return {"ok": false, "winkel": 0.0}
+	# Landseite dahinter (-3.5 Mitte & Ecken, -6.0 Hinterland) muss trocken sein
+	if hoehe(x - dx * 3.5, z - dz * 3.5) <= MEER_SPIEGEL + 0.25:
+		return {"ok": false, "winkel": 0.0}
+	if hoehe(x - dx * 3.5 + tx * 3.0, z - dz * 3.5 + tz * 3.0) <= MEER_SPIEGEL + 0.15:
+		return {"ok": false, "winkel": 0.0}
+	if hoehe(x - dx * 3.5 - tx * 3.0, z - dz * 3.5 - tz * 3.0) <= MEER_SPIEGEL + 0.15:
+		return {"ok": false, "winkel": 0.0}
+	if hoehe(x - dx * 6.0, z - dz * 6.0) <= MEER_SPIEGEL + 0.25:
+		return {"ok": false, "winkel": 0.0}
+	return {"ok": true, "winkel": runde_stellen(atan2(dx, dz), 4)}
+
+
 static func ist_kueste(x: float, z: float) -> bool:
-	var y: float = hoehe(x, z)
-	if y < -1.4:
-		return false
-	for a: int in range(8):
-		var winkel: float = float(a) * 0.785
-		if hoehe(x + cos(winkel) * 10.0, z + sin(winkel) * 10.0) < -1.5:
-			return true
-	return false
+	return bool(kuesten_pruefung(x, z)["ok"])
 
 
 static func kohlehafen_platz(x: float, z: float, radius: float = 16.0) -> Dictionary:
-	if ist_kueste(x, z):
-		return {"ok": true, "x": x, "z": z, "winkel": 0.0}
-	return {"ok": false, "x": x, "z": z, "winkel": 0.0}
+	# Findet die naechste gueltige Kuestenstelle fuer den Kohlehafen innerhalb von radius.
+	# Ist (x, z) selbst bereits gueltig, bleibt die Stelle exakt erhalten (Vorschau == Bauwerk).
+	var direkt: Dictionary = kuesten_pruefung(x, z)
+	if bool(direkt["ok"]):
+		return {
+			"ok": true,
+			"x": runde_stellen(x, 2),
+			"z": runde_stellen(z, 2),
+			"winkel": float(direkt["winkel"]),
+		}
+	var max_r: float = maxf(2.0, radius)
+	var start_feld: Variant = feld_bei(x, z)
+	var best_gleich_ok: bool = false
+	var best_gleich_d: float = 1e18
+	var best_gleich_x: float = x
+	var best_gleich_z: float = z
+	var best_gleich_w: float = 0.0
+	var best_alle_ok: bool = false
+	var best_alle_d: float = 1e18
+	var best_alle_x: float = x
+	var best_alle_z: float = z
+	var best_alle_w: float = 0.0
+
+	# Grobsuche in konzentrischen Ringen (1.0 Schrittweite)
+	var schritt: float = 1.0
+	var r_cur: float = schritt
+	while r_cur <= max_r + 0.01:
+		var n_w: int = maxi(12, int(ceil(2.0 * PI * r_cur / 1.5)))
+		for i: int in range(n_w):
+			var w: float = float(i) * (2.0 * PI / float(n_w))
+			var cx: float = x + cos(w) * r_cur
+			var cz: float = z + sin(w) * r_cur
+			var pr: Dictionary = kuesten_pruefung(cx, cz)
+			if not bool(pr["ok"]):
+				continue
+			var f_c: Variant = feld_bei(cx, cz)
+			if not (f_c is String):
+				continue
+			var d_c: float = hypot(cx - x, cz - z)
+			if d_c < best_alle_d:
+				best_alle_ok = true
+				best_alle_d = d_c
+				best_alle_x = cx
+				best_alle_z = cz
+				best_alle_w = float(pr["winkel"])
+			if start_feld is String and f_c == start_feld and d_c < best_gleich_d:
+				best_gleich_ok = true
+				best_gleich_d = d_c
+				best_gleich_x = cx
+				best_gleich_z = cz
+				best_gleich_w = float(pr["winkel"])
+		# Frueh abbrechen, wenn wir im selben Gebiet schon klar naeher sind als der aktuelle Ring
+		if best_gleich_ok and r_cur > best_gleich_d + 1.5:
+			break
+		if not (start_feld is String) and best_alle_ok and r_cur > best_alle_d + 1.5:
+			break
+		r_cur += schritt
+
+	var bx: float = best_gleich_x if best_gleich_ok else best_alle_x
+	var bz: float = best_gleich_z if best_gleich_ok else best_alle_z
+	var bw: float = best_gleich_w if best_gleich_ok else best_alle_w
+	var ok_gef: bool = best_gleich_ok or best_alle_ok
+	if not ok_gef:
+		return {"ok": false, "x": runde_stellen(x, 2), "z": runde_stellen(z, 2), "winkel": 0.0}
+
+	# Feinverfeinerung um den besten Fund (0.25-Raster) fuer ruhiges Einrasten
+	var best_f_d: float = hypot(bx - x, bz - z)
+	var ziel_feld: Variant = feld_bei(bx, bz)
+	for ox: int in range(-3, 4):
+		for oz: int in range(-3, 4):
+			var fx: float = runde_stellen(bx + float(ox) * 0.25, 2)
+			var fz: float = runde_stellen(bz + float(oz) * 0.25, 2)
+			var df: float = hypot(fx - x, fz - z)
+			if df >= best_f_d or df > max_r + 0.01:
+				continue
+			if ziel_feld is String and feld_bei(fx, fz) != ziel_feld:
+				continue
+			var pr_f: Dictionary = kuesten_pruefung(fx, fz)
+			if bool(pr_f["ok"]):
+				best_f_d = df
+				bx = fx
+				bz = fz
+				bw = float(pr_f["winkel"])
+
+	return {
+		"ok": true,
+		"x": runde_stellen(bx, 2),
+		"z": runde_stellen(bz, 2),
+		"winkel": bw,
+	}
 
 
 static func karte() -> Dictionary:

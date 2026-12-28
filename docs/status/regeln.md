@@ -36,9 +36,12 @@
   - `spiel/regeln/stromdaten.gd`: `strom_jetzt()` liefert je Quelle und Gruppe `mw` („Jetzt“), `moeglich` („Gerade möglich“, wetter- bzw. ladestandsabhängig), `hoechst` („Installiert“), `abgeregelt` (nur bei echter Wind-/Solar-Abregelung > 0,05 MW) sowie `abregeln_grund` (`"leitung"` bei voller Leitung/Trafo bzw. Netzengpass, `"ueberschuss"` bei reinem Überschuss).
   - `spiel/regeln/netz.gd` (nur R2; R1 `Verlauf 77/231` exakt `0,000000`): Batterien und Pumpspeicher laden nur aus Wind-/Sonnen-Überschuss (vor billigem Export oder Abregelung), **nie aus Gas**, und verteilen ihre Entladung proportional über die Stunden mit der höchsten Restlast (meist 17–21 Uhr) statt einer einzelnen 16-Uhr-Zacke.
   - 4 neue Prüfungen `R9.7.1`–`R9.7.4`: **171 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Abschnitt 2 (Kohlehafen — strenge Küstenregel & Einrasten) — bereit: ja:**
+  - `spiel/regeln/land.gd`: `_meer_hoehe()` trennt echtes Meer eindeutig von Flussufern; `kuesten_pruefung()` und `ist_kueste()` erlauben den Kohlehafen nur an Stellen, an denen die gesamte Kaikante (`+4,0` vor Mitte, Ecken `±3,0` und Liegeplatz `+6,5`) wirklich im Meer (`< -0,85`) liegt, das Land dahinter (`-3,5` / `-6,0`) trocken ist und `fluss_abstand >= 7,0` gilt (Buchtal-Flussufer strikt verboten).
+  - `Regeln.kohlehafen_platz(x, z, radius = 16.0)` sucht idempotent die nächste gültige Küstenstelle samt meerwärts gerichteter Drehung `winkel` (`atan2(dx, dz)`); `RegelnBauen.baue()` übernimmt exakt Position und `winkel` ohne Raster-Drift (Vorschau == fertiges Bauwerk).
+  - 3 neue Prüfungen `R9.2` (Buchtal 40 erlaubte Stellen, Nordland 54 erlaubte Stellen, jeweils 0 Kai-/Land-/Fluss-Fehler, `snap == true`, `bau_gleich == true`, Buchtal-Flussufer `0` erlaubt): **174 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
 
 ## Runde 9 – Offen
-- Abschnitt 2: Strenge Küstenregel & Einrasten für `kohlehafen`
 - Abschnitt 10: Doppeltes Jahr im Protokoll beheben, Versionsnummer `Demo 0.8`, Balancing auf beiden Karten & finaler Welt-Merge
 
 ## Runde 7 – Fertig

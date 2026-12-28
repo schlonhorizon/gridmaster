@@ -54,6 +54,7 @@ func _initialize() -> void:
 	_pruefe_r9_abschnitt5()
 	_pruefe_r9_abschnitt6()
 	_pruefe_r9_abschnitt7()
+	_pruefe_r9_abschnitt2()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -4920,4 +4921,80 @@ func _pruefe_r9_abschnitt7() -> void:
 		"R9.7.4 Batterie laedt aus Wind/Sonne & verteilt Entladung ueber Abendspitze (17-21h, keine 16h-Zacke)",
 		chg_sum4 > 10.0 and bat_16 < 0.05 and abend_stunden >= 4 and abend_sum > 8.0 and abend_max < abend_sum * 0.50 and bat_moeg15 > 4.0,
 		"chg=%.1f b16=%.2f abend_h=%d sum=%.1f max=%.1f moeg15=%.1f" % [chg_sum4, bat_16, abend_stunden, abend_sum, abend_max, bat_moeg15]
+	)
+
+
+func _pruefe_r9_abschnitt2() -> void:
+	# Kohlehafen-Kuestenregel auf beiden spielbaren Karten (buchtal2 & nordland12):
+	# 1. Keine Flussufer-Stellen erlaubt, jeder erlaubte Punkt hat echtes Meer an der Kaikante & trockenes Land dahinter
+	for karte_name: String in ["buchtal2", "nordland12"]:
+		Regeln.lade_karte(karte_name)
+		var s_k: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+		s_k["cash"] = 80000.0
+		s_k["own"] = RegelnLand.feld_ids()
+		s_k["sk"]["hafenhandel"] = 1
+		var erlaubt: int = 0
+		var fehler_kai: int = 0
+		var fehler_land: int = 0
+		var fehler_fluss: int = 0
+		var snap_ok: bool = false
+		var bau_gleich: bool = false
+		var felder_k: Dictionary = RegelnLand.karte()["felder"]
+		for fid: String in felder_k:
+			var fx: float = float(felder_k[fid]["x"])
+			var fz: float = float(felder_k[fid]["z"])
+			for ox: int in range(-44, 48, 4):
+				for oz: int in range(-44, 48, 4):
+					var px: float = fx + float(ox)
+					var pz: float = fz + float(oz)
+					if Regeln.darf_bauen(s_k, "kohlehafen", px, pz).is_empty():
+						erlaubt += 1
+						var pr: Dictionary = RegelnLand.kuesten_pruefung(px, pz)
+						var w: float = float(pr["winkel"])
+						var dx: float = sin(w)
+						var dz: float = cos(w)
+						if RegelnLand._meer_hoehe(px + dx * 4.0, pz + dz * 4.0) >= RegelnLand.MEER_SPIEGEL:
+							fehler_kai += 1
+						if RegelnLand.hoehe(px - dx * 3.5, pz - dz * 3.5) <= RegelnLand.MEER_SPIEGEL:
+							fehler_land += 1
+						if RegelnLand.fluss_abstand(px, pz) < 7.0:
+							fehler_fluss += 1
+						if not bau_gleich:
+							var inland_x: float = px - dx * 6.0
+							var inland_z: float = pz - dz * 6.0
+							var p1: Dictionary = Regeln.kohlehafen_platz(inland_x, inland_z, 16.0)
+							if bool(p1["ok"]) and Regeln.darf_bauen(s_k, "kohlehafen", float(p1["x"]), float(p1["z"])).is_empty():
+								var p2: Dictionary = Regeln.kohlehafen_platz(float(p1["x"]), float(p1["z"]), 16.0)
+								snap_ok = (
+									RegelnLand.ist_kueste(float(p1["x"]), float(p1["z"]))
+									and absf(float(p1["x"]) - float(p2["x"])) < 0.001
+									and absf(float(p1["z"]) - float(p2["z"])) < 0.001
+									and absf(float(p1["winkel"]) - float(p2["winkel"])) < 0.001
+								)
+								var gebaut: Dictionary = Regeln.baue(s_k, "kohlehafen", float(p1["x"]), float(p1["z"]))
+								bau_gleich = (
+									not gebaut.is_empty()
+									and absf(float(gebaut["x"]) - float(p1["x"])) < 0.001
+									and absf(float(gebaut["z"]) - float(p1["z"])) < 0.001
+									and absf(float(gebaut.get("winkel", -99.0)) - float(p1["winkel"])) < 0.001
+								)
+		_bericht(
+			"R9.2 Kohlehafen (%s): Kaikante im Meer, Land trocken, kein Flussufer, Einrasten == Bauwerk" % karte_name,
+			erlaubt >= 8 and fehler_kai == 0 and fehler_land == 0 and fehler_fluss == 0 and snap_ok and bau_gleich,
+			"erlaubt=%d kai_f=%d land_f=%d fluss_f=%d snap=%s gleich=%s" % [erlaubt, fehler_kai, fehler_land, fehler_fluss, str(snap_ok), str(bau_gleich)]
+		)
+
+	# Buchtal-Flussufer explizit verbieten (Proben entlang des Binnenflusses in alt/berg)
+	Regeln.lade_karte("buchtal2")
+	var fluss_punkte: Array = RegelnLand.karte().get("fluss", [])
+	var fluss_erlaubt: int = 0
+	for i_f: int in range(2, fluss_punkte.size()): # ab Punkt 2 im Binnenland (weg von der Muendung)
+		var fp: Array = fluss_punkte[i_f]
+		for dx_f: float in [-4.0, 0.0, 4.0]:
+			if RegelnLand.ist_kueste(float(fp[0]) + dx_f, float(fp[1])):
+				fluss_erlaubt += 1
+	_bericht(
+		"R9.2 Kohlehafen: Buchtal-Flussufer strikt verboten",
+		fluss_erlaubt == 0,
+		"fluss_erlaubt=%d" % fluss_erlaubt
 	)
