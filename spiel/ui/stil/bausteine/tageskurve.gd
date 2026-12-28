@@ -386,6 +386,8 @@ func zeige_tag(tag: Dictionary, reserve: Dictionary = {}, alt: Dictionary = {}) 
 		var w: Array = tag.import if q == "imp" else tag.quellen.get(q, [])
 		if not w.is_empty() and w.max() > 0.02:
 			stapel.append({art = q, name = Texte.t("quelle." + q), werte = w, farbe = Werte.QUELLE[q]})
+	if (tag.get("nicht_an", [0.0]) as Array).max() > 0.02:
+		stapel.append({art = "nicht_an", name = Texte.t("begriff.nicht_an"), werte = tag.nicht_an, farbe = Werte.WARN})
 	if (tag.fehlt as Array).max() > 0.02:
 		stapel.append({art = "fehlt", name = Texte.t("begriff.fehlt"), werte = tag.fehlt, farbe = Werte.OHNE})
 	linien.append({name = Texte.t("kurve.danach" if alt else "ecke.verbrauch"), werte = tag.last, farbe = Werte.TEXT, dick = 3.5})

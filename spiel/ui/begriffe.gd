@@ -95,6 +95,8 @@ static func _quellen(z: Array) -> void:
 		z.append([marke("import"), "Reihe", Texte.t("begriff.von_mw", [Texte.zahl(j.import), Texte.mw_rund(Spiel.strom.netz.import_max)]), Werte.QUELLE.imp])
 	if float(j.abgeregelt) > 0.05:
 		z.append([marke("abgeregelt"), "Reihe", Texte.mw(j.abgeregelt), Werte.STROM])
+	if float(j.nicht_an) > 0.0:
+		z.append([Texte.t("begriff.nicht_an"), "Reihe", Texte.mw(j.nicht_an), Werte.WARN, Werte.WARN])
 	if float(j.fehlt) > 0.0:
 		z.append([Texte.t("begriff.fehlt"), "Reihe", Texte.mw(j.fehlt), Werte.OHNE, Werte.ROT])
 

@@ -40,6 +40,34 @@ func _fehlende(a: Array) -> Array:
 	return _kuerze(a.map(func(p: Dictionary) -> Array: return [Spiel.ort(p.ort).n, Texte.t("problem.fehlt", [Texte.mw(float(p.get("fehlt", 0.0)))]), Werte.ROT]))
 
 
+## Hoechster Wert des Tages: "nicht_an" oder "fehlt", siehe Strombild.heute
+static func _hoechstens(was: String) -> float:
+	var w := 0.0
+	for h in 24:
+		var weg := maxf(0.0, float(Spiel.d.load[h]) - float(Spiel.d.srv[h]))
+		var n := minf(weg, float(Spiel.strom.nicht_an[h]))
+		w = maxf(w, n if was == "nicht_an" else weg - n)
+	return w if w > Strombild.NICHTS else 0.0
+
+
+## In welchem Monat eine Leitung wieder steht, -1 ohne laufende Reparatur
+static func _fertig_im(id: int) -> int:
+	for x: Dictionary in Spiel.strom.schaden.leitungen:
+		if int(x.id) == id:
+			return int(x.fertig_im)
+	return -1
+
+
+## „Kühlhaus Reifberg ohne Strom, fertig im März“, ohne dunkle Orte die Strecke
+static func _folge(orte: Array, liegen: Array) -> String:
+	var spaetestens := -1
+	for i: int in liegen:
+		spaetestens = maxi(spaetestens, _fertig_im(i))
+	var was := Merkzettel.name_linie(Spiel.leitung(liegen[0])) if orte.is_empty() else Texte.t("problem.ohne_strom", [Spiel.ort(orte[0]).n]) if orte.size() == 1 else Texte.t("problem.dunkel_n", [orte.size()])
+	var wann := Texte.t("problem.fertig_im", [Texte.monat(spaetestens)]) if spaetestens >= 0 else Texte.t("problem.wird_repariert") if liegen.all(func(i: int) -> bool: return Spiel.reparatur(Spiel.leitung(i)).laeuft) else ""
+	return "%s, %s" % [was, wann] if wann else was
+
+
 func _orte(n: int, was: String) -> String:
 	return Texte.t(was + ("_1" if n == 1 else "_n"), [n])
 
@@ -70,10 +98,18 @@ func frische_auf() -> void:
 		if not nach.has(k):
 			nach[k] = []
 		nach[k].append(p)
+	var sch: Dictionary = Spiel.strom.get("schaden", {})
+	## Ein abgeschnittenes Kraftwerk fehlt der Erzeugung, das steht als eigener Eintrag da.
+	var werke: Array = sch.get("werke", [])
+	var wenig := _hoechstens("fehlt")
+	if not liegen.is_empty() and wenig > Strombild.NICHTS and not ["leitung_voll", "trafo_voll", "getrennt"].any(func(g: String) -> bool: return nach.keys().any(func(k: String) -> bool: return k.begins_with(g))):
+		var a: Array = (Spiel.probleme as Array).filter(func(p: Dictionary) -> bool: return not p.ort in sch.get("abgeschnitten", []))
+		nach.erzeugung = a if not a.is_empty() else Spiel.probleme
 	if not liegen.is_empty():
-		var dunkel: int = (nach.get("umgestuerzt", []) as Array).size()
+		var ohne_: Array = (sch.get("orte", []) as Array).filter(func(id: String) -> bool: return not Spiel.ort(id).is_empty() and (werke.is_empty() or id in sch.abgeschnitten))
+		var nicht_an := _hoechstens("nicht_an")
 		var e := {schluessel = "liegt", symbol = "umgestuerzt", ton = Werte.ROT if ganz else Werte.WARN, kopf = Texte.t("problem.liegt" if ganz else "problem.halb") if liegen.size() == 1 else Texte.t("problem.liegen" if ganz else "problem.halbe", [liegen.size()]),
-			text = _orte(dunkel, "problem.dunkel") if dunkel > 0 else Merkzettel.name_linie(Spiel.leitung(liegen[0])), hin = func() -> void: bed.zeige("linie", liegen[0])}
+			text = _folge(ohne_, liegen), hin = func() -> void: bed.zeige("linie", liegen[0])}
 		if not offen.is_empty():
 			var c := _summe(offen)
 			var g := Spiel.zahlbar(c)
@@ -81,23 +117,34 @@ func frische_auf() -> void:
 			e.loesung = [Texte.t("knopf.mit_preis", [Texte.t("knopf.alle_reparieren" if offen.size() > 1 else "knopf.reparieren"), Texte.geld(c)]) if g.is_empty() else Texte.grund(g), func() -> void: Spiel.repariere(offen), g.is_empty()]
 		else:
 			e.ton = Werte.WARN
-			e.text = Texte.t("problem.wird_repariert")
 		e.mehr = _kuerze(liegen.map(func(i: int) -> Array:
 			var x := Spiel.leitung(i)
 			var r := Spiel.reparatur(x)
-			return [Merkzettel.name_linie(x), Texte.t("problem.repariert_kurz") if r.laeuft else Texte.geld(r.preis), Werte.WARN if r.laeuft else Werte.TEXT]))
+			var wann := _fertig_im(i)
+			return [Merkzettel.name_linie(x), Texte.t("problem.fertig_im", [Texte.monat(wann)]) if wann >= 0 else Texte.t("problem.repariert_kurz") if r.laeuft else Texte.geld(r.preis), Werte.WARN if r.laeuft else Werte.TEXT]))
+		if nicht_an > 0.0 and ohne_.size() != 1:
+			(e.mehr as Array).append([Texte.t("begriff.nicht_an"), Texte.mw(nicht_an), Werte.WARN])
+		if not ohne_.is_empty():
+			var l_ := (Spiel.probleme as Array).filter(func(p: Dictionary) -> bool: return p.ort in ohne_)
+			(e.mehr as Array).append_array(_fehlende(l_))
 		l.append(e)
 	nach.erase("umgestuerzt")
 	_ohne_brennstoff(l)
 	if nach.has("erzeugung"):
 		var a: Array = nach.erzeugung
-		var fehlt := 0.0
+		var fehlt := wenig if not liegen.is_empty() else 0.0
 		var ab := 24
 		for p: Dictionary in a:
-			fehlt += float(p.fehlt)
+			fehlt += float(p.fehlt) if liegen.is_empty() else 0.0
 			ab = mini(ab, int(p.ab))
 		l.append({schluessel = "erzeugung", symbol = "strom", ton = Werte.ROT, kopf = Texte.t("problem.zu_wenig", [Texte.mw(fehlt)]), text = Texte.t("problem.ab", [_orte(a.size(), "problem.orte"), ab]),
 			mehr = _fehlende(a), hin = func() -> void: bed.zeige("ort", a[0].ort), loesung = [Texte.t("knopf.kraftwerk"), func() -> void: kraftwerk_bauen.emit(), true]})
+		## Steht das Kraftwerk nur ohne Leitung da, hilft die Reparatur und kein neues.
+		if not werke.is_empty():
+			var e: Dictionary = l[-1]
+			e.text = Texte.t("problem.abgeschnitten", [Spiel.ort(werke[0]).n]) if werke.size() == 1 else Texte.t("problem.abgeschnittene", [werke.size()])
+			e.hin = func() -> void: bed.zeige("ort", werke[0])
+			e.erase("loesung")
 	nach.erase("erzeugung")
 	for p: Dictionary in nach.get("getrennt", []):
 		var e := {schluessel = "getrennt:" + str(p.ort), symbol = "umspannwerke", ton = Werte.ROT, kopf = Texte.t("problem.getrennt", [Spiel.ort(p.ort).n, Texte.mw(float(p.fehlt))]),
@@ -301,14 +348,20 @@ func _notfall(l: Array) -> void:
 	var jetzt := Spiel.notfall_entschieden(Spiel.s)
 	var r := Spiel.reserve()
 	if not jetzt:
-		var da: bool = l.any(func(e: Dictionary) -> bool: return e.schluessel == "liegt") if grund == "sturm" else l.any(func(e: Dictionary) -> bool: return str(e.schluessel).begins_with("voll") or e.ton == Werte.ROT) if grund == "engpass" else r < 0.0
+		var da: bool = l.any(func(e: Dictionary) -> bool: return e.schluessel == "liegt") if grund in ["sturm", "leitung"] else l.any(func(e: Dictionary) -> bool: return str(e.schluessel).begins_with("voll") or e.ton == Werte.ROT) if grund == "engpass" else r < 0.0
 		if not da:
 			lehre.erase("notfall")
 			return
 		## Fuer Leitungen steht der Grund schon als eigener Eintrag da.
-		if grund in ["sturm", "engpass", "brennstoff", "ausfall"]:
+		if grund in ["sturm", "leitung", "engpass", "brennstoff", "ausfall"]:
 			return
 	var n: Dictionary = Spiel.s.notfall if jetzt else {}
+	if jetzt and Notfallfenster.ursache(n) in ["sturm", "leitung"]:
+		## Die Leitung steht schon in der Liste, dort kommt nur dazu, wie es bis zur Reparatur weitergeht.
+		for x: Dictionary in l:
+			if x.schluessel == "liegt":
+				x.mehr = (x.mehr as Array) + ([[Texte.t("notfall.laeuft"), ""]] if n.wahl == "notstrom" else (n.abgeschaltet as Array).map(func(id: String) -> Array: return [Spiel.ort(id).n, Texte.t("notfall.aus")]))
+				return
 	var e := {schluessel = "notfall", symbol = "notfall", ton = Werte.ROT, kopf = Texte.t("notfall.kurz." + (Notfallfenster.ursache(n) if jetzt else grund)), mehr = [], text = Texte.t("notfall.reserve_fehlt", [Texte.mw(-r)]) if not jetzt else Texte.t("notfall.laeuft") if n.wahl == "notstrom" else _orte((n.abgeschaltet as Array).size(), "notfall.dunkel")}
 	if jetzt:
 		e.mehr = [[Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT], [Texte.t("notfall.dauer"), Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])]]
@@ -317,7 +370,7 @@ func _notfall(l: Array) -> void:
 		e.mehr = _kuerze(e.mehr)
 		if not (n.abgeschaltet as Array).is_empty():
 			e.hin = func() -> void: bed.zeige("ort", n.abgeschaltet[0])
-	if grund not in ["sturm", "engpass"]:
+	if grund not in ["sturm", "engpass", "leitung"] and not (jetzt and Notfallfenster.ursache(n) in ["sturm", "engpass", "leitung"]):
 		if r < 0.0:
 			(e.mehr as Array).append([Texte.t("begriff.reserve"), "−" + Texte.mw(-r), Werte.ROT])
 		e.loesung = [Texte.t("knopf.kraftwerk"), func() -> void: kraftwerk_bauen.emit(), true]

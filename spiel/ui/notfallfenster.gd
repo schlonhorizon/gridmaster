@@ -7,7 +7,7 @@ signal entschieden
 
 const BREIT := 760.0
 const SCHMAL := 400.0
-const BILDER := {sturm = "sturm", flaute = "flaute", hitze = "hitze", brennstoff = "gaskrise"}
+const BILDER := {sturm = "sturm", leitung = "sturm", flaute = "flaute", hitze = "hitze", brennstoff = "gaskrise"}
 
 var bed: Bedienung
 ## Es werden gerade Orte gewaehlt
@@ -35,6 +35,8 @@ static func ursache(n: Dictionary) -> String:
 	var u := str(n.ursache)
 	if u == "sturm":
 		return u
+	if Spiel.nur_leitung():
+		return "leitung"
 	if (Spiel.s.sites as Dictionary).values().any(func(w: Dictionary) -> bool: return str(w.get("st", "")) == "defekt" and Spiel.art(w).t == "g" and Spiel.meins(w)):
 		return "ausfall"
 	return "brennstoff" if Brennstoff.fehlt() else u
@@ -53,7 +55,7 @@ func _frage() -> void:
 	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bild.custom_minimum_size.y = 230
 	inhalt.add_child(bild)
-	titel(Texte.t("notfall.titel"), Texte.t("notfall.ursache." + ursache(n)), false)
+	titel(Texte.t("notfall.titel_netz" if ursache(n) in ["sturm", "engpass", "leitung"] and (Spiel.strom.schaden.werke as Array).is_empty() else "notfall.titel"), Texte.t("notfall.ursache." + ursache(n)), false)
 	var z := Stil.stapel(4)
 	z.add_child(Zeile.neu(Texte.t("notfall.fehlt"), Texte.mw(n.fehlt_mw), Werte.ROT))
 	z.add_child(Zeile.neu(Texte.t("notfall.dauer"), Texte.t("notfall.ganztags") if int(n.von) == 0 and int(n.bis) == 24 else Texte.t("notfall.von_bis", [int(n.von), int(n.bis)])))

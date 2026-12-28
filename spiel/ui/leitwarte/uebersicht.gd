@@ -46,7 +46,7 @@ func _bild(tag: String, netz: int) -> Dictionary:
 		_nr = Spiel.stand_nummer()
 		_bilder.clear()
 	if tag.is_empty() and netz < 0:
-		merk.bild = {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve}
+		merk.bild = {d = Spiel.d, tag = Strombild.form_heute(Spiel.d, Spiel.strom.nicht_an), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve}
 		return merk.bild
 	var k := "%s|%d" % [tag, netz]
 	if not _bilder.has(k):
@@ -59,7 +59,7 @@ func _bild(tag: String, netz: int) -> Dictionary:
 					lw.zeige_ruhig())
 	if not (_bilder[k] as Dictionary).is_empty():
 		merk.bild = _bilder[k]
-	return merk.get("bild", {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
+	return merk.get("bild", {d = Spiel.d, tag = Strombild.form_heute(Spiel.d, Spiel.strom.nicht_an), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
 
 
 func _verlauf(in_: Control, b: Dictionary) -> void:
@@ -172,7 +172,7 @@ func _naechstes() -> Array:
 	var r := Spiel.reserve()
 	var b := Spiel.schlimmste
 	if r < -0.05 and float(b.bedarf) > 0.0 and not lw.probleme.liste.any(func(p: Dictionary) -> bool: return p.schluessel == "erzeugung"):
-		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
+		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_abend" if Spiel.strom.tage.wib.status == "fehlt" else "lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
 	var warten: Array = []
 	var genannt := 0
 	for id: String in Spiel.s.sites:
