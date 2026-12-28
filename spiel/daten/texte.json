@@ -1795,7 +1795,7 @@
 	"vorrat.kauf_4": "nach Bedarf",
 	"vorrat.faellt_aus": "Liefert erst in {0} wieder",
 	"meldung.liefervertrag_ende": "Liefervertrag ausgelaufen",
-	"meldung.liefervertrag_bald": "Liefervertrag verlängert sich im {0}",
+	"meldung.liefervertrag_bald": "Vertrag läuft ab {0} weiter",
 	"meldung.liefervertrag_endet": "Liefervertrag endet im {0}",
 	"meldung.liefervertrag_verlaengert": "Liefervertrag verlängert",
 	"meldung.liefervertrag_preis": "{0}: {1} statt {2} € je MWh",

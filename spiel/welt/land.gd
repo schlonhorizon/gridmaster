@@ -395,6 +395,7 @@ func _ebne() -> void:
 	tief.fill(-1e6)
 	hoch.fill(1e6)
 	var kern: Dictionary = {}
+	var platten: Dictionary = {}
 	for id: String in plaetze:
 		var p: Dictionary = plaetze[id]
 		var m: Vector2 = p.m
@@ -428,6 +429,12 @@ func _ebne() -> void:
 					var tiefe := pow(0.1 - a, 3.0) * (20.0 if (p.platte as Rect2).has_area() else 1.0)
 					var alt: Vector2 = kern.get(k, Vector2.ZERO)
 					kern[k] = Vector2(alt.x + y * tiefe, alt.y + tiefe)
+					## Zwischen zwei Platten zaehlt der tiefere Boden, sonst ragt er durch die untere. Die obere hat dort ihren Sockel.
+					if (p.platte as Rect2).has_area():
+						if platten.has(k):
+							platten[k] = Vector2(minf(platten[k].x, y), 2.0)
+						else:
+							platten[k] = Vector2(y, 1.0)
 				else:
 					var spiel := STEIL * a * a / (a + 1.6)
 					## Wasser wird neben dem Platz nicht zugeschuettet.
@@ -439,6 +446,8 @@ func _ebne() -> void:
 			_eben[k] = (tief[k] + hoch[k]) * 0.5 if tief[k] > hoch[k] else clampf(_roh[k], tief[k], hoch[k])
 	for k: int in kern:
 		_eben[k] = kern[k].x / kern[k].y
+		if platten.has(k) and platten[k].y > 1.5:
+			_eben[k] = minf(_eben[k], platten[k].x)
 		_fest[k] = 1
 	for id: String in plaetze:
 		if not (plaetze[id].kai as Dictionary).is_empty():
