@@ -17,6 +17,7 @@ const Siedlung := preload("res://modelle/siedlung.gd")
 const Landschaft := preload("res://modelle/landschaft.gd")
 
 const ORTE := [
+	"lager_k_m", "lager_k_g", "lager_g_m", "lager_g_g", "lager_o", "lager_o_m", "lager_o_g",
 	"molkerei_2", "baeckerei_2", "papier_2", "moebel_2", "fahrrad_2",
 	"tagebau_frei", "tagebau_abbau", "tagebau_leer", "tagebau_gruen", "bagger",
 	"terrasse_gerade_1", "terrasse_ecke_1", "terrasse_ende_1", "terrasse_gerade_2", "terrasse_ecke_2", "terrasse_ende_2",
@@ -226,9 +227,18 @@ static func arten() -> PackedStringArray:
 	return alle
 
 
+static func fuellstand(knoten: Node3D, anteil: float, roh: String = "") -> void:
+	preload("res://modelle/lager.gd").stelle(knoten, anteil, roh)
+
+
 static func erzeuge(art: String, saat: int = 0) -> Node3D:
 	var plan: Bauplan = _plan(art, saat)
-	return plan.instanz(art) if plan != null else null
+	if plan == null:
+		return null
+	var knoten: Node3D = plan.instanz(art)
+	if art.begins_with("lager_"):
+		fuellstand(knoten, 1.0)
+	return knoten
 
 
 ## Als zusätzlicher Knoten unter dem bisherigen Ort. Die Welt setzt an
@@ -277,7 +287,9 @@ static func _plan(art: String, saat: int) -> Bauplan:
 		return null
 	var plan := Bauplan.new()
 	var b := B.new()
-	if art.begins_with("solarfeld_"):
+	if art.begins_with("lager_"):
+		preload("res://modelle/lager.gd").baue(b, plan, art)
+	elif art.begins_with("solarfeld_"):
 		preload("res://modelle/windpark.gd").solar(b, art, Callable())
 	elif art.begins_with("windrad") or art.begins_with("seerad") or art in ["seeplattform", "parkanschluss"]:
 		preload("res://modelle/windpark.gd").zelle(b, plan, art)

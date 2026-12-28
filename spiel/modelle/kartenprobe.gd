@@ -98,7 +98,7 @@ func _ready() -> void:
 		if Modellbilder.bild(_bildschluessel(art)) == null:
 			_ende("Vorschau fehlt für " + art)
 			return
-	if _alter:
+	if _alter or p.has("stand"):
 		await RenderingServer.frame_post_draw
 		var aufnahme: Image = get_viewport().get_texture().get_image()
 		var abstand: float = _abstand * _kamera.massstab()
@@ -133,6 +133,9 @@ func _bildschluessel(art: String) -> String:
 func _setze(art: String, i: int) -> float:
 	var p: Vector2 = _mitte + Vector2.RIGHT.rotated(-_winkel) * (i - (_liste.size() - 1) * 0.5) * _abstand
 	var m: Node3D = Groessen.erzeuge(art, 1)
+	if art.begins_with("lager_") and Probe.parameter().has("stand"):
+		var werte: PackedStringArray = str(Probe.parameter().stand).split(",")
+		Modelle.fuellstand(m, float(werte[i % werte.size()]), "braunkohle" if i == 2 else "steinkohle")
 	var r: float = Spiel.arten.get(art, {}).get("r", 1.0)
 	var meer: bool = art.begins_with("wasser") or art.begins_with("seerad") or art in ["seeplattform", "off", "off_g", "bohrinsel", "umbau_see"] or Probe.parameter().has("kai")
 	var y: float = Land.SPIEGEL if meer else _orte.standhoehe(p.x, p.y, r, art)

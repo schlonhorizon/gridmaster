@@ -1,5 +1,21 @@
 # Status der Modelle
 
+## Runde 7
+
+**Bereit zum Einbauen** Ja, bis Punkt 1 einschließlich im Commit `modelle: Neun Lager mit sichtbarem Füllstand` auf `agent/modelle`.
+
+### Fertig
+
+- **1. Neun Lager mit sichtbarem Füllstand** [Leer und voll](../bilder/modelle/r7/fuellstand.png), [Kohle](../bilder/modelle/r7/lager_k.png), [Gas](../bilder/modelle/r7/lager_g.png), [Öl](../bilder/modelle/r7/lager_o.png). Import und Start erfolgreich. Alle Lagertests bestanden.
+
+**Offen** 2–6. Modellprüfung meldet bereits vor Runde 7 den abweichenden Tagebauradius.
+
+**Selbst entschieden** Glocken für Gas, Schwimmer außen für Gas und Öl. Bei Kohle optional dritter Parameter `roh`.
+
+**Wünsche an andere** Welt ruft `Modelle.fuellstand(knoten, anteil, roh)` auf. Regeln gleicht den Tagebauradius ab.
+
+**Nicht getestet** Lagerzuordnung im laufenden Spiel.
+
 ## Runde 6
 
 **Bereit zum Einbauen** Ja, bis einschließlich Punkt 7 im Commit `modelle: Zweite Bauformen für fünf Betriebe` auf `agent/modelle`.
