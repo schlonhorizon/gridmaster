@@ -7,16 +7,16 @@ const SCHWIERIGKEITEN: Dictionary = {
 	"entspannt": {
 		"n": "Entspannt",
 		"d": "Du startest mit mehr Geld, zahlst niedrigere Zinsen und hast keinen CO₂-Grenzwert.",
-		"start_cash": 5800.0,
-		"preis_fak": 1.06,
-		"zins_fak": 0.70,
-		"ausfall_strafe": 110.0,
+		"start_cash": 6200.0,
+		"preis_fak": 1.10,
+		"zins_fak": 0.65,
+		"ausfall_strafe": 40.0,
 		"frist": 13,
-		"netz_mw_kosten": 6.5,
-		"kw_up_fak": 0.92,
-		"inf_bau": 0.038,
-		"inf_up": 0.042,
-		"inf_preis": 0.018,
+		"netz_mw_kosten": 6.2,
+		"kw_up_fak": 0.90,
+		"inf_bau": 0.036,
+		"inf_up": 0.036,
+		"inf_preis": 0.025,
 		"co2_start": 15.0,
 		"co2_schritt": 7.0,
 		"alter_ausfall_fak": 0.45,
@@ -27,15 +27,15 @@ const SCHWIERIGKEITEN: Dictionary = {
 		"start_cash": 5200.0,
 		"preis_fak": 1.00,
 		"zins_fak": 0.92,
-		"ausfall_strafe": 150.0,
+		"ausfall_strafe": 95.0,
 		"frist": 10,
 		"netz_mw_kosten": 7.8,
-		"kw_up_fak": 0.98,
-		"inf_bau": 0.050,
-		"inf_up": 0.052,
-		"inf_preis": 0.014,
+		"kw_up_fak": 0.94,
+		"inf_bau": 0.048,
+		"inf_up": 0.044,
+		"inf_preis": 0.022,
 		"co2_start": 20.0,
-		"co2_schritt": 9.0,
+		"co2_schritt": 8.2,
 		"alter_ausfall_fak": 0.80,
 	},
 	"hart": {
@@ -71,11 +71,20 @@ static func schwierigkeit_daten(s: Dictionary) -> Dictionary:
 
 # --- Zeit, Inflation und CO2 (B2) ---
 
+static func _inflation_jahr(s: Dictionary) -> float:
+	var jahr: float = float(s.get("m", 0)) / 12.0
+	if jahr <= 12.0:
+		return jahr
+	# Ab Jahr 13 (lange Nordland-Partien bis Jahr 20) flacht die Teuerung sanft ab,
+	# damit spaete Jahre spielbar bleiben ohne die Jahre 1-12 zu veraendern.
+	return 12.0 + (jahr - 12.0) * 0.45
+
+
 static func baukosten_faktor(s: Dictionary) -> float:
 	if not ist_r2(s):
 		return 1.0
 	var sd: Dictionary = schwierigkeit_daten(s)
-	var jahr: float = float(s.get("m", 0)) / 12.0
+	var jahr: float = _inflation_jahr(s)
 	var fak: float = pow(1.0 + float(sd["inf_bau"]), jahr)
 	if RegelnDaten.hat_faehigkeit(s, "bauplanung"):
 		fak *= 0.90
@@ -86,7 +95,7 @@ static func unterhalt_faktor(s: Dictionary) -> float:
 	if not ist_r2(s):
 		return 1.0
 	var sd: Dictionary = schwierigkeit_daten(s)
-	var jahr: float = float(s.get("m", 0)) / 12.0
+	var jahr: float = _inflation_jahr(s)
 	return pow(1.0 + float(sd["inf_up"]), jahr)
 
 
@@ -115,7 +124,8 @@ static func co2_preis(s: Dictionary) -> float:
 		return 0.0
 	var sd: Dictionary = schwierigkeit_daten(s)
 	var jahr_idx: int = int(int(s.get("m", 0)) / 12)
-	return float(sd["co2_start"]) + float(jahr_idx) * float(sd["co2_schritt"])
+	var eff_idx: float = float(jahr_idx) if jahr_idx <= 12 else 12.0 + float(jahr_idx - 12) * 0.5
+	return float(sd["co2_start"]) + eff_idx * float(sd["co2_schritt"])
 
 
 static func co2_je_mwh(s: Dictionary, o: Dictionary) -> float:
@@ -149,12 +159,23 @@ static func reserve_abgabe(s: Dictionary) -> float:
 	if mon < 3 or def_mw <= 2.5:
 		return 0.0
 	var schw: String = String(s.get("schwierigkeit", "normal"))
-	var satz: float = 11.0
+	var basis_abg: float = 0.0
+	var max_dauer: float = 1.45
 	if schw == "entspannt":
-		satz = 7.0
+		var eff_e: float = maxf(0.0, def_mw - 12.0)
+		basis_abg = eff_e * 1.5
+		max_dauer = 1.2
 	elif schw == "hart":
-		satz = 16.0
-	var dauer_fak: float = minf(1.8, 0.60 + float(mon - 2) * 0.20)
+		basis_abg = def_mw * 16.0
+		max_dauer = 1.8
+	else:
+		# Gestaffelt auf Normal: milde Warnung bei kleinem/mittlerem Defizit (6-16 MW), klare Bremse bei grossem Dauer-Defizit (>16 MW).
+		var eff_n: float = maxf(0.0, def_mw - 6.0)
+		basis_abg = minf(eff_n, 10.0) * 2.8 + maxf(0.0, eff_n - 10.0) * 19.5
+		max_dauer = 1.25
+	if basis_abg <= 0.01:
+		return 0.0
+	var dauer_fak: float = minf(max_dauer, 0.60 + float(mon - 2) * 0.20)
 	var bau_rabatt: float = 1.0
 	var sites: Dictionary = s.get("sites", {})
 	for p: Dictionary in s.get("proj", []):
@@ -162,11 +183,17 @@ static func reserve_abgabe(s: Dictionary) -> float:
 		if pt == "site" or pt == "ausbau":
 			var pid: String = String(p.get("id", ""))
 			if sites.has(pid):
-				var src_p: String = String(RegelnDaten.ARTEN[sites[pid]["k"]].get("src", ""))
-				if src_p == "gas" or src_p == "oel" or src_p == "kohle" or src_p == "braun" or src_p == "wasser" or src_p == "bio" or src_p == "geo" or src_p == "atom" or src_p == "bat" or src_p == "psw":
+				var tp_r: Dictionary = RegelnDaten.ARTEN[sites[pid]["k"]]
+				var src_p: String = String(tp_r.get("src", ""))
+				if bool(tp_r.get("lager", 0)) or src_p == "gas" or src_p == "oel" or src_p == "kohle" or src_p == "braun" or src_p == "wasser" or src_p == "bio" or src_p == "geo" or src_p == "atom" or src_p == "bat" or src_p == "psw":
 					bau_rabatt = 0.5
 					break
-	return def_mw * satz * dauer_fak * bau_rabatt * unterhalt_faktor(s)
+	var erg_abg: float = basis_abg * dauer_fak * bau_rabatt * unterhalt_faktor(s)
+	if schw == "entspannt":
+		return minf(erg_abg, 120.0)
+	if schw == "normal":
+		return minf(erg_abg, 340.0)
+	return erg_abg
 
 
 static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
@@ -198,6 +225,18 @@ static func aktualisiere_reserve_mangel(s: Dictionary, ev: Array = []) -> void:
 		st["reserve_mangel_monate"] = mon_neu
 		if mon_neu == 0:
 			st["reserve_defizit_mw"] = 0.0
+
+
+static func pleite_grenze(s: Dictionary) -> float:
+	if not ist_r2(s):
+		return -1500.0
+	var schw: String = String(s.get("schwierigkeit", "normal"))
+	if schw == "hart":
+		return -1500.0
+	var aw: float = RegelnFinanz.anlagenwert(s)
+	if schw == "entspannt":
+		return -minf(12000.0, maxf(3500.0, aw * 0.22))
+	return -minf(7000.0, maxf(2600.0, aw * 0.14))
 
 
 static func gewinnsteuer(s: Dictionary, pf_vor_steuer: float) -> float:

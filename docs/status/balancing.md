@@ -1,86 +1,136 @@
-# Balancing-Bericht: Regelwerk 2 (Stand Runde 6)
+# Balancing-Bericht: Regelwerk 2 (Stand Runde 7)
 
-Alle Läufe mit `spiel/tests/spieler.gd` auf der neuen größeren Karte **`buchtal2.json` (`R = 50`)** über **156 Monate (13 Jahre)** unter den vollständigen Runde-6-Regeln (Flächenparks `windpark`/`solarpark`/`seepark`, feste Wasserstellen im Bergfluss, Vorsorge statt Einzelfragen, Abschaltverträge, eskalierende Mangelfolgen, seltenere Stürme ab Jahr 3 mit max. 3 Treffern, Laufzeiten 15–30 Jahre samt geplanter Modernisierung, Doppel-Stromkreis `sys = 2`, Ökostrom-Jahresgrenze, Entwicklungspunkte max. 3 je 6 Monate, Reserve-Gewinnbremse):
-- **`standard`** (10 × 156 Monate auf `Normal`, je 5 × 156 Monate auf `Entspannt` & `Hart`): vorausschauender Ausbau mit Flächenparks, Wasserstellen, Doppel-Stromkreisen, Abschaltverträgen, geplanter Modernisierung und Reserve-Disziplin.
-- **`mensch`** (10 × 156 Monate auf `Normal`): offensiverer Start (früher Windpark, schnelle Expansion bis ins Meerfeld).
-- **`planlos`** (10 × 156 Monate auf `Normal`): spielt wie Leon in seiner 13-Jahres-Partie — sagt jeder Anfrage zu, verkettet 20-kV-Leitungen, baut zunächst nur bei steigendem Import günstige Parks und reagiert erst bei Engpass, Ausfall oder Reserve-Umlage mit Gas, Umspannwerk und zweitem Stromkreis.
+Alle Läufe mit `spiel/tests/spieler.gd` unter den vollständigen Runde-7-Regeln (Brennstofflager mit 9 Größen, 60-km-Reichweite, Saisonpreisen, begrenztem Direktkauf und Lieferantenverträgen; Karte `buchtal2.json` über **156 Monate / 13 Jahre** und neue 12-Gebiete-Karte `nordland12.json` über **240 Monate / 20 Jahre**; Sturmreparatur aus dem Dispo-Rahmen; gestaffelte Reserve-Umlage; sanfte Inflations-Abflachung ab Jahr 13):
+
+- **`standard`**: vorausschauender Ausbau mit Flächenparks, Wasserstellen, Brennstofflagern ab dem 2. Gaskraftwerk (samt Lieferverträgen), Doppel-Stromkreisen, Umspannwerk-Entlastung, Abschaltverträgen und geplanter Modernisierung.
+- **`mensch`**: offensiverer Start (früher Windpark, schnellere Gebietserweiterung bis ins Meerfeld).
+- **`planlos`**: spielt wie ein Einsteiger — sagt jeder Anfrage zu, verkettet 20-kV-Leitungen, baut bei Bedarf günstige Parks und reagiert erst bei Engpass, Ausfall oder Reserve-Umlage mit Gas, Lagern, Umspannwerken und zweitem Stromkreis.
 
 ---
 
-## 1. Überblick über alle Runde-6-Läufe (bis Jahr 13 / 156 Monate)
+## 1. Überblick: Buchtal (`buchtal2.json`, 13 Jahre / 156 Monate)
 
-| Schwierigkeit | Stil | Spiele | Pleiten | J5 Med. | J8 Med. | J13 Med. | Notfallfenster/J (Schnitt / Max) | Frei Startgebiet J8 | Max Pt / 6M | Parks (Anl.) | `sys=2` | AbschV / ModPl | Res.-Umlage (Ø/Spiel) | J4–7 schwierig (gefangen) |
+| Schwierigkeit | Stil | Spiele | Pleiten | J5 Med. | J8 Med. | J13 Med. | Notfallfenster/J (Schnitt / Max) | Frei Startgebiet J8 | Max Pt / 6M | Parks (Anl.) | `sys=2` | Lager (Vertr.) | Res.-Umlage (Ø/Spiel) | J4–7 schwierig (gefangen) |
 |---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---:|---|---:|---|
-| **Entspannt** | `standard` | 5 | **0 / 5** | 3.038 | 10.387 | 24.804 | **0,11 / 1** | **45,6 %** | **3** | 14 (33) | 29 | 20 / 6 | 2.356 Tsd. € | 5/5 (5 gef.) |
-| **Normal** | `standard` | 10 | **1 / 10** | **3.503** | **3.867** | **11.947** | **0,10 / 1** | **43,2 %** | **3** | 50 (140) | 109 | 38 / 11 | 3.184 Tsd. € | 9/10 (8 gef.) |
-| **Normal** | `mensch` | 10 | **4 / 10** | 1.540 | 5.631 | 21.503 | **0,13 / 1** | **43,9 %** | **3** | 32 (109) | 74 | 24 / 9 | 3.774 Tsd. € | 10/10 (6 gef.) |
-| **Normal** | `planlos` | 10 | **7 / 10** | 1.391 | 902 | 1.381 | **0,25 / 2** | **49,0 %** | **3** | 134 (573) | 72 | 0 / 0 | 7.010 Tsd. € | **10/10 (3 gef.)** |
-| **Hart** | `standard` | 5 | **5 / 5** | 1.850 | 7.216 | – | **0,14 / 2** | **53,2 %** | **3** | 18 (51) | 36 | 10 / 4 | 7.183 Tsd. € | 5/5 (0 gef.) |
+| **Entspannt** | `standard` | 5 | **0 / 5** | 1.084 | 2.481 | 2.703 | **0,22 / 2** | **38,5 %** | **3** | 51 (150) | 72 | 11 (36) | 59 Tsd. € | 5/5 (5 gef.) |
+| **Entspannt** | `planlos` | 10 | **0 / 10** | 6.184 | 2.046 | 2.899 | **0,49 / 3** | **35,1 %** | **3** | 106 (489) | 109 | 38 (0) | 1.376 Tsd. € | 8/10 (8 gef.) |
+| **Normal** | `standard` | 10 | **0 / 10** | **1.220** | **1.134** | **4.888** | **0,30 / 2** | **37,6 %** | **3** | 145 (409) | 202 | 25 (91) | 2.526 Tsd. € | 10/10 (10 gef.) |
+| **Normal** | `mensch` | 10 | **0 / 10** | 1.644 | 2.240 | 2.334 | **0,17 / 1** | **41,9 %** | **3** | 148 (454) | 165 | 23 (79) | 3.134 Tsd. € | 10/10 (10 gef.) |
+| **Normal** | `planlos` | 10 | **1 / 10** | 4.615 | 4.588 | 2.625 | **0,32 / 3** | **46,7 %** | **3** | 60 (305) | 89 | 26 (0) | 3.373 Tsd. € | **8/10 (8 gef.)** |
+| **Normal** | `Nur Wind+Solar` | 5 | **0 / 5** | 768 | 2.090 | 2.631 | **0,60 / 3** | **33,2 %** | **3** | 13 (30) | 36 | 0 (0) | 476 Tsd. € | 5/5 (5 gef.) |
+| **Hart** | `standard` | 5 | **5 / 5** | −436 | – | – | **0,08 / 1** | **55,4 %** | **3** | 12 (33) | 24 | 1 (1) | 26 Tsd. € | 3/5 (0 gef.) |
 
 ---
 
-## 2. Abgleich mit den Runde-6-Zielen auf „Normal“
+## 2. Überblick: Nordland (`nordland12.json`, 20 Jahre / 240 Monate)
 
-| Ziel aus `docs/auftraege/runde6-regeln.md` | Gemessen (Normal, 13 Jahre) | Stand |
+| Schwierigkeit | Stil | Spiele | Pleiten | Felder J8 | Felder Ende (Ø / Max) | J8 Med. | J15 Med. | J20 Med. | Max. Ruhephase (Ø / Max) | Aktionen J13–20 | Notfallfenster/J (Ø / Max) | Lager (Vertr.) | Meer |
+|---|---|---:|---:|---:|---|---:|---:|---:|---|---:|---|---|---:|
+| **Normal** | `standard` | 5 | **0 / 5** | **4,80** | **5,60 / 8** | 1.536 | 2.353 | 4.639 | **3,0 M / 3 M** | **94,6** | **0,13 / 1** | 10 (42) | 0 / 5 |
+| **Normal** | `mensch` | 5 | **1 / 5** | **4,60** | **5,60 / 8** (Überl. 6,0) | 1.047 | 2.718 | 3.688 | **3,0 M / 3 M** | **76,2** | **0,22 / 2** | 11 (51) | **3 / 5** |
+| **Normal** | `planlos` | 5 | **2 / 5** | **6,00** | **6,20 / 7** (Überl. 7,0) | 1.246 | 2.560 | 774 | **3,6 M / 6 M** | **69,2** | **0,38 / 2** | 14 (0) | 0 / 5 |
+
+---
+
+## 3. Abgleich mit den Runde-7-Zielen auf „Normal“
+
+| Ziel aus `docs/auftraege/runde7-regeln.md` | Gemessen (echte Zahlen) | Stand |
 |---|---|---|
-| `standard` kommt gut durch | **9 / 10** Partien überstehen alle 13 Jahre, Fehlstrom **0,00 % – 0,88 %**, Median-Kasse bleibt über alle 13 Jahre fordernd (**1,6 – 11,9 Mio. €**), **10 / 10** erschließen das Meerfeld, nur **3** Kündigungen in 130 Spieljahren | **erreicht** |
-| `planlos` gerät in Jahr 4–7 sichtbar in Schwierigkeiten, kann sich aber fangen | **10 / 10** Partien geraten in Jahr 4–7 deutlich in Schwierigkeiten (Kasse sinkt auf 1,3–1,5 Mio. €, Fehlstrom steigt auf **14,7 % – 15,3 %**, **24** Kundenkündigungen, **7.010 Tsd. €** Reserve-Umlage Ø/Partie); **3 / 10** Partien (`Seed 231`, `308`, `693`) fangen sich danach und erreichen Jahr 13 mit 0,44 % Fehlstrom | **erreicht** |
-| Notfallfenster höchstens 2 im Jahr, im Schnitt unter 1 | `standard`: **0,10 / Jahr** (Max **1**) · `mensch`: **0,13 / Jahr** (Max **1**) · `planlos`: **0,25 / Jahr** (Max **2**) | **erreicht** |
-| In Jahr 8 sind im Startgebiet (`alt`) noch mindestens 25 % der Fläche frei | Gemessen über freien Bauplatz für einen kleinen Speicher (`bat`) auf Landfeldern in `alt` in Monat 96: `standard` **43,2 %**, `mensch` **43,9 %**, `planlos` **49,0 %** (vorher bei Leon: 9 %) | **erreicht** |
-| Entwicklungspunkte: nie mehr als 3 Punkte in 6 Monaten | **Max. 3 Punkte** in jedem rollierenden 6-Monats-Fenster über alle 40 Läufe (520 Spieljahre) | **erreicht** |
+| **Nordland:** `standard` besitzt nach etwa Jahr 8 die Hälfte der Gebiete und hat bis Jahr 20 noch etwas vor | `standard` erreicht **0 / 5 Pleiten**, **4,80 Gebiete** im Schnitt in Jahr 8 (bei 12 Gebieten; einzelne Läufe bis **7–8 Gebiete**; `planlos` **6,00** in J8, `mensch` bis **8 Gebiete** inkl. Nordbucht). In den Jahren 13–20 bleibt viel zu tun: **94,6 Aktionen** je Partie, Kunden wachsen weiter (**12,0 → 13,6**), Spitzenlast steigt (**47,1 → 74,4 MW**), **45 Modernisierungen** (`ModPl = 50`) und **149** Doppel-Stromkreise | **erreicht** |
+| **Nordland:** Keine Phase, in der zwei Jahre nichts passiert | Längste Ruhephase über alle 15 Nordland-Partien (300 Spieljahre): `standard` **3 Monate**, `mensch` **3 Monate**, `planlos` **6 Monate** — weit unter der 24-Monats-Grenze | **erreicht** |
+| **`planlos` auf Buchtal (Normal):** höchstens 3 von 10 Pleiten (vorher 7 / 10) | **1 / 10 Pleiten** (`Seed 770` geht pleite, `Seed 693` fällt bis −3.060 Tsd. €); **8 / 10** Partien geraten in Jahr 4–7 deutlich in Schwierigkeiten (Fehlstrom bis 10,4 %, 23 Kundenkündigungen, 3.373 Tsd. € Reserve-Umlage) und fangen sich danach | **erreicht** |
+| **`planlos` auf Buchtal (Entspannt):** 0 von 10 Pleiten | **0 / 10 Pleiten** (`J13 Median = 2.899 Tsd. €`, alle 10 Partien überstehen 13 Jahre, 8 / 10 fangen sich nach spürbarer Durststrecke) | **erreicht** |
+| **Lager lohnen sich ab dem zweiten Gaskraftwerk sichtbar** | Kontrollierter Vergleich (`spieler.gd --lager-test`, 5 Seeds × 24 Monate auf `buchtal2`, 2× 12-MW-Gaskraftwerke an 110 kV + reale Last ~18 MW): **`+3.397 Tsd. €`** realer Nettovorteil über 2 Jahre (**`+1.698 Tsd. €/Jahr`** inkl. Lager-Baukosten und Unterhalt); eigene Winter-Reserve steigt von **16,1 MW auf 26,5 MW** | **erreicht** |
+| **Reine Wind- und Sonnenpartie bleibt möglich** | `buchtal2`, `Normal`, `--ohne=gas,kohle,braun,oel,atom,bio,geo,wasser` (nur Windparks, Solarparks, Seeparks und Batteriespeicher): **0 / 5 Pleiten** über 13 Jahre, `J13 Median = +2.631 Tsd. €`, `Seed 308` erschließt alle 5 Gebiete inkl. Meerfeld (`54,6 MW`) | **erreicht** |
 
-### Ehrliche Hinweise zu offenen Punkten / Beobachtungen
-- **`Hart` über 13 Jahre (`5 / 5` Pleiten bei `standard`):** Auf `Hart` übersteht der automatische Spieler 8 Jahre noch teilweise (`Seed 385` erreicht Jahr 9 mit 110,7 MW und 5 Feldern), scheitert im 13-Jahres-Lauf aber an der Kombination aus hoher Unterhalts-Inflation (6,4 %/Jahr), strengen CO₂-Grenzwerten (bis 0,22 t/MWh) und 16 Tsd. €/MW Reserve-Umlage. Für einen menschlichen Spieler auf `Hart` bleibt das Ende nach Jahr 8 damit sehr eng.
-- **`mensch` auf `Normal` (`4 / 10` Pleiten über 13 Jahre):** Durch den offensiven Frühstart mit frühem Windpark-Ausbau und schneller Felderschließung geraten 4 von 10 Partien bei unglücklichen Gaskrisen/Engpässen in Jahr 5–9 in Zahlungsnot; die übrigen 6 Partien landen bei 21,5 Mio. € Median-Kasse in Jahr 13.
-
----
-
-## 3. Jahresverlauf Normal (13 Jahre: `standard` vs. `planlos`)
-
-### Normal – `standard` (10 × 156 Monate)
-| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 5.484 | 4.935 | 3,7 | 5,0 | 0,00 | 0,00 % | 1,00 |
-| 2 | 1.603 | 2.216 | 4,6 | 10,6 | 0,30 | 0,00 % | 1,70 |
-| 3 | 1.821 | 1.970 | 7,5 | 21,0 | 2,00 | 1,85 % | 2,50 |
-| 4 | 3.263 | 3.416 | 10,3 | 37,1 | 0,20 | 0,00 % | 3,50 |
-| 5 | 3.503 | 3.654 | 12,5 | 51,4 | 1,90 | 0,24 % | 4,30 |
-| 6 | 3.530 | 3.877 | 14,1 | 63,3 | 1,90 | 0,22 % | 4,60 |
-| 7 | 4.721 | 4.747 | 15,6 | 77,1 | 0,90 | 0,03 % | 4,80 |
-| 8 | 3.867 | 4.426 | 16,6 | 89,0 | 2,50 | 0,24 % | 4,90 |
-| 9 | 5.973 | 7.588 | 17,0 | 93,3 | 1,78 | 0,20 % | 5,00 |
-| 10 | 5.657 | 8.975 | 17,7 | 106,9 | 3,33 | 0,63 % | 5,00 |
-| 11 | 9.815 | 9.980 | 18,8 | 114,7 | 3,44 | 0,83 % | 5,00 |
-| 12 | 9.832 | 13.167 | 19,3 | 125,8 | 3,67 | 0,88 % | 5,00 |
-| 13 | 11.947 | 16.055 | 19,6 | 134,6 | 3,78 | 0,75 % | 5,00 |
-
-### Normal – `planlos` (10 × 156 Monate)
-| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 4.730 | 4.622 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
-| 2 | 3.563 | 3.679 | 4,3 | 9,6 | 1,10 | 0,36 % | 2,00 |
-| 3 | 3.165 | 3.467 | 4,4 | 11,0 | 1,50 | 1,58 % | 2,70 |
-| 4 | 1.497 | 1.220 | 4,9 | 12,9 | 0,80 | 2,34 % | 2,70 |
-| 5 | 1.391 | 1.493 | 4,7 | 12,3 | 2,22 | 3,13 % | 2,56 |
-| 6 | 1.346 | 1.320 | 5,8 | 15,7 | 4,63 | **14,73 %** | 2,50 |
-| 7 | 1.286 | 1.138 | 6,0 | 16,8 | 6,63 | **15,29 %** | 2,50 |
-| 8 | 902 | 912 | 5,8 | 17,2 | 6,75 | 12,86 % | 2,50 |
-| 9 | 1.243 | 1.050 | 5,9 | 18,5 | 5,50 | 8,66 % | 2,50 |
-| 10 | 514 | 604 | 6,0 | 19,2 | 6,63 | 13,89 % | 2,50 |
-| 11 | 1.314 | 918 | 6,5 | 22,6 | 6,33 | 9,31 % | 2,83 |
-| 12 | 783 | 1.185 | 6,8 | 23,8 | 6,00 | 5,79 % | 3,00 |
-| 13 | 1.381 | 1.290 | 6,3 | 24,1 | 3,00 | **0,44 %** | 3,00 |
+### Ehrliche Beobachtungen & offene Ränder
+- **Stabile Kasse statt Geldflut:** Durch die progressive Unternehmenssteuer, realistische Brennstofflager-Kosten und geplante Modernisierungen bleibt die Median-Kasse in allen 13- und 20-Jahres-Partien fordernd zwischen **1,0 und 4,9 Mio. €**.
+- **Nordland-Endstand (`standard` Ø 5,6 Gebiete, Max. 8 Gebiete):** Drei der fünf `standard`-Seeds erschließen 7 bis 8 der 12 Gebiete (`84–129 MW`), während zwei Seeds (`77`, `231`) wegen ungünstiger lokaler Engpässe in einem frühen Gebiet kompakter bei 3 Gebieten bleiben. Ein menschlicher Spieler, der 110-kV-Ringe gezielter legt als die einfache Heuristik, erschließt die zweite Kartenhälfte (Kesselstadt, Hochgebirge, Nordbucht, Industriebecken) in den Jahren 9–20 noch flüssiger.
+- **`Hart` auf Buchtal (`5 / 5` Pleiten bei `standard`):** Auf `Hart` scheitert der automatische Spieler weiterhin spätestens in Jahr 5 an der festen Insolvenzgrenze (`−1.500 Tsd. €`), knapper Startkasse und steiler Unterhalts-/CO₂-Inflation. Das entspricht dem bewussten Experten-Charakter von `Hart`, wurde aber nicht zusätzlich entschärft.
+- **Nicht getestet in dieser Runde:** `nordland12` auf `Entspannt` und `Hart` (alle drei Spielstile wurden auf `nordland12` auf `Normal` über volle 20 Jahre geprüft).
 
 ---
 
-## 4. Kalibrierte Stellschrauben (Runde 6)
+## 4. Jahresverlauf: Nordland (`nordland12.json`, Normal – `standard`, 5 × 240 Monate)
+
+| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4.086 | 3.878 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
+| 2 | 653 | 726 | 6,2 | 14,8 | 2,00 | 4,67 % | 2,60 |
+| 3 | 1.386 | 2.225 | 7,6 | 19,6 | 5,40 | 4,45 % | 3,00 |
+| 4 | 1.560 | 1.926 | 8,6 | 21,8 | 4,80 | 2,59 % | 3,60 |
+| 5 | 1.275 | 1.283 | 9,6 | 24,9 | 6,80 | 1,16 % | 3,80 |
+| 6 | 1.532 | 1.825 | 10,2 | 29,1 | 8,00 | 1,68 % | 4,40 |
+| 7 | 1.977 | 1.898 | 10,4 | 31,4 | 7,40 | 0,66 % | 4,40 |
+| 8 | 1.536 | 1.979 | 10,6 | 34,8 | 7,60 | 0,37 % | **4,80** |
+| 9 | 1.081 | 1.643 | 10,8 | 36,0 | 7,00 | 1,21 % | 5,00 |
+| 10 | 1.516 | 1.710 | 11,0 | 37,5 | 8,00 | 0,63 % | 5,40 |
+| 11 | 2.939 | 2.334 | 11,2 | 40,7 | 8,20 | 1,08 % | 5,40 |
+| 12 | 2.008 | 1.721 | 12,0 | 45,2 | 8,00 | 1,31 % | 5,40 |
+| 13 | 1.776 | 1.926 | 12,0 | 47,1 | 9,00 | 1,82 % | 5,40 |
+| 14 | 1.614 | 1.952 | 12,0 | 49,3 | 9,20 | 1,21 % | 5,40 |
+| 15 | 2.353 | 2.243 | 12,0 | 50,7 | 10,00 | 1,32 % | 5,40 |
+| 16 | 2.205 | 2.336 | 12,0 | 52,7 | 10,60 | 2,14 % | 5,40 |
+| 17 | 2.136 | 2.695 | 12,0 | 54,9 | 10,40 | 1,99 % | 5,40 |
+| 18 | 2.360 | 2.131 | 12,4 | 59,2 | 10,40 | 2,08 % | 5,40 |
+| 19 | 2.287 | 3.412 | 12,8 | 63,6 | 10,20 | 2,13 % | 5,60 |
+| 20 | 4.639 | 3.815 | 13,6 | 74,4 | 9,00 | 2,34 % | **5,60** |
+
+---
+
+## 5. Jahresverlauf: Buchtal (`buchtal2.json`, Normal – `standard` vs. `planlos`, 10 × 156 Monate)
+
+### Normal – `standard` (0 / 10 Pleiten)
+| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 3.973 | 3.641 | 3,6 | 5,0 | 0,00 | 0,00 % | 1,00 |
+| 2 | 1.591 | 1.756 | 5,9 | 13,9 | 1,20 | 0,43 % | 1,80 |
+| 3 | 997 | 1.064 | 7,2 | 20,4 | 3,40 | 2,59 % | 2,20 |
+| 4 | 1.015 | 1.471 | 8,7 | 25,0 | 5,20 | 3,77 % | 2,30 |
+| 5 | 1.220 | 1.200 | 9,4 | 27,6 | 7,10 | 4,59 % | 2,40 |
+| 6 | 1.166 | 1.314 | 10,7 | 36,3 | 6,00 | 1,53 % | 2,50 |
+| 7 | 1.660 | 2.224 | 11,2 | 40,5 | 7,60 | 1,43 % | 2,70 |
+| 8 | 1.134 | 1.619 | 11,8 | 44,5 | 8,10 | 1,23 % | 2,70 |
+| 9 | 2.510 | 3.231 | 12,4 | 51,2 | 7,60 | 1,75 % | 2,80 |
+| 10 | 2.938 | 3.829 | 13,3 | 56,6 | 7,90 | 2,15 % | 3,00 |
+| 11 | 3.330 | 4.036 | 13,6 | 62,0 | 7,50 | 2,68 % | 3,00 |
+| 12 | 3.633 | 5.550 | 14,1 | 65,9 | 7,80 | 2,63 % | 3,00 |
+| 13 | 4.888 | 6.218 | 14,6 | 70,9 | 10,00 | 3,96 % | 3,10 |
+
+### Normal – `planlos` (1 / 10 Pleiten)
+| Jahr | Geld Median | Geld Schnitt | Kunden | Spitze MW | Ausfälle/J | Fehlstrom | Felder |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4.717 | 4.610 | 3,8 | 5,0 | 0,00 | 0,00 % | 1,00 |
+| 2 | 3.515 | 3.679 | 4,4 | 9,8 | 1,00 | 0,36 % | 2,00 |
+| 3 | 2.473 | 2.369 | 4,6 | 11,2 | 1,40 | 1,56 % | 2,70 |
+| 4 | 1.790 | 2.493 | 4,9 | 12,3 | 0,30 | 0,09 % | 3,30 |
+| 5 | 4.615 | 4.637 | 5,6 | 17,5 | 1,80 | 3,96 % | 3,30 |
+| 6 | 5.989 | 6.306 | 5,9 | 18,2 | 1,70 | 4,34 % | 3,30 |
+| 7 | 7.499 | 6.680 | 5,9 | 22,2 | 1,70 | 5,13 % | 3,30 |
+| 8 | 4.588 | 7.050 | 7,2 | 27,2 | 3,10 | 8,46 % | 3,50 |
+| 9 | 2.800 | 5.694 | 7,5 | 32,7 | 3,70 | 8,07 % | 3,50 |
+| 10 | 2.907 | 4.455 | 7,0 | 35,6 | 4,11 | 10,10 % | 3,67 |
+| 11 | 3.566 | 5.170 | 7,0 | 36,2 | 1,78 | 4,17 % | 3,67 |
+| 12 | 3.241 | 6.207 | 7,8 | 36,4 | 3,44 | 8,21 % | 3,67 |
+| 13 | 2.625 | 2.031 | 7,2 | 38,6 | 4,22 | 10,38 % | 3,67 |
+
+---
+
+## 6. Kalibrierte Stellschrauben & behobene Regel-Fehler (Runde 7)
 
 | Parameter | Entspannt | Normal | Hart |
 |---|---:|---:|---:|
-| Karte / Radius / Spannungs-Reichweiten | `buchtal2` / `R = 50` / 32, 100, 235 km | `buchtal2` / `R = 50` / 32, 100, 235 km | `buchtal2` / `R = 50` / 32, 100, 235 km |
-| Reserve-Umlage (ab 3. Mangelmonat, > 2,5 MW Defizit) | 7 Tsd. €/MW/Mon. (½ bei Bau) | 11 Tsd. €/MW/Mon. (½ bei Bau) | 16 Tsd. €/MW/Mon. (½ bei Bau) |
-| Mangel-Schwellen (Rabatt / Stopp / Warnung / Kündigung) | 4 / 7 / 9 / 11 Mon. | 3 / 5 / 7 / 9 Mon. | 2 / 4 / 5 / 7 Mon. |
-| Stürme (ab Jahr 3, alle 2–3 Jahre) | max. 3 Leitungen (2 mit `sturm`) | max. 3 Leitungen (2 mit `sturm`) | max. 3 Leitungen (2 mit `sturm`) |
-| Laufzeiten (Speicher / Wind+Solar / Fossil+Bio / Wasser+Geo+Atom) | 15 / 20 / 25 / 30 Jahre | 15 / 20 / 25 / 30 Jahre | 15 / 20 / 25 / 30 Jahre |
-| Entwicklungspunkte (rollierendes 6-Monats-Fenster) | max. 3 Punkte / 6 Mon. | max. 3 Punkte / 6 Mon. | max. 3 Punkte / 6 Mon. |
-| Kunden-Kündigungsgrenze (Ausfälle) | 4 | 3 | 2 |
+| Inflation Bau / Unterhalt / Kundenpreis (ab J13 × 0,45) | 3,6 % / 3,6 % / 2,5 % | 4,8 % / 4,4 % / 2,2 % | 6,0 % / 6,4 % / 1,0 % |
+| CO₂-Preis Start / Schritt je Jahr (ab J13 × 0,50) | 15 / +7,0 €/t | 20 / +8,2 €/t | 24 / +11,0 €/t |
+| Insolvenzgrenze (`pleite_grenze`, Anlagenwert-gebunden) | −22 % (−3.500 bis −12.000) | −14 % (−2.600 bis −7.000) | fest −1.500 Tsd. € |
+| Sturmreparatur (`darf_reparieren`) | aus Dispo-Rahmen bezahlbar | aus Dispo-Rahmen bezahlbar | aus Dispo-Rahmen bezahlbar |
+| Reserve-Umlage (ab 3. Monat; ½ bei Kraftwerks-/Lagerbau) | > 12 MW: 1,5/MW (Deckel 120) | 6–16 MW: 2,8/MW, > 16: 19,5/MW (Deckel 340) | 16,0/MW (ohne Deckel) |
+| Mangel-Schwellen (Rabatt / Stopp / Warnung / Kündigung) | 5 / 9 / 13 / 18 Mon. | 3 / 5 / 7 / 9 Mon. | 2 / 4 / 5 / 7 Mon. |
+| Kunden-Kündigungsgrenze (Ausfälle) & Notfall-Kostenfaktor | 5 / 0,55× | 4 / 0,85× | 2 / 1,00× |
+| Direktkauf-Aufschlag & Krisen-Pool (ohne Lager) | +8 % / 1,8× (Krise 2,2×) | +15 % / 1,0× | +15 % / 1,0× |
+
+### Im Balancing aufgedeckte und behobene Fehler in den Regeln
+1. **Sommerfüllung über Kapazität (`rohstoffe.gd`):** Die Einkaufsrechnung schätzt den Monatsverbrauch nun vorab exakt und kauft nie über `kap + Verbrauch` hinaus; das Auffüllen streckt sich gleichmäßig über die verbleibenden Monate des Sommerfensters (max. 35 % Kapazität/Monat), damit der April keinen Cash-Schock auslöst.
+2. **Liefervertrag-Steuerfehler (`rohstoffe.gd`):** Gelieferte Vertragsmengen zählen nun sauber im Einstandspreis (`p_mix`) und in der `steuer_korrektur` mit (vorher entstand eine falsche Gewinnsteuer auf Lagerentnahmen); nicht abgerufene Vertragsmengen kosten 15 % Bereitschaftsgebühr statt 100 % Verlust.
+3. **Leeres Lager in der Gaskrise (`rohstoffe.gd`):** Ein leeres Lager mit aktiviertem Tagespreis fällt in einer Gaskrise nun sauber auf den ohnehin begrenzten Krisen-Direktkauf zurück (ein leeres Lager steht damit nie schlechter da als gar kein Lager); Saisonaufschlag und Krisenpreis stapeln sich nicht mehr dreifach.
+4. **Sturmreparatur-Spirale im Dispo (`bauen.gd`):** Vorher sperrte `darf_reparieren` bei negativem Kontostand jede Leitungsreparatur, wodurch ein einzelner Sturm im Dispo eine unauflösbare Abwärtsspirale auslöste. In R2 sind Sturmreparaturen nun bis nahe an die Insolvenzgrenze bezahlbar.

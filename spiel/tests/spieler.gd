@@ -12,7 +12,9 @@ func _initialize() -> void:
 	var regelwerk: int = 2
 	var schwierigkeit: String = "normal"
 	var stil: String = "standard"
+	var karten_arg: String = ""
 	var rohstoff_test: bool = false
+	var lager_test: bool = false
 	var trace_seed: int = -1
 	var ohne: Array[String] = []
 	for arg: String in OS.get_cmdline_user_args():
@@ -26,19 +28,27 @@ func _initialize() -> void:
 			schwierigkeit = arg.substr(16)
 		elif arg.begins_with("--stil="):
 			stil = arg.substr(7)
+		elif arg.begins_with("--karte="):
+			karten_arg = arg.substr(8)
 		elif arg.begins_with("--trace="):
 			trace_seed = int(arg.substr(8))
 		elif arg == "--rohstoff-test":
 			rohstoff_test = true
+		elif arg == "--lager-test":
+			lager_test = true
 		elif arg.begins_with("--ohne="):
 			for t: String in arg.substr(7).split(","):
 				if not t.is_empty():
 					ohne.append(t)
 
-	var karten_id: String = "buchtal2" if regelwerk >= 2 else "buchtal"
+	var karten_id: String = karten_arg if not karten_arg.is_empty() else ("buchtal2" if regelwerk >= 2 else "buchtal")
 	Regeln.lade_karte(karten_id)
 	if rohstoff_test:
 		_pruefe_reiner_rohstoffverkauf(schwierigkeit, monate)
+		quit(0)
+		return
+	if lager_test:
+		_pruefe_lager_vergleich(schwierigkeit)
 		quit(0)
 		return
 	Regeln.bilanz(Regeln.neues_spiel(1, regelwerk, schwierigkeit), 12.0, false)
@@ -453,6 +463,30 @@ static func _fuehre_idee_aus(c: Dictionary, idee: Dictionary, stats: Dictionary 
 			if g_pb.is_empty() and not stats.is_empty():
 				stats["park_anlagen"] = int(stats.get("park_anlagen", 0)) + anz_b
 			return g_pb.is_empty()
+		"uw_entlast":
+			var ux: float = float(idee["x"])
+			var uz: float = float(idee["z"])
+			var un: Dictionary = Regeln.baue(c, "uw", ux, uz)
+			if un.is_empty():
+				return false
+			var uid_n: String = String(un["id"])
+			var sp_u: Array = RegelnDaten.spannungen_fuer(c)
+			var g1_u: Array = _knotenpunkte(c, 1, un, float(sp_u[1]["max"]))
+			if not g1_u.is_empty():
+				Regeln.baue_leitung(c, uid_n, String(g1_u[0]["x"]["id"]), 1)
+			var g0_u: Array = _knotenpunkte(c, 0, un, float(sp_u[0]["max"]))
+			var verb0: int = 0
+			for h0: Dictionary in g0_u:
+				if String(h0["x"]["id"]) == String(idee.get("quelle", "")):
+					continue
+				if not Regeln.baue_leitung(c, uid_n, String(h0["x"]["id"]), 0).is_empty():
+					verb0 += 1
+					if verb0 >= 2:
+						break
+			if verb0 == 0 and not String(idee.get("quelle", "")).is_empty():
+				Regeln.baue_leitung(c, uid_n, String(idee["quelle"]), 0)
+			un["linkd"] = 1
+			return true
 	return false
 
 
@@ -547,6 +581,18 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 	var abschalt_cnt: int = 0
 	var mod_geplant_cnt: int = 0
 	var res_abg_ges: float = 0.0
+	var lager_gebaut: int = 0
+	var liefervertraege_cnt: int = 0
+	var felder_j8: int = -1
+	var ruhe_serie: int = 0
+	var max_ruhe_monate: int = 0
+	var akt_nach_j12: int = 0
+	var vor_felder: int = (s["own"] as Array).size()
+	var vor_orte: int = int(s["st"]["orte"])
+	var vor_sites_cnt: int = (s["sites"] as Dictionary).size()
+	var vor_lines_cnt: int = (s["lines"] as Array).size()
+	var vor_ms_cnt: int = (s["ms"] as Dictionary).size()
+	var vor_proj_cnt: int = (s["proj"] as Array).size()
 
 	var ohne: Array = opt.get("ohne", [])
 	var sk_liste: Array
@@ -568,11 +614,12 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 			]
 		else:
 			sk_liste = [
-				"crew2", "fertig", "boerse", "vertrag", "rotor1", "wind_m", "off", "gasturbine1", "gas_m",
+				"crew2", "fertig", "boerse", "vertrag", "rotor1", "wind_m", "off", "gasturbine1", "gas_m", "lager_sk",
 				"bank", "sturm", "bauplanung", "foerderung_sk", "solar_m", "bat", "crew3",
 				"gasturbine2", "trafo", "rotor2", "umbau", "wartung", "kohle_g", "investoren",
-				"ruf", "auto", "bat_m", "wind_g", "gas_g", "wasser_m", "hv", "anleihe_sk",
-				"abscheidung", "verlust", "leittechnik", "solar_g", "verstaerkung", "rotor3", "off_g", "crew4",
+				"ruf", "auto", "bat_m", "wind_g", "gas_g", "wasser_m", "wasser_g", "bio_sk", "bio_m", "geo_sk", "geo_g",
+				"hv", "anleihe_sk", "atom", "abscheidung", "verlust", "leittechnik", "solar_g", "bat_g", "psw_sk",
+				"verstaerkung", "rotor3", "off_g", "crew4",
 			]
 	else:
 		sk_liste = ["crew2", "fertig", "sturm", "boerse", "crew3", "rotor", "bat", "hv", "auto", "crew4"]
@@ -594,7 +641,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 
 	var bau_typen: Array[String]
 	if r2:
-		bau_typen = ["gas", "gas_m", "gas_g", "kohle", "kohle_g", "braun", "braun_g", "wasser", "bat", "bat_m", "bio", "bio_m", "geo"]
+		bau_typen = ["gas", "gas_m", "gas_g", "kohle", "kohle_g", "braun", "braun_g", "wasser", "bat", "bat_m", "bat_g", "bio", "bio_m", "geo", "geo_g", "psw", "atom"]
 	else:
 		bau_typen = ["gas", "wind", "solar", "kohle", "braun", "wasser", "bat"]
 
@@ -645,6 +692,11 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 						gas_mw_sum += float(RegelnDaten.ARTEN[ogv["k"]].get("mw", 0.0))
 				if gas_mw_sum >= 12.0:
 					Regeln.vertrag(s, "gas")
+			# R7: Brennstofflager fuer Gaskraftwerke / Kohlekraftwerke bauen bzw. ausbauen (ab 2. Gaskraftwerk bzw. 1. Kohlekraftwerk)
+			if i >= 4 and (s["proj"] as Array).size() < Regeln.bautrupps(s) + 1:
+				var res_lag: Dictionary = _verwalte_lager_r7(s, ist_planlos)
+				lager_gebaut += int(res_lag["gebaut"])
+				liefervertraege_cnt += int(res_lag["vertraege"])
 
 		# Entwicklung lernen (fuer teurere Prioritaets-Faehigkeiten sparen, statt alles in 1-Pt-Skills zu stecken)
 		for sk_k: String in sk_liste:
@@ -673,8 +725,8 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 									Regeln.verstaerke_leitung(s, l)
 									break
 			# R2: Liquiditaetsbruecke bei drohender Pleite
-			if float(s["cash"]) < -400.0:
-				_finanziere_wenn_noetig(s, 600.0)
+			if float(s["cash"]) < -200.0:
+				_finanziere_wenn_noetig(s, 800.0)
 			# R2: Sondertilgung bei reichlich Kasse, um Zinsen zu sparen
 			if not ist_planlos and float(s["cash"]) > 5500.0 and not (s["loans"] as Array).is_empty():
 				for li_k: int in range((s["loans"] as Array).size()):
@@ -761,34 +813,55 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 			var pl_mittel_ueber: float = float(pl_bil.get("mittel", 0.0)) - float(pl_bil.get("bedarf_max", 0.0))
 			var pl_druck: bool = letzter_fehlstrom > 0.1 or s.get("notfall", null) != null or pl_abg > 0.0 or pl_res < -4.0
 
-			# 1. Bei akutem Engpass, Ausfall oder Reserve-Umlage: reaktiv Leitung verstaerken / UW / Gas nachbauen
-			if pl_druck:
-				var td_pl: Dictionary = Regeln.heute(s)
-				var tdl_pl: Array = td_pl["line"]
-				for li_p: int in range((s["lines"] as Array).size()):
-					var lp: Dictionary = s["lines"][li_p]
-					if String(lp["st"]) != "ok":
-						continue
-					var mfl_p: float = 0.0
-					for hv_p: float in tdl_pl[li_p]:
-						mfl_p = maxf(mfl_p, absf(hv_p))
-					if mfl_p > RegelnNetzwerk.leitungs_kapazitaet(s, lp) * 0.85:
-						if int(lp.get("sys", 1)) < 2 and not bool(lp.get("kabel", 0)):
-							if Regeln.zweites_system(s, lp).is_empty():
-								r4_stats["sys2"] = int(r4_stats["sys2"]) + 1
-								pl_gehandelt = true
-								break
-						elif not Regeln.baue_leitung(s, String(lp["a"]), String(lp["b"]), int(lp["v"])).is_empty():
+			# 1. Bei akutem Engpass, Ausfall, knapper Leitung oder Reserve-Umlage: reaktiv Leitung verstaerken / UW / Gas nachbauen
+			var td_pl: Dictionary = Regeln.heute(s)
+			var tdl_pl: Array = td_pl["line"]
+			var hat_enge_leitung: bool = false
+			for li_p: int in range((s["lines"] as Array).size()):
+				var lp: Dictionary = s["lines"][li_p]
+				if String(lp["st"]) != "ok":
+					continue
+				var mfl_p: float = 0.0
+				for hv_p: float in tdl_pl[li_p]:
+					mfl_p = maxf(mfl_p, absf(hv_p))
+				if mfl_p > RegelnNetzwerk.leitungs_kapazitaet(s, lp) * 0.80:
+					hat_enge_leitung = true
+					if int(lp.get("sys", 1)) < 2 and not bool(lp.get("kabel", 0)):
+						if Regeln.zweites_system(s, lp).is_empty():
+							r4_stats["sys2"] = int(r4_stats["sys2"]) + 1
 							pl_gehandelt = true
 							break
-				if not pl_gehandelt and (pl_res < -2.5 or letzter_fehlstrom > 0.1 or pl_abg > 0.0):
+					elif not Regeln.baue_leitung(s, String(lp["a"]), String(lp["b"]), int(lp["v"])).is_empty():
+						pl_gehandelt = true
+						break
+			if not pl_gehandelt and td_pl.has("tr") and float(s["cash"]) > 1100.0:
+				var td_tr_pl: Dictionary = td_pl["tr"]
+				var tr_fak_pl: float = 1.5 if RegelnDaten.hat_faehigkeit(s, "trafo") else 1.0
+				for uid_tp: String in td_tr_pl:
+					if not pl_sites.has(uid_tp):
+						continue
+					var uo_p: Dictionary = pl_sites[uid_tp]
+					var cap_tp: float = float(RegelnDaten.ARTEN[uo_p["k"]].get("tr", 0.0)) * tr_fak_pl
+					if cap_tp <= 0.0:
+						continue
+					var max_tp: float = 0.0
+					for tv_p: float in td_tr_pl[uid_tp]:
+						max_tp = maxf(max_tp, absf(tv_p))
+					if max_tp > cap_tp * 0.85:
+						var p_uw_pl: Dictionary = _platz_nah(s, "uw", float(uo_p["x"]), float(uo_p["z"]), 12, 30, "")
+						if not p_uw_pl.is_empty():
+							if _fuehre_idee_aus(s, {"art": "uw_entlast", "x": float(p_uw_pl["x"]), "z": float(p_uw_pl["z"]), "quelle": uid_tp}, r4_stats):
+								pl_gehandelt = true
+								break
+			if not pl_gehandelt and (pl_druck or hat_enge_leitung):
+				if pl_res < -2.5 or letzter_fehlstrom > 0.1 or pl_abg > 0.0 or hat_enge_leitung:
 					# Bei groesserem Bedarf spaet doch noch ein 110-kV-UW im Startfeld bauen, damit Gas_m anschliessbar ist
 					var hat_uw_pl: bool = false
 					for uid_p: String in pl_sites:
 						if String(pl_sites[uid_p]["k"]) == "uw":
 							hat_uw_pl = true
 							break
-					if not hat_uw_pl and pl_res < -6.0 and float(s["cash"]) > 700.0:
+					if not hat_uw_pl and (pl_res < -4.0 or hat_enge_leitung) and float(s["cash"]) > 700.0:
 						var pu_pl: Dictionary = _platz_nah(s, "uw", float(pl_sites["alt"]["x"]), float(pl_sites["alt"]["z"]), 10, 28, "")
 						if not pu_pl.is_empty():
 							var uw_pl: Dictionary = Regeln.baue(s, "uw", float(pu_pl["x"]), float(pu_pl["z"]))
@@ -797,7 +870,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 								Regeln.baue_leitung(s, String(uw_pl["id"]), "akw", 0)
 								uw_pl["linkd"] = 1
 								pl_gehandelt = true
-					if not pl_gehandelt:
+					if not pl_gehandelt and (pl_res < -2.5 or letzter_fehlstrom > 0.1 or pl_abg > 0.0):
 						# Erst Importvertrag sichern wenn verfuegbar, dann Gas / Gas_m (bevorzugt mit Projektkredit) bauen
 						if pl_res < -3.0 and float(s["cash"]) > 400.0:
 							_verwalte_handel_r5(s, r5_stats)
@@ -811,7 +884,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 									break
 						if not p_gpl.is_empty():
 							var ang_pl: Dictionary = Regeln.projektangebot(s, ziel_k_pl, float(p_gpl["x"]), float(p_gpl["z"]))
-							if bool(ang_pl.get("moeglich", false)) and float(s["cash"]) >= float(ang_pl["eigenanteil"]) + 200.0 and (s["loans"] as Array).size() < 5:
+							if bool(ang_pl.get("moeglich", false)) and float(s["cash"]) >= float(ang_pl["eigenanteil"]) + 200.0 and (s["loans"] as Array).size() < 4:
 								var g_pl_p: Dictionary = Regeln.baue(s, ziel_k_pl, float(p_gpl["x"]), float(p_gpl["z"]), {"bezahlen": "projekt"})
 								if not g_pl_p.is_empty():
 									r4_stats["projektkredite"] = int(r4_stats["projektkredite"]) + 1
@@ -827,18 +900,31 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 										_verbinde(s, g_pl, r4_stats)
 										pl_gehandelt = true
 
-			# 2. Wartende Kunden fast immer sofort auf die 20-kV-Kette haengen (typisch Leon: sagt allem zu, bremst erst bei Krise!)
-			if not pl_gehandelt and float(s["cash"]) > 200.0 and pl_abg < 60.0 and pl_res > -10.0:
+			# 2. Wartende Kunden fast immer sofort anschliessen (anfangs 20-kV-Kette, nach UW-Bau in Krise auch ueber 110 kV)
+			var hat_uw_pl_now: bool = false
+			for uid_p2: String in pl_sites:
+				if String(pl_sites[uid_p2]["k"]) == "uw":
+					hat_uw_pl_now = true
+					break
+			if not pl_gehandelt and float(s["cash"]) > 200.0 and pl_abg < 60.0 and pl_res > -8.0:
 				for wid_p: String in pl_sites:
 					var wo_p: Dictionary = pl_sites[wid_p]
 					var wt_p: Dictionary = RegelnDaten.ARTEN[wo_p["k"]]
 					if pl_own.has(wo_p["f"]) and String(wt_p["t"]) == "c" and not bool(wo_p.get("linkd", 0)) and not bool(wo_p.get("gekuendigt", 0)) and int(wo_p.get("m", 0)) <= pl_sm:
-						if _verbinde_planlos(s, wo_p):
+						var ok_con_pl: bool = _verbinde(s, wo_p, r4_stats) if (hat_uw_pl_now and i >= 48) else _verbinde_planlos(s, wo_p)
+						if ok_con_pl:
 							pl_gehandelt = true
 							break
 
-			# 3. Wenn Import/Verbrauch steigt ODER Gas-Anteil zu hoch: guenstigen Wind- oder Solarpark nachlegen
-			if not pl_gehandelt and (pl_mittel_ueber < 4.0 or (i >= 36 and float(s["cash"]) > 1600.0)) and float(s["cash"]) > 1050.0 and pl_res > -10.0:
+			# 3. Wenn zu wenig Erneuerbare gegen den Verbrauch stehen: guenstigen Wind- oder Solarpark nachlegen (kein 90-%-Gasbetrieb ins Stahlwerk, aber auch kein endloses Park-Spammen)
+			var pl_erneu_mw: float = 0.0
+			for sid_ep: String in pl_sites:
+				var oep: Dictionary = pl_sites[sid_ep]
+				var sep: String = String(RegelnDaten.ARTEN[oep["k"]].get("src", ""))
+				if sep == "wind" or sep == "solar":
+					pl_erneu_mw += float(oep.get("mw", RegelnDaten.ARTEN[oep["k"]].get("mw", 0.0)))
+			var pl_bedarf_now: float = float(pl_bil.get("bedarf_max", 5.0))
+			if not pl_gehandelt and (pl_mittel_ueber < 4.0 or pl_erneu_mw < pl_bedarf_now * 1.15) and float(s["cash"]) > 950.0 and pl_res > -18.0:
 				for sid_wp: String in pl_sites:
 					var owp: Dictionary = pl_sites[sid_wp]
 					if (String(owp["k"]) == "windpark" or String(owp["k"]) == "solarpark") and String(owp["st"]) == "ok":
@@ -853,30 +939,27 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 				if not pl_gehandelt:
 					var pk_wahl: String = "windpark" if i % 4 != 0 else "solarpark"
 					var z_pl: Array[String] = _suche_park_zellen(s, pk_wahl, float(pl_sites["akw"]["x"]), float(pl_sites["akw"]["z"]), 6)
+					if z_pl.size() < 3 and pl_own.size() >= 2:
+						for fid_pl: String in pl_own:
+							if String(felder[fid_pl].get("t", "")) == "M":
+								continue
+							var f_pl_d: Dictionary = felder[fid_pl]
+							z_pl = _suche_park_zellen(s, pk_wahl, float(f_pl_d["x"]), float(f_pl_d["z"]), 6)
+							if z_pl.size() >= 3:
+								break
 					if z_pl.size() >= 3:
 						var p_obj: Dictionary = Regeln.lege_park_an(s, pk_wahl, z_pl)
 						if not p_obj.is_empty():
 							r4_stats["parks"] = int(r4_stats["parks"]) + 1
 							Regeln.baue_anlagen(s, String(p_obj["id"]), 3)
 							r4_stats["park_anlagen"] = int(r4_stats["park_anlagen"]) + 3
-							_verbinde_planlos(s, p_obj)
-							pl_gehandelt = true
-			# 3b. Nach Jahr 5: wenn zu wenig guenstige Parks stehen, Windpark-Flaeche im 2. Feld anlegen (gegen Gaskrisen)
-			if not pl_gehandelt and i >= 54 and float(s["cash"]) > 1800.0 and pl_own.size() >= 2:
-				var f2_id: String = String(pl_own[1])
-				var f2_d: Dictionary = felder[f2_id]
-				var z_pl2: Array[String] = _suche_park_zellen(s, "windpark", float(f2_d["x"]), float(f2_d["z"]), 6)
-				if z_pl2.size() >= 3:
-					var p_obj2: Dictionary = Regeln.lege_park_an(s, "windpark", z_pl2)
-					if not p_obj2.is_empty():
-						r4_stats["parks"] = int(r4_stats["parks"]) + 1
-						Regeln.baue_anlagen(s, String(p_obj2["id"]), 3)
-						r4_stats["park_anlagen"] = int(r4_stats["park_anlagen"]) + 3
-						_verbinde(s, p_obj2, r4_stats)
-						pl_gehandelt = true
+							var ok_pk_pl: bool = _verbinde(s, p_obj, r4_stats) if (hat_uw_pl_now and i >= 48) else _verbinde_planlos(s, p_obj)
+							if ok_pk_pl:
+								pl_gehandelt = true
 
-			# 4. Eifrig Felder kaufen sobald Kasse reicht (bis 4 Felder, nicht mitten in einer Reserve-Krise)
-			if not pl_gehandelt and pl_own.size() < 4 and float(s["cash"]) > 1800.0 and pl_abg <= 0.0 and pl_res > -4.0:
+			# 4. Eifrig Felder kaufen sobald Kasse reicht (bis 4 Felder auf Buchtal, bis 7 auf Nordland)
+			var pl_feld_ziel: int = mini(7, fids.size() - 1) if fids.size() > 6 else 4
+			if not pl_gehandelt and pl_own.size() < pl_feld_ziel and float(s["cash"]) > 1800.0 and pl_abg <= 0.0 and pl_res > -4.0:
 				for fid_p: String in fids:
 					if String(felder[fid_p]["t"]) == "M" and not RegelnDaten.hat_faehigkeit(s, "off"):
 						continue
@@ -942,7 +1025,7 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 					if ok_erzeuger >= 2 and float(z["wert"]) < 0.50 and Regeln.darf_modernisieren(s_test_reich, o).is_empty():
 						ideen.append({"name": "mod", "art": "mod", "id": id})
 
-			# R6: Neue Flaechenparks (windpark, solarpark, seepark) vorschlagen (jeden 2. Monat fuer Tempo)
+			# R6: Neue Flaechenparks (windpark, solarpark, seepark) ueber ALLE eigenen Gebiete vorschlagen (jeden 2. Monat fuer Tempo)
 			if r2 and i % 2 == 0:
 				var park_arten: Array[String] = ["windpark", "solarpark"]
 				if own.has("bucht") and RegelnDaten.hat_faehigkeit(s, "off"):
@@ -961,9 +1044,26 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 									break
 					if hat_unfertig:
 						continue
-					var ref_x: float = float(felder["bucht"]["x"]) if pk_k == "seepark" else float((hubs[0] as Dictionary)["x"]) if not hubs.is_empty() else 0.0
-					var ref_z: float = float(felder["bucht"]["z"]) if pk_k == "seepark" else float((hubs[0] as Dictionary)["z"]) if not hubs.is_empty() else 0.0
-					var z_neu: Array[String] = _suche_park_zellen(s, pk_k, ref_x, ref_z, 8 if pk_k == "seepark" else 6)
+					var z_neu: Array[String] = []
+					if pk_k == "seepark":
+						z_neu = _suche_park_zellen(s, pk_k, float(felder["bucht"]["x"]), float(felder["bucht"]["z"]), 8)
+					else:
+						# Bevorzuge windstarke (K/W) bzw. sonnenstarke (E/S/C) eigene Gebiete statt nur hubs[0]
+						var such_felder: Array[String] = []
+						for fid_p: String in own:
+							var ft_p: String = String(felder[fid_p].get("t", ""))
+							if ft_p == "M":
+								continue
+							if (pk_k == "windpark" and (ft_p == "K" or ft_p == "W")) or (pk_k == "solarpark" and (ft_p == "E" or ft_p == "S")):
+								such_felder.push_front(fid_p)
+							else:
+								such_felder.append(fid_p)
+						for fid_p: String in such_felder:
+							var fp_d: Dictionary = felder[fid_p]
+							var cand_z: Array[String] = _suche_park_zellen(s, pk_k, float(fp_d["x"]), float(fp_d["z"]), 6)
+							if cand_z.size() >= 3:
+								z_neu = cand_z
+								break
 					if z_neu.size() >= 3:
 						ideen.append({"name": pk_k, "art": "park_neu", "k": pk_k, "ids": z_neu, "anzahl": mini(3, z_neu.size())})
 
@@ -1020,8 +1120,8 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 						if not gibt_schon:
 							ideen.append({"name": "ring", "art": "ring", "a": aid, "b": bid})
 
-			# Ueberlastete Leitungen per zweitem System (R6) oder Parallelleitung entlasten
-			if not r2 or i % 2 == 0 or s.get("notfall", null) != null:
+			# Ueberlastete Leitungen per zweitem System (R6) oder Parallelleitung sowie volle Umspannwerke entlasten
+			if not r2 or i % 2 == 0 or s.get("notfall", null) != null or letzter_fehlstrom > 0.1:
 				var td: Dictionary = Regeln.heute(s)
 				var td_lines: Array = td["line"]
 				for li: int in range(lines.size()):
@@ -1037,6 +1137,25 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 							ideen.append({"name": "sys2", "art": "sys2", "lid": int(l["id"])})
 						else:
 							ideen.append({"name": "zweite", "art": "zweite", "a": String(l["a"]), "b": String(l["b"]), "v": int(l["v"])})
+				if r2 and td.has("tr"):
+					var td_tr: Dictionary = td["tr"]
+					var tr_fak: float = 1.5 if RegelnDaten.hat_faehigkeit(s, "trafo") else 1.0
+					for uid_t: String in td_tr:
+						if not sites.has(uid_t):
+							continue
+						var uo: Dictionary = sites[uid_t]
+						var cap_t: float = float(RegelnDaten.ARTEN[uo["k"]].get("tr", 0.0)) * tr_fak
+						if cap_t <= 0.0:
+							continue
+						var max_t: float = 0.0
+						for tv: float in td_tr[uid_t]:
+							if absf(tv) > max_t:
+								max_t = absf(tv)
+						if max_t > cap_t * 0.82:
+							var p_uw2: Dictionary = _platz_nah(s, "uw", float(uo["x"]), float(uo["z"]), 12, 30, "")
+							if not p_uw2.is_empty():
+								ideen.append({"name": "uw_entlast", "art": "uw_entlast", "x": float(p_uw2["x"]), "z": float(p_uw2["z"]), "quelle": uid_t})
+								break
 
 			# Naechstes kaufbares Feld (in R2 inkl. Meerfeld bucht sobald off gelernt)
 			var kauf_feld: String = ""
@@ -1096,10 +1215,11 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 			# Mittlere eigene Erzeugung (inkl. Wind/Solar/Wasser) minus mittlerer Bedarf: zeigt, ob wir guenstig selbst liefern
 			var mittel_ueber: float = (float(bil_now.get("mittel", 0.0)) - float(bil_now.get("bedarf_max", 0.0))) if r2 else 5.0
 
-			# Bei akutem Engpass / Notfall zuerst ueberlastete Leitung doppeln, bevor Geld anderswo gebunden wird
-			if r2 and (res_mw < 0.5 or s.get("notfall", null) != null) and float(s["cash"]) > 250.0:
+			# Bei akutem Engpass / Notfall zuerst ueberlastete Leitung oder volles Umspannwerk entlasten
+			if r2 and (res_mw < 0.5 or s.get("notfall", null) != null or letzter_fehlstrom > 0.2) and float(s["cash"]) > 250.0:
 				for idee_z: Dictionary in ideen:
-					if String(idee_z["art"]) == "zweite":
+					var art_z0: String = String(idee_z["art"])
+					if art_z0 == "sys2" or art_z0 == "zweite" or (art_z0 == "uw_entlast" and float(s["cash"]) > 1100.0):
 						if _fuehre_idee_aus(s, idee_z, r4_stats):
 							gehandelt = true
 							break
@@ -1170,9 +1290,29 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 								if _fuehre_idee_aus(s, idee, r4_stats):
 									gehandelt = true
 									break
-					# Passendes Kraftwerk suchen: gesichert NUR bei knapper Flauten-Reserve, sonst guenstige Erneuerbare (Parks/Wasser)!
+					# Passendes Kraftwerk suchen: gesichert NUR bei echtem Mangel an installierter sicherer Leistung,
+					# nicht wenn nur ein Gasspeicher noch fuellt -> sonst verhungern Wind-/Solarparks!
 					if not gehandelt:
-						var ges_vorzug: bool = braucht_gesichert and not co2_knapp
+						var inst_sicher_mw: float = 0.0
+						var erneu_mw: float = 0.0
+						for sid_sc: String in sites:
+							var osc: Dictionary = sites[sid_sc]
+							var st_sc: String = String(osc.get("st", ""))
+							if st_sc != "ok" and st_sc != "bau":
+								continue
+							var tsc: Dictionary = RegelnDaten.ARTEN[osc["k"]]
+							if String(tsc["t"]) != "g":
+								continue
+							var src_sc: String = String(tsc.get("src", ""))
+							var mw_sc: float = float(osc.get("mw", tsc.get("mw", 0.0)))
+							if src_sc == "wind" or src_sc == "solar":
+								erneu_mw += mw_sc
+							elif src_sc != "bat" and src_sc != "psw":
+								inst_sicher_mw += mw_sc
+						var bed_max_now: float = float(res_now.get("verbrauch_max", float(bil_now.get("bedarf_max", 0.0))))
+						var imp_max_now: float = float(res_now.get("import_max", 4.0))
+						var hat_genug_inst: bool = inst_sicher_mw + imp_max_now >= bed_max_now + 3.0
+						var ges_vorzug: bool = braucht_gesichert and not co2_knapp and not hat_genug_inst
 						var best_kw: Dictionary = {}
 						var best_kw_score: float = -1e18
 						for idee: Dictionary in ideen:
@@ -1192,6 +1332,8 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 							var src_t: String = String(tk_t.get("src", ""))
 							var ist_fossil: bool = (src_t == "gas" or src_t == "kohle" or src_t == "braun" or src_t == "oel")
 							if co2_knapp and ist_fossil:
+								continue
+							if hat_genug_inst and ist_fossil and erneu_mw < bed_max_now * 1.1:
 								continue
 							var ist_sicher: bool = (src_t == "gas" or src_t == "wasser" or src_t == "kohle" or src_t == "braun" or src_t == "bio" or src_t == "geo" or src_t == "oel" or src_t == "atom" or src_t == "bat" or src_t == "psw")
 							if ges_vorzug and not ist_sicher:
@@ -1263,13 +1405,18 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 							gehandelt = true
 							break
 
-			# Feld-Expansion: erst kaufen, wenn laufende Felder weitgehend angeschlossen sind (kein Blindkauf bei wartenden Kunden)
-			if r2 and not gehandelt and not kauf_feld.is_empty() and wartend_mw <= 2.5 and res_mw >= 0.0 and (s["loans"] as Array).size() < 5:
-				var min_puffer: float = 650.0 if ist_mensch else 1050.0
-				if ist_mensch and float(s["cash"]) < kauf_preis + min_puffer and float(s["cash"]) > 600.0 and int(s["st"]["orte"]) >= own.size() * 2:
+			# Feld-Expansion: braucht keinen Bautrupp -> auf grossen Karten auch parallel zum laufenden Bau moeglich
+			var ist_grosse_karte: bool = fids.size() > 6
+			var max_wart_feld: float = 18.0 if ist_grosse_karte else 2.5
+			var min_res_feld: float = -3.0 if ist_grosse_karte else 0.0
+			var darf_feld_jetzt: bool = (not gehandelt) or ist_grosse_karte
+			if r2 and darf_feld_jetzt and not kauf_feld.is_empty() and wartend_mw <= max_wart_feld and res_mw >= min_res_feld and (s["loans"] as Array).size() < 5:
+				var min_puffer: float = 650.0 if ist_mensch else (750.0 if ist_grosse_karte else 1050.0)
+				if (ist_mensch or (ist_grosse_karte and own.size() < 11)) and float(s["cash"]) < kauf_preis + min_puffer and float(s["cash"]) > 650.0 and int(s["st"]["orte"]) >= own.size() * 2:
 					_finanziere_wenn_noetig(s, kauf_preis + min_puffer)
 				if float(s["cash"]) > kauf_preis + min_puffer:
-					if ist_mensch or int(s["st"]["orte"]) >= (own.size() * 2):
+					var min_orte_feld: int = maxi(own.size(), int(own.size() * 4 / 3)) if ist_grosse_karte else (own.size() * 2)
+					if ist_mensch or int(s["st"]["orte"]) >= min_orte_feld:
 						Regeln.kaufe_feld(s, kauf_feld)
 						gehandelt = true
 			elif not r2 and not gehandelt and not kauf_feld.is_empty() and float(s["cash"]) > kauf_preis + 800.0:
@@ -1315,6 +1462,32 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 				j47_mangel_max = maxi(j47_mangel_max, mgl_cnt)
 			if i == 95:
 				frei_alt_j8 = _freie_flaeche_alt(s)
+				felder_j8 = (s["own"] as Array).size()
+			var neu_felder: int = (s["own"] as Array).size()
+			var neu_orte: int = int(s["st"]["orte"])
+			var neu_sites_cnt: int = (s["sites"] as Dictionary).size()
+			var neu_lines_cnt: int = (s["lines"] as Array).size()
+			var neu_ms_cnt: int = (s["ms"] as Dictionary).size()
+			var neu_proj_cnt: int = (s["proj"] as Array).size()
+			var hat_aktion: bool = (
+				neu_felder != vor_felder or neu_orte != vor_orte
+				or neu_sites_cnt != vor_sites_cnt or neu_lines_cnt != vor_lines_cnt
+				or neu_ms_cnt != vor_ms_cnt or neu_proj_cnt > vor_proj_cnt
+				or not ev_m.is_empty()
+			)
+			if hat_aktion:
+				ruhe_serie = 0
+				if i >= 144:
+					akt_nach_j12 += 1
+			else:
+				ruhe_serie += 1
+				max_ruhe_monate = maxi(max_ruhe_monate, ruhe_serie)
+			vor_felder = neu_felder
+			vor_orte = neu_orte
+			vor_sites_cnt = neu_sites_cnt
+			vor_lines_cnt = neu_lines_cnt
+			vor_ms_cnt = neu_ms_cnt
+			vor_proj_cnt = neu_proj_cnt
 		var q_eintrag: Dictionary = s["hist"][h_idx]
 		var q_u: float = float(q_eintrag["U"])
 		var q_e: float = float(q_eintrag["E"])
@@ -1383,6 +1556,11 @@ static func _spiele_partie(seed_wert: int, opt: Dictionary, monate: int) -> Dict
 		"kunden": int(s["st"]["orte"]),
 		"mw": float(s["st"]["mw"]),
 		"felder": (s["own"] as Array).size(),
+		"felder_j8": felder_j8 if felder_j8 >= 0 else (s["own"] as Array).size(),
+		"max_ruhe_monate": max_ruhe_monate,
+		"akt_nach_j12": akt_nach_j12,
+		"lager_gebaut": lager_gebaut,
+		"liefervertraege": liefervertraege_cnt,
 		"ziele": (s["ms"] as Dictionary).size(),
 		"aus": aus_ges,
 		"u_proz": (u_ges / q_ges * 100.0) if q_ges > 0.0 else 0.0,
@@ -1512,6 +1690,194 @@ static func _verwalte_abregelung_r5(s: Dictionary, r5_stats: Dictionary) -> void
 	if String(stark.get("abregeln", "normal")) != "zuletzt":
 		if Regeln.setze_abregelung(s, String(stark["id"]), "zuletzt"):
 			r5_stats["abregelung"] = int(r5_stats["abregelung"]) + 1
+
+
+static func _verwalte_lager_r7(s: Dictionary, ist_planlos: bool) -> Dictionary:
+	var erg: Dictionary = {"gebaut": 0, "vertraege": 0}
+	if not RegelnR2.ist_r2(s):
+		return erg
+	var sites: Dictionary = s["sites"]
+	# Zaehle Gas- und Kohlekraftwerke sowie bestehende (auch im Bau befindliche) Lagerkapazitaet
+	var gas_kws: Array = []
+	var kohle_kws: Array = []
+	var unversorgt_gas: Array = []
+	var unversorgt_kohle: Array = []
+	var gas_lager_kap: float = 0.0
+	var kohle_lager_kap: float = 0.0
+	var gas_lager_ausbau: Dictionary = {}
+	var kohle_lager_ausbau: Dictionary = {}
+	var lager_im_bau: bool = false
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		var st_o: String = String(o.get("st", ""))
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if bool(t.get("lager", 0)):
+			if st_o == "bau" or st_o == "umbau":
+				lager_im_bau = true
+			var roh_l: String = RegelnRohstoffe.lager_roh(o)
+			var kap_l: float = float(t.get("kap", 0.0))
+			if roh_l == "gas":
+				gas_lager_kap += kap_l
+				if st_o == "ok" and gas_lager_ausbau.is_empty() and Regeln.darf_ausbauen(s, o).is_empty():
+					gas_lager_ausbau = o
+			elif roh_l == "steinkohle" or roh_l == "braunkohle":
+				kohle_lager_kap += kap_l
+				if st_o == "ok" and kohle_lager_ausbau.is_empty() and Regeln.darf_ausbauen(s, o).is_empty():
+					kohle_lager_ausbau = o
+			continue
+		if st_o != "ok" or sid == "akw":
+			continue
+		if String(t["t"]) != "g":
+			continue
+		var src: String = String(t.get("src", ""))
+		if src == "gas":
+			gas_kws.append(o)
+			var vers: Dictionary = Regeln.versorgung(s, sid)
+			if (vers.get("lager", []) as Array).is_empty():
+				unversorgt_gas.append(o)
+		elif src == "kohle" or src == "braun":
+			kohle_kws.append(o)
+			var vers_k: Dictionary = Regeln.versorgung(s, sid)
+			if (vers_k.get("lager", []) as Array).is_empty():
+				unversorgt_kohle.append(o)
+
+	if lager_im_bau:
+		return erg
+
+	var km_akt: int = RegelnRohstoffe.kalender_monat(int(s.get("m", 0)))
+	var im_sommer: bool = km_akt >= 3 and km_akt <= 9
+	var gas_mw: float = 0.0
+	var gas_verb: float = 0.0
+	var gas_winter_mwh: float = 0.0
+	for go: Dictionary in gas_kws:
+		var gmw: float = float(RegelnDaten.ARTEN[go["k"]].get("mw", 0.0))
+		gas_mw += gmw
+		gas_verb += float(go.get("letzter_verbrauch", 0.0))
+		gas_winter_mwh += gmw * 0.45 * 720.0
+	var braucht_gas_lager: bool = (gas_kws.size() >= 2 or gas_mw >= 20.0) and (
+		not unversorgt_gas.is_empty()
+		or gas_lager_kap < maxf(gas_winter_mwh * (0.95 if ist_planlos else 1.15), gas_verb * (1.5 if ist_planlos else 2.0))
+	)
+	if braucht_gas_lager and (im_sommer or not unversorgt_gas.is_empty()):
+		if not gas_lager_ausbau.is_empty() and unversorgt_gas.is_empty() and float(s["cash"]) > Regeln.ausbaukosten(s, gas_lager_ausbau) + 800.0:
+			if Regeln.baue_aus(s, gas_lager_ausbau):
+				erg["gebaut"] = int(erg["gebaut"]) + 1
+		else:
+			var ziel_o: Dictionary = unversorgt_gas[0] if not unversorgt_gas.is_empty() else gas_kws[0]
+			var lk: String = "lager_g_m" if (not ist_planlos and RegelnDaten.hat_faehigkeit(s, "lager_sk") and gas_mw >= 24.0) else "lager_g"
+			var kosten: float = Regeln.baukosten_fuer(s, lk)
+			if float(s["cash"]) > kosten + (900.0 if ist_planlos else 650.0):
+				var p: Dictionary = _platz_nah(s, lk, float(ziel_o["x"]), float(ziel_o["z"]), 9, 32, "")
+				if not p.is_empty():
+					var neu_l: Dictionary = Regeln.baue(s, lk, float(p["x"]), float(p["z"]))
+					if not neu_l.is_empty():
+						erg["gebaut"] = int(erg["gebaut"]) + 1
+	elif not unversorgt_kohle.is_empty():
+		var ziel_k: Dictionary = unversorgt_kohle[0]
+		var lk_k: String = "lager_k_m" if (not ist_planlos and RegelnDaten.hat_faehigkeit(s, "lager_sk")) else "lager_k"
+		var kosten_k: float = Regeln.baukosten_fuer(s, lk_k)
+		if float(s["cash"]) > kosten_k + 450.0:
+			var pk: Dictionary = _platz_nah(s, lk_k, float(ziel_k["x"]), float(ziel_k["z"]), 9, 32, "")
+			if not pk.is_empty():
+				var neu_lk: Dictionary = Regeln.baue(s, lk_k, float(pk["x"]), float(pk["z"]))
+				if not neu_lk.is_empty():
+					if String(RegelnDaten.ARTEN[ziel_k["k"]].get("src", "")) == "braun":
+						Regeln.setze_lager(s, String(neu_lk["id"]), {"roh": "braunkohle"})
+					erg["gebaut"] = int(erg["gebaut"]) + 1
+
+	# Bei hohem tatsaechlichem Gasverbrauch optional zuverlaessigen Liefervertrag in passender Groesse abschliessen (nicht bei planlos)
+	if not ist_planlos and gas_verb >= 7000.0 and gas_lager_kap >= 16000.0 and int(s.get("kris", 0)) == 0:
+		var lfs: Array = Regeln.lieferanten(s, "gas")
+		var hat_vt: bool = false
+		for lf: Dictionary in lfs:
+			if lf.get("vertrag", null) != null:
+				hat_vt = true
+				break
+		if not hat_vt:
+			for lf: Dictionary in lfs:
+				if String(lf.get("id", "")) == "gas_nord" and String(lf.get("grund", "")).is_empty():
+					var vt_menge: float = clampf(gas_verb * 0.45, 3000.0, 10000.0)
+					if Regeln.schliesse_liefervertrag(s, "gas_nord", "gas", vt_menge).is_empty():
+						erg["vertraege"] = int(erg["vertraege"]) + 1
+					break
+	return erg
+
+
+static func _pruefe_lager_vergleich(schw: String) -> void:
+	# Vergleicht 24 Monate auf buchtal2 mit 2 Gaskraftwerken (2x 12 MW) an 110 kV + realer Last (~18 MW):
+	# MIT vs. OHNE Gasspeicher (lager_g_m). Misst echten Gewinnvorteil inkl. Lager-Unterhalt und Winterreserve.
+	var cash_diff_list: Array[float] = []
+	var res_ohne_val: float = 0.0
+	var res_mit_val: float = 0.0
+	for seed_v: int in [77, 154, 231, 308, 385]:
+		var s_ohne: Dictionary = Regeln.neues_spiel(seed_v, 2, schw)
+		var s_mit: Dictionary = Regeln.neues_spiel(seed_v, 2, schw)
+		for st_x: Dictionary in [s_ohne, s_mit]:
+			st_x["cash"] = 25000.0
+			st_x["own"] = ["alt", "kueste", "revier"]
+			st_x["sk"]["lager_sk"] = 1
+			st_x["sk"]["trafo"] = 1
+			st_x["sk"]["crew2"] = 1
+			st_x["sk"]["crew3"] = 1
+			st_x["sk"]["crew4"] = 1
+			var ax: float = float(st_x["sites"]["akw"]["x"])
+			var az: float = float(st_x["sites"]["akw"]["z"])
+			var puw: Dictionary = _platz_nah(st_x, "uw", ax, az, 9, 24, "")
+			var uw: Dictionary = Regeln.baue(st_x, "uw", float(puw["x"]), float(puw["z"]))
+			var uw_id: String = String(uw["id"])
+			Regeln.baue_leitung(st_x, uw_id, "akw", 0)
+			Regeln.baue_leitung(st_x, uw_id, "alt", 0)
+			Regeln.baue_leitung(st_x, uw_id, "muehl", 0)
+			Regeln.baue_leitung(st_x, uw_id, "saege", 0)
+			var p1: Dictionary = _platz_nah(st_x, "gas", ax, az, 9, 28, "")
+			var g1: Dictionary = Regeln.baue(st_x, "gas", float(p1["x"]), float(p1["z"]))
+			Regeln.baue_leitung(st_x, String(g1["id"]), uw_id, 1)
+			var p2: Dictionary = _platz_nah(st_x, "gas", ax, az, 9, 32, "")
+			var g2: Dictionary = Regeln.baue(st_x, "gas", float(p2["x"]), float(p2["z"]))
+			Regeln.baue_leitung(st_x, String(g2["id"]), uw_id, 1)
+			# Alle Baustellen sofort fertigstellen, dann Kueste ueber zweites UW (110 kV) anschliessen
+			_fertigstellen(st_x)
+			var fk_d: Dictionary = RegelnLand.karte()["felder"]["kueste"]
+			var puw2: Dictionary = _platz_nah(st_x, "uw", float(fk_d["x"]) - 12.0, float(fk_d["z"]) + 24.0, 4, 32, "nah_hub", float(uw["x"]), float(uw["z"]))
+			var uw2: Dictionary = Regeln.baue(st_x, "uw", float(puw2["x"]), float(puw2["z"]))
+			var uw2_id: String = String(uw2["id"])
+			Regeln.baue_leitung(st_x, uw_id, uw2_id, 1, {"sys": 2})
+			for cid: String in st_x["sites"]:
+				var co: Dictionary = st_x["sites"][cid]
+				if String(co.get("f", "")) == "kueste" and String(RegelnDaten.ARTEN[co["k"]]["t"]) == "c":
+					co["m"] = 0
+					var clv: Array = RegelnDaten.ARTEN[co["k"]]["lv"]
+					if clv.has(1):
+						Regeln.baue_leitung(st_x, cid, uw2_id, 1)
+					elif clv.has(0):
+						Regeln.baue_leitung(st_x, cid, uw2_id, 0)
+			_fertigstellen(st_x)
+		var ax_m: float = float(s_mit["sites"]["akw"]["x"])
+		var az_m: float = float(s_mit["sites"]["akw"]["z"])
+		var pl: Dictionary = _platz_nah(s_mit, "lager_g_m", ax_m, az_m, 9, 30, "")
+		Regeln.baue(s_mit, "lager_g_m", float(pl["x"]), float(pl["z"]))
+		_fertigstellen(s_mit)
+		# Einlaufzeit bis Oktober (8 Monate, inkl. 1. Sommerfuellung), dann 24 volle Monate (2 Sommer + 2 Winter) vergleichen
+		for _m0: int in range(8):
+			Regeln.monat_weiter(s_ohne)
+			Regeln.monat_weiter(s_mit)
+		res_ohne_val = float(Regeln.reserve(s_ohne).get("eigen", 0.0))
+		res_mit_val = float(Regeln.reserve(s_mit).get("eigen", 0.0))
+		var pf_ohne: float = 0.0
+		var pf_mit: float = 0.0
+		for _m2: int in range(24):
+			Regeln.monat_weiter(s_ohne)
+			Regeln.monat_weiter(s_mit)
+			pf_ohne += float((s_ohne["hist"][-1] as Dictionary)["pf"])
+			pf_mit += float((s_mit["hist"][-1] as Dictionary)["pf"])
+		cash_diff_list.append(pf_mit - pf_ohne)
+	var avg_diff: float = 0.0
+	for dv: float in cash_diff_list:
+		avg_diff += dv
+	avg_diff /= maxf(1.0, float(cash_diff_list.size()))
+	print("=== Lager-Vergleich (%s, 5 Seeds x 24 Mon., 2x Gas + Altdorf/Kueste): Vorteil mit lager_g_m = %+.0f Tsd. EUR (%+.0f/Jahr) | Eigen-Reserve ohne=%.1f MW vs mit=%.1f MW ===" % [
+		schw, avg_diff, avg_diff / 2.0, res_ohne_val, res_mit_val,
+	])
 
 
 static func _median_float(werte: Array[float]) -> float:
@@ -1656,6 +2022,28 @@ static func _drucke_bericht(ergs: Array, monate: int, rw: int, schw: String, sti
 	])
 	print("Runde-6-KPIs (%s, %s): Notfallfenster/J Schnitt=%.2f Max=%d (Ziel <=2 / <1) | Frei Startgebiet J8=%.1f%% (Ziel >=25%%) | Max Pt/6M=%d (Ziel <=3) | Parks=%d (%d Anl.) Sys2=%d AbschV=%d ModPl=%d | ResAbg=%.0f Tsd. EUR | J4-7 schwierig=%d/%d (gefangen=%d)" % [
 		schw, stil, nf_avg_jahr, nf_max_alle, med_frei_alt, max_pt_6m_alle, parks_sum, park_anl_sum, sys2_sum, abschv_sum, modpl_sum, res_abg_sum / maxf(1.0, float(n)), j47_schw_cnt, n, j47_gefangen_cnt,
+	])
+	var f8_sum: float = 0.0
+	var f_end_sum: float = 0.0
+	var ruhe_max_alle: int = 0
+	var ruhe_sum: float = 0.0
+	var akt12_sum: float = 0.0
+	var lag_sum: int = 0
+	var lv_sum: int = 0
+	for r7: Dictionary in ergs:
+		f8_sum += float(r7.get("felder_j8", r7["felder"]))
+		f_end_sum += float(r7["felder"])
+		var rm: int = int(r7.get("max_ruhe_monate", 0))
+		ruhe_max_alle = maxi(ruhe_max_alle, rm)
+		ruhe_sum += float(rm)
+		akt12_sum += float(r7.get("akt_nach_j12", 0))
+		lag_sum += int(r7.get("lager_gebaut", 0))
+		lv_sum += int(r7.get("liefervertraege", 0))
+	print("Runde-7-KPIs (%s, %s, %s): Felder J8=%.2f Ende=%.2f | Max Ruhephase Schnitt=%.1fM Max=%dM (Ziel <24M) | Aktionen J13-20=%.1f | Lager=%d Liefervertraege=%d" % [
+		String(RegelnLand.karte().get("id", "buchtal2")), schw, stil,
+		f8_sum / maxf(1.0, float(n)), f_end_sum / maxf(1.0, float(n)),
+		ruhe_sum / maxf(1.0, float(n)), ruhe_max_alle,
+		akt12_sum / maxf(1.0, float(n)), lag_sum, lv_sum,
 	])
 
 

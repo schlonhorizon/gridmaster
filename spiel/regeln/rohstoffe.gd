@@ -92,6 +92,16 @@ static func ist_im_fuellfenster(km: int, ab: int, bis: int) -> bool:
 	return km >= a or km <= b
 
 
+static func _rest_monate_im_fenster(km: int, ab: int, bis: int) -> int:
+	var a: int = clampi(ab, 1, 12)
+	var b: int = clampi(bis, 1, 12)
+	if not ist_im_fuellfenster(km, a, b):
+		return 0
+	if km <= b:
+		return (b - km) + 1
+	return (12 - km) + b + 1
+
+
 static func saison_preis_faktor(m: int, rohstoff: String) -> float:
 	# Januar (km=1) teuer, Juli (km=7) guenstig. Gas schwankt stark, Kohle/Oel moderat.
 	var km: int = kalender_monat(m)
@@ -200,7 +210,13 @@ static func tagespreis(s: Dictionary, rohstoff: String, m_vorgabe: int = -1, mit
 	var m_eff: int = m_vorgabe if m_vorgabe >= 0 else int(s.get("m", 0))
 	var basis: float = marktpreis(s, rohstoff)
 	if RegelnR2.ist_r2(s):
-		basis *= saison_preis_faktor(m_eff, rohstoff)
+		var sf: float = saison_preis_faktor(m_eff, rohstoff)
+		if rohstoff == "gas" and int(s.get("kris", 0)) > 0:
+			# Kein Dreifach-Aufschlag aus Gaskrise + Wintersaison + Direktaufschlag
+			sf = minf(sf, 1.05)
+			if String(s.get("schwierigkeit", "normal")) == "entspannt":
+				basis = minf(basis, 138.0)
+		basis *= sf
 	if mit_hafen and rohstoff == "steinkohle":
 		basis *= 0.85
 	return RegelnLand.runde_stellen(basis, 1)
@@ -640,7 +656,7 @@ static func _lager_zuordnung_info(s: Dictionary) -> Dictionary:
 	}
 
 
-static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], buchen: bool) -> Dictionary:
+static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], buchen: bool, abgang_map: Dictionary = {}) -> Dictionary:
 	# Berechnet fuer jedes Lager den moeglichen Monatszugang aus foerderung, vertrag und tagespreis
 	# sowie die dabei anfallenden Einkaufs- und Transportkosten (Tsd. EUR) und Foerder-Ueberschuesse.
 	var sites: Dictionary = s.get("sites", {})
@@ -667,8 +683,8 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 
 	# 2. Aktive Liefervertraege (nur wenn Lieferant nicht im Ausfall!)
 	var vertrag_rest: Dictionary = {}
+	var vertrag_start: Dictionary = {}
 	var vertrag_info: Dictionary = {}
-	var vertrag_kosten_fix_tsd: float = 0.0
 	for v_v: Variant in s.get("liefervertraege", []):
 		if not (v_v is Dictionary):
 			continue
@@ -680,14 +696,13 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 		var ausf: int = lieferant_ausfall_monate(s, lid_sup)
 		var liefer_menge: float = 0.0 if ausf > 0 else float(vd["menge"])
 		vertrag_rest[vid] = liefer_menge
+		vertrag_start[vid] = liefer_menge
 		vertrag_info[vid] = vd
-		# Feste Abnahmeverpflichtung wird bezahlt, sofern der Lieferant liefert
-		if liefer_menge > 0.0:
-			vertrag_kosten_fix_tsd += liefer_menge * float(vd["preis"]) * 0.001
 
 	# 3. Pro Lager Eingaenge nach bezug-Liste sammeln
 	var zugang_je_lager: Dictionary = {}
 	var einkauf_kosten_je_lager: Dictionary = {}
+	var vertrag_kosten_je_lager: Dictionary = {}
 	var transport_in_je_lager: Dictionary = {}
 	var tages_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
 	var vertrag_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
@@ -704,8 +719,10 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 		var bezug_liste: Array = lo.get("bezug", [{"art": "tagespreis", "id": "", "anteil": 1.0}])
 		var zugang: float = 0.0
 		var eink_tsd: float = 0.0
+		var vt_eink_tsd: float = 0.0
 		var transp_tsd: float = 0.0
-		var platz_gesamt: float = maxf(0.0, kap - stand)
+		var erw_abg_l: float = maxf(0.0, float(abgang_map.get(lid, 0.0)))
+		var platz_gesamt: float = maxf(0.0, kap + erw_abg_l - stand)
 
 		# a) Explizite Foerderung in bezug (nur innerhalb REICHWEITE)
 		for b_v: Variant in bezug_liste:
@@ -751,6 +768,7 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 				if genommen_v > 0.0:
 					vertrag_rest[vid] = float(vertrag_rest[vid]) - genommen_v
 					zugang += genommen_v
+					vt_eink_tsd += genommen_v * float(vd["preis"]) * 0.001
 					platz_gesamt -= genommen_v
 					vertrag_einkauf_je_roh[roh] = float(vertrag_einkauf_je_roh[roh]) + genommen_v
 
@@ -787,22 +805,25 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 			if genommen_vr > 0.0:
 				vertrag_rest[vid] = float(vertrag_rest[vid]) - genommen_vr
 				zugang += genommen_vr
+				vt_eink_tsd += genommen_vr * float(vd["preis"]) * 0.001
 				platz_gesamt -= genommen_vr
 				vertrag_einkauf_je_roh[roh] = float(vertrag_einkauf_je_roh[roh]) + genommen_vr
 
-		# e) Tagespreis-Einkauf im Fuellfenster bis ziel_mwh (beruecksichtigt laufenden Monatsabgang)
+		# e) Tagespreis-Einkauf im Fuellfenster bis ziel_mwh: gleichmaessig ueber Restmonate im Fenster strecken,
+		# nie ueber kap + tatsaechlichen Monatsabgang hinaus kaufen, und bei tiefer Kassennot nur laufenden Abgang decken.
 		if hat_tagespreis and im_fenster:
-			var erw_abg_l: float = 0.0
-			for zid_e: String in _effektive_ziele_ids(s, lo):
-				erw_abg_l += _kraftwerk_bedarf_schaetzung(s, sites[zid_e], false)
 			var stand_nach_fest: float = stand + zugang
-			var ziel_mit_abg: float = ziel_mwh + minf(erw_abg_l, kap * 0.45)
-			var fehlt_bis_ziel: float = maxf(0.0, ziel_mit_abg - stand_nach_fest)
+			var rest_m: int = _rest_monate_im_fenster(km_akt, int(fuellen.get("ab", 4)), int(fuellen.get("bis", 10)))
+			var aufbau_offen: float = maxf(0.0, minf(kap, ziel_mwh) - stand_nach_fest)
+			var wunsch_aufbau: float = (aufbau_offen / float(maxi(1, rest_m))) if float(s.get("cash", 0.0)) >= -400.0 else 0.0
+			var wunsch_ges: float = wunsch_aufbau + erw_abg_l
+			var max_mit_abg: float = maxf(0.0, kap + erw_abg_l - stand_nach_fest)
+			var fehlt_bis_ziel: float = minf(wunsch_ges, max_mit_abg)
 			var tages_anteil: float = 0.0
 			for b_v: Variant in bezug_liste:
 				if b_v is Dictionary and String((b_v as Dictionary).get("art", "")) == "tagespreis":
 					tages_anteil = maxf(tages_anteil, clampf(float((b_v as Dictionary).get("anteil", 1.0)), 0.0, 1.0))
-			var max_monat_kauf: float = kap * 0.65 * tages_anteil
+			var max_monat_kauf: float = maxf(erw_abg_l, kap * 0.35) * tages_anteil
 			var ist_engpass: bool = (roh == "gas" and int(s.get("kris", 0)) > 0) or hat_lieferausfall(s, roh)
 			if ist_engpass:
 				max_monat_kauf *= 0.50
@@ -815,11 +836,24 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 
 		zugang_je_lager[lid] = zugang
 		einkauf_kosten_je_lager[lid] = eink_tsd
+		vertrag_kosten_je_lager[lid] = vt_eink_tsd
 		transport_in_je_lager[lid] = transp_tsd
+
+	# Vertragskosten: 100 % fuer tatsaechlich abgenommene Menge + 15 % Bereitschaftsgebuehr auf ungenutzte Vertragsmenge
+	var vertrag_kosten_fix_tsd: float = 0.0
+	for vid_c: String in vertrag_start:
+		var m_start: float = float(vertrag_start[vid_c])
+		if m_start <= 0.01:
+			continue
+		var m_rest: float = float(vertrag_rest.get(vid_c, 0.0))
+		var m_gen: float = maxf(0.0, m_start - m_rest)
+		var p_vt: float = float((vertrag_info[vid_c] as Dictionary)["preis"])
+		vertrag_kosten_fix_tsd += (m_gen + m_rest * 0.15) * p_vt * 0.001
 
 	return {
 		"zugang_je_lager": zugang_je_lager,
 		"einkauf_kosten_je_lager": einkauf_kosten_je_lager,
+		"vertrag_kosten_je_lager": vertrag_kosten_je_lager,
 		"transport_in_je_lager": transport_in_je_lager,
 		"vertrag_kosten_fix_tsd": vertrag_kosten_fix_tsd,
 		"foerd_rest": foerd_rest,
@@ -831,6 +865,26 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 		"vertrag_rest": vertrag_rest,
 		"vertrag_info": vertrag_info,
 	}
+
+
+static func _direkt_grenze_normal_fuer(s: Dictionary, roh: String) -> float:
+	var basis: float = float(DIREKT_GRENZE_NORMAL.get(roh, 14000.0))
+	if String(s.get("schwierigkeit", "normal")) == "entspannt":
+		return basis * 1.8
+	return basis
+
+
+static func _direkt_grenze_krise_fuer(s: Dictionary, roh: String) -> float:
+	var basis: float = float(DIREKT_GRENZE_KRISE.get(roh, 4000.0))
+	if String(s.get("schwierigkeit", "normal")) == "entspannt":
+		return basis * 2.2
+	return basis
+
+
+static func _direkt_aufschlag_fuer(s: Dictionary) -> float:
+	if String(s.get("schwierigkeit", "normal")) == "entspannt":
+		return 0.08
+	return DIREKT_AUFSCHLAG
 
 
 static func kraftwerk_faktoren(s: Dictionary) -> Dictionary:
@@ -887,15 +941,15 @@ static func kraftwerk_faktoren(s: Dictionary) -> Dictionary:
 			return a < b
 		)
 		var ist_engpass: bool = (roh == "gas" and int(s.get("kris", 0)) > 0) or hat_lieferausfall(s, roh)
-		var pool: float = float(DIREKT_GRENZE_KRISE[roh]) if ist_engpass else float(DIREKT_GRENZE_NORMAL[roh])
+		var pool: float = _direkt_grenze_krise_fuer(s, roh) if ist_engpass else _direkt_grenze_normal_fuer(s, roh)
 		for kw_id: String in liste:
 			var bed: float = float(bedarf_kw[kw_id])
 			var gib_d: float = minf(bed, pool)
 			gedeckt_kw[kw_id] = gib_d
 			pool = maxf(0.0, pool - gib_d)
-		# Falls nach den Kraftwerken ohne Lager noch Direkt-Kontingent frei ist (kein Engpass),
-		# duerfen Kraftwerke mit Lager-Tagespreis-Bezug fehlende Restmengen teuer direkt zukaufen.
-		if not ist_engpass and pool > 0.1:
+		# Falls nach den Kraftwerken ohne Lager noch Direkt-Kontingent frei ist (in Krisen bereits auf Krisengrenze gekuerzt),
+		# duerfen Kraftwerke mit Lager-Tagespreis-Bezug fehlende Restmengen teuer direkt zukaufen (ein leeres Lager steht nie schlechter als gar kein Lager).
+		if pool > 0.1:
 			for kw_id: String in bedarf_kw:
 				if not lager_je_kw.has(kw_id):
 					continue
@@ -996,7 +1050,7 @@ static func reserve_faktoren(s: Dictionary) -> Dictionary:
 				return ba < bb
 			return a < b
 		)
-		var sicher_pool: float = float(DIREKT_GRENZE_KRISE[roh])
+		var sicher_pool: float = _direkt_grenze_krise_fuer(s, roh)
 		for kw_id: String in liste:
 			var wb: float = float(winter_bedarf[kw_id])
 			var gib_s: float = minf(wb, sicher_pool)
@@ -1021,12 +1075,7 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 	var ziele_je_lager: Dictionary = zuord["ziele_je_lager"]
 	var lager_je_kw: Dictionary = zuord["lager_je_kw"]
 
-	var zugaenge: Dictionary = _berechne_lager_zugaenge(s, lager_ids, buchen)
-	var zugang_map: Dictionary = zugaenge["zugang_je_lager"]
-	var eink_lager_map: Dictionary = zugaenge["einkauf_kosten_je_lager"]
-	var transp_in_map: Dictionary = zugaenge["transport_in_je_lager"]
-
-	# Tatsaechlicher Monatsverbrauch je fossilem Kraftwerk aus d.gen
+	# Tatsaechlicher Monatsverbrauch je fossilem Kraftwerk aus d.gen (vor Lager-Zugaengen bestimmen, damit kein Ueberkauf entsteht)
 	var verbrauch_kw: Dictionary = {}
 	var d_fuel_kw_tsd: float = 0.0
 	var verbrauch_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
@@ -1046,6 +1095,24 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		d_fuel_kw_tsd += verb * mc_o * 0.001
 		if buchen and verb > 0.1:
 			o["letzter_verbrauch"] = RegelnLand.runde_stellen(verb, 1)
+
+	# Erwarteten Abgang je Lager aus den tatsaechlichen Kraftwerksverbraeuchen ableiten (ohne Doppelzaehlung)
+	var abgang_erw_map: Dictionary = {}
+	var verb_offen_pre: Dictionary = verbrauch_kw.duplicate()
+	for lid_p: String in lager_ids:
+		var sum_abg_p: float = 0.0
+		for kw_id_p: String in ziele_je_lager[lid_p]:
+			var off_p: float = float(verb_offen_pre.get(kw_id_p, 0.0))
+			if off_p > 0.01:
+				sum_abg_p += off_p
+				verb_offen_pre[kw_id_p] = 0.0
+		abgang_erw_map[lid_p] = sum_abg_p
+
+	var zugaenge: Dictionary = _berechne_lager_zugaenge(s, lager_ids, buchen, abgang_erw_map)
+	var zugang_map: Dictionary = zugaenge["zugang_je_lager"]
+	var eink_lager_map: Dictionary = zugaenge["einkauf_kosten_je_lager"]
+	var vt_lager_map: Dictionary = zugaenge["vertrag_kosten_je_lager"]
+	var transp_in_map: Dictionary = zugaenge["transport_in_je_lager"]
 
 	# 1. Lager beliefern ihre zugeordneten Kraftwerke in Vorrang-Reihenfolge
 	var stand_neu: Dictionary = {}
@@ -1096,7 +1163,7 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		if rest > 0.01:
 			var kw: Dictionary = sites[kw_id]
 			var roh: String = kraftwerk_roh(kw)
-			var p_dir: float = tagespreis(s, roh, m_akt, hat_hafen) * (1.0 + DIREKT_AUFSCHLAG)
+			var p_dir: float = tagespreis(s, roh, m_akt, hat_hafen) * (1.0 + _direkt_aufschlag_fuer(s))
 			if String(kw["k"]) == "alt":
 				# Altdorfs Startkraftwerk bleibt im Startfeld planbar, spuert aber eine Gaskrise
 				p_dir = RegelnDaten.brennstoff_kosten_je_mwh(s, kw)
@@ -1131,6 +1198,7 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 
 	# 4. Tatsaechliche Brennstoffausgaben zusammenfassen & Einstandswert fuer faire Gewinnsteuer
 	var lager_kauf_tsd: float = 0.0
+	var lager_vt_geliefert_tsd: float = 0.0
 	var lager_verbrauch_einstand_tsd: float = 0.0
 	var einstand_neu: Dictionary = {}
 	for lid: String in lager_ids:
@@ -1140,9 +1208,11 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		var p_alt: float = float(lo.get("einstandspreis", marktpreis(s, roh_e)))
 		var zug_l: float = float(zugang_map.get(lid, 0.0))
 		var eink_l: float = float(eink_lager_map.get(lid, 0.0))
+		var vt_l: float = float(vt_lager_map.get(lid, 0.0))
 		lager_kauf_tsd += eink_l
+		lager_vt_geliefert_tsd += vt_l
 		var ges_mwh: float = stand_alt + zug_l
-		var p_mix: float = ((stand_alt * p_alt + eink_l * 1000.0) / ges_mwh) if ges_mwh > 0.1 else p_alt
+		var p_mix: float = ((stand_alt * p_alt + (eink_l + vt_l) * 1000.0) / ges_mwh) if ges_mwh > 0.1 else p_alt
 		einstand_neu[lid] = p_mix
 		lager_verbrauch_einstand_tsd += float(abgang_je_lager.get(lid, 0.0)) * p_mix * 0.001
 	var vertrag_kauf_tsd: float = float(zugaenge["vertrag_kosten_fix_tsd"])
@@ -1150,8 +1220,8 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 	# Anpassung gegenueber d["fuels"] (in d["fuels"] wurden d_fuel_kw_tsd gebucht)
 	var ersparnis_tsd: float = d_fuel_kw_tsd - echte_brenn_ausgaben_tsd
 	var transport_ges_tsd: float = transport_in_tsd + transport_out_tsd
-	# Steuer-Korrektur: Vorratskauf ist kein Betriebsverlust und Entnahme kein Scheingewinn
-	var steuer_korrektur: float = (lager_kauf_tsd + vertrag_kauf_tsd) - lager_verbrauch_einstand_tsd
+	# Steuer-Korrektur: nur echte Bestandsveraenderung (Einkauf + gelieferte Vertragsmenge minus Einstandswert des Verbrauchs)
+	var steuer_korrektur: float = (lager_kauf_tsd + lager_vt_geliefert_tsd) - lager_verbrauch_einstand_tsd
 
 	# 5. Beim Buchen: Lagerstaende, Historie & Ereignisse schreiben
 	if buchen:
