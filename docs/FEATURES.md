@@ -11,16 +11,16 @@ Aufträge: `docs/auftraege/runde7-*.md`
 
 | | Wunsch | Wer |
 |---|---|---|
-| 🔵 | Häfen stehen am Wasser, alle Bauwerke geprüft (Runde 9, `docs/auftraege/runde9.md`) | Welt |
-| 🔵 | „Zu wenig Strom“ und „Strom kommt nicht an“ getrennt, Reserve ohne kurzfristige Schäden (Runde 9) | Welt |
-| 🔵 | Lager verständlich: füllen sich wirklich, schaden nie der Reserve, werden erklärt (Runde 9) | Welt |
-| 🔵 | Altes Dorfkraftwerk abreißen, Leitungen bleiben auf Wunsch als Schaltpunkt (Runde 9) | Regeln, Welt |
-| 🔵 | Netzanschluss frei verbinden, Leitungen umhängen (Runde 9) | Regeln, Welt |
-| 🔵 | Lieferverträge über 1, 3 oder 5 Jahre, verlängern sich, zeigen ihren Nutzen in € (Runde 9) | Regeln, Welt |
-| 🔵 | Quellen zeigen, was gerade möglich ist, Batterie arbeitet zur Abendspitze (Runde 9) | Regeln, Welt |
-| 🔵 | 💡 Eigene Anzeige, ob der Strom auch in einer Gaskrise reicht (Runde 9) | Welt |
-| 🔵 | Rand um den Bauen-Knopf folgt dem Sechseck (Runde 9) | Welt |
-| 🔵 | Eigene Klänge für fertige Leitungen und Kraftwerke, Aiden klingt ruhiger (Runde 9) | Welt |
+| ✅ | Häfen stehen am Wasser, alle Bauwerke geprüft (Runde 9, `docs/auftraege/runde9.md`) | Welt |
+| ✅ | „Zu wenig Strom“ und „Strom kommt nicht an“ getrennt, Reserve ohne kurzfristige Schäden (Runde 9) | Welt |
+| ✅ | Lager verständlich: füllen sich wirklich, schaden nie der Reserve, werden erklärt (Runde 9) | Welt |
+| ✅ | Altes Dorfkraftwerk abreißen, Leitungen bleiben auf Wunsch als Schaltpunkt (Runde 9) | Regeln, Welt |
+| ✅ | Netzanschluss frei verbinden, Leitungen umhängen (Runde 9) | Regeln, Welt |
+| ✅ | Lieferverträge über 1, 3 oder 5 Jahre, verlängern sich, zeigen ihren Nutzen in € (Runde 9) | Regeln, Welt |
+| ✅ | Quellen zeigen, was gerade möglich ist, Batterie arbeitet zur Abendspitze (Runde 9) | Regeln, Welt |
+| ✅ | 💡 Eigene Anzeige, ob der Strom auch in einer Gaskrise reicht (Runde 9) | Welt |
+| ✅ | Rand um den Bauen-Knopf folgt dem Sechseck (Runde 9) | Welt |
+| ✅ | Eigene Klänge für fertige Leitungen und Kraftwerke, Aiden klingt ruhiger (Runde 9) | Welt |
 | ✅ | Netzplan bleibt beim Bewegen sichtbar (Runde 8) | Welt |
 | ✅ | Stützmauern fallen nicht mehr als grüne Ringe um Orte auf (Runde 8) | Welt |
 | 🔵 | Aiden erklärt im richtigen Moment: geführt oder sobald man etwas zum ersten Mal anklickt | Welt |

@@ -173,3 +173,12 @@ Leon ging davon aus, dass der Netzanschluss fest am alten Dorfkraftwerk hängt. 
 Antigravity: `Regeln.plane_umhaengen(s, leitung_id, von_ort, zu_ort) -> Dictionary` `{e, c, km, v, monate}` und `Regeln.haenge_um(s, leitung_id, von_ort, zu_ort) -> String`. Claude Code: Anzeige und Bedienung.
 
 **Prüfungen:** Umhängen mit Doppelleitung, während eines Sturmschadens, zu weit, Abbruch während des Baus (die alte Leitung bleibt), Netzanschluss ohne Verbindung.
+
+## 13. Nachtrag aus der Abnahme: Obergrenze beim Direktkauf
+Abnahme am 28.12.2026 auf `d52314b`: alle Prüfungen grün, Leons gemeldete Punkte sind behoben. Ein Rest bleibt.
+
+`DIREKT_GRENZE_NORMAL` begrenzt Gas auch in normalen Zeiten auf 14.000 MWh im Monat. In Leons großem Netz (32.000 MWh im Monat) fällt die Reserve bei leerem Lager deshalb weiter von +26,7 auf −6,5 MW, und die Gaskrise steht mit +14,6 MW besser da als der Normalfall. In einer Partie ohne Vertrag stand die Reserve nach einer Gaskrise drei Monate auf −14 MW.
+
+**Lösung:** In normalen Zeiten gibt es keine Obergrenze, nur in einer Gaskrise oder bei einem Lieferausfall. `runde9/grenze.patch`, eine Zeile. Damit bleibt die Reserve gleich, alle 180 Prüfungen sind grün, die Kasse ändert sich über 30 Monate um 4 Tsd. €. Die Demo für Leons Freunde ist schon so gebaut.
+
+**Noch ergänzen:** Prüfung mit einem großen Netz (Verbrauch über 14.000 MWh): Reserve mit vollem, leerem und ohne Lager gleich, `krisenreserve` nie höher als die normale Reserve. Danach das Balancing kurz gegenprüfen.
