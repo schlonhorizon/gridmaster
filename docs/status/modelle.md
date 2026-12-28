@@ -2,7 +2,7 @@
 
 ## Runde 8 · Klänge
 
-**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 8 im Commit `modelle: Drei Donner, Kirchglocke und Schiffshorn` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+**Bereit zum Einbauen** Ja, alle acht Gruppen bis `c46a578` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
 
 ### Fertig
 
@@ -13,15 +13,23 @@
 - **5. Acht Kundenschleifen** `5333b42` 12–19 s, jeweils −28 LUFS. Steinimpulse im Tagebau zurückgenommen, alle acht Übergänge rechnerisch geprüft.
 - **6. Baustelle mit Werkzeug und Schlägen** `290ca6b` 19 s bei −28 LUFS, Übergang bei −60 dBFS. Baustellenaufnahme auf mögliche Hintergrundstimmen anhören.
 - **7. Sieben Umgebungsschleifen** `a566c0f` 16–19 s, jeweils −28 LUFS. Regen ohne Donnerschlag. Alle sieben Übergänge rechnerisch geprüft.
-- **8. Drei Donner, Kirchglocke und Schiffshorn** −24,4 bis −24 LUFS. Für die Glocke verlangsamte Aufnahmen mit Nachhall, für das Horn berechneter Klang mit Generatoranteil.
+- **8. Drei Donner, Kirchglocke und Schiffshorn** `c46a578` −24,4 bis −24 LUFS. Für die Glocke verlangsamte Aufnahmen mit Nachhall, für das Horn berechneter Klang mit Generatoranteil.
 
-**Offen** Hörprobe und abschließender Gesamttest.
+### [Hörprobe](../hoerprobe/index.html)
+
+Lokal öffnen. Chrome hat ohne Internet und stumm alle 48 Einzelknöpfe, die Wiederholung am Trafo und den beschleunigten Gesamtdurchlauf mit 48 Wiedergabeenden bestanden. „Alle abspielen“ spielt jede Schleife einmal.
+
+- Alle 48 Namen mit der Auftragstabelle abgeglichen. Ogg Vorbis, Mono, 44,1 kHz, zusammen 3 585 993 Byte. Höchste gemessene Spitze −3,5 dBTP.
+- Alle 23 Schleifen sind 12–19 s lang und liegen bei −28,1 bis −28 LUFS. Zwei Sekunden überblendet. Nach Vorbis-Dekodierung beträgt der größte Sprung zwischen letztem und erstem Sample −41 dBFS. Keine fehlenden Samples.
+- Godot 4.8 hat alle Dateien importiert und geladen. Jede Schleife hat im Wiedergabetest die Grenze einmal durchlaufen. Projektstart fehlerfrei.
+
+**Offen** Hörurteil und Einbau durch Claude Code.
 
 **Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
 
 **Wünsche an andere** Welt übernimmt Busse, Abstand und Überblendungen. Leon beurteilt Lautheit und Charakter im Spiel.
 
-**Nicht getestet** Keine akustische Abnahme. Besonders unsicher sind die wiederholten Klicks, der Hinweis für den Begleiter, Alarmwirkung, Maschinen im Zusammenspiel, unverständliche Hintergrundgeräusche sowie Glocke und Horn.
+**Nicht getestet** Keine akustische Abnahme. Besonders unsicher sind die wiederholten Klicks, der Hinweis für den Begleiter, Alarmwirkung, Maschinen im Zusammenspiel, mögliche verständliche Worte auf Baustelle, im Verkehr und in Naturaufnahmen sowie Glocke und Horn.
 
 ## Runde 7
 

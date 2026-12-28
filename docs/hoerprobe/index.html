@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridmaster · Hörprobe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1080px;background:#101920;color:#eff4f6;font:16px/1.5 system-ui,sans-serif;padding:32px 5%}
+header{display:flex;align-items:center;gap:12px;letter-spacing:.14em;font-size:13px;font-weight:750;color:#70e1c0}
+h1{font-size:clamp(32px,6vw,52px);margin:14px 0 0;letter-spacing:-.04em}
+a{color:#a7d6ef;text-underline-offset:3px}
+p,small,time{color:#b4c6cf}
+p{margin:2px 0 24px}
+aside{position:sticky;top:0;background:#1a2934;border:1px solid #334956;border-radius:12px;display:flex;align-items:center;gap:12px;padding:12px;flex-wrap:wrap;z-index:1}
+button{color:inherit;background:#253846;border:0;border-radius:7px;cursor:pointer;font:inherit;padding:8px 14px}
+button:hover,button:focus-visible{background:#374f60}
+#alle,.aktiv button{color:#102126;background:#70e1c0}
+label{cursor:pointer;font-size:14px}
+input{accent-color:#70e1c0;vertical-align:middle}
+output{color:#85ebcd;margin-left:auto;font-size:14px}
+h2{font-size:21px;margin:32px 0 10px}
+h2 small{font-weight:400;font-size:13px;margin-left:10px}
+article{display:grid;grid-template-columns: minmax(200px,1fr) 85px 1.15fr;align-items:center;gap:16px;padding:6px 0;border-top:1px solid #293943}
+article button{text-align:left;font-size:15px}
+article button:before{content:"▶";display:inline-block;width:25px;font-size:12px}
+.aktiv button:before{content:"■"}
+time{font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
+small{overflow-wrap:anywhere}
+@media(max-width:620px){article{grid-template-columns:1fr 74px;gap:4px}small{grid-column:1/-1}output{margin:0}aside{gap:7px}}
+</style>
+<header><svg width="48" height="28" viewBox="0 0 48 28" aria-hidden="true"><path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M3 12v4M10 7v14M17 3v22M24 10v8M31 5v18M38 9v10M45 13v2"/></svg> GRIDMASTER</header>
+<h1>Hörprobe</h1>
+<p>48 Klänge in acht Gruppen · <a href="../../spiel/modelle/ton/LIZENZEN.md">Quellen und Lizenzen</a></p>
+<aside>
+<button id="alle">Alle abspielen</button>
+<button id="stopp">Stopp</button>
+<label><input type="checkbox" id="wiederholen"> Schleifen wiederholen</label>
+<output aria-live="polite">Bereit</output>
+</aside>
+<main></main>
+<audio></audio>
+<script>
+const liste = [
+    {"name":"klick_1","gruppe":"Oberfläche","dauer":0.06800453514739228,"quelle":"Kenney","schleife":false},
+    {"name":"klick_2","gruppe":"Oberfläche","dauer":0.07099773242630386,"quelle":"Kenney","schleife":false},
+    {"name":"klick_3","gruppe":"Oberfläche","dauer":0.06600907029478457,"quelle":"Kenney","schleife":false},
+    {"name":"umschalten","gruppe":"Oberfläche","dauer":0.12399092970521541,"quelle":"Kenney","schleife":false},
+    {"name":"oeffnen","gruppe":"Oberfläche","dauer":0.21501133786848073,"quelle":"Kenney","schleife":false},
+    {"name":"schliessen","gruppe":"Oberfläche","dauer":0.12399092970521541,"quelle":"Kenney","schleife":false},
+    {"name":"geht_nicht","gruppe":"Oberfläche","dauer":0.1260090702947846,"quelle":"Kenney","schleife":false},
+    {"name":"aiden","gruppe":"Oberfläche","dauer":0.12501133786848073,"quelle":"Kenney","schleife":false},
+    {"name":"leitung_ansetzen","gruppe":"Bauen","dauer":0.17299319727891158,"quelle":"Kenney + rubberduck","schleife":false},
+    {"name":"leitung_fertig","gruppe":"Bauen","dauer":0.54,"quelle":"Kenney + rubberduck","schleife":false},
+    {"name":"auftrag","gruppe":"Bauen","dauer":0.46,"quelle":"rubberduck","schleife":false},
+    {"name":"fertig","gruppe":"Bauen","dauer":0.79,"quelle":"rubberduck","schleife":false},
+    {"name":"abriss","gruppe":"Bauen","dauer":1.14,"quelle":"rubberduck","schleife":false},
+    {"name":"anfrage","gruppe":"Ereignisse","dauer":0.52,"quelle":"Kenney + rubberduck","schleife":false},
+    {"name":"vertrag","gruppe":"Ereignisse","dauer":0.57,"quelle":"rubberduck + Kenney","schleife":false},
+    {"name":"punkt","gruppe":"Ereignisse","dauer":0.18501133786848073,"quelle":"Kenney","schleife":false},
+    {"name":"strom_an","gruppe":"Ereignisse","dauer":0.94,"quelle":"Kenney + rubberduck","schleife":false},
+    {"name":"warnung","gruppe":"Ereignisse","dauer":0.58,"quelle":"rubberduck","schleife":false},
+    {"name":"notfall","gruppe":"Ereignisse","dauer":0.89,"quelle":"rubberduck","schleife":false},
+    {"name":"geld","gruppe":"Ereignisse","dauer":0.21700680272108844,"quelle":"Kenney","schleife":false},
+    {"name":"gas","gruppe":"Kraftwerke","dauer":13,"quelle":"rubberduck + Eigensynthese","schleife":true},
+    {"name":"kohle","gruppe":"Kraftwerke","dauer":16,"quelle":"YCbCr + rubberduck + Eigensynthese","schleife":true},
+    {"name":"kernkraft","gruppe":"Kraftwerke","dauer":14,"quelle":"rubberduck + Eigensynthese","schleife":true},
+    {"name":"bio","gruppe":"Kraftwerke","dauer":15,"quelle":"YCbCr + rubberduck","schleife":true},
+    {"name":"wind","gruppe":"Kraftwerke","dauer":17,"quelle":"Eigensynthese","schleife":true},
+    {"name":"wasser","gruppe":"Kraftwerke","dauer":18,"quelle":"Thimras + rubberduck + Eigensynthese","schleife":true},
+    {"name":"trafo","gruppe":"Kraftwerke","dauer":12,"quelle":"Eigensynthese","schleife":true},
+    {"name":"saegewerk","gruppe":"Kunden","dauer":16,"quelle":"rubberduck + Eigensynthese","schleife":true},
+    {"name":"fabrik","gruppe":"Kunden","dauer":14,"quelle":"rubberduck","schleife":true},
+    {"name":"chemie","gruppe":"Kunden","dauer":15,"quelle":"rubberduck + Eigensynthese","schleife":true},
+    {"name":"rechenzentrum","gruppe":"Kunden","dauer":12,"quelle":"Eigensynthese","schleife":true},
+    {"name":"hafen","gruppe":"Kunden","dauer":18,"quelle":"RandomMind + YCbCr + rubberduck","schleife":true},
+    {"name":"tagebau","gruppe":"Kunden","dauer":17,"quelle":"rubberduck + YCbCr","schleife":true},
+    {"name":"dorf","gruppe":"Kunden","dauer":19,"quelle":"isaiah658 + Eigensynthese + rubberduck","schleife":true},
+    {"name":"stadt","gruppe":"Kunden","dauer":16,"quelle":"rubberduck + Eigensynthese","schleife":true},
+    {"name":"baustelle","gruppe":"Arbeit","dauer":19,"quelle":"rubberduck","schleife":true},
+    {"name":"wiese","gruppe":"Umgebung · Schleifen","dauer":19,"quelle":"isaiah658 + Eigensynthese","schleife":true},
+    {"name":"nacht","gruppe":"Umgebung · Schleifen","dauer":17,"quelle":"Wolfgang_ + Eigensynthese","schleife":true},
+    {"name":"wind_leicht","gruppe":"Umgebung · Schleifen","dauer":16,"quelle":"Eigensynthese","schleife":true},
+    {"name":"sturm","gruppe":"Umgebung · Schleifen","dauer":19,"quelle":"Eigensynthese + WuxiaScrub","schleife":true},
+    {"name":"regen","gruppe":"Umgebung · Schleifen","dauer":16,"quelle":"WuxiaScrub","schleife":true},
+    {"name":"meer","gruppe":"Umgebung · Schleifen","dauer":19,"quelle":"RandomMind + Eigensynthese","schleife":true},
+    {"name":"fluss","gruppe":"Umgebung · Schleifen","dauer":18,"quelle":"Thimras + rubberduck","schleife":true},
+    {"name":"donner_1","gruppe":"Umgebung · einzeln","dauer":5.3,"quelle":"rubberduck","schleife":false},
+    {"name":"donner_2","gruppe":"Umgebung · einzeln","dauer":9.8,"quelle":"WuxiaScrub","schleife":false},
+    {"name":"donner_3","gruppe":"Umgebung · einzeln","dauer":7.7,"quelle":"WuxiaScrub + rubberduck","schleife":false},
+    {"name":"kirchglocke","gruppe":"Umgebung · einzeln","dauer":6.6,"quelle":"rubberduck + Eigensynthese","schleife":false},
+    {"name":"schiffshorn","gruppe":"Umgebung · einzeln","dauer":4.3,"quelle":"Eigensynthese + YCbCr","schleife":false}
+]
+const ton = document.querySelector("audio")
+const ausgabe = document.querySelector("output")
+const wiederholen = document.querySelector("#wiederholen")
+const zeilen = []
+let aktuell = -1
+let reihe = false
+
+function stopp(text = "Bereit") {
+    ton.pause()
+    if (aktuell >= 0) zeilen[aktuell].classList.remove("aktiv")
+    aktuell = -1
+    reihe = false
+    ausgabe.textContent = text
+}
+
+function schleife() {
+    ton.loop = Boolean(!reihe && wiederholen.checked && liste[aktuell]?.schleife)
+}
+
+function spiele(i, alle = false) {
+    stopp()
+    if (i >= liste.length) return stopp("Durchlauf beendet")
+    aktuell = i
+    reihe = alle
+    const name = liste[i].name
+    zeilen[i].classList.add("aktiv")
+    ausgabe.textContent = (i + 1) + " / " + liste.length + " · " + name
+    ton.src = "../../spiel/modelle/ton/" + name + ".ogg"
+    schleife()
+    ton.play().catch(fehler => {
+        if (fehler.name !== "AbortError" && aktuell === i) stopp("Fehler bei " + name)
+    })
+}
+
+const hauptteil = document.querySelector("main")
+liste.forEach(({name, gruppe, dauer, quelle, schleife}, i) => {
+    if (liste[i - 1]?.gruppe !== gruppe) {
+        const titel = document.createElement("h2")
+        titel.textContent = gruppe
+        if (schleife) titel.insertAdjacentHTML("beforeend", "<small>Schleifen</small>")
+        hauptteil.append(titel)
+    }
+    const zeile = document.createElement("article")
+    const knopf = document.createElement("button")
+    knopf.textContent = name
+    knopf.onclick = () => aktuell === i ? stopp() : spiele(i)
+    const zeit = document.createElement("time")
+    zeit.dateTime = "PT" + dauer + "S"
+    zeit.textContent = dauer.toLocaleString("de-DE") + " s"
+    const info = document.createElement("small")
+    info.textContent = quelle
+    zeile.append(knopf, zeit, info)
+    hauptteil.append(zeile)
+    zeilen.push(zeile)
+})
+ton.onended = () => reihe ? spiele(aktuell + 1, true) : stopp()
+wiederholen.onchange = schleife
+document.querySelector("#alle").onclick = () => spiele(0, true)
+document.querySelector("#stopp").onclick = () => stopp()
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") stopp()
+})
+</script>
+</html>
