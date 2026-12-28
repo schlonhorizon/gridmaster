@@ -620,25 +620,43 @@ static func monat_weiter(s: Dictionary) -> Array:
 		RegelnIdeen.aktualisiere_wunsch(s, d, ev)
 		RegelnR2.aktualisiere_reserve_mangel(s, ev)
 
-	# Leitungsalter & chronische Ueberlastung fortschreiben (fuer Sturm-Risiko & netzansicht("risiko"))
+	# Leitungsalter, chronische Ueberlastung & Ereignis leitung_knapp (ab 80 % im Monatsschnitt der Spitzenstunde)
 	if RegelnR2.ist_r2(s):
 		var d_line_m: Array = d.get("line", [])
-		var sp_m: Array = RegelnDaten.spannungen_fuer(s)
+		var line_sp_mix: Array = d_monat.get("line_spitze_mix", [])
+		var knappe_ev: Array[Dictionary] = []
 		for li_m: int in range(lines_arr.size()):
 			var l_m: Dictionary = lines_arr[li_m]
 			if String(l_m.get("st", "")) != "ok":
 				continue
 			l_m["alter"] = float(l_m.get("alter", 0.0)) + 1.0
-			if li_m < d_line_m.size():
-				var cap_m: float = float(sp_m[int(l_m["v"])]["cap"]) * float(maxi(1, int(l_m.get("sys", 1))))
-				var max_fl: float = 0.0
+			var cap_m: float = RegelnNetzwerk.leitungs_kapazitaet(s, l_m, false)
+			var max_fl: float = 0.0
+			if li_m < line_sp_mix.size():
+				max_fl = float(line_sp_mix[li_m])
+			elif li_m < d_line_m.size():
 				for fv: float in d_line_m[li_m]:
 					max_fl = maxf(max_fl, absf(fv))
-				var ausl_m: float = max_fl / cap_m if cap_m > 0.0 else 0.0
-				if ausl_m >= 0.90:
-					l_m["ueberlast_monate"] = float(l_m.get("ueberlast_monate", 0.0)) + 1.0
-				elif ausl_m < 0.70 and float(l_m.get("ueberlast_monate", 0.0)) > 0.0:
-					l_m["ueberlast_monate"] = maxf(0.0, float(l_m.get("ueberlast_monate", 0.0)) - 0.25)
+			var ausl_m: float = max_fl / cap_m if cap_m > 0.0 else 0.0
+			if ausl_m >= 0.80:
+				knappe_ev.append({
+					"t": "leitung_knapp",
+					"id": int(l_m["id"]),
+					"a": String(l_m["a"]),
+					"b": String(l_m["b"]),
+					"belegt": RegelnLand.runde_stellen(max_fl, 1),
+					"platz": RegelnLand.runde_stellen(cap_m, 1),
+					"auslastung": RegelnLand.runde_stellen(ausl_m, 3),
+				})
+			if ausl_m >= 0.90:
+				l_m["ueberlast_monate"] = float(l_m.get("ueberlast_monate", 0.0)) + 1.0
+			elif ausl_m < 0.70 and float(l_m.get("ueberlast_monate", 0.0)) > 0.0:
+				l_m["ueberlast_monate"] = maxf(0.0, float(l_m.get("ueberlast_monate", 0.0)) - 0.25)
+		knappe_ev.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+			return float(x["auslastung"]) > float(y["auslastung"])
+		)
+		for ke: Dictionary in knappe_ev:
+			ev.append(ke)
 
 	if RegelnR2.ist_r2(s):
 		var st_naechst: int = int(s.get("naechster_sturm", 31))

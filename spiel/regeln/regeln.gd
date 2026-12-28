@@ -210,6 +210,10 @@ static func mangel(s: Dictionary) -> Array:
 	return RegelnNotfall.mangel(s)
 
 
+static func darf_abschaltvertrag(s: Dictionary, ort_id: String) -> String:
+	return RegelnNotfall.darf_abschaltvertrag(s, ort_id)
+
+
 static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
 	return RegelnNotfall.abschaltvertrag(s, ort_id, an)
 

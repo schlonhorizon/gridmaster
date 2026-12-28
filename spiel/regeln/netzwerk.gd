@@ -185,6 +185,7 @@ static func entlastung(s: Dictionary, l: Dictionary) -> Array:
 				var kosten_110: float = 0.0
 				# Wenn mehrere 110-kV-Betriebe am 20-kV-Ring haengen, pruefen wir die Umbindung des groessten (bzw. bis zu 3)
 				var umgebunden: int = 0
+				var leitungen_110: Array[Dictionary] = []
 				for ki: int in range(mini(ring_110_kunden.size(), 3)):
 					var ko: Dictionary = ring_110_kunden[ki]
 					var koid: String = String(ko["id"])
@@ -194,6 +195,7 @@ static func entlastung(s: Dictionary, l: Dictionary) -> Array:
 							"id": nl_sim + ki, "a": best_uw, "b": koid, "v": 1, "d": RegelnLand.runde_stellen(d_k, 1), "st": "ok", "n": 0, "sys": 1,
 						})
 						kosten_110 += RegelnBauen.leitungskosten(d_k, 1, s)
+						leitungen_110.append({"a": best_uw, "b": koid, "v": 1, "d": RegelnLand.runde_stellen(d_k, 1)})
 						umgebunden += 1
 				var nachher_110: float = _spitzen_auslastung_leitung(s_sim, lid, stunden)
 				if umgebunden > 0 and nachher_110 < vorher - 0.03:
@@ -209,6 +211,7 @@ static func entlastung(s: Dictionary, l: Dictionary) -> Array:
 						"nachher": RegelnLand.runde_stellen(nachher_110, 3),
 						"a": best_uw,
 						"b": zk_id,
+						"leitungen": leitungen_110,
 						"_prio": 0,
 					})
 

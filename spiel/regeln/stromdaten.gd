@@ -29,9 +29,10 @@ static var _cache_res_erg: Dictionary = {}
 const SCHNELL_STUNDEN: Array = [0, 3, 6, 9, 12, 15, 18, 19, 21, 23]
 
 
-# --- Getrennte Stromnetze (Zusammenhangskomponenten fertiger Leitungen) ---
+# --- Getrennte Stromnetze (Zusammenhangskomponenten fertiger Leitungen inkl. Spannungsebenen) ---
+# Orte ohne Umspannwerk trennen verschiedene Spannungen genau wie die Netzflussrechnung.
 
-static func netze(s: Dictionary) -> Array[Dictionary]:
+static func _netz_komponenten_intern(s: Dictionary) -> Array[Dictionary]:
 	var sites: Dictionary = s.get("sites", {})
 	var lines: Array = s.get("lines", [])
 	var adj: Dictionary = {}
@@ -39,35 +40,77 @@ static func netze(s: Dictionary) -> Array[Dictionary]:
 		var lst: String = String(l.get("st", ""))
 		if lst != "ok" and not (lst == "aus" and int(l.get("sys", 1)) >= 2):
 			continue
-		var a: String = String(l["a"])
-		var b: String = String(l["b"])
-		if not adj.has(a):
-			adj[a] = []
-		if not adj.has(b):
-			adj[b] = []
-		(adj[a] as Array).append(b)
-		(adj[b] as Array).append(a)
+		var lv: int = int(l.get("v", 0))
+		var ka: String = "%s|%d" % [String(l["a"]), lv]
+		var kb: String = "%s|%d" % [String(l["b"]), lv]
+		if not adj.has(ka):
+			adj[ka] = []
+		if not adj.has(kb):
+			adj[kb] = []
+		(adj[ka] as Array).append(kb)
+		(adj[kb] as Array).append(ka)
+
+	# Nur betriebsbereite Umspannwerke (tr) verbinden zwei Spannungsebenen
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) != "ok":
+			continue
+		var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
+		if not t.has("tr"):
+			continue
+		var lvs: Array = t["lv"]
+		if lvs.size() < 2:
+			continue
+		var k0: String = "%s|%d" % [sid, int(lvs[0])]
+		var k1: String = "%s|%d" % [sid, int(lvs[1])]
+		if adj.has(k0) or adj.has(k1):
+			if not adj.has(k0):
+				adj[k0] = []
+			if not adj.has(k1):
+				adj[k1] = []
+			(adj[k0] as Array).append(k1)
+			(adj[k1] as Array).append(k0)
 
 	var besucht: Dictionary = {}
 	var komp: Array[Dictionary] = []
-	var ids: Array = sites.keys()
-	ids.sort()
-	for start_id: Variant in ids:
-		var sid: String = String(start_id)
-		if besucht.has(sid) or not adj.has(sid):
+	var knoten_keys: Array = adj.keys()
+	knoten_keys.sort()
+	for start_k: Variant in knoten_keys:
+		var sk: String = String(start_k)
+		if besucht.has(sk):
 			continue
-		var stapel: Array[String] = [sid]
-		besucht[sid] = true
+		var stapel: Array[String] = [sk]
+		besucht[sk] = true
+		var orte_set: Dictionary = {}
+		var knoten_set: Dictionary = {}
+		var sp_set: Dictionary = {}
+		while not stapel.is_empty():
+			var cur: String = stapel.pop_back()
+			knoten_set[cur] = true
+			var sep: int = cur.rfind("|")
+			var oid: String = cur.substr(0, sep)
+			var lv_i: int = int(cur.substr(sep + 1))
+			orte_set[oid] = true
+			sp_set[lv_i] = true
+			for nb: String in adj.get(cur, []):
+				if not besucht.has(nb):
+					besucht[nb] = true
+					stapel.append(nb)
 		var orte: Array[String] = []
+		for oid_k: String in orte_set:
+			orte.append(oid_k)
+		orte.sort()
+		var sp_liste: Array[int] = []
+		for lv_k: Variant in sp_set:
+			sp_liste.append(int(lv_k))
+		sp_liste.sort()
 		var kunden_anz: int = 0
 		var erz_anz: int = 0
 		var hat_netz: bool = false
 		var mw_sum: float = 0.0
-		while not stapel.is_empty():
-			var cur: String = stapel.pop_back()
-			orte.append(cur)
-			if sites.has(cur):
-				var o: Dictionary = sites[cur]
+		for oid: String in orte:
+			if sites.has(oid):
+				var o: Dictionary = sites[oid]
 				var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 				var tt: String = String(t["t"])
 				if tt == "c" and bool(o.get("on", 0)):
@@ -79,18 +122,15 @@ static func netze(s: Dictionary) -> Array[Dictionary]:
 				elif tt == "n" and String(o.get("st", "")) == "ok":
 					hat_netz = true
 					mw_sum += float(t.get("mw", 0.0))
-			for nb: String in adj.get(cur, []):
-				if not besucht.has(nb):
-					besucht[nb] = true
-					stapel.append(nb)
-		orte.sort()
 		komp.append({
 			"id": 0,
 			"orte": orte,
+			"spannungen": sp_liste,
 			"hat_netzanschluss": hat_netz,
 			"kunden": kunden_anz,
 			"erzeuger": erz_anz,
 			"_mw": mw_sum,
+			"_knoten": knoten_set,
 		})
 
 	komp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -100,24 +140,35 @@ static func netze(s: Dictionary) -> Array[Dictionary]:
 		var da: int = (b["orte"] as Array).size() - (a["orte"] as Array).size()
 		if da != 0:
 			return da < 0
-		return String((a["orte"] as Array)[0]) < String((b["orte"] as Array)[0])
+		var sa: String = String((a["orte"] as Array)[0])
+		var sb: String = String((b["orte"] as Array)[0])
+		if sa != sb:
+			return sa < sb
+		return int((a["spannungen"] as Array)[0]) < int((b["spannungen"] as Array)[0])
 	)
-
-	var erg: Array[Dictionary] = []
 	for i: int in range(komp.size()):
-		var k: Dictionary = komp[i]
-		k.erase("_mw")
-		k["id"] = i
-		erg.append(k)
+		komp[i]["id"] = i
+	return komp
+
+
+static func netze(s: Dictionary) -> Array[Dictionary]:
+	var komp: Array[Dictionary] = _netz_komponenten_intern(s)
+	var erg: Array[Dictionary] = []
+	for k: Dictionary in komp:
+		var e: Dictionary = k.duplicate(false)
+		e.erase("_mw")
+		e.erase("_knoten")
+		erg.append(e)
 	return erg
 
 
 static func _teilzustand_fuer_netz(s: Dictionary, netz_id: int) -> Dictionary:
 	if netz_id < 0:
 		return s
-	var liste: Array[Dictionary] = netze(s)
+	var liste: Array[Dictionary] = _netz_komponenten_intern(s)
 	if netz_id >= liste.size():
 		return s
+	var knoten_set: Dictionary = liste[netz_id]["_knoten"]
 	var erlaubt: Dictionary = {}
 	for oid: String in liste[netz_id]["orte"]:
 		erlaubt[oid] = true
@@ -128,7 +179,10 @@ static func _teilzustand_fuer_netz(s: Dictionary, netz_id: int) -> Dictionary:
 			sub_sites[oid] = sites[oid]
 	var sub_lines: Array = []
 	for l: Dictionary in s.get("lines", []):
-		if erlaubt.has(String(l["a"])) and erlaubt.has(String(l["b"])):
+		var lv: int = int(l.get("v", 0))
+		var ka: String = "%s|%d" % [String(l["a"]), lv]
+		var kb: String = "%s|%d" % [String(l["b"]), lv]
+		if knoten_set.has(ka) and knoten_set.has(kb):
 			sub_lines.append(l)
 	var kopie: Dictionary = s.duplicate(false)
 	kopie["sites"] = sub_sites

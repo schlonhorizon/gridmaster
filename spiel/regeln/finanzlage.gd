@@ -78,6 +78,15 @@ static func _skaliere_probe(d_probe: Dictionary) -> Dictionary:
 			if lv - sv > 0.01:
 				cu += lv - sv
 		cust_s[cid] = {"l": cl * fak, "s": cs_v * fak, "u": cu * fak}
+	var line_sp: Array[float] = []
+	var d_line_p: Array = d_probe.get("line", [])
+	line_sp.resize(d_line_p.size())
+	for li: int in range(d_line_p.size()):
+		var larr: Array = d_line_p[li]
+		var mf: float = 0.0
+		for h: int in PROBE_STUNDEN:
+			mf = maxf(mf, absf(float(larr[h])))
+		line_sp[li] = mf
 	return {
 		"rev": float(d_probe["rev"]) * fak,
 		"expr": float(d_probe["expr"]) * fak,
@@ -94,6 +103,7 @@ static func _skaliere_probe(d_probe: Dictionary) -> Dictionary:
 		"gen_sum": gen_s,
 		"quellen_sum": quellen_s,
 		"cust_sum": cust_s,
+		"line_spitze": line_sp,
 		"srv_sum": srv_sum * fak,
 		"imp_sum": imp_sum * fak,
 		"exp_sum": exp_sum * fak,
@@ -135,6 +145,14 @@ static func _volltag_zu_kompakt(d: Dictionary) -> Dictionary:
 			if lv - sv > 0.01:
 				cu += lv - sv
 		cust_s[cid] = {"l": cl, "s": cs_v, "u": cu}
+	var line_sp_v: Array[float] = []
+	var d_line_v: Array = d.get("line", [])
+	line_sp_v.resize(d_line_v.size())
+	for li: int in range(d_line_v.size()):
+		var mf: float = 0.0
+		for fv: float in d_line_v[li]:
+			mf = maxf(mf, absf(fv))
+		line_sp_v[li] = mf
 	return {
 		"rev": float(d["rev"]),
 		"expr": float(d["expr"]),
@@ -151,6 +169,7 @@ static func _volltag_zu_kompakt(d: Dictionary) -> Dictionary:
 		"gen_sum": gen_s,
 		"quellen_sum": quellen_s,
 		"cust_sum": cust_s,
+		"line_spitze": line_sp_v,
 		"srv_sum": srv_sum,
 		"imp_sum": imp_sum,
 		"exp_sum": exp_sum,
@@ -173,6 +192,7 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 	var gen_sum_mix: Dictionary = {}
 	var q_sum_mix: Dictionary = {}
 	var cust_sum_mix: Dictionary = {}
+	var line_sp_mix: Array[float] = []
 	var srv_sum: float = 0.0
 	var imp_sum: float = 0.0
 	var exp_sum: float = 0.0
@@ -207,6 +227,14 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 			cust_sum_mix[cid]["l"] = float(cust_sum_mix[cid]["l"]) + float(cs_e["l"]) * g
 			cust_sum_mix[cid]["s"] = float(cust_sum_mix[cid]["s"]) + float(cs_e["s"]) * g
 			cust_sum_mix[cid]["u"] = float(cust_sum_mix[cid]["u"]) + float(cs_e["u"]) * g
+		var lsp_t: Array = t.get("line_spitze", [])
+		if line_sp_mix.size() < lsp_t.size():
+			var alt_sz: int = line_sp_mix.size()
+			line_sp_mix.resize(lsp_t.size())
+			for ni_l: int in range(alt_sz, lsp_t.size()):
+				line_sp_mix[ni_l] = 0.0
+		for li: int in range(lsp_t.size()):
+			line_sp_mix[li] += float(lsp_t[li]) * g
 
 	# Kompatibles Tages-Dictionary bauen, damit Rohstoffe, Umwelt & monatsverlauf_details direkt damit rechnen
 	var erg: Dictionary = {
@@ -228,6 +256,7 @@ static func _mische_tage(tage: Array, gewichte: Array[float], d_heute: Dictionar
 		"exp": _gleichverteilt_24(exp_sum),
 		"gen": {},
 		"cust_mix": cust_sum_mix,
+		"line_spitze_mix": line_sp_mix,
 		"srv_sum_mix": srv_sum,
 		"imp_sum_mix": imp_sum,
 		"exp_sum_mix": exp_sum,

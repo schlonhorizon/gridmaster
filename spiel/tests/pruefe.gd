@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_pruefe_r6_abschnitt6()
 	_pruefe_r7_abschnitt1()
 	_pruefe_r7_abschnitt2()
+	_pruefe_r7_abschnitt3()
 	_pruefe_menue_technik()
 	print("Ergebnis: %d OK, %d Fehler" % [_ok, _fehler])
 	quit(1 if _fehler > 0 else 0)
@@ -3942,4 +3943,109 @@ func _pruefe_r7_abschnitt2() -> void:
 		"R7.2 Reserve mit und ohne Vorrat: volle Winterreserve erst mit gefuelltem Lager",
 		float(res_ohne_vorrat["eigen"]) < 20.0 and float(res_leer_vorrat["eigen"]) < 1.0 and float(res_mit_vorrat["eigen"]) >= 23.5,
 		"ohne=%.1f leer=%.1f voll=%.1f" % [float(res_ohne_vorrat["eigen"]), float(res_leer_vorrat["eigen"]), float(res_mit_vorrat["eigen"])]
+	)
+
+
+func _pruefe_r7_abschnitt3() -> void:
+	Regeln.lade_karte("buchtal2")
+
+	# 1. Windraeder halten mindestens eine volle Zelle Abstand zu Wohnhaeusern (Wohnen)
+	var s_w: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	var alt_o: Dictionary = s_w["sites"]["alt"]
+	var ax: float = float(alt_o["x"])
+	var az: float = float(alt_o["z"])
+	var r_alt: float = float(RegelnDaten.ARTEN["alt"]["r"])
+	var zellen_w: Array = Regeln.parkzellen(s_w, "windpark", ax, az, 18.0)
+	var zu_nah_gesperrt: bool = false
+	var kein_verstoss: bool = true
+	for zc: Dictionary in zellen_w:
+		var dd: float = RegelnLand.hypot(float(zc["x"]) - ax, float(zc["z"]) - az)
+		if dd < r_alt + RegelnParks.ZELLE_R * 3.0 - 0.01:
+			if bool(zc["frei"]):
+				kein_verstoss = false
+			if String(zc["grund"]).begins_with("grund.zu_nah_haus"):
+				zu_nah_gesperrt = true
+	_bericht(
+		"R7.3 Windpark-Abstand: mindestens eine Zelle Abstand zu Wohnhaeusern",
+		zu_nah_gesperrt and kein_verstoss,
+		"gesperrt=%s kein_verstoss=%s" % [str(zu_nah_gesperrt), str(kein_verstoss)]
+	)
+
+	# 2. netze() trennt Orte ohne Umspannwerk zwischen 20 kV und 110 kV (wie die Rechnung)
+	var s_n: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_n["cash"] = 80000.0
+	var kx_n: float = float(s_n["sites"]["akw"]["x"])
+	var kz_n: float = float(s_n["sites"]["akw"]["z"])
+	var fab_n: Dictionary = RegelnBauen.ort_setzen(s_n, "fabrik", kx_n + 12.0, kz_n + 6.0, {"f": "alt", "mw": 6.0, "on": 1})
+	var gas_n: Dictionary = RegelnBauen.ort_setzen(s_n, "gas", kx_n + 24.0, kz_n + 6.0, {"f": "alt"})
+	var l20_n: Dictionary = Regeln.baue_leitung(s_n, "akw", String(fab_n["id"]), 0)
+	var l110_n: Dictionary = Regeln.baue_leitung(s_n, String(fab_n["id"]), String(gas_n["id"]), 1)
+	l20_n["st"] = "ok"
+	l110_n["st"] = "ok"
+	s_n["proj"] = []
+	var netze_ohne_uw: Array = Regeln.netze(s_n)
+	# Jetzt ein echtes Umspannwerk zwischen 20 kV und 110 kV setzen -> verschmilzt zu 1 Netz!
+	var uw_n: Dictionary = RegelnBauen.ort_setzen(s_n, "uw", kx_n + 10.0, kz_n - 8.0, {"f": "alt"})
+	var l_uw20: Dictionary = Regeln.baue_leitung(s_n, "akw", String(uw_n["id"]), 0)
+	var l_uw110: Dictionary = Regeln.baue_leitung(s_n, String(uw_n["id"]), String(gas_n["id"]), 1)
+	l_uw20["st"] = "ok"
+	l_uw110["st"] = "ok"
+	s_n["proj"] = []
+	var netze_mit_uw: Array = Regeln.netze(s_n)
+	_bericht(
+		"R7.3 netze() trennt Spannungen ohne Umspannwerk und verbindet sie mit UW",
+		netze_ohne_uw.size() == 2 and netze_mit_uw.size() == 1,
+		"ohne_uw=%d mit_uw=%d" % [netze_ohne_uw.size(), netze_mit_uw.size()]
+	)
+
+	# 3. darf_abschaltvertrag(s, ort_id) & entlastung().leitungen Liste bei mehreren Betrieben
+	var s_e: Dictionary = Regeln.neues_spiel(77, 2, "normal")
+	s_e["cash"] = 80000.0
+	var fab_kl: Dictionary = RegelnBauen.ort_setzen(s_e, "fabrik", ax + 10.0, az + 6.0, {"f": "alt", "mw": 2.5, "on": 1})
+	var fab_gr1: Dictionary = RegelnBauen.ort_setzen(s_e, "fabrik", ax + 16.0, az + 6.0, {"f": "alt", "mw": 5.5, "on": 1})
+	var fab_gr2: Dictionary = RegelnBauen.ort_setzen(s_e, "fabrik", ax + 22.0, az + 6.0, {"f": "alt", "mw": 5.5, "on": 1})
+	var g_ab_dorf: String = Regeln.darf_abschaltvertrag(s_e, "alt")
+	var g_ab_klein: String = Regeln.darf_abschaltvertrag(s_e, String(fab_kl["id"]))
+	var g_ab_ok: String = Regeln.darf_abschaltvertrag(s_e, String(fab_gr1["id"]))
+	var uw_e: Dictionary = RegelnBauen.ort_setzen(s_e, "uw", ax + 8.0, az - 10.0, {"f": "alt"})
+	var gas_e: Dictionary = RegelnBauen.ort_setzen(s_e, "gas_m", ax + 20.0, az - 10.0, {"f": "alt"})
+	var lg_e: Dictionary = RegelnBauen.ort_setzen(s_e, "lager_g_m", ax + 26.0, az - 10.0, {"f": "alt"})
+	lg_e["stand"] = 25000.0
+	var l_voll_e: Dictionary = Regeln.baue_leitung(s_e, String(uw_e["id"]), String(fab_gr1["id"]), 0)
+	for paar_e: Array in [
+		[String(gas_e["id"]), String(uw_e["id"]), 1],
+		[String(fab_gr1["id"]), String(fab_gr2["id"]), 0],
+	]:
+		s_e["proj"] = []
+		var le: Dictionary = Regeln.baue_leitung(s_e, String(paar_e[0]), String(paar_e[1]), int(paar_e[2]))
+		le["st"] = "ok"
+	l_voll_e["st"] = "ok"
+	s_e["proj"] = []
+	var vorsch_e: Array = Regeln.entlastung(s_e, l_voll_e)
+	var hat_liste: bool = false
+	for ve: Dictionary in vorsch_e:
+		if String(ve.get("art", "")) == "hochspannung_anbinden":
+			var l_arr: Array = ve.get("leitungen", [])
+			if l_arr.size() >= 2:
+				hat_liste = true
+	_bericht(
+		"R7.3 darf_abschaltvertrag & entlastung().leitungen bei mehreren Betrieben",
+		g_ab_dorf == "grund.nicht_abschaltbar" and g_ab_klein == "grund.zu_klein_abschaltvertrag" and g_ab_ok.is_empty() and hat_liste,
+		"dorf=%s klein=%s ok=%s liste=%s" % [g_ab_dorf, g_ab_klein, g_ab_ok, str(hat_liste)]
+	)
+
+	# 4. tagebau Radius wie im Modell (6.5) & Ereignis leitung_knapp ab 80 % im Monatsschnitt der Spitzenstunde
+	var tb_r_ok: bool = is_equal_approx(float(RegelnDaten.ARTEN["tagebau"]["r"]), 6.5)
+	var ev_knapp: Array = Regeln.monat_weiter(s_e)
+	var hat_knapp_ev: bool = false
+	var knapp_ausl: float = 0.0
+	for ek: Dictionary in ev_knapp:
+		if String(ek.get("t", "")) == "leitung_knapp" and int(ek.get("id", -1)) == int(l_voll_e["id"]):
+			hat_knapp_ev = true
+			knapp_ausl = float(ek.get("auslastung", 0.0))
+			break
+	_bericht(
+		"R7.3 tagebau-Radius (6.5) & Ereignis leitung_knapp ab 80 % im Monatsschnitt",
+		tb_r_ok and hat_knapp_ev and knapp_ausl >= 0.80,
+		"tagebau_r=%.1f leitung_knapp=%s ausl=%.2f" % [float(RegelnDaten.ARTEN["tagebau"]["r"]), str(hat_knapp_ev), knapp_ausl]
 	)

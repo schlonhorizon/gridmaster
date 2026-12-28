@@ -58,20 +58,36 @@ static func setze_vorsorge(s: Dictionary, werte: Dictionary) -> Dictionary:
 	return akt
 
 
-static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
+static func darf_abschaltvertrag(s: Dictionary, ort_id: String) -> String:
 	if not RegelnR2.ist_r2(s):
-		return false
-	if an and not RegelnIdeen.aktiv("abschaltvertrag"):
-		return false
+		return "grund.nur_regelwerk2"
+	if not RegelnIdeen.aktiv("abschaltvertrag"):
+		return "grund.idee_aus"
 	var sites: Dictionary = s.get("sites", {})
 	if not sites.has(ort_id):
-		return false
+		return "grund.anderer_ort"
 	var o: Dictionary = sites[ort_id]
 	var t: Dictionary = RegelnDaten.ARTEN[o["k"]]
 	if String(t["t"]) != "c" or String(t.get("g", "")) == "Wohnen":
-		return false
-	if an and float(o.get("mw", 0.0)) < 4.0:
-		return false
+		return "grund.nicht_abschaltbar"
+	if not bool(o.get("on", 0)):
+		return "grund.ort_nicht_angeschlossen"
+	if float(o.get("mw", 0.0)) < 4.0:
+		return "grund.zu_klein_abschaltvertrag"
+	return ""
+
+
+static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
+	if an:
+		if not darf_abschaltvertrag(s, ort_id).is_empty():
+			return false
+	else:
+		if not RegelnR2.ist_r2(s):
+			return false
+		var sites_aus: Dictionary = s.get("sites", {})
+		if not sites_aus.has(ort_id):
+			return false
+	var o: Dictionary = s["sites"][ort_id]
 	o["abschaltbar"] = 1 if an else 0
 	if an and not o.has("abschalt_jahr"):
 		o["abschalt_jahr"] = 0
