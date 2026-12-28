@@ -103,6 +103,8 @@ func nimm(k: String) -> void:
 		_lade_karte(_soll_karte())
 		zellen.oeffne(k)
 		return
+	if Spiel.arten[k].get("kueste", 0):
+		Kueste.beginne(land)
 	_baue_geist(k)
 	_geist.visible = false
 	_lade_karte(_soll_karte())
@@ -304,7 +306,7 @@ func _fuelle_raster() -> void:
 	while not _offen.is_empty() and Time.get_ticks_usec() < bis:
 		var z: Vector2i = _offen.pop_back()
 		var p := _ort(z)
-		if Spiel.R.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
+		if Groessen.darf_bauen(Spiel.planung.stand(), werkzeug, p.x, p.y).is_empty():
 			_raster.set_pixelv(z - _raster_ecke, farbe_guete(1.05 + 0.35 * _guete(p) if Spiel.arten[werkzeug].has("vork") else _guete(p)))
 	_raster_bild.update(_raster)
 
@@ -394,11 +396,16 @@ func ziele(boden: Vector2) -> void:
 			_geist.free()
 			_baue_geist(gezeigt)
 			platz = Vector2.INF
+	elif Spiel.arten[werkzeug].get("kueste", 0):
+		## Rueckt an die naechste Stelle am Meer. Gibt es keine, bleibt er rot unter der Maus.
+		var am_meer := Kueste.naechste(Spiel.planung.stand(), werkzeug, boden, 26.0)
+		if am_meer.is_finite():
+			p = am_meer
 	RenderingServer.global_shader_parameter_set("raster_maus", boden)
 	if p == platz:
 		return
 	platz = p
-	grund = Spiel.R.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
+	grund = Groessen.darf_bauen(Spiel.planung.stand(), gezeigt, p.x, p.y)
 	angebot = Spiel.R.projektangebot(Spiel.s, gezeigt, p.x, p.y) if als_projekt(werkzeug) else {}
 	if grund.is_empty():
 		if angebot.is_empty():
@@ -426,11 +433,7 @@ func fass_an(von: String) -> void:
 	Ton.spiele("leitung_ansetzen")
 	zug = {von = von, nach = "", wunsch = w0, wie = wie, plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO}
 	var a := Spiel.ort(von)
-	var weit := 0.0
-	for v: Variant in Spiel.art(a).lv:
-		var sp: Dictionary = Spiel.spannungen[int(v)]
-		if not sp.has("skill") or Spiel.hat(sp.skill):
-			weit = maxf(weit, sp.max)
+	var weit := _weit(a)
 	reichweite = weit
 	moeglich.clear()
 	var n := 0
@@ -444,6 +447,34 @@ func fass_an(von: String) -> void:
 			moeglich.append(id)
 			n += 1
 	_zeige_reichweite(n, weit, a)
+
+
+## So weit reicht die hoechste Spannung, die ein Ort kann und die freigeschaltet ist.
+static func _weit(w: Dictionary) -> float:
+	var weit := 0.0
+	for v: Variant in Spiel.art(w).lv:
+		var sp: Dictionary = Spiel.spannungen[int(v)]
+		if not sp.has("skill") or Spiel.hat(sp.skill):
+			weit = maxf(weit, sp.max)
+	return weit
+
+
+## Ein Ende einer Leitung in die Hand nehmen, das andere bleibt, wo es ist
+func fass_ende(id: int, ende: String) -> void:
+	lege_weg()
+	Ton.spiele("leitung_ansetzen")
+	var l := Spiel.leitung(id)
+	var fest: String = l.b if str(l.a) == ende else l.a
+	zug = {von = fest, nach = "", wunsch = int(l.v), wie = Leitungsart.von(l), plan = {}, punkt = Vector2.ZERO, linie = -1, stelle = Vector2.ZERO, um = id, ende = ende}
+	reichweite = _weit(Spiel.ort(fest))
+	moeglich.clear()
+	var n := 0
+	for ort: String in Bedienung._alle_orte():
+		if not ort in [fest, ende] and Spiel.meins(Spiel.ort(ort)) and str(Spiel.plane_umhaengen(id, ende, ort).e).get_slice("|", 0) in ["", "grund.kein_geld"]:
+			_ring(n, _ring_ja, Spiel.ort(ort), 0.0)
+			moeglich.append(ort)
+			n += 1
+	_zeige_reichweite(n, reichweite, Spiel.ort(fest))
 
 
 ## Aus einer bestehenden Leitung eine neue herausziehen
@@ -560,7 +591,9 @@ func zeige_weg(punkte: Array, farbe: Color) -> void:
 
 
 func plane_neu() -> void:
-	if zug.linie >= 0:
+	if zug.has("um"):
+		zug.plan = Spiel.plane_umhaengen(zug.um, zug.ende, zug.nach) if zug.nach else {}
+	elif zug.linie >= 0:
 		var ort: String = zug.nach if zug.nach else zug.von
 		zug.plan = Spiel.plane_abzweig(zug.linie, zug.stelle, ort) if ort else {}
 	else:
@@ -580,7 +613,7 @@ func wechsle_spannung() -> void:
 
 ## Einzelleitung, zwei Stromkreise, Erdkabel: was bei dieser Spannung geht
 func wechsle_art() -> void:
-	if zug.is_empty() or zug.linie >= 0:
+	if zug.is_empty() or zug.linie >= 0 or zug.has("um"):
 		return
 	var l := Leitungsart.moeglich(int(zug.plan.get("v", -1)))
 	zug.wie = l[(l.find(zug.wie) + 1) % l.size()]

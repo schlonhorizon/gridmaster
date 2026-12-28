@@ -166,7 +166,7 @@ func _abreissen(was: Dictionary) -> void:
 
 
 ## Ein Text, der mit der Uhr laeuft.
-func _laufend(l: Label, f: Callable) -> void:
+static func laufend(l: Label, f: Callable) -> void:
 	l.text = f.call()
 	var u := Timer.new()
 	u.wait_time = 0.2
@@ -175,10 +175,15 @@ func _laufend(l: Label, f: Callable) -> void:
 	l.add_child(u)
 
 
-## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird
+## Alles, was man selbst gebaut hat, auch waehrend daran gebaut wird. Nach der Einfuehrung auch das Kraftwerk vom Anfang.
 static func abreissbar(w: Dictionary) -> bool:
 	var t := Spiel.art(w)
-	return Spiel.meins(w) and t.has("b") and not t.get("priv", 0)
+	return Spiel.meins(w) and (t.has("b") or t.t == "g" and not Begleiter.fuehrt()) and not t.get("priv", 0)
+
+
+## Nach zwei Modernisierungen ist Schluss, dann bleibt nur der Abriss.
+static func ausgedient(w: Dictionary) -> bool:
+	return Spiel.r2() and Spiel.art(w).t == "g" and abreissbar(w) and int(Spiel.R.zustand(Spiel.s, w).get("mod", 0)) >= 2
 
 
 ## Was an diesem Ort gerade gebaut, modernisiert oder ausgebaut wird, sonst leer
@@ -228,6 +233,7 @@ func _linie(l: Dictionary) -> void:
 			_satz(Texte.grund(r.grund))
 		if not r.laeuft:
 			_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.reparieren"), Texte.geld(r.preis)]), r.grund, func() -> void: Spiel.repariere([id]), true)
+		_umhaengen(l)
 		_abreissen(l)
 		return
 	if not p.is_empty():
@@ -238,7 +244,7 @@ func _linie(l: Dictionary) -> void:
 	if not reihe.is_empty():
 		_kurven([{name = "", werte = reihe, ton = Werte.LEISE, art = "flaeche"}])
 	var satz := _satz("")
-	_laufend(satz, func() -> String:
+	laufend(satz, func() -> String:
 		var x := Spiel.leitung(id)
 		return Texte.t("ort.von", [Texte.zahl(absf(Spiel.fluss(x))), Texte.mw_rund(Spiel.kapazitaet(x))]) if not x.is_empty() else "")
 	if Spiel.kommt_weg(id):
@@ -288,7 +294,31 @@ func _linie(l: Dictionary) -> void:
 		_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.zweite"), Texte.geld(q.c)]), q.e, func() -> void: bed.verbinde(l.a, l.b, int(l.v)))
 	if m <= 0.8 and Spiel.r2() and not l.get("verstaerkt", 0) and int(Spiel.s.m) >= 5:
 		_knopf(Texte.t("knopf.mit_preis", [Texte.t("knopf.sturmfest"), Texte.geld(Spiel.R.verstaerken_kosten(Spiel.s, l))]), Spiel.R.darf_verstaerken(Spiel.s, l), func() -> void: Spiel.verstaerke(id))
+	_umhaengen(l)
 	_abreissen(l)
+
+
+## Ein Ende an einen anderen Ort haengen: Ende waehlen, dann auf der Karte das neue Ziel anklicken
+func _umhaengen(l: Dictionary) -> void:
+	if not Spiel.r2() or Spiel.planung.an or Begleiter.fuehrt():
+		return
+	var id := int(l.id)
+	var neu := Spiel.ersatz_fuer(id)
+	if not neu.is_empty():
+		_satz(Texte.t("umhaengen.laeuft", [_klein(bau_satz(neu))]), "Fett", Werte.GUT)
+		return
+	_satz(Texte.t("umhaengen.ende"))
+	var h := Stil.stapel(6)
+	for ort: String in [l.a, l.b]:
+		var b := Stil.knopf(Spiel.ort(ort).get("n", ort), func() -> void:
+			bed.waehle("", "")
+			bed.bauen.fass_ende(id, ort))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		Tipp.an(b, Spiel.ort(ort).get("n", ort))
+		h.add_child(b)
+	inhalt.add_child(h)
 
 
 ## Im Satz nach einem Komma geht es klein weiter.

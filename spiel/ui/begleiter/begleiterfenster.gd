@@ -160,7 +160,9 @@ func _passende(e: Dictionary) -> Array:
 
 func _nimm(e: Dictionary, thema: bool, mit_tun: bool, ab: int) -> void:
 	_unterbrich()
-	Ton.spiele("aiden")
+	## Nur ein neuer Hinweis klingt, nicht das Wiederkommen nach einer Unterbrechung.
+	if not _begonnen.has(e.id):
+		Ton.spiele("aiden")
 	eintrag = e
 	_blaetter = _passende(e)
 	_thema = thema

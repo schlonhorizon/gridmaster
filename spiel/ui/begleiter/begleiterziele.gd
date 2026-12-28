@@ -1,7 +1,7 @@
 class_name Begleiterziele
 extends RefCounted
 ## Die eine Stelle, die findet, worauf der Begleiter zeigt: ort:ID, leitung:A>B, ui:NAME, kurve:NAME, werte:NAME, karte:NAME, park:erster.
-## finde() liefert Formen im Bild: {art = "kasten", r}, {art = "kreis", m, r}, {art = "zug", p}, {art = "ziehen", a, b}. Leer, wenn nichts zu sehen ist.
+## finde() liefert Formen im Bild: {art = "kasten", r}, {art = "kreis", m, r}, {art = "sechseck", m}, {art = "zug", p}, {art = "ziehen", a, b}. Leer, wenn nichts zu sehen ist.
 
 const LEISTE := ["leitwarte", "netzplan", "entwicklung", "karten", "baustellen", "menue"]
 const UI := ["leitwarte", "netzplan", "entwicklung", "karten", "baustellen", "menue", "bauen", "tempo", "reserve", "balken", "auftraege", "probleme", "park_anlagen", "netzansichten", "vorsorge", "lager_stand", "lager_ziele", "lager_bezug"]
@@ -216,6 +216,8 @@ func _ui(was: String, e: Dictionary) -> Array:
 				for k in gesucht(e):
 					l.append_array(_kasten(ui.leiste.bauen.stelle_von(k)))
 				return l
+			var s := ui.leiste.symbolstelle(was)
+			return [{art = "sechseck", m = s.get_center()}] if not ui.leiste.gross_offen() else []
 	return _kasten(ui.leiste.symbolstelle(was)) if not ui.leiste.gross_offen() and ui.leiste.bereich != was else []
 
 

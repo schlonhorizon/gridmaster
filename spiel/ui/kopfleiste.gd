@@ -88,13 +88,23 @@ static func _handel() -> Array:
 	elif j.export > 0.05:
 		oben = [Texte.t("kopf.export", [Texte.mw(j.export)]), Werte.GUT]
 		unten = [Texte.t("kopf.bringt", [roundi(j.preis_export)]), Werte.LEISE]
-	if j.fehlt > 0.0:
-		if j.import <= 0.05 and j.export <= 0.05:
-			oben = [Texte.t("kopf.zu_wenig"), Werte.ROT]
-		unten = [Texte.t("kopf.notstrom", [Texte.mw(j.fehlt)]), Werte.WARN] if Spiel.mit_notstrom() else [Texte.t("kopf.ohne_strom", [Texte.mw(j.fehlt)]), Werte.ROT]
+	if j.fehlt + j.nicht_an > 0.0:
+		var ton := Werte.WARN if Spiel.mit_notstrom() else Werte.ROT
+		oben = [Texte.t("kopf.zu_wenig" if j.fehlt > 0.0 else "kopf.nicht_an"), Werte.ROT if j.fehlt > 0.0 else Werte.WARN]
+		unten = [_folge(j), ton]
 	elif j.abgeregelt > 0.05:
 		unten = [Texte.t("kopf.abgeregelt", [Texte.mw(j.abgeregelt)]), Werte.WARN]
 	return [oben, unten]
+
+
+## „2,6 MW Notstrom, Kühlhaus Reifberg“. Fehlt ein abgeschnittenes Kraftwerk, steht dessen Name da, die Menge zeigt der Balken.
+static func _folge(j: Dictionary) -> String:
+	var ab: Array = Spiel.strom.schaden.werke
+	if j.fehlt > 0.0 and not ab.is_empty():
+		return Texte.t("kopf.ohne_werk", [Spiel.ort(ab[0]).n]) if ab.size() == 1 else Texte.t("kopf.ohne_werke", [ab.size()])
+	var t := Texte.t("kopf.notstrom" if Spiel.mit_notstrom() else "kopf.ohne_strom", [Texte.mw(j.fehlt + j.nicht_an)])
+	var orte := Spiel.ohne_strom() if j.fehlt <= 0.0 else []
+	return t if orte.is_empty() else "%s, %s" % [t, Spiel.ort(orte[0]).n if orte.size() == 1 else Texte.t("problem.orte_n", [orte.size()])]
 
 
 static func reserveton(r: float) -> Color:
@@ -233,8 +243,13 @@ class Balken:
 		var a: Array = []
 		for q: Dictionary in j.quellen:
 			a.append([q.art, float(q.mw), Werte.QUELLE[q.art], Texte.t("quelle." + str(q.art))])
-		if float(j.fehlt) > 0.0:
-			a.append(["fehlt", float(j.fehlt), Werte.WARN if Spiel.mit_notstrom() else Werte.OHNE, Texte.t("notfall.notstrom" if Spiel.mit_notstrom() else "begriff.fehlt")])
+		if Spiel.mit_notstrom() and j.fehlt + j.nicht_an > 0.0:
+			a.append(["fehlt", float(j.fehlt) + float(j.nicht_an), Werte.WARN, Texte.t("notfall.notstrom")])
+		else:
+			if float(j.nicht_an) > 0.0:
+				a.append(["nicht_an", float(j.nicht_an), Werte.WARN, Texte.t("begriff.nicht_an")])
+			if float(j.fehlt) > 0.0:
+				a.append(["fehlt", float(j.fehlt), Werte.OHNE, Texte.t("begriff.fehlt")])
 		var b: Array = []
 		for e: Dictionary in j.abnehmer:
 			if float(e.mw) > 0.02:

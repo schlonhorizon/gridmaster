@@ -35,3 +35,9 @@ jobs:
       - name: Regel-Prueflauf ausfuehren
         run: |
           "${{ steps.godot.outputs.bin }}" --headless --path spiel -s res://tests/pruefe.gd
+
+      - name: Bauwerke auf beiden Karten pruefen
+        run: |
+          for karte in buchtal2 nordland12; do
+            "${{ steps.godot.outputs.bin }}" --headless --path spiel -s res://tests/pruefe_orte.gd -- --karte=$karte
+          done

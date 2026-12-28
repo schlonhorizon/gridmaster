@@ -4,21 +4,23 @@ extends Control
 
 signal gewaehlt(tag: String)
 
-const LINKS := 74.0
 const KOPF := 22.0
 const FELD := 34.0
 const LUFT := 5.0
-const ZEICHEN := {"genug": "haken", "import": "import", "fehlt": "zuwenig", "vorrat": "flamme"}
+const ZEICHEN := {"genug": "haken", "import": "import", "fehlt": "zuwenig"}
 
 var tage: Dictionary = {}:
 	set(v):
 		tage = v
 		queue_redraw()
-## Reserve in MW. Ist sie nur wegen unsicheren Brennstoffs negativ, waere „Genug“ am Winterabend ohne Wind falsch.
-var reserve := 0.0:
+## Dritte Zeile: Wintertag ohne Wind in einer Gaskrise, aus Regeln.krisenreserve. Leer ohne Gaskraftwerke.
+var krise: Dictionary = {}:
 	set(v):
-		reserve = v
+		krise = v
+		_links = 74.0 if v.is_empty() else 128.0
+		custom_minimum_size.y = KOPF + (3.0 if v else 2.0) * FELD + (2.0 if v else 1.0) * LUFT
 		queue_redraw()
+var _links := 74.0
 var wahl := "":
 	set(v):
 		wahl = v
@@ -50,12 +52,12 @@ static func schlimmster(t: Dictionary) -> String:
 
 
 static func ton(status: String) -> Color:
-	return {"genug": Werte.GUT, "import": Werte.IMPORT, "vorrat": Werte.WARN}.get(status, Werte.ROT)
+	return {"genug": Werte.GUT, "import": Werte.IMPORT}.get(status, Werte.ROT)
 
 
 func _rect(tag: String) -> Rect2:
-	var b := (size.x - LINKS - 2.0 * LUFT) / 3.0
-	return Rect2(LINKS + "abc".find(tag[2]) * (b + LUFT), KOPF + (0.0 if tag.begins_with("so") else FELD + LUFT), b, FELD)
+	var b := (size.x - _links - 2.0 * LUFT) / 3.0
+	return Rect2(_links + "abc".find(tag[2]) * (b + LUFT), KOPF + (0.0 if tag.begins_with("so") else FELD + LUFT), b, FELD)
 
 
 func _setze_ueber(t: String) -> void:
@@ -92,10 +94,22 @@ func _draw() -> void:
 		draw_style_box(Stil.flaeche(Werte.INNEN.lightened(0.08) if k == _ueber or an else Werte.INNEN, 8.0, Vector2.ZERO, Werte.TEXT, 2 if an else 0), r)
 		if status.is_empty():
 			continue
-		if k == "wia" and status != "fehlt" and reserve < -0.05 and Brennstoff.ungesichert() > 0.5:
-			status = "vorrat"
 		var t := Texte.t("tage." + status)
 		var b := Stil.schrift(Werte.FETT).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x
 		var x := r.get_center().x - (b + 24.0) * 0.5
 		Symbole.zeichne(self, ZEICHEN[status], Vector2(x + 8.0, r.get_center().y), 18, ton(status), 2.8)
 		Stil.schreibe(self, t, Vector2(x + 24.0, r.get_center().y + 6.0), Werte.NORMAL, Werte.FETT, ton(status))
+	if krise.is_empty():
+		return
+	var r := _rect("wia")
+	r.position.y += FELD + LUFT
+	r.size.x = size.x - _links
+	var fehlt := -float(krise.reserve)
+	Stil.schreibe(self, Texte.t("tage.krise"), Vector2(0, r.get_center().y + 5.0), Werte.NORMAL, Werte.MITTEL, Werte.LEISE)
+	draw_style_box(Stil.flaeche(Werte.INNEN, 8.0), r)
+	var ton_ := Werte.WARN if fehlt > 0.05 else Werte.GUT
+	Symbole.zeichne(self, "flamme" if fehlt > 0.05 else "haken", Vector2(r.position.x + 20.0, r.get_center().y), 18, ton_, 2.8)
+	Stil.schreibe(self, Texte.t("problem.zu_wenig", [Texte.mw(fehlt)]) if fehlt > 0.05 else Texte.t("tage.genug"), Vector2(r.position.x + 36.0, r.get_center().y + 6.0), Werte.NORMAL, Werte.FETT, ton_)
+	var monate := float(krise.lager_reicht_monate)
+	if monate >= 0.5:
+		Stil.schreibe(self, Texte.t("tage.krise_vorrat", [Brennstoff.reicht_text(monate)]), Vector2(r.end.x - 14.0, r.get_center().y + 6.0), Werte.NORMAL, Werte.MITTEL, Werte.LEISE, 1.0)

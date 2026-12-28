@@ -143,7 +143,7 @@ func _block(b: Vector2i) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
-	for z: Dictionary in Spiel.R.parkzellen(Spiel.s, art, m.x, m.y, BLOCK * 0.72):
+	for z: Dictionary in Groessen.parkzellen(Spiel.s, art, m.x, m.y, BLOCK * 0.72):
 		if not z.frei or absf(float(z.x) - m.x) > BLOCK * 0.5 or absf(float(z.z) - m.y) > BLOCK * 0.5 or _alle.has(z.id):
 			continue
 		_alle[z.id] = z
@@ -181,7 +181,7 @@ func _sechseck(st: SurfaceTool, m: Vector2, f: Color, hoch: float) -> void:
 func _zelle_bei(p: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var nah := INF
-	for z: Dictionary in Spiel.R.parkzellen(Spiel.s, art, p.x, p.y, Parkbild.R + 0.2):
+	for z: Dictionary in Groessen.parkzellen(Spiel.s, art, p.x, p.y, Parkbild.R + 0.2):
 		var d := Vector2(z.x, z.z).distance_squared_to(p)
 		if d < nah:
 			nah = d

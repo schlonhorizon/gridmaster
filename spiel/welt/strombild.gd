@@ -11,48 +11,131 @@ const SPEICHER := ["bat", "psw"]
 const NICHTS := 0.05
 
 
-## Alles zum jetzigen Stand
-static func berechne(s: Dictionary) -> Dictionary:
-	return {tage = R.typtage(s), reserve = reserve(s), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s), moeglich = moeglich(s)}
-
-
-## Was alle Quellen samt Import je Stunde liefern koennten, in MW
-static func moeglich(s: Dictionary) -> Array[float]:
-	var aus: Array[float] = []
-	var fertig: bool = R.strom_jetzt(s, 12.0).has("moeglich")
-	var d := {} if fertig else R.heute(s)
-	var kap := 0.0
-	var speicher := 0.0
-	if not fertig:
-		kap = float(R.netzanschluss(s).import_max)
-		for id: String in d.gen:
-			var o: Dictionary = s.sites.get(id, {})
-			var t: Dictionary = RegelnDaten.ARTEN.get(o.get("k", ""), {})
-			if t.get("t", "") != "g" or o.st != "ok" or t.src in ["wind", "solar"]:
-				continue
-			var mw := float(o.get("mw", 0.0)) if float(o.get("mw", 0.0)) > 0.0 else float(t.mw)
-			if t.src in SPEICHER:
-				speicher += mw
-			else:
-				kap += mw * (float(RegelnR2.zustand(s, o).leistung_fak) if RegelnR2.ist_r2(s) else 1.0)
-	for h in 24:
-		if fertig:
-			aus.append(float(R.strom_jetzt(s, h + 0.5).moeglich))
-		else:
-			## Wind und Sonne liefern, was das Wetter hergibt, auch das Abgeregelte.
-			aus.append(kap + float(d.wind[h]) + float(d.solar[h]) + float(d.lost[h]) + (speicher if float(d.soc[h]) > 0.03 else 0.0))
+## Alles zum jetzigen Stand. probleme aus Spiel._suche_probleme.
+static func berechne(s: Dictionary, probleme: Array = []) -> Dictionary:
+	var k := _mit_sturm(s)
+	var aus := {tage = R.typtage(k), reserve = reserve(k), netz = R.netzanschluss(s), preise = preise(s), netze = R.netze(s), abregeln = abregelfolge(s), krise = R.krisenreserve(k)}
+	aus.merge(heute(s, -1, probleme))
 	return aus
+
+
+# ---------- Was heute ist ----------
+## {moeglich, nicht_an: MW je Stunde, quellen: {Ort: {moeglich, hoechst, abgeregelt, grund}}, schaden}
+## nicht_an: Strom waere da, er kommt nur nicht durch. Fehlt er wegen eines abgeschnittenen Kraftwerks, zaehlt er nicht dazu.
+static func heute(s: Dictionary, netz: int = -1, probleme: Array = []) -> Dictionary:
+	var k := _mit_sturm(s)
+	var sch := schaden(k, netz)
+	var moeglich_: Array[float] = []
+	var quellen := {}
+	var blank := _nur_was_steht(s)
+	for h in 24:
+		var j: Dictionary = R.strom_jetzt(blank, float(h), netz)
+		moeglich_.append(float(j.moeglich))
+		for g: Dictionary in j.quellen:
+			for o: Dictionary in g.get("orte", []):
+				if not quellen.has(o.id):
+					quellen[o.id] = {moeglich = _nullen(), abgeregelt = _nullen(), hoechst = o.hoechst, grund = ""}
+				var q: Dictionary = quellen[o.id]
+				q.moeglich[h] = float(o.get("moeglich", o.mw))
+				q.abgeregelt[h] = float(o.get("abgeregelt", 0.0))
+				if o.get("abregeln_grund", ""):
+					q.grund = o.abregeln_grund
+	return {moeglich = moeglich_, nicht_an = _nicht_an(k, netz, sch, probleme), quellen = quellen, schaden = sch}
+
+
+## Wie kommt_nicht_an in Regeln.strom_jetzt, nur fuer alle Stunden auf einmal. Dort wird das heile Netz fuer jede
+## Stunde neu gerechnet, das dauert auf grossen Karten fuenf Sekunden.
+static func _nicht_an(k: Dictionary, netz: int, sch: Dictionary, probleme: Array) -> Array[float]:
+	var aus := _nullen()
+	var liegt := not (sch.leitungen as Array).is_empty()
+	## Volle Leitungen und fehlende Verbindungen: Die Kraftwerke wuerden reichen.
+	var netzorte: Array = probleme.filter(func(p: Dictionary) -> bool: return str(p.grund) in ["leitung_voll", "trafo_voll", "getrennt"]).map(func(p: Dictionary) -> String: return p.ort)
+	if not liegt and netzorte.is_empty():
+		return aus
+	var d: Dictionary = RegelnNetz.heute(RegelnStromdaten._teilzustand_mit_schaden(k, netz))
+	var heil: Dictionary = RegelnNetz.heute(RegelnStromdaten._teilzustand_fuer_netz(RegelnStromdaten._heiler_zustand(k), netz)) if liegt else {}
+	for h in 24:
+		var fehlt := maxf(0.0, float(d.load[h]) - float(d.srv[h]))
+		if not liegt:
+			for id: String in netzorte:
+				aus[h] += maxf(0.0, float(d.cust[id].l[h]) - float(d.cust[id].s[h])) if d.cust.has(id) else 0.0
+			aus[h] = minf(aus[h], fehlt)
+			continue
+		var ab := 0.0
+		for id: String in sch.abgeschnitten:
+			ab += float(d.cust[id].l[h]) if d.cust.has(id) else 0.0
+		aus[h] = minf(fehlt, ab if not (sch.werke as Array).is_empty() else maxf(ab, fehlt - maxf(0.0, float(heil.load[h]) - float(heil.srv[h]))))
+	return aus
+
+
+static func _nullen() -> Array[float]:
+	var a: Array[float] = []
+	a.resize(24)
+	a.fill(0.0)
+	return a
+
+
+## Derselbe Stand ohne die umgestuerzten Leitungen. Eine Doppelleitung hat dann nur noch einen Stromkreis.
+static func _nur_was_steht(s: Dictionary) -> Dictionary:
+	if not (s.lines as Array).any(func(l: Dictionary) -> bool: return l.st == "aus"):
+		return s
+	var k := s.duplicate()
+	k.lines = []
+	for l: Dictionary in s.lines:
+		if l.st != "aus":
+			k.lines.append(l)
+		elif int(l.get("sys", 1)) >= 2:
+			k.lines.append(l.merged({st = "ok", sys = 1}, true))
+	return k
+
+
+## Regeln.schaden, dazu abgeschnitten: Orte ganz ohne Verbindung, werke: Kraftwerke, die deshalb niemanden mehr erreichen
+static func schaden(s: Dictionary, netz: int = -1) -> Dictionary:
+	var k := _mit_sturm(s)
+	var e: Dictionary = (R.schaden(k, netz) as Dictionary).duplicate()
+	e.abgeschnitten = []
+	e.werke = []
+	if (e.leitungen as Array).is_empty():
+		return e
+	var liegt := RegelnStromdaten._aktive_hit_ids(k)
+	var da := RegelnStromdaten._erreichbare_orte(k, liegt, true)
+	e.abgeschnitten = (e.orte as Array).filter(func(id: String) -> bool: return not da.has(id))
+	if float(e.erzeugung_mw) > NICHTS:
+		var heil := RegelnStromdaten._erreichbare_orte(RegelnStromdaten._heiler_zustand(k))
+		var ist := RegelnStromdaten._erreichbare_orte(k, liegt)
+		e.werke = (k.sites as Dictionary).keys().filter(func(id: String) -> bool:
+			return k.sites[id].st == "ok" and RegelnDaten.ARTEN[k.sites[id].k].t == "g" and heil.has(id) and not ist.has(id))
+	return e
+
+
+## Die Schadensrechnung der Regeln sucht im Sturmmonat unter hit.l, die Leitungen stehen aber in hit.ids.
+static func _mit_sturm(s: Dictionary) -> Dictionary:
+	if not s.get("hit") is Dictionary or (s.hit as Dictionary).has("l"):
+		return s
+	var k := s.duplicate()
+	k.hit = (s.hit as Dictionary).duplicate()
+	k.hit.l = s.hit.ids
+	return k
+
+
+## Die Tagesrechnung in der Form von typtage, mit „kommt nicht an“ getrennt von „fehlt“
+static func form_heute(d: Dictionary, nicht_an: Array) -> Dictionary:
+	var f := form(d)
+	f.nicht_an = nicht_an
+	f.fehlt = range(24).map(func(h: int) -> float: return maxf(0.0, float(f.fehlt[h]) - float(nicht_an[h])))
+	return f
 
 
 ## Ein Tag im Einzelnen, auch fuer ein einzelnes Netz: {d, tag, tage, reserve}. wann ist leer fuer heute oder einer aus TAGE.
 static func tagesbild(s: Dictionary, wann: String, netz: int) -> Dictionary:
-	var k := RegelnStromdaten._teilzustand_fuer_netz(s, netz)
-	var d: Dictionary
 	if wann.is_empty():
-		d = RegelnNetz.heute(k)
-	else:
-		var w := RegelnStromdaten._typtag_wetter(wann)
-		d = RegelnNetz.rechne_tag(k, int(w.m), w.wx, {soc = 0.45})
+		var k := RegelnStromdaten._teilzustand_mit_schaden(_mit_sturm(s), netz)
+		var d := RegelnNetz.heute(k)
+		return {d = d, tag = form_heute(d, heute(s, netz).nicht_an), tage = R.typtage(_mit_sturm(s), {}, netz), reserve = reserve(_mit_sturm(s), netz)}
+	## Ein typischer Tag fragt, ob das Netz grundsaetzlich reicht. Umgestuerzte Leitungen gelten dort als repariert.
+	var k := RegelnStromdaten._teilzustand_fuer_netz(RegelnStromdaten._heiler_zustand(_mit_sturm(s)), netz)
+	var w := RegelnStromdaten._typtag_wetter(wann)
+	var d := RegelnNetz.rechne_tag(k, int(w.m), w.wx, {soc = 0.45, brenn_fak = RegelnRohstoffe.reserve_faktoren(k)} if RegelnR2.ist_r2(k) else {soc = 0.45})
 	return {d = d, tag = form(d), tage = R.typtage(k), reserve = reserve(k)}
 
 

@@ -3,6 +3,7 @@ extends PanelContainer
 ## Kleines Schild neben der Maus: was hier ist, was es kostet, was danach waere oder warum es nicht geht.
 
 var bed: Bedienung
+var boegen: Boegen
 ## Ueber der Leitwarte und der Entwicklung gibt es nichts aus der Welt zu sagen.
 var still := false
 var _v := Stil.stapel(0)
@@ -77,6 +78,19 @@ func _vorkommen(art: String, q: float) -> Array:
 	return z
 
 
+## Neben den Boegen: wen ein Lager an dieser Stelle beliefert, wie lange es reicht und was es spart
+static func _lagerplatz(v: Dictionary) -> Array:
+	if v.is_empty():
+		return []
+	var ziele: Array = (v.ziele as Array).map(func(x: Variant) -> String: return Spiel.ort(Brennstoff.id_von(x)).get("n", ""))
+	if ziele.is_empty():
+		return [[Texte.t("lagerplatz.niemand_" + str(v.get("roh", "gas"))), Werte.ROT]]
+	var spart := float(v.get("spart_jahr", 0.0))
+	return [[Texte.t("lagerplatz.fuer", [ziele[0] if ziele.size() == 1 else Texte.t("lagerplatz.werke", [ziele[0], ziele.size() - 1]) if ziele.size() > 2 else Texte.t("lagerplatz.zwei", ziele)])],
+		[Texte.t("lagerplatz.reicht", [Brennstoff.reicht_text(float(v.reicht_monate))]), Werte.LEISE],
+		[Texte.t("lagerplatz.spart", [Texte.geld(spart)]), Werte.GUT] if spart > 0.5 else [Texte.t("lagerplatz.kostet", [Texte.geld(-spart)]), Werte.WARN]]
+
+
 ## Was ein Gebiet bringt, das noch nicht gekauft ist
 func _feld(id: String) -> Array:
 	var f: Dictionary = Spiel.felder()[id]
@@ -142,8 +156,9 @@ func _bau(b: Bauen) -> Array:
 	var k := b.gezeigt
 	var t: Dictionary = Spiel.arten[k]
 	var c := Spiel.kosten(k)
+	var lagert := Brennstoff.da() and Brennstoff.ist_lager(k)
 	if b.grund:
-		return [[Texte.grund(b.grund), Werte.ROT]]
+		return [[Texte.grund(b.grund), Werte.ROT]] + (_lagerplatz(boegen.bauvorschau()) if lagert and b.grund.begins_with("grund.kein_geld") else [])
 	var z: Array = [[Texte.t("leitung.plan2", [Texte.t("art." + k), Texte.geld(c)])]]
 	if not b.angebot.is_empty():
 		c = float(b.angebot.eigenanteil)
@@ -158,6 +173,8 @@ func _bau(b: Bauen) -> Array:
 			var v: Dictionary = Spiel.R.vorkommen(b.platz.x, b.platz.y)
 			o = {q = b.guete, roh = t.roh if t.roh != "gas_oel" else "oel" if float(v.oel) > float(v.gas) else "gas"}
 		z.append([LeisteBauen.rohstoffzeile(b.werkzeug, o)])
+		if lagert:
+			z.append_array(_lagerplatz(boegen.bauvorschau()))
 		return z
 	if b.anschluss.is_empty():
 		z.append([Texte.t("leitung.keine"), Werte.WARN])
@@ -177,10 +194,11 @@ func _zug(b: Bauen) -> Array:
 		var d := Vector2(von.x, von.z).distance_to(b.zug.punkt)
 		return [[Texte.km(d)]]
 	var p: Dictionary = b.zug.plan
-	if not p.has("d"):
-		return [[Texte.grund(p.get("e", "")), Werte.ROT]]
-	if p.e:
-		return [[Texte.grund(p.e), Werte.ROT]]
+	if not p.has("d") or p.e:
+		var g := str(p.get("e", ""))
+		return [[Texte.grund(g), Werte.ROT]] + (_weiter_weg(b) if g.begins_with("grund.zu_weit") else [])
+	if b.zug.has("um"):
+		return [[Texte.t("leitung.plan2", [Spiel.ort(b.zug.nach).n, Texte.geld(p.c)])], [Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])], [Texte.t("umhaengen.alte_bleibt"), Werte.LEISE]]
 	var z: Array = [[Texte.t("leitung.plan2", [Spiel.ort(b.zug.nach).n, Texte.geld(p.c)])],
 		[Texte.t("leitung.plan", [Texte.t("spannung.%d" % p.v), Texte.km(p.d), Texte.monate(p.mon)])]]
 	if (p.opts as Array).size() > 1:
@@ -191,6 +209,16 @@ func _zug(b: Bauen) -> Array:
 		z.insert(1, [Texte.t("leitungsart.%d" % b.zug.wie)])
 	if arten.size() > 1:
 		z.append([Texte.t("leitung.wechsel_art", [Texte.t("leitungsart.%d" % arten[(arten.find(b.zug.wie) + 1) % arten.size()])])])
+	return z
+
+
+## Was hilft, wenn ein Ort zu weit weg ist
+static func _weiter_weg(b: Bauen) -> Array:
+	var z: Array = [[Texte.t("leitung.hilft_schaltpunkt"), Werte.LEISE]]
+	for id: String in [b.zug.von, b.zug.nach]:
+		var t := Spiel.art(Spiel.ort(id))
+		if t.t == "n" and not (t.lv as Array).any(func(v: Variant) -> bool: return int(v) >= 1):
+			z.append([Texte.t("leitung.hilft_netzanschluss"), Werte.LEISE])
 	return z
 
 
@@ -227,6 +255,11 @@ static func zeile_ort(w: Dictionary) -> Array:
 	if t.t == "g":
 		if not Spiel.d.gen.has(w.id):
 			return [Texte.t("tipp.ohne"), Werte.WARN]
+		if str(t.src) in ["wind", "solar", "wasser", "bat", "psw"]:
+			var m := Spiel.moeglich(w.id)
+			if float(m.abgeregelt) > 0.05:
+				return [Begriffe.abgeregelt(m.abgeregelt, m.grund), Werte.WARN]
+			return [Texte.t("tipp.liefert_moeglich", [Texte.mw(maxf(0.0, Spiel.leistung(w.id))), Texte.mw(m.moeglich)])]
 		return [Texte.t("tipp.liefert", [Texte.mw(Spiel.leistung(w.id)), Texte.mw(w.get("mw", t.get("mw", 0.0)))])]
 	if t.t == "r":
 		return [LeisteBauen.rohstoffzeile(w.k, w)]

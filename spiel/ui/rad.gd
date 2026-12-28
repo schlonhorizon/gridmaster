@@ -111,7 +111,7 @@ func _sammle(boden: Vector2, von: String, nach: String) -> Array:
 			if von and g != "Netz" and nach:
 				continue
 			if Bauen.ist_park(k):
-				if von.is_empty() and not (Spiel.R.parkzellen(Spiel.s, k, boden.x, boden.y, 2.5) as Array).filter(func(z: Dictionary) -> bool: return z.frei).is_empty():
+				if von.is_empty() and not Groessen.parkzellen(Spiel.s, k, boden.x, boden.y, 2.5).filter(func(z: Dictionary) -> bool: return z.frei).is_empty():
 					aus.append({k = k, x = boden.x, z = boden.y, von = "", nach = "", zwischen = false, kosten = Spiel.kosten(k), rest = 0.0, d = 0.0, sperre = ""})
 				continue
 			if Groessen.ist_staumauer(k):
@@ -146,7 +146,7 @@ func _versuch(k: String, p: Vector2, von: String, nach: String) -> Dictionary:
 	var r: Array = Spiel.R.einrasten(p.x, p.y)
 	var x: float = r[0]
 	var z: float = r[1]
-	if not Spiel.R.darf_bauen(Spiel.s, k, x, z).is_empty():
+	if not Groessen.darf_bauen(Spiel.s, k, x, z).is_empty():
 		return {}
 	var e := {k = k, x = x, z = z, von = von, nach = nach, zwischen = false, kosten = Spiel.kosten(k), rest = 0.0, d = 0.0}
 	if von:

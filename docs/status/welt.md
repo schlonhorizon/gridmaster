@@ -1,8 +1,66 @@
 # Status: welt
 
-**Runde 8 ist fertig.** Runde 7 bis 1 stehen unten.
+**Runde 9 ist fertig.** Runde 8 bis 1 stehen unten.
 
-**Bereit zum Einbauen:** Runde 8 ja (letzter Commit auf `agent/welt`), Runde 7 ja (Commit `ce13d52`), Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+**Bereit zum Einbauen:** Runde 9 ja (letzter Commit auf `agent/welt`), Runde 8 ja (Commit `195d229`), Runde 7 ja (Commit `ce13d52`), Runde 6 ja (Commit `59593c7`) · **Stil bereit: ja** (Regeln siehe unten)
+
+## Runde 9
+
+**Bereit zum Einbauen:** ja, letzter Commit auf `agent/welt`. Enthalten sind `main` und `agent/regeln` bis `8a84251`. Bilder in `docs/bilder/godot/r9/`.
+
+Geprüft auf dem letzten Stand: Regeln 180 OK, 0 Fehler (vor der letzten Änderung am Boden, die keine Regeln berührt). Bauwerke auf beiden Karten mit je vier Saaten, 8790 OK, 0 Fehler. Stil 77 Dateien, 0 Verstöße. Begleiter 15 Schritte und 54 Themen, 0 Fehler. Start ohne Fehlermeldung.
+
+Die Regelprüfung misst auch Zeiten. Läuft nebenher viel anderes, reißen zwei davon die Grenze (77 statt 60 ms, 680 statt 400 ms). Allein laufen gelassen sind sie grün.
+
+### Fertig
+- **1 Häfen** `a8acf0e`: Beide Häfen stehen am Wasser, der Frachter legt an, die Straßen reichen bis zum Tor. Buchtal: `x 14.5, z -104.5`. Im Probespiel auf Nordland kommt die Leitung sauber von der Landseite an (`hafen_nordland.jpg`).
+- **2 Kohlehafen** `31d4c6a`: rastet beim Bauen an der Küste ein und zeigt vorher, wie er steht.
+- **3 Bauwerke** `ad79642` `35c44f2`: `tests/pruefe_orte.gd` prüft alle Orte und jede baubare Art auf beiden Karten und läuft auf GitHub mit. Bauwerke lassen dem Fluss sein Bett, Sockel und Parks stehen auf dem fertigen Boden. Stehen zwei große Bauwerke am Hang dicht nebeneinander, ragt der Boden nicht mehr durch die untere Platte.
+- **4 Strom kommt nicht an** `7a74561`: eigene Anzeige neben „Zu wenig Strom“, oben, in der Übersicht, in der Kurve und unter Probleme. Aidens neue Texte sind übernommen.
+- **5 Lager** `ef8fa53`: Zeile „Winter, Gaskrise“ in der Übersicht, Notvorrat einstellbar. Beim Bauen steht, für welche Kraftwerke das Lager da ist, wie lange es reicht und was es spart.
+- **6 Lieferverträge** `1170f11`: Laufzeit, Verlängerung, Vergleich mit dem Tagespreis und der Gaskrise, Kosten der Kündigung. Meldung vor dem Ende und nach der Verlängerung.
+- **7 Quellen** `ed67cb3`: Jetzt, Gerade möglich und Installiert, dazu wie viel warum abgeregelt wird.
+- **8 Bauen-Knopf, 9 Klänge** `0a233de`: Rand als Sechseck, Klänge für Leitung, Kraftwerk und Aiden mit Quellen in `LIZENZEN.md`.
+- **11 Altes Dorfkraftwerk** `f1c80ae`: lässt sich abreißen. Das Fenster zeigt Reserve und Import vorher und nachher, auf Wunsch bleiben die Leitungen und ein Schaltpunkt.
+- **12 Netzanschluss** `0844ebb`: „Verbinden“ im Fenster, auch bei der Grenzleitung. Orte in Reichweite leuchten. Zu weit heißt „65 km, 20 kV reicht 32 km“ mit dem, was hilft. Jede Leitung lässt sich an einem Ende umhängen, die alte bleibt, bis die neue steht. Ohne Verbindung steht „Netzanschluss ist nicht verbunden“ unter Probleme.
+
+**Durchgespielt**
+
+| Fall | Ergebnis |
+|---|---|
+| Neues Spiel auf Nordland, vom automatischen Spieler gespielt (Saat 77) | Hafen in Monat 76 angeschlossen |
+| Dasselbe mit Saat 154, 170 Monate | der automatische Spieler kauft das Hafengebiet nicht |
+| Umhängen mit Doppelleitung | bleibt doppelt, alte Leitung verschwindet bei Fertigstellung |
+| Umhängen bei Sturmschaden | geht, die beschädigte Leitung verschwindet danach |
+| Abbruch während des Baus | alte Leitung bleibt |
+| Zu weit, Netzanschluss ohne Verbindung, Grenzleitung | im Bild geprüft |
+| Abriss heil, defekt, während der Modernisierung, je mit und ohne Leitungen | geht, kein Projekt bleibt übrig |
+
+### Offen
+- Leon hört sich die drei neuen Klänge an.
+
+### Selbst entschieden
+- Solange die Regeln es nicht selbst verbieten, sperrt `Groessen.darf_bauen` große Bauwerke im Fluss sowie Seepark und Bohrinsel außerhalb des Meeres.
+- Reparatur und Modernisierung klingen wie `fertig`. Geht ein Kraftwerk samt Anschluss ans Netz, klingt nur `kraftwerk_an`. Öl klingt wie ein Kraftwerk mit Turbine.
+- Volle Leitungen und fehlende Verbindungen zählen auch als „Strom kommt nicht an“. Ein Sturmschaden steht nur einmal unter Probleme, beim Eintrag der Leitung.
+- Der Vorrat wird nie rot, weil ein leeres Lager nur teurer ist. Das alte Dorfkraftwerk zählt nicht für die Gaskrisen-Zeile.
+- „Gerade möglich“ steht im Ortsfenster nur bei Wind, Sonne, Wasser und Speichern.
+- Das Abrissfenster mit den Folgen gilt für alle Orte, nicht nur für Kraftwerke.
+- Umhängen gibt es nicht während der Einführung und nicht in der Planung. Wird eine Leitung schon umgehängt, steht das im Fenster statt der Knöpfe.
+- Steht das Ziel weiter weg und beide Orte können 110 kV, plant das Umhängen gleich 110 kV. Spannung, Preis und Bauzeit stehen vorher an der Maus.
+
+### Wünsche an andere
+- **regeln:** Sturmschäden suchen unter `hit.l`, im Stand steht `hit.ids`. Bei mir ausgeglichen.
+- **regeln:** `menge_rat` in `vertrag_vorschau` folgt dem Verlauf. Kommt ein Kohlekraftwerk dazu, schlägt es noch Monate zu viel Gas vor (Probespiel: 17.600 MWh bei 5.992 MWh Verbrauch). Der Kostenvergleich darunter stimmt.
+- **regeln:** `plane_umhaengen` erlaubt eine Leitung, die schon umgehängt wird, noch einmal umzuhängen. Die Oberfläche verhindert das.
+- **regeln:** Abstand großer Bauwerke zum Fluss und „Seepark, Bohrinsel nur im Meer“ als Regel übernehmen. `kohlehafen_platz` ist zu langsam für die Vorschau, `kommt_nicht_an` als Reihe über 24 Stunden wäre schneller.
+- **Karten:** Der Tagebau auf Nordland grenzt dicht an ein Dorfhaus.
+
+### Nicht getestet
+- Wie die drei Klänge klingen. Das Probespiel hat kein Mensch gespielt.
+- „Kein Gaskraftwerk in Reichweite“ beim Lager, Leitung zu klein und zwei getrennte Netze im Bild.
+- Die Einführung nach dem Abriss des alten Dorfkraftwerks noch einmal zu starten.
+- Alte Spielstände behalten den Hafen an der alten Stelle auf der Wiese.
 
 ## Runde 8
 

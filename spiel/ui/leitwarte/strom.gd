@@ -12,15 +12,17 @@ var _vergleich := Vergleichsblatt.new()
 
 
 ## Erzeugung gestapelt, der Bedarf als Linie darueber
-static func tagesreihen(d: Dictionary) -> Array:
+static func tagesreihen(d: Dictionary, nicht_an: Array = []) -> Array:
 	var r: Array = []
 	for q: String in FOLGE:
 		if d.has(q) and (d[q] as Array).any(func(v: float) -> bool: return v > 0.02):
 			r.append({name = Texte.t("quelle." + q), werte = d[q], ton = Werte.QUELLE[q], art = "stapel"})
 	var fehlt: Array = []
 	for i in 24:
-		var f := float(d.load[i]) - float(d.srv[i])
+		var f := float(d.load[i]) - float(d.srv[i]) - (float(nicht_an[i]) if nicht_an else 0.0)
 		fehlt.append(f if f > 0.045 else 0.0)
+	if nicht_an and nicht_an.max() > 0.045:
+		r.append({name = Texte.t("begriff.nicht_an"), werte = nicht_an, ton = Werte.WARN, art = "stapel", luecke = true})
 	if fehlt.max() > 0.0:
 		r.append({name = Texte.t("lw.fehlt"), werte = fehlt, ton = Werte.ROT, art = "stapel", luecke = true})
 	r.append({name = Texte.t("lw.bedarf"), werte = d.load, ton = Werte.TEXT, art = "linie"})
@@ -230,7 +232,7 @@ func _tag(v: VBoxContainer, m: int, h: int) -> void:
 			merk.monat = posmod(m + int(e[1]), 12)
 			lw.zeige_ruhig(), Vector2(34, 30), 16.0))
 	var d := _tagesbild(m)
-	var g := graph(v, tagesreihen(d) if not d.is_empty() else [])
+	var g := graph(v, tagesreihen(d, Spiel.strom.nicht_an if m == int(Spiel.s.m) % 12 else []) if not d.is_empty() else [])
 	stunden(g)
 	g.gewaehlt = h
 	if heute:
@@ -251,8 +253,11 @@ func _stunde(v: VBoxContainer, m: int, h: int) -> void:
 	if d.is_empty():
 		return
 	var last := float(d.load[h])
-	var fehlt := last - float(d.srv[h])
+	var nicht_an := float(Spiel.strom.nicht_an[h]) if m == int(Spiel.s.m) % 12 else 0.0
+	var fehlt := last - float(d.srv[h]) - nicht_an
 	zeile(v, "lw.bedarf", Texte.mw(last))
+	if nicht_an > 0.045:
+		zeile(v, "begriff.nicht_an", Texte.mw(nicht_an), Werte.WARN)
 	if fehlt > 0.045:
 		zeile(v, "lw.fehlt", Texte.mw(fehlt), Werte.ROT)
 		var frei := 0.0

@@ -104,6 +104,11 @@ static func lieferanten(roh: String) -> Array:
 	return _frage("l " + roh, func() -> Array: return Regeln.lieferanten(Spiel.s, roh)) if da() else []
 
 
+## Was ein Jahr mit diesem Vertrag, zum Tagespreis und in einer Krise kostet
+static func vertrag_vorschau(lieferant: String, roh: String, menge: float, jahre: int) -> Dictionary:
+	return Regeln.vertrag_vorschau(Spiel.s, lieferant, roh, menge, jahre)
+
+
 # ---------- Aendern, gibt den Grund, wenn es nicht geht ----------
 static func setze(id: String, werte: Dictionary) -> String:
 	var g := Regeln.setze_lager(Spiel.s, id, werte)
@@ -125,8 +130,12 @@ static func setze(id: String, werte: Dictionary) -> String:
 	return _fertig(g)
 
 
-static func schliesse_vertrag(lieferant: String, roh: String, menge: float) -> String:
-	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge), "vertrag")
+static func schliesse_vertrag(lieferant: String, roh: String, menge: float, jahre: int, verlaengern: bool) -> String:
+	return _fertig(Regeln.schliesse_liefervertrag(Spiel.s, lieferant, roh, menge, jahre, verlaengern), "vertrag")
+
+
+static func setze_vertrag(id: String, werte: Dictionary) -> String:
+	return _fertig(Regeln.setze_vertrag(Spiel.s, id, werte))
 
 
 static func kuendige_vertrag(id: String) -> String:
@@ -159,7 +168,7 @@ static func fehlt() -> bool:
 	return da() and _faktoren().values().any(func(x: float) -> bool: return x < 0.95)
 
 
-## Leistung, die der Reserve fehlt, weil ohne Vorrat nicht sicher ist, dass der Brennstoff an einem Wintertag reicht
+## Leistung, die der Reserve fehlt, weil es gerade weder genug Vorrat noch genug zu kaufen gibt
 static func ungesichert() -> float:
 	if not da():
 		return 0.0
@@ -175,6 +184,11 @@ static func ungesichert() -> float:
 ## Trifft uns der Ausfall eines Lieferanten? Mit Vertrag direkt, ohne Lager, weil der Tagesmarkt dann weniger hergibt.
 static func trifft_uns(lieferant: String, roh: String) -> bool:
 	return (Spiel.s.get("liefervertraege", []) as Array).any(func(v: Dictionary) -> bool: return v.lieferant == lieferant) or werke(roh).any(func(id: String) -> bool: return (versorgung(id).get("lager", []) as Array).is_empty())
+
+
+## Gaskraftwerke, die in einer Krise Vorrat brauchen. Das alte Dorfkraftwerk zaehlt nicht dazu.
+static func gaswerke() -> bool:
+	return da() and werke("gas").any(func(id: String) -> bool: return str(Spiel.ort(id).k) != "alt")
 
 
 ## Das kleine Lager fuer diesen Brennstoff
@@ -207,8 +221,13 @@ static func reicht_satz(monate: float) -> String:
 	return Texte.t("vorrat.reicht_kaum") if monate < 1.0 else Texte.t("vorrat.reicht_noch", [reicht_text(monate)])
 
 
+## Nie rot: Ist ein Lager leer, kauft das Kraftwerk direkt ein.
 static func reicht_ton(monate: float) -> Color:
-	return Werte.ROT if monate < 1.0 else Werte.WARN if monate < KNAPP else Werte.GUT
+	return Werte.WARN if monate < KNAPP else Werte.GUT
+
+
+static func leer(l: Dictionary) -> bool:
+	return float(l.stand) < 0.01 * float(l.kap)
 
 
 ## Alle Brennstoffe, die im Spiel gerade eine Rolle spielen, der wichtigste zuerst

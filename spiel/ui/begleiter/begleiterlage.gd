@@ -195,6 +195,9 @@ func z_punkte() -> float:
 
 ## Der wievielte Monat mit fehlendem Strom es ist
 func z_mangel() -> float:
+	## Liegt es nur an einer umgestuerzten Leitung, ist es keine dauerhafte Luecke.
+	if Spiel.nur_leitung():
+		return 0.0
 	var x := mangel()
 	return 0.0 if x.is_empty() else int(Spiel.s.m) - int(x.seit) + 1
 
@@ -226,7 +229,8 @@ func e_krise() -> bool:
 
 
 func e_sturmschaden() -> bool:
-	return not umgestuerzt().is_empty()
+	## Aiden sagt, dass der Bautrupp schon unterwegs ist. Das stimmt erst mit einer laufenden Reparatur.
+	return not umgestuerzt().is_empty() and umgestuerzt().all(func(l: Dictionary) -> bool: return Spiel.reparatur(l).laeuft)
 
 
 func e_anfrage() -> bool:

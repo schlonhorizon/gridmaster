@@ -155,6 +155,8 @@ func gleiche_ab(sofort: bool = false) -> void:
 			_haus_neu = true
 	var daemme: Array = []
 	var gruben: Array = []
+	var meer: Array = []
+	var trocken: Array = []
 	for o: Dictionary in Spiel.s.sites.values():
 		if Groessen.ist_staumauer(o.k):
 			daemme.append({x = float(o.x), z = float(o.z), w = drehung(o.k, o.x, o.z), stufe = clampi(int(Spiel.arten[o.k].get("stufe", 1)) - 1, 0, 2)})
@@ -163,8 +165,23 @@ func gleiche_ab(sofort: bool = false) -> void:
 			for z: Dictionary in o.zellen:
 				if z.st in ["ok", "leer"]:
 					gruben.append({x = float(z.x), z = float(z.z), y = tief})
-	land.setze_wasserbau(daemme, gruben)
+		elif o.k == "seepark":
+			var p := Parkbild.anschluss(o)
+			meer.append({x = p.x, z = p.y, r = 2.0})
+			for z: Dictionary in o.zellen:
+				var q := Parkbild.stelle(o, z)
+				meer.append({x = q.x, z = q.y, r = 0.6})
+		elif o.has("zellen"):
+			for z: Dictionary in o.zellen:
+				for q: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+					if Spiel.R.hoehe(z.x + q.x, z.z + q.y) < Land.SPIEGEL + 0.6:
+						trocken.append(Vector2(z.x, z.z))
+						break
+		elif Groessen.auf_see(o.k):
+			meer.append({x = float(o.x), z = float(o.z), r = float(Spiel.arten[o.k].r)})
+	land.setze_wasserbau(daemme, gruben, meer, trocken)
 	land.setze_plaetze(_plaetze())
+	land.aktuell()
 	for id: String in Spiel.s.sites:
 		var o: Dictionary = Spiel.s.sites[id]
 		if not _da.has(id):
@@ -177,8 +194,15 @@ func gleiche_ab(sofort: bool = false) -> void:
 			_da[id].k.position = Vector3(p.x, _hoehe(o, p), p.y)
 		_altere(_da[id], o)
 		_fuelle(_da[id], o)
+	_stelle_sockel()
 	parks.gleiche_ab(sofort)
 	_plane_haeuser(sofort)
+
+
+## Neue Strassen schneiden sich in den Boden. Was daneben steht, richtet sich danach.
+func boden_neu() -> void:
+	_stelle_sockel()
+	parks.gleiche_ab(false)
 
 
 ## Lager zeigen, wie voll sie sind.
@@ -201,10 +225,15 @@ func _plaetze() -> Array:
 			continue
 		if o.has("zellen"):
 			var p := Parkbild.anschluss(o)
-			aus.append({id = id, x = p.x, z = p.y, stadt = false, r = 1.9})
+			aus.append({id = id, x = p.x, z = p.y, stadt = false, r = 1.9, platte = _platte_von(Groessen.station(o.k))})
 			continue
 		var stadt := STADT.has(o.k)
-		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5})
+		if Groessen.KAI.has(o.k):
+			var kai: Dictionary = Groessen.KAI[o.k].duplicate()
+			kai.w = drehung(o.k, o.x, o.z)
+			aus.append({id = id, x = float(o.x), z = float(o.z), stadt = false, nur_ab = true, r = float(Spiel.arten[o.k].r) + 1.5, kai = kai})
+			continue
+		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5, platte = Rect2() if stadt else _platte_von(Groessen.form(o))})
 	return aus
 
 
@@ -233,11 +262,19 @@ func _setze(o: Dictionary) -> Dictionary:
 	e.modell = m
 	m.rotation.y = drehung(o.k, o.x, o.z)
 	_richte_ein(m, e)
-	if not Groessen.auf_see(o.k) and not STADT.has(o.k) and not Groessen.ist_staumauer(o.k):
-		for c in m.get_children():
-			if c is MeshInstance3D and c.name.begins_with("Koerper"):
-				_baue_sockel(k, m, c)
 	return e
+
+
+## Jedes Bauwerk am Land steht auf einem Sockel, der bis in den Boden reicht. Aendert sich der Boden, waechst er mit.
+func _stelle_sockel() -> void:
+	for id: String in _da:
+		var e: Dictionary = _da[id]
+		if e.get("boden", -1) == land.nr or Groessen.auf_see(e.art) or STADT.has(e.art) or Groessen.ist_staumauer(e.art):
+			continue
+		e.boden = land.nr
+		for c: Node in e.modell.get_children():
+			if c is MeshInstance3D and c.name.begins_with("Koerper"):
+				_baue_sockel(e.k, e.modell, c)
 
 
 func _hoehe(o: Dictionary, wo: Vector2) -> float:
@@ -254,8 +291,7 @@ func drehung(k: String, x: float, z: float) -> float:
 	if Groessen.ist_staumauer(k):
 		var s: Dictionary = RegelnLand.finde_wasserstelle(x, z, 6.0)
 		return land.flussrichtung(x, z) if s.is_empty() else float(s.winkel)
-	var w := land.zum_wasser(x, z)
-	return 0.0 if is_nan(w) else w
+	return land.kairichtung(x, z, Groessen.KAI[k].kante, Groessen.KAI[k].halb)
 
 
 func _richte_ein(m: Node3D, e: Dictionary) -> void:
@@ -276,15 +312,73 @@ func _richte_ein(m: Node3D, e: Dictionary) -> void:
 			e.rauch.append(r)
 
 
+## Grundflaeche des Modells, so weit es auf dem Boden steht
+static func _platte(netz: Mesh) -> AABB:
+	var aus := AABB()
+	var erst := true
+	for i in netz.get_surface_count():
+		for v: Vector3 in netz.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if v.y > 0.12:
+				continue
+			aus = AABB(v, Vector3.ZERO) if erst else aus.expand(v)
+			erst = false
+	return netz.get_aabb() if erst else aus
+
+
+static var _platten: Dictionary = {}
+
+
+## Bodenplatte einer Bauform, von oben gesehen. Was sich nach seinen Leitungen dreht, braucht rundherum Platz.
+static func _platte_von(form: String) -> Rect2:
+	if not _platten.has(form):
+		var r := Rect2()
+		var m := Groessen.erzeuge(form, 1) if form else null
+		if m:
+			for c in m.get_children():
+				if c is MeshInstance3D and c.name.begins_with("Koerper"):
+					var a := (c as MeshInstance3D).transform * _platte((c as MeshInstance3D).mesh)
+					var q := Rect2(a.position.x, a.position.z, a.size.x, a.size.z)
+					r = r.merge(q) if r.has_area() else q
+			m.free()
+		if form in ["uw", "sp", "netz", "netz_m", "netz_g", "abzw"]:
+			var weit := maxf(r.position.length(), r.end.length()) * 0.94
+			r = Rect2(-weit, -weit, weit * 2.0, weit * 2.0)
+		_platten[form] = r
+	return _platten[form]
+
+
+## Wie weit die Bodenplatte zum Tor hin reicht
+func tor_weite(id: String, vorn: float) -> float:
+	var weit := 0.0
+	for c in _da[id].modell.get_children() if _da.has(id) else []:
+		if c is MeshInstance3D and c.name.begins_with("Koerper"):
+			var a := (c as MeshInstance3D).transform * _platte((c as MeshInstance3D).mesh)
+			weit = maxf(weit, a.end.z if vorn > 0.0 else -a.position.z)
+	return weit
+
+
 ## Steinsockel bis in den Hang, damit nichts in der Luft haengt.
 func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
-	var a := g.transform * g.mesh.get_aabb()
+	## Nur unter der Bodenplatte. Kranausleger ragen darueber hinaus.
+	var a := g.transform * _platte(g.mesh)
 	var tief := 0.0
-	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
-		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)
-		tief = maxf(tief, k.position.y - land.hoehe(w.x, w.z))
-	tief = minf(tief, 2.5)
-	if tief < 0.12:
+	for i in 5:
+		for j in 5:
+			if i % 4 and j % 4:
+				continue
+			## Ohne die Hoehe des Modells, das beim Bauen aus dem Boden waechst
+			var w := k.position + Vector3(lerpf(a.position.x, a.end.x, i / 4.0), 0.0, lerpf(a.position.z, a.end.z, j / 4.0)).rotated(Vector3.UP, m.rotation.y)
+			tief = maxf(tief, k.position.y - minf(land.hoehe(w.x, w.z), land.genau(w.x, w.z)))
+	tief = minf(tief + 0.25, 7.0)
+	var alt := m.get_node_or_null("Sockel_" + g.name)
+	if tief < 0.32:
+		tief = 0.0
+	if absf((float(alt.get_meta("tief")) if alt else 0.0) - tief) < 0.04:
+		return
+	if alt:
+		m.remove_child(alt)
+		alt.queue_free()
+	if tief <= 0.0:
 		return
 	var b := SurfaceTool.new()
 	b.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -300,6 +394,8 @@ func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
 	var s := MeshInstance3D.new()
 	s.mesh = netz
 	s.material_override = _stoff
+	s.name = "Sockel_" + g.name
+	s.set_meta("tief", tief)
 	s.position = Vector3(a.get_center().x, -(tief + 0.3) * 0.5 + 0.02, a.get_center().z)
 	m.add_child(s)
 

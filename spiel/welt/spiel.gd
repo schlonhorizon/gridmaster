@@ -187,7 +187,8 @@ static func _rechne(kopie: Dictionary) -> Dictionary:
 	if not notfall_entschieden(kopie):
 		kopie.notfall = null
 		RegelnNotfall.pruefe(kopie, tag)
-	return {mix = RegelnFinanzlage.monatsmix(kopie, tag) if RegelnR2.ist_r2(kopie) else {}, notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = _suche_probleme(kopie, tag), spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
+	var schwach := _suche_probleme(kopie, tag)
+	return {mix = RegelnFinanzlage.monatsmix(kopie, tag) if RegelnR2.ist_r2(kopie) else {}, notfall = kopie.get("notfall"), d = tag, o = R.ausblick(kopie), linien = ids, ergebnis = R.ergebnis(kopie, tag), netz = R.bilanz(kopie, 12.0, true), schlimm = R.lage_schlimmste(kopie), handel = R.stromhandel(kopie), umwelt = RegelnUmwelt.berechne(kopie, tag), probleme = schwach, spanne = R.spannweite(kopie), wetter = Aussichten.berechne(kopie), geld = R.geld_lage(kopie), oeko = RegelnOekostrom.berechne(kopie, tag), strom = Strombild.berechne(kopie, schwach), mangel = RegelnNotfall.mangel(kopie, tag), alter = R.altern(kopie)}
 
 
 ## Alles, was von hier aus zu erreichen ist. Zwischen zwei Spannungen kommt Strom nur im Umspannwerk hinueber.
@@ -251,8 +252,15 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 			aus.append({ort = id, ab = ab, fehlt = fehlt, grund = "erzeugung"})
 	aus.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.fehlt > b.fehlt)
 	var arten_: Dictionary = R.arten()
+	## Wem nur wegen einer umgestuerzten Leitung Strom fehlt
+	var sch := Strombild.schaden(k)
+	for p in aus:
+		if p.ort in sch.orte:
+			p.grund = "umgestuerzt"
 	for i in mini(3, aus.size()):
 		var p: Dictionary = aus[i]
+		if p.grund != "erzeugung":
+			continue
 		var h: int = p.ab
 		var luecke: float = tag.cust[p.ort].l[h] - tag.cust[p.ort].s[h]
 		var geprueft := 0
@@ -287,12 +295,6 @@ static func _suche_probleme(k: Dictionary, tag: Dictionary) -> Array:
 		var g := _getrennt(k, tag, p.ort, h, luecke)
 		if not g.is_empty():
 			p.merge(g, true)
-			continue
-		for l: Dictionary in k.lines:
-			if l.st == "aus" or (k.get("hit") is Dictionary and h >= int(k.hit.h) and _in(k.hit.ids, int(l.id))):
-				p.grund = "umgestuerzt"
-				p.leitung = int(l.id)
-				break
 	return aus
 
 
@@ -569,9 +571,10 @@ func nimm_zurueck(auftrag: Dictionary) -> bool:
 ## Alles laesst sich jederzeit abreissen, auch mitten im Bau.
 ## Die Regel raeumt Modernisierungen und Ausbauten nicht mit weg und kann beim Abriss einer Leitung
 ## die eines anderen Bauwerks treffen. Darum hier aufraeumen: Es bleibt, was zu einem Bauwerk gehoert.
-func reisse_ab(was: Dictionary) -> void:
+## Mit behalten bleibt an der Stelle ein Schaltpunkt mit den Leitungen stehen.
+func reisse_ab(was: Dictionary, behalten: bool = false) -> void:
 	var vorher := (s.proj as Array).duplicate()
-	R.reisse_ab(s, was)
+	R.reisse_ab(s, was, behalten)
 	s.proj = vorher.filter(func(p: Dictionary) -> bool:
 		if str(p.t) in ["mod", "ausbau", "park_bau"]:
 			return (s.sites as Dictionary).has(str(p.id))
@@ -982,26 +985,57 @@ func strom_jetzt() -> Dictionary:
 	var laden := jetzt("chg")
 	var ex := jetzt("exp")
 	var fehlt := maxf(0.0, jetzt("load") - jetzt("srv"))
+	if fehlt <= Strombild.NICHTS:
+		fehlt = 0.0
+	var nicht_an := minf(fehlt, zur_zeit(strom.nicht_an))
+	## Ein Rest unter der Schwelle ist nur Rundung.
+	if nicht_an <= Strombild.NICHTS:
+		nicht_an = 0.0
+	elif fehlt - nicht_an <= Strombild.NICHTS:
+		nicht_an = fehlt
 	var i := clampi(int(zeit), 0, 23)
 	return {quellen = quellen, abnehmer = [{gruppe = "staedte", mw = st}, {gruppe = "industrie", mw = ind}, {gruppe = "speicher", mw = laden}, {gruppe = "export", mw = ex}],
-		import = maxf(0.0, jetzt("imp")), export = ex, laden = laden, fehlt = fehlt if fehlt > Strombild.NICHTS else 0.0, abgeregelt = maxf(0.0, jetzt("lost")),
+		import = maxf(0.0, jetzt("imp")), export = ex, laden = laden, fehlt = fehlt - nicht_an, nicht_an = nicht_an, abgeregelt = maxf(0.0, jetzt("lost")),
 		preis_import = strom.preise.import[i], preis_export = strom.preise.export[i], moeglich = zur_zeit(strom.moeglich)}
 
 
-## Dasselbe nach Orten: {quellen: [{id, mw, hoechst}], abnehmer: [{id, mw}]}, das Groesste zuerst
+## Orte, bei denen gerade nicht genug ankommt
+func ohne_strom() -> Array:
+	return (d.cust as Dictionary).keys().filter(func(id: String) -> bool: return not ort(id).is_empty() and jetzt("last", id) - jetzt("kommt", id) > Strombild.NICHTS)
+
+
+## Es fehlt nur, weil eine Leitung liegt. Ein weiteres Kraftwerk hilft dann nicht.
+func nur_leitung() -> bool:
+	if (strom.get("schaden", {}).get("leitungen", []) as Array).is_empty() or probleme.is_empty():
+		return false
+	return probleme.all(func(p: Dictionary) -> bool: return p.grund == "umgestuerzt")
+
+
+## Dasselbe nach Orten: {quellen: [{id, mw, moeglich, hoechst, abgeregelt, grund}], abnehmer: [{id, mw}]}, das Groesste zuerst.
+## moeglich: was Wetter, Brennstoff und Ladestand gerade hergeben. grund: warum abgeregelt wird, "leitung" oder "ueberschuss".
 func strom_orte() -> Dictionary:
 	var q: Array = []
 	var a: Array = []
 	for id: String in d.gen:
 		var w := ort(id)
 		if not w.is_empty() and art(w).t == "g":
-			q.append({id = id, mw = jetzt("gen", id), hoechst = hoechstleistung(w)})
+			q.append({id = id, mw = maxf(0.0, jetzt("gen", id))}.merged(moeglich(id)))
 	for id: String in d.cust:
 		if not ort(id).is_empty():
 			a.append({id = id, mw = jetzt("last", id), da = jetzt("kommt", id)})
 	for l: Array in [q, a]:
 		l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.mw > y.mw)
 	return {quellen = q, abnehmer = a}
+
+
+## Was ein Kraftwerk gerade koennte: {moeglich, hoechst, abgeregelt, grund}
+func moeglich(id: String) -> Dictionary:
+	var q: Dictionary = strom.quellen.get(id, {})
+	var mw := maxf(0.0, jetzt("gen", id))
+	if q.is_empty():
+		return {moeglich = mw, hoechst = hoechstleistung(ort(id)), abgeregelt = 0.0, grund = ""}
+	var weg := zur_zeit(q.abgeregelt)
+	return {moeglich = maxf(mw, zur_zeit(q.moeglich)), hoechst = maxf(maxf(float(q.hoechst), hoechstleistung(ort(id))), mw), abgeregelt = weg if weg > Strombild.NICHTS else 0.0, grund = "schaden" if (strom.schaden.werke as Array).has(id) else q.grund}
 
 
 ## So viel liefert ein Kraftwerk hier hoechstens. Ein guter Standort bringt mehr als das Typenschild.
@@ -1244,6 +1278,33 @@ func baufortschritt_i(i: int) -> float:
 # ---------- Planen, ohne etwas zu aendern ----------
 func plane(a: String, b: String, wunsch: int = -1, wie: int = Leitungsart.EINFACH) -> Dictionary:
 	return R.plane_leitung(planung.stand(), a, b, wunsch, Leitungsart.werte(wie))
+
+
+## Ein Ende einer Leitung an einen anderen Ort haengen, in der Form von plane
+func plane_umhaengen(id: int, ende: String, nach: String) -> Dictionary:
+	var l := leitung(id)
+	var fest: String = l.b if str(l.a) == ende else l.a
+	var p: Dictionary = R.plane_umhaengen(s, id, ende, nach)
+	if float(p.get("km", 0.0)) <= 0.0:
+		return {e = p.e}
+	var weg: Array = plane(fest, nach, int(p.v), Leitungsart.von(l)).get("weg", [])
+	return {e = p.e, c = p.c, d = p.km, v = p.v, mon = p.monate, opts = [p.v], n = 0, weg = weg}
+
+
+## Die alte Leitung bleibt in Betrieb, bis die neue steht.
+func haenge_um(id: int, ende: String, nach: String) -> String:
+	var g: String = R.haenge_um(s, id, ende, nach)
+	if g.is_empty():
+		_geaendert("leitung_fertig")
+	return g
+
+
+## Auftrag, der diese Leitung ersetzt, sonst leer
+func ersatz_fuer(id: int) -> Dictionary:
+	for p: Dictionary in s.proj:
+		if int(p.get("ersetzt_leitung", -1)) == id:
+			return p
+	return {}
 
 
 func plane_abzweig(id: int, stelle: Vector2, nach: String) -> Dictionary:

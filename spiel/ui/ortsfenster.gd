@@ -257,7 +257,6 @@ func _fuelle() -> void:
 	if _tag.is_empty():
 		_tag = Sechstage.schlimmster(tage)
 	_tafel.tage = tage
-	_tafel.reserve = float((_antwort.reserve if da else Spiel.strom.reserve).reserve)
 	_tafel.wahl = _tag
 	if _kurve:
 		_kurve.zeige_tag(tage[_tag], _antwort.reserve if da else Spiel.strom.reserve, Spiel.strom.tage[_tag] if da and _frage.mit.has("ort") else {})
@@ -345,18 +344,16 @@ func _im_bau(p: Dictionary, zurueck: bool) -> void:
 			Spiel.nimm_zurueck(p))
 
 
-## Unten rechts: abreissen, mit Rueckfrage
+## Unten rechts: abreissen. Was sich dadurch aendert, steht im Fenster danach.
 func _fuss(w: Dictionary) -> void:
 	var h := Stil.reihe(4)
 	h.alignment = BoxContainer.ALIGNMENT_END
-	var ja := Stil.knopf(Texte.t("knopf.sicher"), func() -> void:
-		bed.waehle("", "")
-		Spiel.reisse_ab(w))
-	ja.add_theme_color_override("font_color", Werte.ROT)
-	ja.add_theme_color_override("font_hover_color", Werte.ROT)
-	ja.visible = false
-	h.add_child(ja)
-	h.add_child(Symbolknopf.neu("abriss", Texte.t("knopf.abreissen"), func() -> void: ja.visible = not ja.visible, Vector2(34, 34), 20.0))
+	if Ortskarte.ausgedient(w):
+		h.add_child(Stil.text(Texte.t("ort.ausgedient"), "", Color.TRANSPARENT, INNEN - 130.0))
+		h.add_child(Stil.luft())
+		h.add_child(Stil.knopf(Texte.t("knopf.abreissen"), func() -> void: bed.abriss.emit(w), "KnopfHaupt"))
+	else:
+		h.add_child(Symbolknopf.neu("abriss", Texte.t("knopf.abreissen"), func() -> void: bed.abriss.emit(w), Vector2(34, 34), 20.0))
 	inhalt.add_child(h)
 
 
@@ -511,9 +508,19 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	if speicher:
 		reihen.append({art = "", name = Texte.t("ort.laedt_wort"), werte = rein, farbe = Werte.INDUSTRIE})
 	_tageskurve(reihen, [{wert = hoechst, text = Texte.t("kurve.hoechstens", [Texte.mw(hoechst)]), farbe = Werte.TEXT, strich = true}])
+	## Bei Wind, Sonne, Wasser und Speichern haengt es vom Wetter oder vom Ladestand ab, was gerade geht.
+	var wechselt := speicher or src in ["wind", "solar", "wasser"]
 	_zeile("ort.speichert_jetzt" if speicher else "ort.erzeugt_jetzt", func() -> String:
 		var v := Spiel.leistung(id)
-		return Texte.t("ort.laedt", [Texte.mw(-v)]) if v < -0.05 else Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, v)), Texte.mw_rund(hoechst)]))
+		return Texte.t("ort.laedt", [Texte.mw(-v)]) if v < -0.05 else Texte.mw(maxf(0.0, v)) if wechselt else Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, v)), Texte.mw_rund(hoechst)]))
+	if wechselt:
+		_zeile("begriff.moeglich", func() -> String: return Texte.mw(Spiel.moeglich(id).moeglich))
+		_zeile("begriff.installiert", Texte.mw_rund(hoechst))
+		var weg := _satz("", "Fett", Werte.WARN)
+		Ortskarte.laufend(weg, func() -> String:
+			var m := Spiel.moeglich(id)
+			weg.visible = float(m.abgeregelt) > 0.05
+			return Begriffe.abgeregelt(m.abgeregelt, m.grund))
 	var x: Dictionary = Spiel.R.ortsdaten(Spiel.s, id)
 	if speicher:
 		_zeile("ort.geladen", func() -> String: return Texte.t("ort.geladen_wert", [roundi(Spiel.jetzt("soc") * 100.0), Texte.tausend(t.mwh)]))
@@ -660,7 +667,9 @@ func _grenze(w: Dictionary) -> void:
 	_kopf(w.n, Texte.t("begriff.handel"))
 	if not Spiel.d.gen.has(id):
 		inhalt.add_child(Erklaertext.neu(Texte.t("begriff.netzanschluss.ohne"), INNEN, Werte.NORMAL))
-		_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
+		if not (Spiel.art(w).lv as Array).any(func(v: Variant) -> bool: return int(v) == 0):
+			_zeile("lw.grenze_braucht", Texte.t("lw.grenze_110"))
+		_verbinden(id)
 		return
 	var g: Array = Spiel.d.gen[id]
 	var n: Dictionary = {import_max = 0.0, export_max = 0.0}
@@ -676,6 +685,16 @@ func _grenze(w: Dictionary) -> void:
 	_zeile("ort.z_export_max", Texte.mw_rund(n.export_max))
 	_zeile("begriff.import_kostet", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.import[clampi(int(Spiel.zeit), 0, 23)])]))
 	_zeile("begriff.export_bringt", func() -> String: return Texte.t("lw.je_mwh", [roundi(Spiel.strom.preise.export[clampi(int(Spiel.zeit), 0, 23)])]))
+	_verbinden(id)
+
+
+## Nimmt eine Leitung in die Hand, auf der Karte leuchten die Orte in Reichweite.
+func _verbinden(id: String) -> void:
+	if Begleiter.fuehrt() or not Spiel.meins(Spiel.ort(id)):
+		return
+	_knopf(Texte.t("knopf.verbinden"), "", func() -> void:
+		bed.waehle("", "")
+		bed.bauen.fass_an(id))
 
 
 ## Foerderanlage, Lager oder Hafen: was herauskommt und was sie kostet
@@ -720,6 +739,9 @@ func _brennstoff(id: String) -> void:
 		return
 	for x: String in l:
 		inhalt.add_child(Klickzeile.neu(Texte.t("vorrat.kommt_aus"), Spiel.ort(x).get("n", ""), bed.zeige.bind("ort", x)))
+	if l.all(func(x: String) -> bool: return Brennstoff.leer(Brennstoff.eines(x))):
+		_satz(Texte.t("vorrat.leer_1"))
+		return
 	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(v.reicht_monate)), Brennstoff.reicht_ton(float(v.reicht_monate)))
 
 
@@ -732,7 +754,13 @@ func _lager(w: Dictionary, l: Dictionary) -> void:
 	v.add_to_group("lager_stand")
 	inhalt.add_child(v)
 	_zeile("vorrat.stand", Texte.t("ort.lagert_wert", [Texte.punkte(l.stand), Texte.tausend(l.kap)]))
-	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
+	var werke_: int = (l.ziele as Array).size()
+	if Brennstoff.leer(l) and werke_ > 0:
+		_satz(Texte.t("vorrat.leer_1" if werke_ == 1 else "vorrat.leer_n"), "Fett", Werte.WARN)
+		if float(l.get("direkt_aufschlag_tsd", 0.0)) > 0.05:
+			_zeile("vorrat.aufschlag", Texte.t("ecke.geld_monat", [Texte.geld(l.direkt_aufschlag_tsd)]), Werte.WARN)
+	else:
+		_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
 	_zeile("vorrat.fluss", Texte.t("vorrat.fluss_wert", [Texte.punkte(l.zugang), Texte.tausend(l.abgang)]))
 	var arten := RegelnRohstoffe.lager_roh_erlaubt(w.k)
 	if arten.size() > 1:
@@ -813,6 +841,10 @@ func _bezug(id: String, l: Dictionary) -> void:
 		n[was] = wert
 		_stelle_lager(id, {fuellen = n})
 	inhalt.add_child(Zaehler.neu(Texte.t("vorrat.fuellen_bis"), 0, 10, roundi(float(f.ziel) * 10.0), func(n: int) -> void: setze.call("ziel", n / 10.0), func(n: int) -> String: return Texte.t("brett.prozent", [n * 10]), 90.0))
+	var not_ := Zaehler.neu(Texte.t("vorrat.notvorrat"), 0, 20, roundi(float(f.get("not", 0.25)) * 20.0), func(n: int) -> void: setze.call("not", n / 20.0), func(n: int) -> String: return Texte.t("brett.prozent", [n * 5]), 90.0)
+	not_.wort.mouse_filter = Control.MOUSE_FILTER_PASS
+	Tipp.an(not_.wort, [[Texte.t("vorrat.notvorrat"), "Fett"], [Texte.t("vorrat.notvorrat_tipp"), "Klein"]])
+	inhalt.add_child(not_)
 	## 1 ist hier der Januar, das Spiel zaehlt seine Monate ab Maerz.
 	for e: Array in [["ab", "vorrat.einkauf_ab"], ["bis", "vorrat.einkauf_bis"]]:
 		inhalt.add_child(Zaehler.neu(Texte.t(e[1]), 1, 12, int(f[e[0]]), func(n: int) -> void: setze.call(e[0], n), func(n: int) -> String: return Texte.monat(n + 9), 90.0))

@@ -18,7 +18,7 @@ func baue() -> void:
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.size_flags_stretch_ratio = 2.2
 	add_child(h)
-	_verlauf(h, b)
+	_verlauf(h, b, netz)
 	_orte(h, b)
 	add_child(Stil.strich())
 	block(self, Texte.t("lw.naechstes"))
@@ -46,7 +46,7 @@ func _bild(tag: String, netz: int) -> Dictionary:
 		_nr = Spiel.stand_nummer()
 		_bilder.clear()
 	if tag.is_empty() and netz < 0:
-		merk.bild = {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve}
+		merk.bild = {d = Spiel.d, tag = Strombild.form_heute(Spiel.d, Spiel.strom.nicht_an), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve}
 		return merk.bild
 	var k := "%s|%d" % [tag, netz]
 	if not _bilder.has(k):
@@ -59,10 +59,10 @@ func _bild(tag: String, netz: int) -> Dictionary:
 					lw.zeige_ruhig())
 	if not (_bilder[k] as Dictionary).is_empty():
 		merk.bild = _bilder[k]
-	return merk.get("bild", {d = Spiel.d, tag = Strombild.form(Spiel.d), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
+	return merk.get("bild", {d = Spiel.d, tag = Strombild.form_heute(Spiel.d, Spiel.strom.nicht_an), tage = Spiel.strom.tage, reserve = Spiel.strom.reserve})
 
 
-func _verlauf(in_: Control, b: Dictionary) -> void:
+func _verlauf(in_: Control, b: Dictionary, netz: int) -> void:
 	var tag: String = merk.get("tag", "")
 	var v := Stil.stapel(10)
 	v.custom_minimum_size.x = BREIT
@@ -73,7 +73,8 @@ func _verlauf(in_: Control, b: Dictionary) -> void:
 			merk.tag = ""
 			lw.zeige_ruhig()))
 	var s := Sechstage.neu(BREIT, b.tage, tag)
-	s.reserve = float(b.reserve.reserve)
+	if Brennstoff.gaswerke() and netz < 0:
+		s.krise = Spiel.strom.krise
 	s.gewaehlt.connect(func(t: String) -> void:
 		merk.tag = "" if t == tag else t
 		lw.zeige_ruhig())
@@ -172,7 +173,13 @@ func _naechstes() -> Array:
 	var r := Spiel.reserve()
 	var b := Spiel.schlimmste
 	if r < -0.05 and float(b.bedarf) > 0.0 and not lw.probleme.liste.any(func(p: Dictionary) -> bool: return p.schluessel == "erzeugung"):
-		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
+		l.append({symbol = "strom", ton = Werte.WARN, kopf = Texte.t("lw.fehlt_im", [Texte.mw(-r)]), text = Texte.t("lw.fehlt_im_abend" if Spiel.strom.tage.wib.status == "fehlt" else "lw.fehlt_im_text"), hin = func() -> void: lw.gehe("strom")})
+	var krise := float(Spiel.strom.krise.reserve)
+	if Brennstoff.gaswerke() and krise < -0.05 and krise < r - 0.05 and float(b.bedarf) > 0.0:
+		l.append({symbol = "flamme", ton = Werte.WARN, kopf = Texte.t("lw.krise_fehlt", [Texte.mw(-krise)]), text = Texte.t("lw.krise_text"), hin = func() -> void: lw.gehe("rohstoffe", "gas")})
+	for v: Dictionary in Spiel.s.get("liefervertraege", []):
+		if int(v.rest_monate) <= 2 and not v.get("verlaengern", true):
+			l.append({symbol = "brief", ton = Werte.WARN, kopf = Texte.t("meldung.liefervertrag_endet", [Texte.monat(posmod(int(v.get("ende_monat", 0)), 12))]), text = "%s, %s" % [v.get("name", ""), Texte.t("rohstoff." + str(v.roh))], hin = func() -> void: lw.gehe("rohstoffe", str(v.roh))})
 	var warten: Array = []
 	var genannt := 0
 	for id: String in Spiel.s.sites:

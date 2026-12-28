@@ -81,7 +81,9 @@ static func stelle(o: Dictionary, z: Dictionary) -> Vector2:
 		return p
 	if p.distance_to(Vector2(o.anschluss.x, o.anschluss.z)) < 0.5:
 		return p - seite(o) * 1.0
-	return p + Vector2.from_angle(TAU * Orte.zufall(p.x, p.y)) * (0.25 + 0.6 * Orte.zufall(p.y, p.x))
+	var q := p + Vector2.from_angle(TAU * Orte.zufall(p.x, p.y)) * (0.25 + 0.6 * Orte.zufall(p.y, p.x))
+	## Am Ufer lieber genau in der Mitte, die liegt sicher trocken.
+	return p if o.k == "windpark" and Spiel.R.hoehe(q.x, q.y) < 0.2 else q
 
 
 func gleiche_ab(sofort: bool) -> void:
@@ -144,7 +146,7 @@ func _setze(o: Dictionary, z: Dictionary, sofort: bool) -> void:
 	var da: Dictionary = _da[o.id]
 	var p := stelle(o, z)
 	var land := orte.land
-	var y := Land.SPIEGEL if o.k == "seepark" else sohle(o) if o.k == "tagebau" and z.st != "bau" else land.hoehe(p.x, p.y)
+	var y := Land.SPIEGEL if o.k == "seepark" else sohle(o) if o.k == "tagebau" and z.st != "bau" else land.genau(p.x, p.y)
 	var form := modell(o.k, float(z.get("mw", 0.0)))
 	if o.k == "tagebau" and z.st != "bau":
 		form = {ok = "tagebau_abbau", leer = "tagebau_leer"}.get(str(z.st), "")
@@ -174,7 +176,7 @@ func _setze(o: Dictionary, z: Dictionary, sofort: bool) -> void:
 	elif form.begins_with("windrad") or form.begins_with("seerad"):
 		k.rotation.y = -0.35 + (Orte.zufall(p.y, p.x + 3.0) - 0.5) * 0.3
 	k.position = Vector3(p.x, y, p.y)
-	var e := {k = k, stand = stand, rotoren = [], t = 1.0 if sofort or alt.get("form", "") == form else 0.0, form = form}
+	var e := {k = k, stand = stand, rotoren = [], t = 1.0 if sofort else float(alt.t) if alt.get("form", "") == form else 0.0, form = form}
 	for c in k.get_children():
 		if c is MeshInstance3D:
 			(c as MeshInstance3D).material_override = orte.stoff()
