@@ -12,6 +12,8 @@ Aufträge: `docs/auftraege/runde7-*.md`
 | | Wunsch | Wer |
 |---|---|---|
 | 🔵 | Häfen stehen am Wasser, alle Bauwerke geprüft (Runde 9, `docs/auftraege/runde9.md`) | Welt |
+| 🔵 | „Zu wenig Strom“ und „Strom kommt nicht an“ getrennt, Reserve ohne kurzfristige Schäden (Runde 9) | Welt |
+| 🔵 | Rand um den Bauen-Knopf folgt dem Sechseck (Runde 9) | Welt |
 | 🔵 | Eigene Klänge für fertige Leitungen und Kraftwerke, Aiden klingt ruhiger (Runde 9) | Welt |
 | ✅ | Netzplan bleibt beim Bewegen sichtbar (Runde 8) | Welt |
 | ✅ | Stützmauern fallen nicht mehr als grüne Ringe um Orte auf (Runde 8) | Welt |

@@ -1,4 +1,4 @@
-# Runde 9: Häfen am Wasser, alle Orte prüfen, drei Klänge
+# Runde 9: Häfen, ehrliche Stromanzeige, drei Klänge, Bauen-Knopf
 
 Ein Auftrag für Claude Code allein, letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.2026.
 
@@ -22,7 +22,32 @@ Ich habe alle Orte beider Karten angesehen. Außer den Häfen und den Zufahrten 
 - **Jede baubare Art** einmal an fünf erlaubte Stellen setzen, auf beiden Karten, auch am Hang, am Ufer und am Rand eines Gebiets. Automatisch prüfen: nichts schwebt, nichts steckt im Boden, nichts steht im Wasser, was dort nicht hingehört. Dazu gehören alle Größen, Parks, Lager, Umspannwerke, Seewind, Tagebau, Bohrinsel und Wasserkraft.
 - Von jeder Art ein Bild ansehen und Fehler beheben. Bilder nach `docs/bilder/godot/r9/`.
 
-## 4. Klänge
+## 4. „Zu wenig Strom“ und „Strom kommt nicht an“ trennen
+Bild: `runde9/widerspruch.png`. Eine umgestürzte Leitung schneidet einen Kunden ab. Oben steht „Zu wenig Strom“, die Reserve ist −2,7 MW und alle sechs Felder sind rot. Die Kurve darunter zeigt aber genug Strom. Wer das liest, baut ein Kraftwerk, obwohl er nur die Reparatur abwarten muss.
+
+**An Leons Spielstand geprüft:** Nach der Reparatur steht die Reserve bei +8,4 MW und kein Feld ist rot. Fällt dort die Leitung Kühlhaus Reifberg – Marschen Umspannwerk aus, entsteht fast genau das Bild: Reserve −2,6 MW, alle Felder rot, den ganzen Tag fehlen 2,4 bis 2,6 MW.
+
+**Ursache** in `regeln/stromdaten.gd`: `reserve()` gibt den Überschuss zurück, wechselt aber zu `-max_fehlt`, sobald irgendwo etwas fehlt. `_baue_typtag_ergebnis()` setzt „fehlt“, ohne den Grund zu unterscheiden.
+
+**So soll es sein:**
+- **Reserve, sechs Felder und „X MW zu wenig im Winter“** rechnen so, als wären umgestürzte und defekte Leitungen repariert. Sie sagen, ob das Netz grundsätzlich reicht. Dauerhafte Engpässe zählen weiter: Leitung zu klein, Trafo voll, Kunde nie angeschlossen.
+- **Der Schaden steht für sich.** Neue Funktion `Regeln.schaden(s) -> Dictionary` `{mw, leitungen: [{id, a, b, fertig_im}], orte: [id], erzeugung_mw}`. `erzeugung_mw` ist, was wegen des Schadens an Kraftwerksleistung fehlt.
+- **Leiste oben:** „Strom kommt nicht an“, darunter „2,6 MW Notstrom, Kühlhaus Reifberg“. Bei mehreren „3 Orte“. „Zu wenig Strom“ nur, wenn Kraftwerke und Import wirklich nicht reichen, auch wenn die Ursache ein abgeschnittenes Kraftwerk ist. Dann steht darunter, welches.
+- **Tageskurve:** eigene Fläche „Kommt nicht an“ in Gelb, „Fehlt“ bleibt rot und bedeutet nur noch fehlende Erzeugung.
+- **Probleme links und Anstehend:** „Leitung umgestürzt“ nennt die Strecke, die Orte ohne Strom und wann sie fertig ist. Klick führt dorthin.
+- **Trifft beides zu**, erscheinen beide Meldungen getrennt mit eigener Menge.
+- Der Grund „Wenn kein Wind weht und keine Sonne scheint“ steht nur da, wenn er stimmt.
+- Aidens Themen `reserve`, `mangel` und `sturm` auf die neuen Fälle prüfen. Er rät nie zu einem Kraftwerk, wenn nur eine Leitung fehlt.
+
+**Prüfungen:** genug Erzeugung und ein Kunde abgeschnitten, zu wenig Erzeugung bei heilen Leitungen, beides zugleich, Kraftwerk abgeschnitten, Leitung zu klein, Doppelleitung mit einem Ausfall, zwei getrennte Netze. Die Spielstärke darf sich dadurch nicht ändern: Geld, Strafen und Notfälle rechnen wie bisher.
+
+## 5. Rand um den Bauen-Knopf
+Der Halbkreis um das gelbe Sechseck wird selbst ein Sechseck, mit überall gleichem Abstand zum Knopf. Vorlage `runde9/knopfform.patch`, Bild `runde9/knopfform.png`, ausprobiert in Ruhe, beim Bauen und in der Leitwarte.
+- Der Schatten in `leistenschatten.gdshader` rechnet noch mit einem Kreis und braucht dieselbe Form.
+- Übergänge beim Öffnen und Schließen ansehen, dabei darf nichts springen.
+- Das Netzplan-Menü und die Hervorhebung von Aiden am Knopf prüfen.
+
+## 6. Klänge
 Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, unverändert nach `spiel/modelle/ton/` übernehmen.
 
 | Datei | Wann |
@@ -37,5 +62,7 @@ Leon hat Varianten angehört und ausgewählt. Die Dateien liegen in `runde9/`, u
 - Aiden klingt nur, wenn ein neuer Hinweis erscheint, nicht beim Weiterblättern. Kommt er direkt nach einem Klick zum Bauen, klingt nur das Bauen.
 - Herkunft in `LIZENZEN.md`: alle drei selbst berechnet mit `runde9/klaenge.py`.
 
-## 5. Zum Schluss
+## 7. Zum Schluss
+Im Spielprotokoll steht das Jahr 4 in Leons Datei doppelt (`jahre`, zweimal Monat 48). Jedes Jahr nur einmal eintragen.
+
 Versionsnummer auf „Demo 0.8“, damit man die Protokolle unterscheiden kann. Ein neues Spiel auf Nordland bis zum Hafen spielen. Alle Prüfungen und der Windows-Bau müssen grün sein.
