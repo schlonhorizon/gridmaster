@@ -2,16 +2,17 @@
 
 ## Runde 8 · Klänge
 
-**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 4 im Commit `modelle: Sieben Kraftwerkschleifen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
+**Bereit zum Einbauen** Ja, bis einschließlich Gruppe 5 im Commit `modelle: Acht Kundenschleifen` auf `agent/modelle`. [Quellen und Lizenzen](../../spiel/modelle/ton/LIZENZEN.md)
 
 ### Fertig
 
 - **1. Oberfläche mit acht kurzen Klängen** `b3e7fee` Drei Klickvarianten und fünf Aktionen, 66–215 ms. FFmpeg misst Spitzen von −12,4 bis −11,8 dBTP. Godot-Import erfolgreich.
 - **2. Fünf Baugeräusche** `d556d02` Leitungsbeginn bei −12 dBTP, Abschluss, Auftrag, Fertigstellung und Abriss bei −23,5 bis −22 LUFS.
 - **3. Sieben Ereignisse** `d5887f3` FFmpeg misst −20,1 bis −19,9 LUFS, bei Punkt und Geld −12 und −12,1 dBTP. Notfall hat zwei Schläge.
-- **4. Sieben Kraftwerkschleifen** 12–18 s mit Überblendung, −28,1 bis −28 LUFS. Übergänge nach Dekodierung geprüft. Windrad und Trafo selbst berechnet.
+- **4. Sieben Kraftwerkschleifen** `1a4e6ef` 12–18 s mit Überblendung, −28,1 bis −28 LUFS. Übergänge nach Dekodierung geprüft. Windrad und Trafo selbst berechnet.
+- **5. Acht Kundenschleifen** 12–19 s, jeweils −28 LUFS. Steinimpulse im Tagebau zurückgenommen, alle acht Übergänge rechnerisch geprüft.
 
-**Offen** Gruppen 5–8 und Hörprobe.
+**Offen** Gruppen 6–8 und Hörprobe.
 
 **Selbst entschieden** Kurze Effekte nach Spitzenpegel, Bauen um −22 LUFS, längere Einzelgeräusche der Umgebung um −24 LUFS. Fremdmaterial ausschließlich von Quellseiten mit CC0.
 

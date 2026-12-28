@@ -48,3 +48,16 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | [wind.ogg](./wind.ogg) | [Eigensynthese](./wind.ogg) · Luftströmung<br>[Eigensynthese](./wind.ogg) · Motor | Eigenproduktion |
 | [wasser.ogg](./wasser.ogg) | [Thimras](https://opengameart.org/content/park-ambiences) · `park_ambience_river.wav`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_02.ogg`<br>[Eigensynthese](./wasser.ogg) · Motor | CC0 |
 | [trafo.ogg](./trafo.ogg) | [Eigensynthese](./trafo.ogg) · Transformator mit Netzfrequenz und Obertönen<br>[Eigensynthese](./trafo.ogg) · Luftströmung | Eigenproduktion |
+
+## Kunden
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [saegewerk.ogg](./saegewerk.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_01.ogg`<br>[Eigensynthese](./saegewerk.ogg) · Luftströmung<br>[Eigensynthese](./saegewerk.ogg) · Motor<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_03.ogg` | CC0 |
+| [fabrik.ogg](./fabrik.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_03.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_01.ogg` | CC0 |
+| [chemie.ogg](./chemie.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_04.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_03.ogg`<br>[Eigensynthese](./chemie.ogg) · Luftströmung | CC0 |
+| [rechenzentrum.ogg](./rechenzentrum.ogg) | [Eigensynthese](./rechenzentrum.ogg) · Luftströmung<br>[Eigensynthese](./rechenzentrum.ogg) · Motor | Eigenproduktion |
+| [hafen.ogg](./hafen.ogg) | [RandomMind](https://opengameart.org/content/sea-and-river-wave-sounds) · `VistulaShort_0.mp3`<br>[YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_01.ogg` | CC0 |
+| [tagebau.ogg](./tagebau.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_01.ogg`<br>[YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_01.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_stones_02.ogg` | CC0 |
+| [dorf.ogg](./dorf.ogg) | [isaiah658](https://opengameart.org/content/ambient-bird-sounds) · `birds-isaiah658_0.ogg`<br>[Eigensynthese](./dorf.ogg) · Luftströmung<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_highway.ogg` | CC0 |
+| [stadt.ogg](./stadt.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_highway.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[Eigensynthese](./stadt.ogg) · Luftströmung | CC0 |
