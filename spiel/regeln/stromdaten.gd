@@ -419,6 +419,31 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 	# Quellen nach Art gruppieren
 	var q_gruppen: Dictionary = {}
 	var gen_sum: float = 0.0
+	var r2_j: bool = RegelnR2.ist_r2(s_eff)
+	var brenn_fak_j: Dictionary = RegelnRohstoffe.kraftwerk_faktoren(s_eff) if r2_j else {}
+	var imp_val: float = _interp_24(d["imp"], hf)
+	var exp_val: float = _interp_24(d["exp"], hf)
+	var lad_val: float = _interp_24(d["chg"], hf)
+	var abg_val: float = _interp_24(d["lost"], hf)
+	var load_val: float = _interp_24(d["load"], hf)
+	var srv_val: float = _interp_24(d["srv"], hf)
+	var fehlt_val: float = maxf(0.0, load_val - srv_val)
+
+	# Pruefen, ob teure Kraftwerke / Import laufen oder Kunden fehlen (fuer Abregel-Grund "leitung" vs "ueberschuss")
+	var hat_teure_erz: bool = imp_val > 0.05 or fehlt_val > 0.05
+	if not hat_teure_erz:
+		for src_t: String in ["gas", "kohle", "braun", "oel", "bio"]:
+			if d.has(src_t) and _interp_24(d[src_t], hf) > 0.05:
+				hat_teure_erz = true
+				break
+	var line_fl_arr: Array = d.get("line", [])
+	var lines_eff: Array = s_eff.get("lines", [])
+	var tr_fl: Dictionary = d.get("tr", {})
+	var sp_j: Array = RegelnDaten.spannungen_fuer(s_eff)
+	var hit_j: Dictionary = _aktive_hit_ids(s_eff)
+	var hat_lt_j: bool = r2_j and RegelnDaten.hat_faehigkeit(s_eff, "leittechnik")
+	var hat_vk_j: bool = r2_j and RegelnDaten.hat_faehigkeit(s_eff, "verstaerkung")
+
 	for id: String in sites:
 		var o: Dictionary = sites[id]
 		if String(o.get("st", "")) != "ok":
@@ -430,40 +455,85 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 			continue
 		var mw_ist: float = _interp_24(gen_d[id], hf)
 		var mw_max: float = float(o["mw"]) if (o.has("mw") and float(o["mw"]) != 0.0) else float(t["mw"])
-		if RegelnR2.ist_r2(s_eff):
+		if r2_j:
 			mw_max *= float(RegelnR2.zustand(s_eff, o)["leistung_fak"])
 		var src: String = String(t.get("src", ""))
 		var mw_moeg: float = mw_max
 		if src == "wind" or src == "solar" or src == "wasser" or src == "bio" or src == "geo" or src == "atom" or src == "gas" or src == "kohle" or src == "braun" or src == "oel":
-			var p0: float = RegelnDaten.leistung(s_eff, o, h0, m, wx)
-			var p1: float = RegelnDaten.leistung(s_eff, o, h1, m, wx)
+			var bf_o: float = float(brenn_fak_j.get(id, 1.0)) if r2_j else 1.0
+			var p0: float = RegelnDaten.leistung(s_eff, o, h0, m, wx) * bf_o
+			var p1: float = RegelnDaten.leistung(s_eff, o, h1, m, wx) * bf_o
 			mw_moeg = p0 * (1.0 - frac) + p1 * frac
 		elif src == "bat" or src == "psw":
 			var soc_arr: Array = d.get("soc", [])
-			var soc_h: float = _interp_24(soc_arr, hf) if soc_arr.size() >= 24 else 0.0
+			var h_prev: int = (h0 + 23) % 24
+			var soc_vor: float = float(soc_arr[h_prev]) if soc_arr.size() >= 24 else 0.0
+			var soc_akt: float = _interp_24(soc_arr, hf) if soc_arr.size() >= 24 else 0.0
 			var b_mwh: float = float(t.get("mwh", mw_max * 4.0))
-			mw_moeg = minf(mw_max, soc_h * b_mwh)
+			mw_moeg = minf(mw_max, maxf(soc_vor, soc_akt) * b_mwh)
 		mw_moeg = maxf(mw_ist, mw_moeg)
+
+		var abg_ort: float = 0.0
+		var abg_grund: String = ""
+		if (src == "wind" or src == "solar") and mw_moeg - mw_ist > 0.05:
+			abg_ort = mw_moeg - mw_ist
+			# Grund ermitteln: Leitung/Trafo voll oder abgeschnitten -> "leitung", sonst "ueberschuss"
+			var hat_ok_l_o: bool = false
+			var leitung_voll_o: bool = false
+			for li_idx: int in range(lines_eff.size()):
+				var l_v: Variant = lines_eff[li_idx]
+				if not (l_v is Dictionary):
+					continue
+				var l: Dictionary = l_v
+				if String(l.get("a", "")) != id and String(l.get("b", "")) != id:
+					continue
+				if String(l.get("st", "")) != "ok":
+					continue
+				hat_ok_l_o = true
+				var lid: int = int(l.get("id", -1))
+				var lv_i: int = int(l.get("v", 0))
+				var sys_n: int = clampi(int(l.get("sys", 1)), 1, 2)
+				var cap_l: float = float(sp_j[lv_i]["cap"]) * float(sys_n)
+				if hat_lt_j and lv_i >= 1:
+					cap_l *= 1.15
+				if hat_vk_j and bool(l.get("verstaerkt", 0)):
+					cap_l *= 1.15
+				if hit_j.has(lid):
+					cap_l = (cap_l * 0.5) if sys_n >= 2 else 0.0
+				if li_idx < line_fl_arr.size() and line_fl_arr[li_idx] is Array and cap_l > 0.01:
+					var fl_arr: Array = line_fl_arr[li_idx]
+					if fl_arr.size() >= 24 and absf(float(fl_arr[h0])) >= cap_l * 0.96:
+						leitung_voll_o = true
+						break
+				var nachbar: String = String(l.get("b", "")) if String(l.get("a", "")) == id else String(l.get("a", ""))
+				if tr_fl.has(nachbar) and sites.has(nachbar):
+					var tr_cap: float = float(RegelnDaten.ARTEN[sites[nachbar]["k"]].get("tr", 0.0))
+					var tr_arr: Array = tr_fl[nachbar]
+					if tr_cap > 0.01 and tr_arr.size() >= 24 and absf(float(tr_arr[h0])) >= tr_cap * 0.96:
+						leitung_voll_o = true
+						break
+			if (not hat_ok_l_o) or leitung_voll_o or hat_teure_erz:
+				abg_grund = "leitung"
+			else:
+				abg_grund = "ueberschuss"
+
 		if not q_gruppen.has(src):
-			q_gruppen[src] = {"mw": 0.0, "orte": []}
+			q_gruppen[src] = {"mw": 0.0, "moeglich": 0.0, "hoechst": 0.0, "abgeregelt": 0.0, "abregeln_grund": "", "orte": []}
 		q_gruppen[src]["mw"] = float(q_gruppen[src]["mw"]) + mw_ist
+		q_gruppen[src]["moeglich"] = float(q_gruppen[src]["moeglich"]) + mw_moeg
+		q_gruppen[src]["hoechst"] = float(q_gruppen[src]["hoechst"]) + mw_max
+		q_gruppen[src]["abgeregelt"] = float(q_gruppen[src]["abgeregelt"]) + abg_ort
+		if not abg_grund.is_empty() and (String(q_gruppen[src]["abregeln_grund"]).is_empty() or abg_grund == "leitung"):
+			q_gruppen[src]["abregeln_grund"] = abg_grund
 		(q_gruppen[src]["orte"] as Array).append({
 			"id": id,
 			"mw": RegelnLand.runde_stellen(mw_ist, 3),
 			"moeglich": RegelnLand.runde_stellen(mw_moeg, 2),
 			"hoechst": RegelnLand.runde_stellen(mw_max, 2),
-			"abgeregelt": 0.0,
-			"abregeln_grund": "",
+			"abgeregelt": RegelnLand.runde_stellen(abg_ort, 2),
+			"abregeln_grund": abg_grund,
 		})
 		gen_sum += mw_ist
-
-	var imp_val: float = _interp_24(d["imp"], hf)
-	var exp_val: float = _interp_24(d["exp"], hf)
-	var lad_val: float = _interp_24(d["chg"], hf)
-	var abg_val: float = _interp_24(d["lost"], hf)
-	var load_val: float = _interp_24(d["load"], hf)
-	var srv_val: float = _interp_24(d["srv"], hf)
-	var fehlt_val: float = maxf(0.0, load_val - srv_val)
 
 	# Netzanschluss-Orte fuer Import / Export sammeln
 	var imp_orte: Array[Dictionary] = []
@@ -498,6 +568,10 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 				quellen.append({
 					"art": art_k,
 					"mw": mw_g,
+					"moeglich": RegelnLand.runde_stellen(float(g_d.get("moeglich", mw_g)), 2),
+					"hoechst": RegelnLand.runde_stellen(float(g_d.get("hoechst", mw_g)), 2),
+					"abgeregelt": RegelnLand.runde_stellen(float(g_d.get("abgeregelt", 0.0)), 2),
+					"abregeln_grund": String(g_d.get("abregeln_grund", "")),
 					"orte": g_d["orte"],
 				})
 	if imp_val > 0.0001 or not imp_orte.is_empty():

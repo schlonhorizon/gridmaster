@@ -32,9 +32,12 @@
   - Vertrag ohne Lager beliefert Kraftwerke direkt (`gedeckt_aus_vertrag`), spart den Direktaufschlag und zählt voll in `krisenreserve()`, ohne je die normale `reserve()` zu verändern.
   - `lieferanten().vertrag` weist Überbestellung (`zu_viel_mwh`, `zu_viel_kosten`) aus; `vertrag_vorschau()` empfiehlt mit `menge_rat` den ruhigen Monat (25.-Perzentil der letzten 12 Monate aus `roh_verbrauch_hist`) und rechnet `{kosten_jahr, tagespreis_jahr, krise_jahr, gebuehr_monat, menge_rat}` über 12 Monate gegen die realen Kraftwerke & Lager durch (4 % Genauigkeit gegen echte 12-Monats-Partie).
   - 7 neue Prüfungen `R9.6.1`–`R9.6.7`: **167 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Abschnitt 7 (Quellen verständlich & Batterie sinnvoll) — bereit: ja:**
+  - `spiel/regeln/stromdaten.gd`: `strom_jetzt()` liefert je Quelle und Gruppe `mw` („Jetzt“), `moeglich` („Gerade möglich“, wetter- bzw. ladestandsabhängig), `hoechst` („Installiert“), `abgeregelt` (nur bei echter Wind-/Solar-Abregelung > 0,05 MW) sowie `abregeln_grund` (`"leitung"` bei voller Leitung/Trafo bzw. Netzengpass, `"ueberschuss"` bei reinem Überschuss).
+  - `spiel/regeln/netz.gd` (nur R2; R1 `Verlauf 77/231` exakt `0,000000`): Batterien und Pumpspeicher laden nur aus Wind-/Sonnen-Überschuss (vor billigem Export oder Abregelung), **nie aus Gas**, und verteilen ihre Entladung proportional über die Stunden mit der höchsten Restlast (meist 17–21 Uhr) statt einer einzelnen 16-Uhr-Zacke.
+  - 4 neue Prüfungen `R9.7.1`–`R9.7.4`: **171 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
 
 ## Runde 9 – Offen
-- Abschnitt 7: Quellen `moeglich`/`abgeregelt`/`abregeln_grund` & sinnvoller Batterie-Einsatz über Spitzenstunden
 - Abschnitt 2: Strenge Küstenregel & Einrasten für `kohlehafen`
 - Abschnitt 10: Doppeltes Jahr im Protokoll beheben, Versionsnummer `Demo 0.8`, Balancing auf beiden Karten & finaler Welt-Merge
 
