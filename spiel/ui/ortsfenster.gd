@@ -3,6 +3,9 @@ extends PanelContainer
 ## Das grosse Fenster zu einem Ort, am Rand gegenueber. Fuer alle gleich aufgebaut: Name und Groesse, grosse Tageskurve,
 ## darunter die Zahlen, zuletzt was man tun kann. Vor einem Anschluss oder Bau zeigt eine Tafel sechs Tage, ob der Strom reicht.
 
+## Zur Seite Rohstoffe der Leitwarte
+signal lieferanten_auf(roh: String)
+
 const BREIT := 640.0
 const INNEN := 596.0
 const KURVE := 270.0
@@ -326,7 +329,7 @@ func _ort(w: Dictionary) -> void:
 		_knopf(Texte.t("ort.umwandeln", [Texte.t("art." + u.ziel), Texte.geld(u.preis)]), u.grund, func() -> void: Spiel.wandle_um(w.id, u.ziel))
 	if not bau.is_empty():
 		_im_bau(bau, true)
-	elif t.t in ["g", "k", "n"] and w.st == "ok":
+	elif (t.t in ["g", "k", "n"] or Brennstoff.da() and Brennstoff.ist_lager(w.k)) and w.st == "ok":
 		_ausbauen(w)
 	if Ortskarte.abreissbar(w):
 		_fuss(w)
@@ -522,6 +525,7 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 			_zeile("ort.k_summe", Texte.t("lw.je_mwh", [roundi(s)]), Werte.GUT if s < imp or float(Spiel.strom.netz.import_max) <= 0.0 else Werte.WARN)
 			if float(Spiel.strom.netz.import_max) > 0.0:
 				_zeile("ort.k_import", Texte.t("lw.je_mwh", [roundi(imp)]))
+	_brennstoff(id)
 	_park(w)
 	_abregeln(id)
 	_kredit(id)
@@ -616,7 +620,7 @@ func _ausbauen(w: Dictionary) -> void:
 	## Was man noch nicht kann, steht in der Entwicklung, nicht hier.
 	if g.get_slice("|", 0) in ["grund.braucht_faehigkeit", "grund.kein_ausbau"]:
 		return
-	_knopf(Texte.t("ort.ausbauen", [Texte.mw_rund(Spiel.arten[naechste].get("mw", 0.0)), Texte.geld(Spiel.R.ausbaukosten(Spiel.s, w))]), g, func() -> void: Spiel.baue_aus(w))
+	_knopf(Texte.t("ort.ausbauen", [Texte.tausend(Spiel.arten[naechste].kap) if Brennstoff.ist_lager(naechste) else Texte.mw_rund(Spiel.arten[naechste].get("mw", 0.0)), Texte.geld(Spiel.R.ausbaukosten(Spiel.s, w))]), g, func() -> void: Spiel.baue_aus(w))
 
 
 static func naechste_groesse(k: String) -> String:
@@ -671,6 +675,9 @@ func _grenze(w: Dictionary) -> void:
 
 ## Foerderanlage, Lager oder Hafen: was herauskommt und was sie kostet
 func _rohstoff(w: Dictionary, t: Dictionary) -> void:
+	if Brennstoff.da() and not Brennstoff.eines(w.id).is_empty():
+		_lager(w, Brennstoff.eines(w.id))
+		return
 	_kopf(w.n, Texte.t("art." + str(w.k)))
 	var alle: Dictionary = RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)
 	if w.k == "kohlehafen":
@@ -687,3 +694,129 @@ func _rohstoff(w: Dictionary, t: Dictionary) -> void:
 		_park(w)
 		return
 	_zeile("lw.unterhalt", Texte.t("ecke.geld_monat", [Texte.geld(float(t.up))]))
+
+
+# ---------- Brennstoff ----------
+## Woher ein Kraftwerk seinen Brennstoff bekommt und wie lange der reicht
+func _brennstoff(id: String) -> void:
+	if not Brennstoff.da() or Brennstoff.brennstoff(Spiel.ort(id).k).is_empty():
+		return
+	var v := Brennstoff.versorgung(id)
+	if v.is_empty():
+		return
+	_strich()
+	if str(v.get("grund", "")):
+		_satz(Texte.grund(v.grund), "Fett", Werte.ROT)
+	var l: Array = v.lager
+	if l.is_empty():
+		_zeile("vorrat.kommt_aus", Texte.t("vorrat.direkteinkauf"), Werte.TEXT, Texte.t("vorrat.direkt_tipp"))
+		return
+	for x: String in l:
+		inhalt.add_child(Klickzeile.neu(Texte.t("vorrat.kommt_aus"), Spiel.ort(x).get("n", ""), bed.zeige.bind("ort", x)))
+	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(v.reicht_monate)), Brennstoff.reicht_ton(float(v.reicht_monate)))
+	if float(v.direkt) > 0.5:
+		_zeile("vorrat.direkt_dazu", Texte.t("ecke.geld_monat", [Texte.tausend(v.direkt)]), Werte.WARN)
+
+
+## Lager: Fuellstand, wen es beliefert, woher es kommt und bis wohin es gefuellt wird
+func _lager(w: Dictionary, l: Dictionary) -> void:
+	var id: String = w.id
+	var roh: String = l.roh
+	_kopf(w.n, Texte.t("vorrat.lager_fuer", [Texte.t("rohstoff." + roh)]))
+	var v := Brennstoff.stapel_bild(roh, id)
+	v.add_to_group("lager_stand")
+	inhalt.add_child(v)
+	_zeile("vorrat.stand", Texte.t("ort.lagert_wert", [Texte.punkte(l.stand), Texte.tausend(l.kap)]))
+	_zeile("vorrat.reicht", Brennstoff.reicht_text(float(l.reicht_monate)) if float(l.abgang) > 0.5 else "–", Brennstoff.reicht_ton(float(l.reicht_monate)) if float(l.abgang) > 0.5 else Werte.TEXT)
+	_zeile("vorrat.fluss", Texte.t("vorrat.fluss_wert", [Texte.punkte(l.zugang), Texte.tausend(l.abgang)]))
+	var arten := Brennstoff.fuehrt(w.k)
+	if arten.size() > 1:
+		var s := Wahlschiene.neu(arten.map(func(r: String) -> Array: return [Texte.t("rohstoff." + r), "", true]), func(i: int) -> void: _stelle_lager(id, {roh = arten[i]}), true, 34.0)
+		s.wahl = arten.find(roh)
+		s._wo = s.wahl
+		inhalt.add_child(s)
+	_strich()
+	_ziele(id, l)
+	_strich()
+	_bezug(id, l)
+
+
+func _stelle_lager(id: String, werte: Dictionary) -> void:
+	var g := Brennstoff.setze(id, werte)
+	if g:
+		bed.meldung.emit(Texte.grund(g), Werte.ROT)
+
+
+func _ziele(id: String, l: Dictionary) -> void:
+	var v := Stil.stapel(4)
+	v.add_to_group("lager_ziele")
+	var h := Stil.reihe(12)
+	h.add_child(Stil.text(Texte.t("vorrat.beliefert"), "Fett"))
+	h.add_child(Stil.luft())
+	var waehlt := bed.ordnet == id
+	h.add_child(Stil.knopf(Texte.t("vorrat.fertig" if waehlt else "vorrat.auswaehlen"), func() -> void:
+		bed.ordnet = "" if waehlt else id
+		baue(), "KnopfHaupt" if waehlt else ""))
+	v.add_child(h)
+	if waehlt:
+		v.add_child(Stil.text(Texte.t("vorrat.auswaehlen_satz"), "Klein", Werte.STROM, INNEN))
+	var z: Array = l.ziele
+	if z.is_empty():
+		v.add_child(Stil.text(Texte.t("vorrat.niemand"), "Leise", Werte.WARN, INNEN))
+	else:
+		var liste := Ziehliste.bau(z.filter(func(x: Dictionary) -> bool: return not Spiel.ort(x.id).is_empty()).map(func(x: Dictionary) -> Dictionary:
+			return {id = x.id, text = Spiel.ort(x.id).n, dazu = Texte.km(x.km), rechts = Texte.tausend(x.menge), bild = Modellbilder.bild(Groessen.form(Spiel.ort(x.id))), weg = true}),
+			z.size() > 1, func(ids: Array) -> void: _stelle_lager(id, {ziele = ids}))
+		liste.raus.connect(func(x: String) -> void: bed.ordne_zu(id, x))
+		if z.size() > 4:
+			var r := ScrollContainer.new()
+			r.custom_minimum_size.y = Ziehliste.HOCH * 4.0
+			r.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			r.add_child(liste)
+			v.add_child(r)
+		else:
+			v.add_child(liste)
+	inhalt.add_child(v)
+
+
+## Anteile in Zehnerschritten. Was offen bleibt, kommt zum Tagespreis.
+func _bezug(id: String, l: Dictionary) -> void:
+	var v := Stil.stapel(4)
+	v.add_to_group("lager_bezug")
+	v.add_child(Stil.text(Texte.t("vorrat.bezug"), "Fett"))
+	var da: Dictionary = {}
+	for q: Dictionary in l.bezug:
+		da["%s %s" % [q.art, q.get("id", "")]] = float(q.anteil)
+	var quellen: Array = Brennstoff.foerderung(l.roh).map(func(x: String) -> Array: return ["foerderung", x, Spiel.ort(x).n])
+	for x: Dictionary in Brennstoff.lieferanten(l.roh):
+		if not (x.vertrag as Dictionary).is_empty():
+			quellen.append(["vertrag", str((x.vertrag as Dictionary).get("id", x.id)), x.name])
+	var summe := 0
+	for q: Array in quellen:
+		summe += roundi(float(da.get("%s %s" % [q[0], q[1]], 0.0)) * 10.0)
+	for q: Array in quellen:
+		var k := "%s %s" % [q[0], q[1]]
+		var n := roundi(float(da.get(k, 0.0)) * 10.0)
+		v.add_child(Zaehler.neu(q[2], 0, clampi(n + 10 - summe, 0, 10), n, func(neu: int) -> void:
+			var b: Array = []
+			for p: Array in quellen:
+				var a := neu if p == q else roundi(float(da.get("%s %s" % [p[0], p[1]], 0.0)) * 10.0)
+				if a > 0:
+					b.append({art = p[0], id = p[1], anteil = a / 10.0})
+			var rest := 10 - summe + n - neu
+			if rest > 0:
+				b.append({art = "tagespreis", id = "", anteil = rest / 10.0})
+			_stelle_lager(id, {bezug = b}), func(x: int) -> String: return Texte.t("brett.prozent", [x * 10]), 60.0))
+	v.add_child(Zeile.neu(Texte.t("vorrat.tagespreis"), Texte.t("brett.prozent", [(10 - summe) * 10])))
+	v.add_child(Klickzeile.neu(Texte.t("vorrat.lieferanten"), Texte.t("vorrat.ansehen"), func() -> void: lieferanten_auf.emit(str(l.roh)), Werte.STROM))
+	inhalt.add_child(v)
+	_strich()
+	var f: Dictionary = l.fuellen
+	var setze := func(was: String, wert: Variant) -> void:
+		var n: Dictionary = f.duplicate()
+		n[was] = wert
+		_stelle_lager(id, {fuellen = n})
+	inhalt.add_child(Zaehler.neu(Texte.t("vorrat.fuellen_bis"), 0, 10, roundi(float(f.ziel) * 10.0), func(n: int) -> void: setze.call("ziel", n / 10.0), func(n: int) -> String: return Texte.t("brett.prozent", [n * 10]), 90.0))
+	## 1 ist hier der Januar, das Spiel zaehlt seine Monate ab Maerz.
+	for e: Array in [["ab", "vorrat.einkauf_ab"], ["bis", "vorrat.einkauf_bis"]]:
+		inhalt.add_child(Zaehler.neu(Texte.t(e[1]), 1, 12, int(f[e[0]]), func(n: int) -> void: setze.call(e[0], n), func(n: int) -> String: return Texte.monat(n + 9), 90.0))

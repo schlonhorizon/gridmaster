@@ -4,9 +4,12 @@ extends Control
 ## Eintrag: {id, text, dazu, rechts, bild, fest: true} Was fest ist, bleibt oben stehen.
 
 signal neu(ids: Array)
+## Kreuz am Ende der Zeile, nur bei Eintraegen mit weg = true
+signal raus(id: String)
 
 const HOCH := 42.0
 const RAND := 46.0
+const KREUZ := 36.0
 
 var eintraege: Array = []
 ## Ohne eigene Reihenfolge stehen keine Zahlen davor.
@@ -58,7 +61,9 @@ func _gui_input(e: InputEvent) -> void:
 		var y := (e as InputEventMouseButton).position.y
 		if e.is_pressed():
 			var i := floori(y / HOCH)
-			if i >= _fest() and i < eintraege.size():
+			if i >= 0 and i < eintraege.size() and eintraege[i].get("weg", false) and (e as InputEventMouseButton).position.x > size.x - KREUZ:
+				raus.emit(eintraege[i].id)
+			elif i >= _fest() and i < eintraege.size():
 				_griff = i
 				_platz = i
 				_ab = y - i * HOCH
@@ -145,6 +150,15 @@ func _zeile(i: int, stelle: int, y: float, oben: bool) -> void:
 		var f := minf(38.0 / g.x, 32.0 / g.y)
 		draw_texture_rect(b, Rect2(Vector2(x + 19.0, m) - g * f * 0.5, g * f), false)
 	x += 48.0
-	x += Stil.schreibe(self, Stil.kuerze(e.text, size.x * 0.45, Werte.NORMAL, Werte.FETT), Vector2(x, m + 6.0), Werte.NORMAL, Werte.FETT) + 14.0
+	## Der Name bekommt, was rechts und dahinter uebrig bleibt.
+	var f_ := Stil.schrift()
+	var dazu := f_.get_string_size(e.get("dazu", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x
+	var rechts := f_.get_string_size(e.get("rechts", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.NORMAL).x
+	var platz := size.x - x - dazu - rechts - 40.0 - (KREUZ if e.get("weg", false) else 12.0)
+	x += Stil.schreibe(self, Stil.kuerze(e.text, maxf(platz, 60.0), Werte.NORMAL, Werte.FETT), Vector2(x, m + 6.0), Werte.NORMAL, Werte.FETT) + 14.0
 	Stil.schreibe(self, e.get("dazu", ""), Vector2(x, m + 6.0), Werte.NORMAL, Werte.MITTEL, e.get("ton", Werte.LEISE))
-	Stil.schreibe(self, e.get("rechts", ""), Vector2(size.x - 12.0, m + 6.0), Werte.NORMAL, Werte.MITTEL, Werte.TEXT, 1.0)
+	var ende := 12.0
+	if e.get("weg", false):
+		ende = KREUZ + 6.0
+		Symbole.zeichne(self, "kreuz", Vector2(size.x - KREUZ * 0.5, m), 15, Werte.TEXT if i == _ueber else Werte.LEISE, 2.6)
+	Stil.schreibe(self, e.get("rechts", ""), Vector2(size.x - ende, m + 6.0), Werte.NORMAL, Werte.MITTEL, Werte.TEXT, 1.0)

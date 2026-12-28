@@ -179,6 +179,7 @@ func lege_weg() -> void:
 	werkzeug = ""
 	gezeigt = ""
 	zellen.schliesse()
+	_kreis.visible = false
 	_lade_karte(ansicht)
 	wunsch = -1
 	grund = ""
@@ -405,6 +406,9 @@ func ziele(boden: Vector2) -> void:
 		else:
 			grund = Spiel.zahlbar(angebot.eigenanteil) if angebot.moeglich else angebot.grund
 	guete = _guete(p)
+	_kreis.visible = false
+	if Brennstoff.da() and Brennstoff.ist_lager(werkzeug):
+		_zeige_reichweite(0, 60.0, {x = p.x, z = p.y})
 	anschluss = Spiel.naechster_anschluss(gezeigt, p.x, p.y) if grund.is_empty() and Spiel.arten[werkzeug].t != "r" else {}
 	_geist.visible = true
 	_stelle_geist(gezeigt, p)

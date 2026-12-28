@@ -24,6 +24,11 @@ var marke := -1.0:
 		if v != marke:
 			marke = v
 			queue_redraw()
+## Weitere senkrechte Striche mit einem Wort oben dran: [{stelle: float, text, ton}]
+var marken: Array = []:
+	set(v):
+		marken = v
+		queue_redraw()
 var gewaehlt := -1:
 	set(v):
 		gewaehlt = v
@@ -187,6 +192,19 @@ func _draw() -> void:
 	elif marke >= 0.0:
 		var x := _x(clampf(marke, 0.0, n - 1.0))
 		draw_line(Vector2(x, f.position.y), Vector2(x, f.end.y), Color(Werte.TEXT, 0.75), 1.5)
+	var davor: Array[Rect2] = []
+	for m: Dictionary in marken:
+		var x := roundf(_x(clampf(m.stelle, 0.0, n - 1.0)))
+		draw_dashed_line(Vector2(x, f.position.y), Vector2(x, f.end.y), m.ton, 1.5, 5.0, true)
+		var b := Stil.schrift(Werte.FETT).get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Werte.KLEIN).x + 12.0
+		## Das Wort steht rechts vom Strich, am rechten Rand links davon.
+		var r := Rect2(x + 5.0 if x + 5.0 + b < f.end.x else x - 5.0 - b, f.position.y + 2.0, b, 22.0)
+		for q in davor:
+			if q.intersects(r):
+				r.position.y = q.end.y + 2.0
+		davor.append(r)
+		draw_style_box(Stil.flaeche(Color(Werte.FLAECHE, 0.85), 5.0), r)
+		Stil.schreibe(self, m.text, Vector2(r.position.x + 6.0, r.position.y + 16.0), Werte.KLEIN, Werte.FETT, m.ton)
 	if _ueber >= 0 and _ueber < n:
 		_male_werte(f)
 
@@ -211,7 +229,11 @@ func _male_legende(f: Rect2) -> void:
 		if not r.get("name", ""):
 			continue
 		if r.art in ["linie", "flaeche"]:
-			draw_line(Vector2(x, 11), Vector2(x + 16, 11), r.ton, 3.0, true)
+			if r.get("strich", false):
+				for i in 3:
+					draw_line(Vector2(x + i * 6.0, 11), Vector2(x + i * 6.0 + 4.0, 11), r.ton, 3.0, true)
+			else:
+				draw_line(Vector2(x, 11), Vector2(x + 16, 11), r.ton, 3.0, true)
 		else:
 			draw_style_box(Stil.flaeche(r.ton, 3.0), Rect2(x + 2, 5, 12, 12))
 		x += 22.0

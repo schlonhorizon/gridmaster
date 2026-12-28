@@ -7,6 +7,9 @@ const REGELN: Array[String] = ["nichts", "ueberschuss", "alles"]
 
 
 func baue() -> void:
+	if Brennstoff.da():
+		_versorgung()
+		return
 	kopf(Texte.t("lw.rohstoffe"))
 	var alle: Dictionary = RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)
 	var h := Stil.reihe(24)
@@ -74,6 +77,155 @@ func _preise() -> void:
 	var g := graph(self, reihen)
 	SeiteGeld.monate(g, h)
 	g.y_text = func(x: float) -> String: return Texte.t("ort.euro", [roundi(x)])
+
+
+# ---------- Mit Lagern ----------
+## Ein Brennstoff nach dem anderen, aufgebaut wie die Seite Strom: links Verlauf und Lager, rechts Zahlen und Lieferanten
+func _versorgung() -> void:
+	var da := Brennstoff.wichtig()
+	var alle: Array[String] = []
+	alle.assign(da if not da.is_empty() else Brennstoff.ART.keys())
+	var r := str(merk.get("wahl", alle[0]))
+	if not Brennstoff.ART.has(r):
+		r = alle[0]
+	if not r in alle:
+		alle.append(r)
+	var v := Brennstoff.verlauf(r)
+	var im_land := Brennstoff.lager().filter(func(l: Dictionary) -> bool: return l.roh == r)
+	var leer_im := int(v.get("leer_im", -1))
+	var o := kopf(Texte.t("lw.rohstoffe"), Texte.t("vorrat.kein_brennstoff") if da.is_empty() else "" if im_land.is_empty() else Texte.t("vorrat.reicht_das_jahr") if leer_im < 0 else Texte.t("vorrat.satz", [Texte.t("rohstoff." + r), Texte.monat(leer_im % 12)]), Werte.WARN if leer_im >= 0 and leer_im - int(Spiel.s.m) <= 2 else Color.TRANSPARENT)
+	var w := Wahlschiene.neu(alle.map(func(x: String) -> Array: return [Texte.t("rohstoff." + x), "", true]), func(i: int) -> void:
+		merk.wahl = alle[i]
+		lw.zeige_ruhig(), false)
+	w.wahl = alle.find(r)
+	w._wo = w.wahl
+	o.add_child(w)
+	var sp := spalten()
+	_land(sp[0], r, im_land)
+	_jahrespreis(sp[0], r)
+	_zahlen(sp[1], r, im_land)
+	_lieferanten(sp[1], r)
+
+
+func _land(v: VBoxContainer, r: String, l: Array) -> void:
+	var b := block(v, Texte.t("vorrat.im_land"))
+	if Spiel.R.bauarten(Spiel.s).has(_bauart(r)):
+		b.add_child(Stil.knopf(Texte.t("vorrat.lager_bauen"), func() -> void: lw.mach.emit("bauen", _bauart(r))))
+	if l.is_empty():
+		leer(v, "vorrat.kein_lager")
+		return
+	var g := Brennstoff.stapel_bild(r, "", 120.0)
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not frisch:
+		g.ruhig()
+	v.add_child(g)
+	var z: Array = l.map(func(x: Dictionary) -> Dictionary:
+		var n := float(x.reicht_monate)
+		var braucht := float(x.abgang) > 0.5
+		return {zellen = [{bild = Modellbilder.bild(Spiel.ort(x.id).k), text = x.name}, {balken = float(x.anteil), text = Texte.tausend(x.stand), ton = Brennstoff.farbe(r)}, str((x.ziele as Array).size()), Texte.punkte(x.zugang), Texte.punkte(x.abgang), [Brennstoff.reicht_text(n), Brennstoff.reicht_ton(n)] if braucht else "–"],
+			sortier = [x.name, x.anteil, (x.ziele as Array).size(), x.zugang, x.abgang, n if braucht else 999.0], tat = lw.zur_karte.bind("ort", x.id)})
+	var t := Tabelle.neu([[Texte.t("vorrat.alle_lager"), 2.0], [Texte.t("lw.vorrat"), 1.8], [Texte.t("vorrat.werke"), 0.9, true], [Texte.t("vorrat.zugang"), 1.0, true], [Texte.t("vorrat.abgang"), 1.0, true], [Texte.t("vorrat.reicht"), 1.2, true]], z, 5, merk.get_or_add("lager", {ab = false}))
+	t.size_flags_vertical = Control.SIZE_FILL
+	t.custom_minimum_size.y = Tabelle.KOPF + Tabelle.HOCH * clampi(l.size(), 1, 6) + 4.0
+	v.add_child(t)
+
+
+static func _bauart(r: String) -> String:
+	return "lager_g" if r == "gas" else "lager_o" if r == "oel" else "lager_k"
+
+
+## Dieses Jahr gegen das Jahr davor, damit man sieht, wann es guenstig ist
+func _jahrespreis(v: VBoxContainer, r: String) -> void:
+	block(v, Texte.t("vorrat.preis_jahr"), Texte.t("lw.je_mwh_kopf"))
+	var q: String = "braun" if r == "braunkohle" else ART[r][0]
+	var h: Array = (Spiel.s.hist as Array).filter(func(e: Dictionary) -> bool: return e.has("preise") and (e.preise as Dictionary).has(q))
+	if h.size() < 2:
+		leer(v, "lw.noch_nichts")
+		return
+	var jetzt := h.slice(-12)
+	var davor := h.slice(-24, -12)
+	var preise := func(l: Array) -> Array: return l.map(func(e: Dictionary) -> float: return float(e.preise[q]))
+	var reihen: Array = [{name = Texte.t("vorrat.dieses_jahr"), werte = preise.call(jetzt), ton = Brennstoff.farbe(r), art = "linie"}]
+	if davor.size() == 12:
+		reihen.push_front({name = Texte.t("vorrat.voriges_jahr"), werte = preise.call(davor), ton = Werte.LEISE, art = "linie", strich = true})
+	var g := graph(v, reihen)
+	SeiteGeld.monate(g, jetzt)
+	g.y_text = func(x: float) -> String: return Texte.t("ort.euro", [roundi(x)])
+
+
+func _zahlen(v: VBoxContainer, r: String, l: Array) -> void:
+	var x: Dictionary = RegelnRohstoffe.uebersicht(Spiel.s, Spiel.d)[r]
+	steckbrief(v, Texte.t("rohstoff." + r), Texte.t("vorrat.werke_1" if Brennstoff.werke(r).size() == 1 else "vorrat.werke_n", [Brennstoff.werke(r).size()]), "", Werte.TEXT, null, Brennstoff.ART[r][1])
+	var stand := 0.0
+	var kap := 0.0
+	for y: Dictionary in l:
+		stand += float(y.stand)
+		kap += float(y.kap)
+	zeile(v, "lw.vorrat", Texte.t("ort.lagert_wert", [Texte.punkte(stand), Texte.tausend(kap)]) if kap > 0.0 else "–")
+	zeile(v, "vorrat.verbrauch", Texte.tausend(x.verbrauch) if float(x.verbrauch) > 0.5 else "–")
+	if float(x.foerderung) > 0.5:
+		zeile(v, "vorrat.foerderung", Texte.tausend(x.foerderung))
+	zeile(v, "vorrat.preis_heute", Texte.t("lw.je_mwh", [Texte.zahl(x.preis, 0)]))
+	if float(x.foerderung) > 0.5:
+		v.add_child(Stil.text(Texte.t("lw.verkaufsregel"), "Leise"))
+		var w := Wahlschiene.neu(REGELN.map(func(k: String) -> Array: return [Texte.t("lw.verkauf_" + k), "", true, Texte.t("lw.verkauf_%s_tipp" % k)]), func(i: int) -> void: Spiel.setze_rohstoffhandel(r, REGELN[i]))
+		w.wahl = REGELN.find(x.regel)
+		w._wo = w.wahl
+		v.add_child(w)
+
+
+## Je Lieferant Preis, Menge und wie verlaesslich er ist, darunter der Vertrag
+func _lieferanten(v: VBoxContainer, r: String) -> void:
+	v.add_child(Stil.strich())
+	block(v, Texte.t("vorrat.lieferanten"))
+	var s := ScrollContainer.new()
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(s)
+	var i := Stil.stapel(12)
+	i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.add_child(i)
+	for l: Dictionary in Brennstoff.lieferanten(r):
+		i.add_child(_lieferant(l, r))
+
+
+func _lieferant(l: Dictionary, r: String) -> Control:
+	var aus := Stil.stapel(4)
+	var h := Stil.reihe(12)
+	h.add_child(Stil.text(l.name, "Fett"))
+	h.add_child(Stil.luft())
+	var z := float(l.zuverlaessig)
+	h.add_child(Stil.text(Texte.t("vorrat.zuverlaessig", [roundi(z * 100.0)]), "Leise", Werte.GUT if z >= 0.92 else Werte.WARN if z >= 0.8 else Werte.ROT))
+	aus.add_child(h)
+	aus.add_child(Stil.text(Texte.t("vorrat.liefert", [roundi(l.preis), Texte.tausend(l.menge_max)]), "Klein"))
+	var da: Dictionary = l.vertrag if l.vertrag is Dictionary else {}
+	if not da.is_empty():
+		var u := Stil.reihe(12)
+		var t := Stil.text(Texte.t("vorrat.vertrag", [Texte.tausend(da.get("menge", 0.0)), Texte.monate(int(da.get("rest_monate", 0)))]), "", Werte.GUT)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		u.add_child(t)
+		u.add_child(Stil.luft())
+		knopf(u, Texte.t("vorrat.kuendigen"), "", func() -> void: _melde(Brennstoff.kuendige_vertrag(str(da.get("id", l.id)))))
+		aus.add_child(u)
+		return aus
+	var grund := str(l.get("grund", ""))
+	## Zehn Stufen bis zur Hoechstmenge, vorgeschlagen ist der eigene Verbrauch.
+	var je := float(l.menge_max) / 10.0
+	var braucht := 0.0
+	for id in Brennstoff.werke(r):
+		braucht += float(Brennstoff.versorgung(id).get("bedarf", 0.0))
+	var n: Dictionary = merk.get_or_add("menge", {})
+	var start_: int = n.get(l.id, clampi(ceili(braucht / maxf(je, 1.0)), 1, 10))
+	n[l.id] = start_
+	aus.add_child(Zaehler.neu(Texte.t("vorrat.menge"), 1, 10, start_, func(x: int) -> void: n[l.id] = x, func(x: int) -> String: return Texte.tausend(je * x), 130.0))
+	knopf(aus, Texte.t("vorrat.vertrag_ab"), grund, func() -> void: _melde(Brennstoff.schliesse_vertrag(l.id, r, je * int(n[l.id]))))
+	return aus
+
+
+func _melde(g: String) -> void:
+	if g:
+		bed.meldung.emit(Texte.grund(g), Werte.ROT)
+	lw.zeige_ruhig()
 
 
 ## Zwei Balken: oben, woher (Foerderung, Einkauf), unten, wohin (Verbrauch, Verkauf)

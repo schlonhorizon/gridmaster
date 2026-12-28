@@ -176,8 +176,20 @@ func gleiche_ab(sofort: bool = false) -> void:
 			var p := Parkbild.anschluss(o)
 			_da[id].k.position = Vector3(p.x, _hoehe(o, p), p.y)
 		_altere(_da[id], o)
+		_fuelle(_da[id], o)
 	parks.gleiche_ab(sofort)
 	_plane_haeuser(sofort)
+
+
+## Lager zeigen, wie voll sie sind.
+func _fuelle(e: Dictionary, o: Dictionary) -> void:
+	if not Brennstoff.ist_lager(o.k) or not Brennstoff.da():
+		return
+	var l := Brennstoff.eines(o.id)
+	var stand := [snappedf(float(l.get("anteil", 0.0)), 0.02), str(l.get("roh", ""))]
+	if e.get("voll") != stand:
+		e.voll = stand
+		Modelle.fuellstand(e.modell, stand[0], stand[1])
 
 
 ## Welche Flaechen der Boden eben machen muss. Auf dem Wasser, an der Staumauer und unter einem Mast keine.
@@ -205,7 +217,7 @@ func _setze(o: Dictionary) -> Dictionary:
 	var e := {k = k, art = o.k, form = Groessen.form(o), x = float(o.x), da = 0.0, rotoren = [], lichter = [], ladung = [], rauch = [], teile = [], bau = null, stufe = 0, modell = null, alt = -1.0}
 	var form := Groessen.form(o)
 	if STADT.has(o.k):
-		form = "kirche" if o.k == "dorf" else "rathaus"
+		form = "kirche" if o.k == "dorf" else "wahrzeichen_" + str(o.id) if Modelle.ORTE.has("wahrzeichen_" + str(o.id)) else "rathaus"
 		_lege_haeuser(o)
 	if o.has("zellen"):
 		form = Groessen.station(o.k)

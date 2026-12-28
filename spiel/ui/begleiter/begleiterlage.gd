@@ -337,11 +337,9 @@ func feld() -> String:
 func knappes_lager() -> Dictionary:
 	return _einmal("lager", func() -> Dictionary:
 		var best := {}
-		if Begleiterdatei._kann(Spiel.R, "lager"):
-			var r: GDScript = Spiel.R
-			for l: Dictionary in r.call("lager", Spiel.s):
-				if best.is_empty() or float(l.reicht_monate) < float(best.reicht_monate):
-					best = l
+		for l: Dictionary in Brennstoff.lager():
+			if best.is_empty() or float(l.reicht_monate) < float(best.reicht_monate):
+				best = l
 		return best)
 
 

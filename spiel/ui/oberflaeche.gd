@@ -9,6 +9,7 @@ var fahnen: Fahnen
 var land: Land
 var flaeche := Control.new()
 var schilder := Schilder.new()
+var boegen := Boegen.new()
 var karte := Ortskarte.new()
 var ort := Ortsfenster.new()
 var park := Parktafel.new()
@@ -59,6 +60,8 @@ func _ready() -> void:
 	netzplan.land = land
 	netzleiste.netzplan = netzplan
 	schilder.bed = bed
+	boegen.bed = bed
+	leiste.bauen.boegen = boegen
 	schilder.fahnen = fahnen
 	probleme.bed = bed
 	add_child(probleme)
@@ -73,7 +76,7 @@ func _ready() -> void:
 	leitstand.mach.connect(_mach)
 	gruppe.zur_liste.connect(func() -> void: leiste.oeffne("leitwarte"))
 	kompass.kamera = bed.kamera
-	for c: Control in [netzplan, schilder, gruppe.ringe, netzleiste, karte, ort, park, plan, gruppe, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, anfrage, begleiter.karte, begleiter.hervor, begleiter, merkzettel, zeitung, fenster, notfall, tipp]:
+	for c: Control in [netzplan, boegen, schilder, gruppe.ringe, netzleiste, karte, ort, park, plan, gruppe, kopf, kompass, meldungen, fristen, leiste, aufgaben, rad, anfrage, begleiter.karte, begleiter.hervor, begleiter, merkzettel, zeitung, fenster, notfall, tipp]:
 		flaeche.add_child(c)
 	_abdunkeln.color = Werte.SCHLEIER
 	_abdunkeln.visible = false
@@ -111,6 +114,9 @@ func _ready() -> void:
 	probleme.seite_auf.connect(func(seite: String, auswahl: Variant) -> void:
 		leitwarte(seite)
 		leitstand.gehe(seite, auswahl))
+	ort.lieferanten_auf.connect(func(roh: String) -> void:
+		leitwarte("rohstoffe")
+		leitstand.gehe("rohstoffe", roh))
 	kopf.geld_auf.connect(func() -> void: leitwarte("geld"))
 	kopf.strom_auf.connect(func() -> void: leitwarte("strom"))
 	kopf.tag_auf.connect(func() -> void: leitwarte("uebersicht"))
@@ -121,6 +127,9 @@ func _ready() -> void:
 	leiste.netzplan.connect(func() -> void: bed.kamera.plan_an = not bed.kamera.plan_an)
 	leiste.menue.connect(menue)
 	leiste.kartenart.connect(func(a: String) -> void:
+		boegen.alle = a == "versorgung"
+		if boegen.alle:
+			a = ""
 		bed.bauen.zeige_karte(a)
 		if bed.kamera.plan_an and a:
 			netzplan.zeige(a))
@@ -213,6 +222,8 @@ func ist_offen(n: String) -> bool:
 		return leiste.bereich == "leitwarte" and leitstand.offen(n.substr(10))
 	if n == "karte:rohstoffe":
 		return ["kohle", "gas", "oel"].any(func(x: String) -> bool: return ist_offen("karte:" + x))
+	if n == "karte:versorgung":
+		return boegen.alle
 	if n.begins_with("karte:"):
 		return bed.bauen.ansicht == n.substr(6) or bed.kamera.plan_an and netzplan.ansicht == n.substr(6)
 	match n:
@@ -231,7 +242,7 @@ func ist_offen(n: String) -> bool:
 		"tafel:reserve":
 			return _reserve_auf and leiste.bereich == "leitwarte" and leitstand.offen("uebersicht")
 		"lieferanten":
-			return leiste.bereich == "leitwarte" and leitstand.offen("rohstoffe") and Begleiterdatei._kann(Spiel.R, "lieferanten")
+			return leiste.bereich == "leitwarte" and leitstand.offen("rohstoffe") and Brennstoff.da()
 		"baufirma":
 			return leiste.bereich == "leitwarte" and leitstand.offen("bau")
 	return leiste.bereich == n or leiste.bereich == "leitwarte" and leitstand.offen(n)
@@ -254,6 +265,9 @@ func zurueck(mit_menue: bool = true) -> void:
 			fenster.schliesse()
 	elif bed.bauen.werkzeug or not bed.bauen.zug.is_empty():
 		bed.brich_ab()
+	elif bed.ordnet:
+		bed.ordnet = ""
+		ort.baue()
 	elif bed.sammelt.an and not aufgaben.offen():
 		bed.sammelt.brich_ab()
 	elif aufgaben.zurueck() or fristen.zurueck() or leiste.zurueck():
@@ -457,6 +471,12 @@ func _ereignisse(liste: Array) -> void:
 			"notfall_abgeschaltet":
 				if not (e.orte as Array).is_empty():
 					meldungen.melde(Texte.t("meldung.abgeschaltet_1", [Spiel.ort(e.orte[0]).get("n", "")]) if e.orte.size() == 1 else Texte.t("meldung.abgeschaltet_n", [e.orte.size()]), Werte.ROT, _zeige_ort(e.orte[0]), Texte.t("meldung.entschaedigung", [Texte.geld(float(e.entschaedigung))]), "notfall")
+			"vorrat_knapp":
+				meldungen.melde(Texte.t("meldung.vorrat_knapp", [Spiel.ort(e.lager).get("n", "")]), Werte.WARN, _zeige_ort(e.lager), Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(e.reicht_monate))]), "tropfen")
+			"lieferausfall":
+				meldungen.melde(Texte.t("meldung.lieferausfall", [_lieferant(e)]), Werte.WARN, func() -> void: leitwarte("rohstoffe"), Texte.t("meldung.lieferausfall_text", [Texte.t("rohstoff." + str(e.roh)), Texte.monate(int(e.monate))]), "brief")
+			"kraftwerk_ohne_brennstoff":
+				meldungen.melde(Texte.t("meldung.ohne_brennstoff", [Spiel.ort(e.ort).get("n", "")]), Werte.ROT, _zeige_ort(e.ort), "", "flamme")
 			"warn_nah":
 				meldungen.melde(Texte.t("meldung.sturm_nah"), Werte.WARN, Callable(), Texte.t("meldung.sturm_nah_text"), "sturm")
 			"warn":
@@ -474,6 +494,13 @@ func _ereignisse(liste: Array) -> void:
 			"over":
 				_warten.clear()
 				_zeige_bald(_pleite)
+
+
+static func _lieferant(e: Dictionary) -> String:
+	for l: Dictionary in Brennstoff.lieferanten(str(e.roh)):
+		if l.id == e.lieferant:
+			return l.name
+	return str(e.lieferant)
 
 
 static func _firmenname(id: String) -> String:

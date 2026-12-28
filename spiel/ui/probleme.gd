@@ -140,6 +140,7 @@ func frische_auf() -> void:
 		l.append({schluessel = "voll", symbol = "mast", ton = Werte.WARN, kopf = Texte.t("problem.volle", [voll.size()]), text = Merkzettel.name_linie(Spiel.leitung(voll[0])), mehr = _kuerze(voll.map(func(i: int) -> Array: return [Merkzettel.name_linie(Spiel.leitung(i)), _last(i)])), hin = func() -> void:
 			var i := voll.find(bed.auswahl.get("id", -1) if bed.auswahl.get("art") == "linie" else -1)
 			bed.zeige("linie", voll[(i + 1) % voll.size()])})
+	_brennstoff(l)
 	_mangel(l)
 	_notfall(l)
 	_alter(l)
@@ -173,6 +174,26 @@ func _mangel(l: Array) -> void:
 	var schlimm := str(m.naechste_folge) in ["warnung", "kuendigung"]
 	l.push_front({schluessel = "mangel", symbol = "kunden", ton = Werte.ROT if schlimm else Werte.WARN, kopf = Texte.t("mangel.kopf_1", [Spiel.ort(m.ort).n]) if a.size() == 1 else Texte.t("mangel.kopf_n", [a.size()]),
 		text = mangel_dann(m) if a.size() == 1 else "%s: %s" % [Spiel.ort(m.ort).n, Texte.t("mangel.kurz_" + str(m.naechste_folge), [Texte.monaten(int(m.in_monaten))])], mehr = mehr, hin = func() -> void: bed.zeige("ort", m.ort)})
+
+
+## Kraftwerke, die ohne Brennstoff stehen, und Lager, die bald leer sind
+func _brennstoff(l: Array) -> void:
+	if not Brennstoff.da():
+		return
+	var leer: Array = []
+	for r: String in Brennstoff.ART:
+		for id in Brennstoff.werke(r):
+			var v := Brennstoff.versorgung(id)
+			if float(v.get("bedarf", 0.0)) > 0.5 and float(v.get("gedeckt", 0.0)) + float(v.get("direkt", 0.0)) < float(v.bedarf) * 0.98:
+				leer.append([Spiel.ort(id).n, Texte.t("rohstoff." + r), Werte.ROT, id])
+	if not leer.is_empty():
+		l.append({schluessel = "brennstoff", symbol = "flamme", ton = Werte.ROT, kopf = Texte.t("problem.brennstoff_1", [leer[0][0]]) if leer.size() == 1 else Texte.t("problem.brennstoff_n", [leer.size()]), text = Texte.t("problem.brennstoff_text", [leer[0][1]]), mehr = _kuerze(leer) if leer.size() > 1 else [], hin = func() -> void: bed.zeige("ort", leer[0][3])})
+	var knapp: Array = Brennstoff.lager().filter(func(x: Dictionary) -> bool: return float(x.abgang) > 0.5 and float(x.reicht_monate) < Brennstoff.KNAPP)
+	knapp.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.reicht_monate) < float(b.reicht_monate))
+	if not knapp.is_empty():
+		var x: Dictionary = knapp[0]
+		l.append({schluessel = "vorrat", symbol = Brennstoff.ART[x.roh][1], ton = Brennstoff.reicht_ton(float(x.reicht_monate)), kopf = Texte.t("problem.vorrat_1", [x.name]) if knapp.size() == 1 else Texte.t("problem.vorrat_n", [knapp.size()]), text = Texte.t("vorrat.reicht_noch", [Brennstoff.reicht_text(float(x.reicht_monate))]),
+			mehr = _kuerze(knapp.map(func(y: Dictionary) -> Array: return [y.name, Brennstoff.reicht_text(float(y.reicht_monate)), Brennstoff.reicht_ton(float(y.reicht_monate))])) if knapp.size() > 1 else [], hin = func() -> void: bed.zeige("ort", x.id)})
 
 
 ## Kraftwerke, deren Laufzeit in den naechsten zwei Jahren endet, mit Preis und Termin

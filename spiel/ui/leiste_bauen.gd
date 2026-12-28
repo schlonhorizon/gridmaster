@@ -13,13 +13,14 @@ const INHALT := {
 	erneuerbar = [null, "windpark", "solarpark", "wasser", "seepark", "bio", "geo"],
 	klassisch = [null, "gas", "kohle", "braun", "oel", "atom"],
 	speicher = [null, null, null, null, "bat", "psw"],
-	rohstoffe = ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g"],
+	rohstoffe = ["tagebau", "bergwerk", "gasfeld", "bohrinsel", "kohlehafen", "lager_k", "lager_g", "lager_o"],
 }
 const NAME := ["klein", "mittel", "gross"]
 const BREIT := 378.0
 
 var bed: Bedienung
 var leiste: Leiste
+var boegen: Boegen
 var kategorie := "erneuerbar"
 ## Gewaehlter Eintrag, null = keiner
 var wahl: Variant = null
@@ -43,6 +44,7 @@ var _zahlung: Wahlschiene
 var _art: Wahlschiene
 var _planen: Symbolknopf
 var _angebot := ""
+var _lager := ""
 
 
 func _ready() -> void:
@@ -312,7 +314,7 @@ func _beschreibe() -> void:
 		for i in g.size():
 			var s := faehigkeit(g[i])
 			var c := Spiel.kosten(g[i])
-			l.append({bild = Modellbilder.bild(g[i]), mass = Modellbilder.verhaeltnis(g[i], g[-1]), mw = Texte.t("einheit.mw", [Texte.zahl(Spiel.arten[g[i]].mw, 0)]), preis = Texte.geld(c), ton = Werte.ROT if s.is_empty() and Spiel.zahlbar(c) else Werte.LEISE,
+			l.append({bild = Modellbilder.bild(g[i]), mass = Modellbilder.verhaeltnis(g[i], g[-1]), mw = Texte.t("leiste.gwh", [Texte.zahl(float(Spiel.arten[g[i]].kap) / 1000.0, 0)]) if Brennstoff.ist_lager(g[i]) else Texte.t("einheit.mw", [Texte.zahl(Spiel.arten[g[i]].get("mw", 0.0), 0)]), preis = Texte.geld(c), ton = Werte.ROT if s.is_empty() and Spiel.zahlbar(c) else Werte.LEISE,
 				geht = s.is_empty(), tipp = [[Texte.t("leiste." + (NAME[i] if g.size() > 2 or i == 0 else NAME[2])), "Fett"]] + ([[Texte.t("bauen.lernen", [Texte.koennen(s)]), "Klein"]] if s else [])})
 		_schiene.eintraege = l
 		_schiene.wahl = clampi(int(_groesse.get(e, 0)), 0, g.size() - 1)
@@ -354,6 +356,17 @@ static func rohstoffzeile(k: String, o: Dictionary = {}) -> String:
 	if t.has("kap"):
 		return Texte.t("leiste.lager", [Texte.tausend(t.kap)])
 	return Texte.t("leiste.foerdert" if o.has("q") else "leiste.foerdert_max", [Texte.tausend(float(t.foerd) * float(o.get("q", 1.0))), Texte.t("rohstoff." + str(o.get("roh", t.roh)))])
+
+
+## Was das Lager an der Stelle unter der Maus bringt
+func lagerzeile(k: String) -> String:
+	var v := boegen.bauvorschau()
+	if v.is_empty():
+		return rohstoffzeile(k)
+	var n: int = (v.get("ziele", []) as Array).size()
+	if n == 0:
+		return Texte.t("leiste.lager_niemand")
+	return Texte.t("leiste.lager_beliefert_1" if n == 1 else "leiste.lager_beliefert", [n, Brennstoff.reicht_text(float(v.reicht_monate))])
 
 
 func _male_fluegel() -> void:
@@ -399,6 +412,10 @@ func stelle(da: Dictionary) -> void:
 func _process(_dt: float) -> void:
 	if _zahlung.visible and str(bed.bauen.angebot) != _angebot:
 		_angebot = str(bed.bauen.angebot)
+		_fluegel.queue_redraw()
+	if wahl is String and Brennstoff.ist_lager(wahl) and Brennstoff.da() and str(bed.bauen.platz) != _lager:
+		_lager = str(bed.bauen.platz)
+		_zeile = lagerzeile(bauart(wahl))
 		_fluegel.queue_redraw()
 	## Aus der Hand gelegt, zum Beispiel weil gebaut wurde.
 	if wahl is String and not gesperrt(bauart(wahl)) and bed.bauen.werkzeug.is_empty():

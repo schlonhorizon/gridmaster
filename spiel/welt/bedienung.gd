@@ -30,6 +30,8 @@ var lage := Planlage.new()
 var auswahl: Dictionary = {}
 ## Solange eine eigene Gruppe entsteht, kommt jeder angeklickte Ort dazu oder faellt weg.
 var sammelt := Gruppenwahl.new()
+## Lager, dem gerade auf der Karte Kraftwerke zugeordnet werden, leer = keins
+var ordnet := ""
 var unter: Dictionary = {}
 var maus := Vector2.INF
 var boden := Vector2.ZERO
@@ -58,6 +60,8 @@ func waehle(art: String, id: Variant) -> void:
 	if Planung.ist(id):
 		art = ""
 	auswahl = {} if art.is_empty() else {art = art, id = id}
+	if art != "ort" or str(id) != ordnet:
+		ordnet = ""
 	auswahl_neu.emit()
 
 
@@ -506,12 +510,33 @@ func verbinde(von: String, nach: String, wunsch: int = -1, wie: int = Leitungsar
 	return Spiel.baue_leitung(von, nach, wunsch, wie) >= 0
 
 
+## Kraftwerk zum Lager dazu oder wieder weg
+func ordne_zu(lager: String, werk: String) -> void:
+	var l := Brennstoff.eines(lager)
+	var z: Array = (l.ziele as Array).map(Brennstoff.id_von)
+	if werk in z:
+		z.erase(werk)
+	elif not Boegen.in_reichweite(l, werk):
+		meldung.emit(Texte.t("vorrat.zu_weit", [Spiel.ort(werk).n, int(l.get("reichweite", 60.0))]), Werte.WARN)
+		return
+	else:
+		z.append(werk)
+	var g := Brennstoff.setze(lager, {ziele = z})
+	if g:
+		meldung.emit(Texte.grund(g), Werte.ROT)
+
+
 func _klick(p: Vector2) -> void:
 	if sammelt.an:
 		var x := triff_ort(p)
 		if x:
 			sammelt.schalte(x)
 		return
+	if ordnet and bauen.werkzeug.is_empty():
+		var x := triff_ort(p, true)
+		if x and x != ordnet and Brennstoff.brennstoff(Spiel.ort(x).k) == str(Brennstoff.eines(ordnet).get("roh", "-")):
+			ordne_zu(ordnet, x)
+			return
 	var b := kamera.auf_boden(p, land)
 	if Bauen.ist_park(bauen.werkzeug):
 		var g := bauen.zellen.tippe(b)

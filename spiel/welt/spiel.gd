@@ -446,6 +446,11 @@ func _uhr(schritt: float) -> void:
 
 
 # ---------- Aktionen ----------
+## Fuer Helfer wie Brennstoff, die selbst mit den Regeln sprechen
+func stand_geaendert() -> void:
+	_geaendert()
+
+
 func _geaendert() -> void:
 	_nr += 1
 	planung.pruefe()
