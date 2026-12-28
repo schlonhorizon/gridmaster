@@ -318,7 +318,9 @@ static func initialisiere_lager(s: Dictionary, o: Dictionary) -> void:
 	if not o.has("bezug") or not (o["bezug"] is Array):
 		o["bezug"] = _standard_bezug(s, String(o["roh"]), rx, rz)
 	if not o.has("fuellen") or not (o["fuellen"] is Dictionary):
-		o["fuellen"] = {"ziel": 0.9, "ab": 4, "bis": 10}
+		o["fuellen"] = {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.25}
+	elif not (o["fuellen"] as Dictionary).has("not"):
+		(o["fuellen"] as Dictionary)["not"] = 0.25
 	if not o.has("stand_hist") or not (o["stand_hist"] is Array):
 		o["stand_hist"] = []
 
@@ -432,6 +434,19 @@ static func _aktiver_liefervertrag_fuer(s: Dictionary, lid: String) -> Variant:
 	return null
 
 
+const LAUFZEIT_RABATT: Dictionary = {
+	1: 1.00,
+	3: 0.97,
+	5: 0.95,
+}
+
+
+static func _laufzeit_rabatt(jahre: int) -> float:
+	if LAUFZEIT_RABATT.has(jahre):
+		return float(LAUFZEIT_RABATT[jahre])
+	return 1.0
+
+
 static func lieferanten(s: Dictionary, roh: String) -> Array:
 	var erg: Array = []
 	if not LIEFERANTEN_KATALOG.has(roh):
@@ -440,6 +455,7 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
 	var hat_vt_skill: bool = r2 and RegelnDaten.hat_faehigkeit(s, "vertrag")
 	var basis_p: float = marktpreis(s, roh)
+	var sm: int = int(s.get("m", 0))
 	for vorl: Dictionary in LIEFERANTEN_KATALOG[roh]:
 		var lid: String = String(vorl["id"])
 		var braucht_hafen: bool = bool(vorl.get("hafen", false))
@@ -457,6 +473,12 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 		if hat_vt_skill:
 			p_fak *= 0.92
 		var angebot_p: float = RegelnLand.runde_stellen(basis_p * p_fak, 1)
+		var laufzeiten: Array = []
+		for j_opt: int in [1, 3, 5]:
+			laufzeiten.append({
+				"jahre": j_opt,
+				"preis": RegelnLand.runde_stellen(angebot_p * _laufzeit_rabatt(j_opt), 1),
+			})
 		var menge_max: float = float(vorl["menge_max"])
 		if roh == "steinkohle" and hat_hafen and not braucht_hafen:
 			menge_max *= 1.35
@@ -464,17 +486,22 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 		var vt_out: Variant = null
 		if vt_raw is Dictionary:
 			var vd: Dictionary = vt_raw
+			var rest_m: int = int(vd["rest_monate"])
 			vt_out = {
 				"id": String(vd["id"]),
 				"roh": String(vd["roh"]),
 				"menge": float(vd["menge"]),
 				"preis": float(vd["preis"]),
-				"rest_monate": int(vd["rest_monate"]),
+				"rest_monate": rest_m,
+				"ende_monat": int(vd.get("ende_monat", sm + rest_m)),
+				"jahre": int(vd.get("jahre", 1)),
+				"verlaengern": bool(vd.get("verlaengern", true)),
 			}
 		erg.append({
 			"id": lid,
 			"name": String(vorl["name"]),
 			"preis": float((vt_raw as Dictionary)["preis"]) if vt_raw is Dictionary else angebot_p,
+			"laufzeiten": laufzeiten,
 			"menge_max": RegelnLand.runde_stellen(menge_max, 0),
 			"zuverlaessig": float(vorl["zuverlaessig"]),
 			"vertrag": vt_out,
@@ -484,13 +511,14 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 	return erg
 
 
-static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float) -> String:
+static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float, jahre: int = 1, verlaengern: bool = true) -> String:
 	if not RegelnR2.ist_r2(s):
 		return "grund.nur_regelwerk2"
 	if bool(s.get("over", 0)):
 		return "grund.spiel_beendet"
 	if not LIEFERANTEN_KATALOG.has(roh):
 		return "grund.rohstoff_ungueltig"
+	var jahre_eff: int = jahre if LAUFZEIT_RABATT.has(jahre) else 1
 	var liste: Array = lieferanten(s, roh)
 	var eintrag: Dictionary = {}
 	for l_d: Dictionary in liste:
@@ -512,16 +540,76 @@ static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: Strin
 	var nl: int = int(s.get("nl", 1))
 	s["nl"] = nl + 1
 	var vid: String = "lv_%s_%d" % [lieferant, nl]
+	var preis_eff: float = RegelnLand.runde_stellen(float(eintrag["preis"]) * _laufzeit_rabatt(jahre_eff), 1)
+	var monate_ges: int = jahre_eff * 12
+	var sm: int = int(s.get("m", 0))
 	(s["liefervertraege"] as Array).append({
 		"id": vid,
 		"lieferant": lieferant,
 		"name": String(eintrag["name"]),
 		"roh": roh,
 		"menge": RegelnLand.runde_stellen(menge, 1),
-		"preis": float(eintrag["preis"]),
-		"rest_monate": 12,
+		"preis": preis_eff,
+		"rest_monate": monate_ges,
+		"ende_monat": sm + monate_ges,
+		"jahre": jahre_eff,
+		"verlaengern": verlaengern,
 	})
 	return ""
+
+
+static func setze_vertrag(s: Dictionary, id: String, werte: Dictionary) -> String:
+	if not RegelnR2.ist_r2(s):
+		return "grund.nur_regelwerk2"
+	if not s.has("liefervertraege") or not (s["liefervertraege"] is Array):
+		return "grund.unbekannter_vertrag"
+	for v_v: Variant in s["liefervertraege"]:
+		if not (v_v is Dictionary):
+			continue
+		var vd: Dictionary = v_v
+		if String(vd.get("id", "")) == id or String(vd.get("lieferant", "")) == id:
+			if werte.has("verlaengern"):
+				vd["verlaengern"] = bool(werte["verlaengern"])
+			return ""
+	return "grund.unbekannter_vertrag"
+
+
+static func kuendigungskosten(s: Dictionary, id: String) -> float:
+	if not RegelnR2.ist_r2(s):
+		return 0.0
+	for v_v: Variant in s.get("liefervertraege", []):
+		if not (v_v is Dictionary):
+			continue
+		var vd: Dictionary = v_v
+		if String(vd.get("id", "")) == id or String(vd.get("lieferant", "")) == id:
+			var geb_mon: float = float(vd.get("menge", 0.0)) * float(vd.get("preis", 0.0)) * 0.15 * 0.001
+			return RegelnLand.runde_stellen(geb_mon * 3.0, 1)
+	return 0.0
+
+
+static func vertrag_vorschau(s: Dictionary, lieferant: String, roh: String, menge: float, jahre: int = 1) -> Dictionary:
+	var jahre_eff: int = jahre if LAUFZEIT_RABATT.has(jahre) else 1
+	var preis_vt: float = marktpreis(s, roh) * _laufzeit_rabatt(jahre_eff)
+	for l_d: Dictionary in lieferanten(s, roh):
+		if String(l_d["id"]) == lieferant:
+			for lz: Dictionary in l_d.get("laufzeiten", []):
+				if int(lz["jahre"]) == jahre_eff:
+					preis_vt = float(lz["preis"])
+					break
+			break
+	var m_eff: float = maxf(0.0, menge)
+	var geb_mon: float = m_eff * preis_vt * 0.15 * 0.001
+	var basis_p: float = marktpreis(s, roh)
+	var kosten_j: float = m_eff * 12.0 * preis_vt * 0.001
+	var tag_j: float = m_eff * 12.0 * basis_p * 0.001
+	var krise_j: float = tag_j * (1.45 if roh == "gas" else 1.25)
+	return {
+		"kosten_jahr": RegelnLand.runde_stellen(kosten_j, 1),
+		"tagespreis_jahr": RegelnLand.runde_stellen(tag_j, 1),
+		"krise_jahr": RegelnLand.runde_stellen(krise_j, 1),
+		"gebuehr_monat": RegelnLand.runde_stellen(geb_mon, 1),
+		"menge_rat": RegelnLand.runde_stellen(m_eff, 0),
+	}
 
 
 static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
@@ -1450,6 +1538,12 @@ static func lager(s: Dictionary) -> Array:
 		var reicht: float = (stand / abg) if abg > 0.1 else (99.0 if stand > 0.1 else 0.0)
 		var leer_im: int = _berechne_leer_im(s, stand, zug, abg)
 		var z_det: Array = ziele_det_map.get(lid, [])
+		var f_out: Dictionary = (o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.25}) as Dictionary).duplicate(true)
+		if not f_out.has("not"):
+			f_out["not"] = 0.25
+		var dir_auf_tsd: float = 0.0
+		if stand <= 0.1 and abg > 0.1:
+			dir_auf_tsd = abg * tagespreis(s, roh) * _direkt_aufschlag_fuer(s) * 0.001
 		erg.append({
 			"id": lid,
 			"name": String(o.get("n", lid)),
@@ -1463,8 +1557,9 @@ static func lager(s: Dictionary) -> Array:
 			"leer_im": leer_im,
 			"ziele": z_det,
 			"bezug": (o.get("bezug", []) as Array).duplicate(true),
-			"fuellen": (o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10}) as Dictionary).duplicate(true),
+			"fuellen": f_out,
 			"reichweite": REICHWEITE,
+			"direkt_aufschlag_tsd": RegelnLand.runde_stellen(dir_auf_tsd, 1),
 		})
 	return erg
 
@@ -1564,11 +1659,12 @@ static func setze_lager(s: Dictionary, id: String, werte: Dictionary) -> String:
 		if not (werte["fuellen"] is Dictionary):
 			return "grund.ungueltig"
 		var fd: Dictionary = werte["fuellen"]
-		var alt_f: Dictionary = o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10})
+		var alt_f: Dictionary = o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.25})
 		o["fuellen"] = {
 			"ziel": RegelnLand.runde_stellen(clampf(float(fd.get("ziel", alt_f.get("ziel", 0.9))), 0.0, 1.0), 2),
 			"ab": clampi(int(fd.get("ab", alt_f.get("ab", 4))), 1, 12),
 			"bis": clampi(int(fd.get("bis", alt_f.get("bis", 10))), 1, 12),
+			"not": RegelnLand.runde_stellen(clampf(float(fd.get("not", alt_f.get("not", 0.25))), 0.0, 1.0), 2),
 		}
 
 	return ""
@@ -1620,6 +1716,7 @@ static func lager_vorschau(s: Dictionary, k: String, x: float, z: float) -> Dict
 		"km": RegelnLand.runde_stellen(km_schnitt, 1),
 		"reicht_monate": RegelnLand.runde_stellen(reicht, 1),
 		"spart_monat": RegelnLand.runde_stellen(spart, 1),
+		"spart_jahr": RegelnLand.runde_stellen(spart * 12.0, 1),
 		"roh": roh,
 		"reichweite": REICHWEITE,
 	}

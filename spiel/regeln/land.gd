@@ -106,6 +106,12 @@ static func ist_kueste(x: float, z: float) -> bool:
 	return false
 
 
+static func kohlehafen_platz(x: float, z: float, radius: float = 16.0) -> Dictionary:
+	if ist_kueste(x, z):
+		return {"ok": true, "x": x, "z": z, "winkel": 0.0}
+	return {"ok": false, "x": x, "z": z, "winkel": 0.0}
+
+
 static func karte() -> Dictionary:
 	return _karte
 

@@ -433,13 +433,27 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 		if RegelnR2.ist_r2(s_eff):
 			mw_max *= float(RegelnR2.zustand(s_eff, o)["leistung_fak"])
 		var src: String = String(t.get("src", ""))
+		var mw_moeg: float = mw_max
+		if src == "wind" or src == "solar" or src == "wasser" or src == "bio" or src == "geo" or src == "atom" or src == "gas" or src == "kohle" or src == "braun" or src == "oel":
+			var p0: float = RegelnDaten.leistung(s_eff, o, h0, m, wx)
+			var p1: float = RegelnDaten.leistung(s_eff, o, h1, m, wx)
+			mw_moeg = p0 * (1.0 - frac) + p1 * frac
+		elif src == "bat" or src == "psw":
+			var soc_arr: Array = d.get("soc", [])
+			var soc_h: float = _interp_24(soc_arr, hf) if soc_arr.size() >= 24 else 0.0
+			var b_mwh: float = float(t.get("mwh", mw_max * 4.0))
+			mw_moeg = minf(mw_max, soc_h * b_mwh)
+		mw_moeg = maxf(mw_ist, mw_moeg)
 		if not q_gruppen.has(src):
 			q_gruppen[src] = {"mw": 0.0, "orte": []}
 		q_gruppen[src]["mw"] = float(q_gruppen[src]["mw"]) + mw_ist
 		(q_gruppen[src]["orte"] as Array).append({
 			"id": id,
 			"mw": RegelnLand.runde_stellen(mw_ist, 3),
+			"moeglich": RegelnLand.runde_stellen(mw_moeg, 2),
 			"hoechst": RegelnLand.runde_stellen(mw_max, 2),
+			"abgeregelt": 0.0,
+			"abregeln_grund": "",
 		})
 		gen_sum += mw_ist
 
@@ -571,6 +585,7 @@ static func strom_jetzt(s: Dictionary, h: float, netz_id: int = -1) -> Dictionar
 		"export": RegelnLand.runde_stellen(exp_val, 3),
 		"laden": RegelnLand.runde_stellen(lad_val, 3),
 		"fehlt": RegelnLand.runde_stellen(fehlt_val, 3),
+		"kommt_nicht_an": 0.0,
 		"abgeregelt": RegelnLand.runde_stellen(abg_val, 3),
 		"moeglich": RegelnLand.runde_stellen(moeglich_val, 2),
 		"preis_import": RegelnLand.runde_stellen(pi0 * (1.0 - frac) + pi1 * frac, 1),
@@ -1265,4 +1280,44 @@ static func gruppenbild(s: Dictionary, ids: Array, tag: String = "wib") -> Dicti
 		"last": last_arr,
 		"quellen": quellen,
 		"fehlt": fehlt_arr,
+	}
+
+
+# --- Runde 9 Abschnitt 4 & 5: Schaden & Krisenreserve (Schnittstelle) ---
+
+static func schaden(s: Dictionary, netz_id: int = -1) -> Dictionary:
+	var s_eff: Dictionary = _teilzustand_fuer_netz(s, netz_id)
+	var sm: int = int(s_eff.get("m", 0))
+	var rep_fertig: Dictionary = {}
+	for p_v: Variant in s_eff.get("proj", []):
+		if p_v is Dictionary and String((p_v as Dictionary).get("t", "")) == "fix":
+			var lid_p: int = int((p_v as Dictionary).get("id", -1))
+			rep_fertig[lid_p] = sm + maxi(1, int((p_v as Dictionary).get("left", 1)))
+	var leitungen: Array = []
+	for l_v: Variant in s_eff.get("lines", []):
+		if not (l_v is Dictionary):
+			continue
+		var l: Dictionary = l_v
+		if String(l.get("st", "")) == "aus":
+			var lid: int = int(l.get("id", -1))
+			leitungen.append({
+				"id": lid,
+				"a": String(l.get("a", "")),
+				"b": String(l.get("b", "")),
+				"fertig_im": int(rep_fertig.get(lid, -1)),
+			})
+	return {
+		"mw": 0.0,
+		"leitungen": leitungen,
+		"orte": [] as Array[String],
+		"erzeugung_mw": 0.0,
+	}
+
+
+static func krisenreserve(s: Dictionary, netz_id: int = -1) -> Dictionary:
+	var res_norm: Dictionary = reserve(s, {}, netz_id)
+	return {
+		"reserve": float(res_norm.get("reserve", 0.0)),
+		"fehlt_mwh": 0.0,
+		"lager_reicht_monate": 0.0,
 	}

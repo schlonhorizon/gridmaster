@@ -582,12 +582,38 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 	return RegelnRohstoffe.lieferanten(s, roh)
 
 
-static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float) -> String:
-	return RegelnRohstoffe.schliesse_liefervertrag(s, lieferant, roh, menge)
+static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: String, menge: float, jahre: int = 1, verlaengern: bool = true) -> String:
+	return RegelnRohstoffe.schliesse_liefervertrag(s, lieferant, roh, menge, jahre, verlaengern)
 
 
 static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
 	return RegelnRohstoffe.kuendige_liefervertrag(s, id)
+
+
+# --- Runde 9: Schaden, Krisenreserve, Liefervertraege & Kohlehafen ---
+
+static func schaden(s: Dictionary, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.schaden(s, netz_id)
+
+
+static func krisenreserve(s: Dictionary, netz_id: int = -1) -> Dictionary:
+	return RegelnStromdaten.krisenreserve(s, netz_id)
+
+
+static func setze_vertrag(s: Dictionary, id: String, werte: Dictionary) -> String:
+	return RegelnRohstoffe.setze_vertrag(s, id, werte)
+
+
+static func vertrag_vorschau(s: Dictionary, lieferant: String, roh: String, menge: float, jahre: int = 1) -> Dictionary:
+	return RegelnRohstoffe.vertrag_vorschau(s, lieferant, roh, menge, jahre)
+
+
+static func kuendigungskosten(s: Dictionary, id: String) -> float:
+	return RegelnRohstoffe.kuendigungskosten(s, id)
+
+
+static func kohlehafen_platz(x: float, z: float, radius: float = 16.0) -> Dictionary:
+	return RegelnLand.kohlehafen_platz(x, z, radius)
 
 
 # --- Runde 7: Lokales Spielprotokoll (abschaltbar ueber ideen.json -> spielprotokoll) ---
