@@ -16,6 +16,7 @@ Letzte Runde vor der Demo für Leons Freunde. Aus Leons Probespiel vom 28.12.202
 | 8 Knopf, 9 Klänge | | alles |
 | 10 Schluss | Protokoll, Versionsnummer, Balancing | Probespiel |
 | 11 Altes Kraftwerk abreißen | Rechnung, `abriss_vorschau` | Anzeige |
+| 12 Netzanschluss verbinden | `plane_umhaengen`, `haenge_um` | Anzeige und Bedienung |
 
 Antigravity pusht zuerst alle neuen Funktionen und Feldnamen, das Feintuning danach. Claude Code beginnt mit 1, 3, 8 und 9, die von niemandem abhängen.
 
@@ -160,3 +161,15 @@ Am Kraftwerk hängen vier Leitungen, darunter die zum Netzanschluss. An Leons Sp
 Antigravity: `Regeln.reisse_ab(s, ort, behalten = false)` und `Regeln.abriss_vorschau(s, ort_id, behalten) -> Dictionary` `{reserve_vor, reserve_nach, import_vor, import_nach, ohne_strom: [id], kosten, kann_behalten}`. Claude Code: Anzeige.
 
 **Prüfungen:** Abriss mit und ohne Schaltpunkt, defektes Kraftwerk, laufende Modernisierung, Doppelleitung, neues Spiel während der Einführung.
+
+## 12. Nachtrag: Netzanschluss frei verbinden
+Leon ging davon aus, dass der Netzanschluss fest am alten Dorfkraftwerk hängt. Die Regeln erlauben längst andere Leitungen, in seiner Partie zum Beispiel zum Altdorf Schaltpunkt oder zum mittleren Gaskraftwerk. Das Umspannwerk liegt mit 46 km außer Reichweite, 20 kV reicht 32 km. Im Spiel sieht man davon nichts.
+
+- **Fenster des Netzanschlusses:** Knopf „Verbinden“. Er nimmt die Leitung in die Hand, auf der Karte leuchten alle Orte in Reichweite. Was zu weit weg ist, zeigt „46 km, 20 kV reicht 32 km“. Dazu der Hinweis, dass ein Schaltpunkt dazwischen hilft oder ab dem mittleren Netzanschluss 110 kV geht.
+- **Umhängen:** Im Fenster jeder Leitung lässt sich ein Ende an einen anderen Ort hängen. Man wählt das Ende und klickt das neue Ziel an, mit Preis vorher. Die alte Leitung bleibt in Betrieb, bis die neue steht, und verschwindet dann. Preis und Bauzeit wie bei einer neuen Leitung. Den Ablauf gibt es schon beim Abriss am Planende.
+- Ist der Netzanschluss mit nichts mehr verbunden, steht das unter Probleme: „Netzanschluss ist nicht verbunden, kein Import und Export“.
+- Gilt genauso für Grenzleitungen.
+
+Antigravity: `Regeln.plane_umhaengen(s, leitung_id, von_ort, zu_ort) -> Dictionary` `{e, c, km, v, monate}` und `Regeln.haenge_um(s, leitung_id, von_ort, zu_ort) -> String`. Claude Code: Anzeige und Bedienung.
+
+**Prüfungen:** Umhängen mit Doppelleitung, während eines Sturmschadens, zu weit, Abbruch während des Baus (die alte Leitung bleibt), Netzanschluss ohne Verbindung.
