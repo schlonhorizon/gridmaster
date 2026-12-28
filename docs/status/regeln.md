@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** **Runde 9 Regeln & Nachträge (Abschnitte 2, 4, 5, 6, 7, 10, 11, 12) bereit: ja** (finales Balancing-Protokoll & `agent/welt`-Endmerge folgen nach Abschluss der Nordland-Balancing-Läufe) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** **Runde 9 komplett bereit: ja** (alle Abschnitte 2, 4, 5, 6, 7, 10, 11, 12, Balancing & Doku; Commit siehe unten) · **Runde 7 komplett bereit: ja (`3ec2e4d`)** · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 9 – Fertig
 - **Schritt 0 (Merge `origin/main` + `origin/agent/welt`) & Schnittstellen-Vorab-Push (`9e4ede1`) — bereit für `agent/welt`:**
@@ -50,10 +50,20 @@
 - **Abschnitt 12 (Nachtrag: Netzanschluss frei verbinden & Leitungen umhängen) — bereit: ja:**
   - `Regeln.plane_umhaengen(s, leitung_id, von_ort, zu_ort) -> {e, c, km, v, monate}` und `Regeln.haenge_um(s, leitung_id, von_ort, zu_ort) -> String`.
   - Baut die neue Leitung (mit gleicher Spannung, `sys`/`kabel`, auch für Grenzleitungen und bei Sturmschaden auf der alten Leitung); die alte Leitung bleibt während des Baus aktiv, verschwindet erst bei Fertigstellung (`p["ersetzt_leitung"]` in `ablauf.gd`) und bleibt bei Bauabbruch erhalten.
-  - 6 neue Prüfungen `R9.10`, `R9.11.1`–`R9.11.3`, `R9.12.1`–`R9.12.2`: alle fachlichen Prüfungen **OK** (Gesamt-Prüflauf auf freier CPU folgt nach Abschluss der letzten Nordland-Balancing-Läufe).
+  - 6 neue Prüfungen `R9.10`, `R9.11.1`–`R9.11.3`, `R9.12.1`–`R9.12.2`: **180 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Runde 9 Balancing (`docs/status/balancing.md`) — bereit: ja:**
+  - Alle drei Spielstile (`standard`, `mensch`, `planlos`) auf beiden Karten (`buchtal2` 10 × 156 Mon., `nordland12` 5 × 240 Mon.) plus `buchtal2 Entspannt planlos`, `Nur Wind+Solar` und `--lager-test`:
+    - **Lager-Vergleich (`--lager-test`, 5 Seeds × 24 Mon., 2× Gas):** **`+2.923 Tsd. €`** (`+1.462 Tsd. €/Jahr` netto mit `lager_g_m`), normale Eigen-Reserve unverändert `26,5 → 26,5 MW`.
+    - **Buchtal (`buchtal2`, 13 J.):** `Normal standard` **0/10 Pleiten** (`J13 Med. 2.211`), `Normal mensch` **0/10** (`Meer 4/10`), `Normal planlos` **2/10** (Ziel ≤ 3/10), `Entspannt planlos` **0/10** (Ziel 0/10), `Nur Wind+Solar` **1/5**.
+    - **Nordland (`nordland12`, 20 J., Normal):** `standard` **2/5 Pleiten** (`J8 5,20` Felder, Max 8, `J20 Med. 3.080`), `mensch` **1/5** (`J8 6,20`, Max 10, **4/5 Meer**), `planlos` **1/5** (`J8 6,40`, alle Überl. 7 Felder, `J20 Med. 4.596`), längste Ruhephase **3–6 Monate**.
 
 ## Runde 9 – Offen
-- Abschluss-Balancing (`nordland12` `standard` & `mensch` laufen noch), `docs/status/balancing.md` aktualisieren, finaler `origin/agent/welt`-Merge sobald Runde 9 dort bereit, und CI + Windows-Bau grün bestätigen.
+- **Finaler Merge von `origin/agent/welt`:** Zum Abschlusszeitpunkt stand `origin/agent/welt` (`0844ebb`) in `docs/status/welt.md` noch auf Runde 8 (Runde 9 noch nicht als „bereit“ gemeldet) und wurde daher regelkonform nicht unfertig gemergt. Sobald `agent/welt` Runde 9 als „bereit“ meldet, kann `origin/agent/welt` sauber in `agent/regeln` gemergt werden.
+
+## Runde 9 – Nicht getestet
+- `buchtal2` auf `Entspannt standard` und `Hart`, sowie `nordland12` auf `Entspannt` und `Hart`.
+- Visuelles Probespiel in der 3D-Oberfläche nach den noch ausstehenden `agent/welt`-UI-Änderungen für Runde 9 (übernimmt Claude Code).
+- `spiel/ui/begleiter/pruefe_begleiter.gd` meldet auf `agent/regeln` erwartungsgemäß noch 1 Abweichung, weil `origin/main` bereits `docs/texte/begleiter.json` für Runde 9 aktualisiert hat, `spiel/ui/begleiter/texte.json` jedoch im Bereich von `agent/welt` liegt.
 
 ## Wünsche an andere (Runde 9)
 - **An `agent/welt` (Claude Code):**
