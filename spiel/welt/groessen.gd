@@ -47,6 +47,10 @@ static func am_wasser(k: String) -> bool:
 	return k == "hafen" or k == "kohlehafen" or k.begins_with("wasser")
 
 
+## Kaikante vor der Mitte und halbe Breite, aus den Modellen gemessen
+const KAI := {hafen = {kante = 2.44, halb = 6.34}, kohlehafen = {kante = 3.75, halb = 4.82}}
+
+
 ## Wie ein Ort aussieht. Betriebe haben ein eigenes Feld modell (Molkerei, Papierfabrik), alles andere seine Art.
 static func form(w: Dictionary) -> String:
 	var m := str(w.get("modell", ""))

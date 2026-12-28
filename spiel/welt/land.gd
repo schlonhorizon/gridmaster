@@ -58,6 +58,9 @@ var _grenz_stoff := ShaderMaterial.new()
 var _anteil: Dictionary = {}
 var _zellen := PackedInt32Array()
 var _misch := PackedFloat32Array()
+## Rund um die Haefen der Karte geht der Dunst zurueck, sie stehen dicht am Rand ihres Gebiets: Staerke und Feld
+var _klar := PackedFloat32Array()
+var _klar_wer := PackedInt32Array()
 var _weg := PackedByteArray()
 var _namen: Array[String] = []
 var _bild: Image
@@ -190,19 +193,28 @@ func _hoch(hoehen_: PackedFloat32Array, x: float, z: float) -> float:
 	return lerpf(lerpf(hoehen_[k], hoehen_[k + 1], a), lerpf(hoehen_[k + nx], hoehen_[k + nx + 1], a), b)
 
 
-## Richtung zum naechsten Wasser, als Drehung um die Hochachse: So dreht man +Z dorthin.
-## NAN, wenn weit und breit keines ist.
-func zum_wasser(x: float, z: float) -> float:
-	for stufe in range(2, 41):
-		var w := stufe * 0.8
-		var summe := Vector2.ZERO
-		for i in 48:
-			var r := Vector2.from_angle(TAU * i / 48.0)
-			if hoehe(x + r.x * w, z + r.y * w) < SPIEGEL - 0.05:
-				summe += r
-		if summe.length() > 0.3:
-			return atan2(summe.x, summe.y)
-	return NAN
+## Wie ein Hafen steht: So dreht man +Z zum Meer. Vor der Kaikante soll Wasser sein, dahinter trockenes Land.
+## Gerechnet wird mit dem Boden ohne Bauten, damit Vorschau und fertiges Bauwerk gleich stehen.
+func kairichtung(x: float, z: float, kante: float, halb: float) -> float:
+	var best := -INF
+	var aus := 0.0
+	for i in 72:
+		var w := TAU * i / 72.0
+		var n := Vector2(sin(w), cos(w))
+		var q := Vector2(n.y, -n.x) * halb
+		var gut := 0.0
+		for u: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var m := Vector2(x, z) + q * u
+			for t: float in [1.2, 3.0, 6.0, 9.0, 14.0, 20.0]:
+				var p := m + n * (kante + t)
+				gut += clampf((SPIEGEL - _hoch(_roh, p.x, p.y)) / 1.5, 0.0, 1.0) / (1.0 + t * 0.05)
+			for t: float in [1.0, 3.5, 6.0]:
+				var p := m + n * (kante - t)
+				gut += clampf((_hoch(_roh, p.x, p.y) - SPIEGEL) / 0.8, 0.0, 1.0)
+		if gut > best + 0.001:
+			best = gut
+			aus = w
+	return aus
 
 
 ## Wie hoehe, aber nie unter dem Wasserspiegel.
@@ -274,6 +286,7 @@ func _farbe(a: int, b: int, c: int) -> Color:
 
 # ---------- Boden einebnen ----------
 ## Jeder Ort bekommt eine ebene Flaeche, Siedlungen eine leicht geneigte. liste: [{id, x, z, r, k, stadt}]
+## Haefen haben dazu kai = {w, kante, halb}: Richtung zum Meer, Abstand der Kaikante, halbe Breite
 ## Was schon steht, bleibt auf seiner Hoehe. Neues richtet sich nach den Nachbarn.
 func setze_plaetze(liste: Array) -> void:
 	var da := {}
@@ -318,7 +331,11 @@ func _neuer_platz(e: Dictionary) -> Dictionary:
 		var luft := maxf(0.4, m.distance_to(p.m) - r - float(p.r))
 		if luft < 14.0:
 			y = clampf(y, float(p.y) - luft * STEIL * 0.7, float(p.y) + luft * STEIL * 0.7)
-	return {m = m, r = r, y = maxf(y, SPIEGEL + UFER), g = g, nur_ab = e.get("nur_ab", false)}
+	y = maxf(y, SPIEGEL + UFER)
+	## Ein Kai liegt dicht ueber dem Wasser.
+	if e.has("kai"):
+		y = minf(y, SPIEGEL + UFER + 0.35)
+	return {m = m, r = r, y = y, g = g, nur_ab = e.get("nur_ab", false), kai = e.get("kai", {})}
 
 
 ## Hoehe des Bauplatzes an dieser Stelle. In der Mitte ist auch eine Siedlung ganz eben.
@@ -360,7 +377,12 @@ func _ebne() -> void:
 					continue
 				var y := _platz_y(p, d if l < r else d * (r / l))
 				if l <= r:
-					if p.nur_ab and _roh[k] < y - 0.4:
+					if not (p.kai as Dictionary).is_empty():
+						## Vor dem Kai ist Wasser, unter ihm fester Boden.
+						var q := _am_kai(p.kai, d)
+						if q.y > float(p.kai.kante) - 1.0 or absf(q.x) > float(p.kai.halb) + 0.6 and _roh[k] < y - 0.4:
+							continue
+					elif p.nur_ab and _roh[k] < y - 0.4:
 						continue
 					## Beruehren sich zwei Plaetze, zaehlt der, der naeher ist.
 					var tiefe := r - l + 0.01
@@ -379,10 +401,34 @@ func _ebne() -> void:
 	for k: int in kern:
 		_eben[k] = kern[k].x / kern[k].y
 		_fest[k] = 1
+	for id: String in plaetze:
+		if not (plaetze[id].kai as Dictionary).is_empty():
+			_baggere(plaetze[id], kern)
 	_grabe()
 	for d: Dictionary in _daemme:
 		_staue(d)
 	_offen = true
+
+
+## x laengs des Kais, y in Richtung Meer
+static func _am_kai(kai: Dictionary, d: Vector2) -> Vector2:
+	var n := Vector2(sin(kai.w), cos(kai.w))
+	return Vector2(d.dot(Vector2(n.y, -n.x)), d.dot(n))
+
+
+## Vor der Kaikante ist es tief genug fuer ein Schiff.
+func _baggere(p: Dictionary, kern: Dictionary) -> void:
+	const LANG := 9.0
+	const TIEF := SPIEGEL - 1.5
+	for k in _im_kreis(p.m, 24.0):
+		var q := _am_kai(p.kai, Vector2(_px[k], _pz[k]) - p.m)
+		var vor := q.y - (float(p.kai.kante) - 1.0)
+		var weg := Vector2(maxf(0.0, absf(q.x) - float(p.kai.halb) - 2.0), maxf(0.0, maxf(-vor, vor - LANG))).length()
+		if weg <= 0.0:
+			_eben[k] = minf(_eben[k], TIEF)
+			_fest[k] = 1
+		elif not kern.has(k):
+			_eben[k] = minf(_eben[k], TIEF + STEIL * 1.1 * weg)
 
 
 ## Staumauern und Gruben, die der Boden braucht
@@ -629,6 +675,20 @@ func _baue_karte() -> void:
 			_zellen[o * 2 + 1] = wer[b]
 			_misch[o] = smoothstep(0.0, 5.5, (db - da) * 0.5)
 			_weg[o] = int(255.0 * smoothstep(r * 0.98, r * 1.62, df))
+	_klar.resize(KARTE_N * KARTE_N)
+	_klar_wer.resize(KARTE_N * KARTE_N)
+	for h: Dictionary in k.orte:
+		if h.k != "hafen":
+			continue
+		for j in KARTE_N:
+			for i in KARTE_N:
+				var p := Vector2(x0 + (i + 0.5) / KARTE_N * lang, z0 + (j + 0.5) / KARTE_N * lang)
+				var o := j * KARTE_N + i
+				var s := 1.0 - smoothstep(13.0, 25.0, p.distance_to(Vector2(h.x, h.z)))
+				if s > _klar[o]:
+					_klar[o] = s
+					_klar_wer[o] = _namen.find(h.f)
+					_weg[o] = int(_weg[o] * (1.0 - s))
 	_zeichne_karte()
 
 
@@ -642,7 +702,10 @@ func _zeichne_karte() -> void:
 	for o in KARTE_N * KARTE_N:
 		var p := wert[_zellen[o * 2]]
 		var q := wert[_zellen[o * 2 + 1]]
-		roh[o * 2] = int(255.0 * lerpf((p + q) * 0.5, p, _misch[o]))
+		var w := lerpf((p + q) * 0.5, p, _misch[o])
+		if _klar[o] > 0.0:
+			w = maxf(w, lerpf(w, wert[_klar_wer[o]], _klar[o]))
+		roh[o * 2] = int(255.0 * w)
 		roh[o * 2 + 1] = _weg[o]
 	_bild = Image.create_from_data(KARTE_N, KARTE_N, false, Image.FORMAT_RG8, roh)
 	if _textur == null:

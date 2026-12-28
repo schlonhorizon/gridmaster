@@ -204,6 +204,11 @@ func _plaetze() -> Array:
 			aus.append({id = id, x = p.x, z = p.y, stadt = false, r = 1.9})
 			continue
 		var stadt := STADT.has(o.k)
+		if Groessen.KAI.has(o.k):
+			var kai: Dictionary = Groessen.KAI[o.k].duplicate()
+			kai.w = drehung(o.k, o.x, o.z)
+			aus.append({id = id, x = float(o.x), z = float(o.z), stadt = false, nur_ab = true, r = float(Spiel.arten[o.k].r) + 1.5, kai = kai})
+			continue
 		aus.append({id = id, x = float(o.x), z = float(o.z), stadt = stadt, nur_ab = Groessen.am_wasser(o.k), r = float(STADT[o.k][0]) + 1.2 if stadt else float(Spiel.arten[o.k].r) + 1.5})
 	return aus
 
@@ -254,8 +259,7 @@ func drehung(k: String, x: float, z: float) -> float:
 	if Groessen.ist_staumauer(k):
 		var s: Dictionary = RegelnLand.finde_wasserstelle(x, z, 6.0)
 		return land.flussrichtung(x, z) if s.is_empty() else float(s.winkel)
-	var w := land.zum_wasser(x, z)
-	return 0.0 if is_nan(w) else w
+	return land.kairichtung(x, z, Groessen.KAI[k].kante, Groessen.KAI[k].halb)
 
 
 func _richte_ein(m: Node3D, e: Dictionary) -> void:
@@ -276,9 +280,33 @@ func _richte_ein(m: Node3D, e: Dictionary) -> void:
 			e.rauch.append(r)
 
 
+## Grundflaeche des Modells, so weit es auf dem Boden steht
+static func _platte(netz: Mesh) -> AABB:
+	var aus := AABB()
+	var erst := true
+	for i in netz.get_surface_count():
+		for v: Vector3 in netz.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if v.y > 0.12:
+				continue
+			aus = AABB(v, Vector3.ZERO) if erst else aus.expand(v)
+			erst = false
+	return netz.get_aabb() if erst else aus
+
+
+## Wie weit die Bodenplatte zum Tor hin reicht
+func tor_weite(id: String, vorn: float) -> float:
+	var weit := 0.0
+	for c in _da[id].modell.get_children() if _da.has(id) else []:
+		if c is MeshInstance3D and c.name.begins_with("Koerper"):
+			var a := (c as MeshInstance3D).transform * _platte((c as MeshInstance3D).mesh)
+			weit = maxf(weit, a.end.z if vorn > 0.0 else -a.position.z)
+	return weit
+
+
 ## Steinsockel bis in den Hang, damit nichts in der Luft haengt.
 func _baue_sockel(k: Node3D, m: Node3D, g: MeshInstance3D) -> void:
-	var a := g.transform * g.mesh.get_aabb()
+	## Nur unter der Bodenplatte. Kranausleger ragen darueber hinaus.
+	var a := g.transform * _platte(g.mesh)
 	var tief := 0.0
 	for p: Vector2 in [Vector2(a.position.x, a.position.z), Vector2(a.end.x, a.position.z), Vector2(a.position.x, a.end.z), Vector2(a.end.x, a.end.z)]:
 		var w := k.position + m.transform * Vector3(p.x, 0.0, p.y)

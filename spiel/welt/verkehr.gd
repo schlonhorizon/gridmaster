@@ -104,6 +104,7 @@ func gleiche_ab(sofort: bool = false) -> void:
 		var o: Dictionary = Spiel.s.sites[id]
 		(see if Groessen.auf_see(o.k) else land_).append([id, o.k, o.x, o.z, Spiel.meins(o), (o.get("zellen", []) as Array).size()])
 	see.append(_hat("lager_g"))
+	see.append(_anleger())
 	var h := hash(land_)
 	if h != _stand:
 		_stand = h
@@ -245,7 +246,8 @@ func _halt(o: Dictionary, zu: Vector2) -> Vector2:
 	var m := Vector2(o.x, o.z)
 	if Orte.STADT.has(o.k):
 		return m + zu * orte.platz_radius(o.id)
-	return m + _vorn(o) * radius(o) * 0.92
+	## Bis unter die Bodenplatte, nie nur bis davor
+	return m + _vorn(o) * (orte.tor_weite(o.id, -1.0 if Groessen.am_wasser(o.k) else 1.0) - 0.4)
 
 
 ## Vorn haben die Bauwerke ihr Tor. Am Wasser liegt es auf der Landseite.
@@ -284,13 +286,18 @@ func _strasse(a: Dictionary, b: Dictionary) -> PackedVector2Array:
 	if w.is_empty() or w.size() * Land.SCHRITT > pa.distance_to(pb) * 1.9 + 14.0:
 		return PackedVector2Array()
 	var p := PackedVector2Array([_halt(a, (_punkt(ta) - pa).normalized())])
+	if not Orte.STADT.has(a.k):
+		p.append(p[0] + _vorn(a) * 2.2)
 	for c in w:
 		p.append(_punkt(c))
 		## Spaetere Strassen nehmen denselben Weg und zweigen erst dort ab, wo es noetig ist.
 		if not _billig.has(c):
 			_billig[c] = _land.get_point_weight_scale(c)
 			_land.set_point_weight_scale(c, 0.3)
-	p.append(_halt(b, (_punkt(tb) - pb).normalized()))
+	var ende := _halt(b, (_punkt(tb) - pb).normalized())
+	if not Orte.STADT.has(b.k):
+		p.append(ende + _vorn(b) * 2.2)
+	p.append(ende)
 	return _glatt(p, 3)
 
 
@@ -504,7 +511,15 @@ func _lege_fahrwasser() -> void:
 					best = c
 			wp.append(best)
 		var p := PackedVector2Array()
-		for i in wp.size():
+		var liegt := {}
+		if e[0] == "frachter":
+			liegt = _anlegen(frei)
+		if not liegt.is_empty():
+			## Vom Hafen los und am Ende wieder hin
+			wp[0] = liegt.aus
+			wp.append(liegt.ein)
+			p.append_array(liegt.weg)
+		for i in wp.size() - (0 if liegt.is_empty() else 1):
 			var stueck := _meer.get_id_path(wp[i], wp[(i + 1) % wp.size()])
 			for k in range(0, stueck.size() - 1, 4):
 				p.append(_punkt(stueck[k]))
@@ -516,7 +531,57 @@ func _lege_fahrwasser() -> void:
 		for q in p:
 			spur.append(Vector3(q.x, Land.SPIEGEL, q.y))
 		var kurve := _kurve(spur, 0.0)
-		_schiffe.append({k = _fahrzeug(e[0], e[1]), kurve = kurve, s = _z.randf() * kurve.get_baked_length(), tempo = e[2]})
+		_schiffe.append({k = _fahrzeug(e[0], e[1]), kurve = kurve, s = _z.randf() * kurve.get_baked_length(), tempo = e[2], halt = kurve.get_closest_offset(Vector3(liegt.platz.x, Land.SPIEGEL, liegt.platz.y)) if not liegt.is_empty() else -1.0, warte = 0.0})
+
+
+## Der Hafen, den der Frachter anlaeuft: ein eigener, sonst der im eigenen Gebiet. Leer, wenn es keinen gibt.
+func _anleger() -> String:
+	var aus := ""
+	for id: String in Spiel.s.sites:
+		var o: Dictionary = Spiel.s.sites[id]
+		if Groessen.KAI.has(o.k) and o.st == "ok" and Spiel.gehoert(o.f):
+			if o.k == "kohlehafen" or o.get("on", 0):
+				return id
+			aus = id
+	return aus
+
+
+## Weg am Kai entlang: {weg, platz, ein, aus}. Leer, wenn dort kein Schiff hinkommt.
+func _anlegen(frei: Array[Vector2i]) -> Dictionary:
+	var id := _anleger()
+	if id.is_empty():
+		return {}
+	var o := Spiel.ort(id)
+	var n := Vector2(0, 1).rotated(-orte.dreh_von(id))
+	var q := Vector2(n.y, -n.x)
+	var platz := Vector2(o.x, o.z) + n * (float(Groessen.KAI[o.k].kante) + 2.0)
+	var enden: Array[PackedVector2Array] = []
+	for seite: float in [-1.0, 1.0]:
+		var gut := PackedVector2Array()
+		## So flach wie moeglich hinaus, bei Land im Weg steiler
+		for grad in range(15, 80, 8):
+			var hin := (q * seite).rotated(deg_to_rad(grad) * signf((q * seite).cross(n)))
+			var l := PackedVector2Array([platz + q * seite * 4.0, platz + q * seite * 5.0 + hin * 8.0, platz + q * seite * 5.0 + hin * 18.0])
+			var nass := true
+			for i in 19:
+				nass = nass and land.hoehe(l[0].x + hin.x * i, l[0].y + hin.y * i) < Land.SPIEGEL - 0.4
+			if nass:
+				gut = l
+				break
+		if gut.is_empty():
+			return {}
+		enden.append(gut)
+	var naechste := func(p: Vector2) -> Vector2i:
+		var best := frei[0]
+		for c in frei:
+			if _punkt(c).distance_squared_to(p) < _punkt(best).distance_squared_to(p):
+				best = c
+		return best
+	var weg := enden[0].duplicate()
+	weg.reverse()
+	weg.append(platz)
+	weg.append_array(enden[1])
+	return {weg = weg, platz = platz, ein = naechste.call(enden[0][2]), aus = naechste.call(enden[1][2])}
 
 
 func _groesstes_meer() -> Array[Vector2i]:
@@ -672,7 +737,16 @@ func _process(dt: float) -> void:
 	for f in _schiffe:
 		var kurve: Curve3D = f.kurve
 		var lang := kurve.get_baked_length()
-		f.s = fposmod(f.s + weiter * f.tempo, lang)
+		if f.warte > 0.0:
+			f.warte -= weiter
+		else:
+			## Vor dem Kai langsamer, dann laden
+			var rest := fposmod(float(f.halt) - f.s, lang) if f.halt >= 0.0 else INF
+			var geht: float = weiter * f.tempo * clampf(minf(rest, lang - rest) / 9.0 + 0.12, 0.12, 1.0) if f.halt >= 0.0 else weiter * f.tempo
+			if rest > 0.0 and geht >= rest:
+				geht = rest + 0.001
+				f.warte = 45.0
+			f.s = fposmod(f.s + geht, lang)
 		var a := kurve.sample_baked(fposmod(f.s - 2.5, lang))
 		var b := kurve.sample_baked(fposmod(f.s + 2.5, lang))
 		_setze(f.k, kurve.sample_baked(f.s) + Vector3(0, sin(Time.get_ticks_msec() * 0.0011 + f.tempo * 9.0) * 0.03, 0), (b - a).normalized(), f.k.get_meta("gross"))
