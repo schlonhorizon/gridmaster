@@ -157,6 +157,7 @@ static func _pruefe_zelle(s: Dictionary, k: String, cid: String, x: float, z: fl
 		grund = "grund.zu_nah|%s" % String(belegt_map[cid])
 	if grund.is_empty():
 		# Abstand zu bestehenden Gebaeuden (fremde Leitungen duerfen darueberlaufen!)
+		# Windraeder halten mindestens eine volle Zelle Abstand zu Wohnhaeusern.
 		var sites: Dictionary = s.get("sites", {})
 		for sid: String in sites:
 			if sid == ignorier_ort:
@@ -164,8 +165,14 @@ static func _pruefe_zelle(s: Dictionary, k: String, cid: String, x: float, z: fl
 			var o: Dictionary = sites[sid]
 			if o.has("zellen"):
 				continue
-			var r_o: float = float(RegelnDaten.ARTEN[o["k"]]["r"])
-			if RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z) < (r_o + ZELLE_R) * 0.85:
+			var t_o: Dictionary = RegelnDaten.ARTEN[o["k"]]
+			var r_o: float = float(t_o["r"])
+			var dist_o: float = RegelnLand.hypot(float(o["x"]) - x, float(o["z"]) - z)
+			if k == "windpark" and String(t_o.get("g", "")) == "Wohnen":
+				if dist_o < r_o + ZELLE_R * 3.0:
+					grund = "grund.zu_nah_haus|%s" % String(o["n"])
+					break
+			elif dist_o < (r_o + ZELLE_R) * 0.85:
 				grund = "grund.zu_nah|%s" % String(o["n"])
 				break
 	if grund.is_empty():
@@ -173,9 +180,11 @@ static func _pruefe_zelle(s: Dictionary, k: String, cid: String, x: float, z: fl
 			if not (q_v is Dictionary):
 				continue
 			var qd: Dictionary = q_v
-			var r_anf: float = float(RegelnDaten.ARTEN[qd["k"]]["r"])
+			var t_q: Dictionary = RegelnDaten.ARTEN[qd["k"]]
+			var r_anf: float = float(t_q["r"])
+			var min_ab_q: float = (r_anf + ZELLE_R * 3.0) if (k == "windpark" and String(t_q.get("g", "")) == "Wohnen") else ((r_anf + ZELLE_R) * 0.85)
 			for p: Dictionary in qd.get("spots", []):
-				if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < (r_anf + ZELLE_R) * 0.85:
+				if RegelnLand.hypot(float(p["x"]) - x, float(p["z"]) - z) < min_ab_q:
 					grund = "grund.reserviert|%s" % String(qd["n"])
 					break
 			if not grund.is_empty():

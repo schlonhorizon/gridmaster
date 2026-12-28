@@ -326,7 +326,61 @@ func _baue_spiel_tab() -> VBoxContainer:
 		_sofort_anwenden()
 	)
 	_zeile(vb, "opt.pause_ereignis", pe)
+
+	# Aiden (fest in den Optionen, im Hauptmenue und im Pausemenue)
+	var beg_aktiv: bool = bool(sp.get("begleiter_aktiv", true))
+	var hat_begleiter: bool = _hat_aktiven_begleiter()
+	if hat_begleiter:
+		var beg_sk: Script = load("res://ui/begleiter/begleiter.gd")
+		if beg_sk != null:
+			beg_aktiv = not bool(beg_sk.call("aus"))
+
+	var beg_btn: CheckButton = CheckButton.new()
+	beg_btn.name = "AidenSchalter"
+	beg_btn.button_pressed = beg_aktiv
+	beg_btn.toggled.connect(func(an: bool) -> void:
+		Optionen.setze("spiel", "begleiter_aktiv", an)
+		_sofort_anwenden()
+		if _hat_aktiven_begleiter():
+			var beg_sk: Script = load("res://ui/begleiter/begleiter.gd")
+			if beg_sk != null:
+				beg_sk.call("schalte", an)
+	)
+	_zeile(vb, "opt.begleiter_an", beg_btn)
+
+	var b_nochmal: Button = Button.new()
+	b_nochmal.name = "AidenNochmal"
+	b_nochmal.theme_type_variation = &"KnopfLeise"
+	b_nochmal.text = MenueTexte.t("opt.begleiter_nochmal")
+	b_nochmal.pressed.connect(func() -> void:
+		Optionen.setze("spiel", "begleiter_aktiv", true)
+		_sofort_anwenden()
+		beg_btn.set_pressed_no_signal(true)
+		if _hat_aktiven_begleiter():
+			var beg_sk: Script = load("res://ui/begleiter/begleiter.gd")
+			if beg_sk != null:
+				beg_sk.call("von_vorn")
+	)
+	vb.add_child(b_nochmal)
+
+	if RegelnProtokoll.aktiv():
+		var b_prot: Button = Button.new()
+		b_prot.name = "ProtokollOeffnen"
+		b_prot.theme_type_variation = &"KnopfLeise"
+		b_prot.text = MenueTexte.t("menue.protokoll_oeffnen")
+		b_prot.pressed.connect(func() -> void: RegelnProtokoll.oeffne_protokoll())
+		vb.add_child(b_prot)
+
 	return vb
+
+
+func _hat_aktiven_begleiter() -> bool:
+	return (
+		not MenueUebergabe.hole_laufenden_stand().is_empty()
+		and get_tree() != null
+		and get_tree().root.has_node("Spiel")
+		and ResourceLoader.exists("res://ui/begleiter/begleiter.gd")
+	)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

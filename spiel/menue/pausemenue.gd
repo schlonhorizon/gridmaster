@@ -75,6 +75,13 @@ func _ready() -> void:
 	b_opt.pressed.connect(func() -> void: _zeige(_optionen_panel))
 	box.add_child(b_opt)
 
+	if RegelnProtokoll.aktiv():
+		var b_prot: Button = Button.new()
+		b_prot.theme_type_variation = &"KnopfLeise"
+		b_prot.text = MenueTexte.t("menue.protokoll_oeffnen")
+		b_prot.pressed.connect(func() -> void: RegelnProtokoll.oeffne_protokoll())
+		box.add_child(b_prot)
+
 	var b_hm: Button = Button.new()
 	b_hm.theme_type_variation = &"KnopfLeise"
 	b_hm.text = MenueTexte.t("menue.hauptmenue")
@@ -84,7 +91,10 @@ func _ready() -> void:
 	var b_ende: Button = Button.new()
 	b_ende.theme_type_variation = &"KnopfFlach"
 	b_ende.text = MenueTexte.t("menue.beenden")
-	b_ende.pressed.connect(func() -> void: get_tree().quit())
+	b_ende.pressed.connect(func() -> void:
+		RegelnProtokoll.beende_partie()
+		get_tree().quit()
+	)
 	box.add_child(b_ende)
 
 	_staende_panel = SpielstaendePanel.new()
@@ -140,6 +150,7 @@ func _schliessen() -> void:
 
 
 func _zum_hauptmenue() -> void:
+	RegelnProtokoll.beende_partie()
 	MenueUebergabe.loese_spiel_ab()
 	hauptmenue_gewaehlt.emit()
 	if ResourceLoader.exists("res://menue/hauptmenue.tscn"):

@@ -12,5 +12,6 @@
 	"erdkabel": true,
 	"entlastung": true,
 	"planungsmodus": true,
-	"begleiter_bild": true
+	"begleiter_bild": true,
+	"spielprotokoll": true
 }

@@ -9,13 +9,14 @@ static var _aktueller_bild_cb: Callable = Callable()
 static var _fortsetzen_cb: Callable = Callable()
 
 
-static func setze_neues_spiel(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int = 2) -> void:
+static func setze_neues_spiel(karte: String, firmenname: String, schwierigkeit: String, regelwerk: int = 2, einfuehrung: bool = true) -> void:
 	_auftrag = {
 		"art": "neu",
 		"karte": karte,
 		"firmenname": firmenname,
 		"schwierigkeit": schwierigkeit,
 		"regelwerk": regelwerk,
+		"einfuehrung": einfuehrung,
 	}
 
 

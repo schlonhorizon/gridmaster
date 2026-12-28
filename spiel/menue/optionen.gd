@@ -63,6 +63,7 @@ static func standard() -> Dictionary:
 		"spiel": {
 			"autosave_abstand": 3,
 			"pause_bei_ereignis": true,
+			"begleiter_aktiv": true,
 		},
 	}
 

@@ -52,6 +52,7 @@ jobs:
           "${{ steps.godot.outputs.bin }}" --headless --path spiel --export-release "Windows Desktop" ../export/Gridmaster.exe
           test -s export/Gridmaster.exe
           ls -lh export/Gridmaster.exe
+          grep -a -q "nordland12" export/Gridmaster.exe
 
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
@@ -59,3 +60,23 @@ jobs:
           name: Gridmaster-Windows
           path: export/Gridmaster.exe
           if-no-files-found: error
+
+  testen:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - name: Gridmaster.exe laden
+        uses: actions/download-artifact@v4
+        with:
+          name: Gridmaster-Windows
+          path: dist
+
+      - name: Eigenstaendigen Start ohne Godot pruefen
+        shell: pwsh
+        run: |
+          Get-Item dist\Gridmaster.exe | Format-List Name, Length
+          $p = Start-Process -FilePath (Resolve-Path dist\Gridmaster.exe) -ArgumentList "--headless","--quit-after","3" -NoNewWindow -PassThru -Wait
+          if ($p.ExitCode -ne 0) {
+            Write-Error "Gridmaster.exe beendete mit Code $($p.ExitCode)"
+            exit $p.ExitCode
+          }

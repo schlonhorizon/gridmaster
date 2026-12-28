@@ -210,6 +210,10 @@ static func mangel(s: Dictionary) -> Array:
 	return RegelnNotfall.mangel(s)
 
 
+static func darf_abschaltvertrag(s: Dictionary, ort_id: String) -> String:
+	return RegelnNotfall.darf_abschaltvertrag(s, ort_id)
+
+
 static func abschaltvertrag(s: Dictionary, ort_id: String, an: bool) -> bool:
 	return RegelnNotfall.abschaltvertrag(s, ort_id, an)
 
@@ -584,3 +588,29 @@ static func schliesse_liefervertrag(s: Dictionary, lieferant: String, roh: Strin
 
 static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
 	return RegelnRohstoffe.kuendige_liefervertrag(s, id)
+
+
+# --- Runde 7: Lokales Spielprotokoll (abschaltbar ueber ideen.json -> spielprotokoll) ---
+
+static func protokoll_starte(karte: String, schwierigkeit: String, einfuehrung: bool, version: String = "0.7") -> String:
+	return RegelnProtokoll.starte_partie(karte, schwierigkeit, einfuehrung, version)
+
+
+static func protokoll_begleiter(art: String, id: String, monat: int, dauer_offen_sek: float = 0.0) -> void:
+	RegelnProtokoll.notiere_begleiter(art, id, monat, dauer_offen_sek)
+
+
+static func protokoll_fehler(bereich: String, meldung: String, monat: int = -1) -> void:
+	RegelnProtokoll.notiere_fehler(bereich, meldung, monat)
+
+
+static func protokoll_speichere() -> String:
+	return RegelnProtokoll.speichere()
+
+
+static func protokoll_oeffne() -> bool:
+	return RegelnProtokoll.oeffne_protokoll()
+
+
+static func protokoll_daten() -> Dictionary:
+	return RegelnProtokoll.daten()

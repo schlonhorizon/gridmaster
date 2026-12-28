@@ -1,6 +1,6 @@
 # Status: regeln
 
-**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–2 (`nordland12`, Brennstoff & Lager) bereit: ja** (140 Prüfungen, 0 Fehler; Stilprüfung 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
+**Bereit zum Einbauen:** ja · **Runde 7 – Abschnitte 1–5 (`nordland12`, Brennstoff & Lager, R6-Restpunkte, Menü & Protokoll, Texte) bereit: ja** (145 Prüfungen, 0 Fehler; Modellprüfung 206 Modelle, 0 Fehler; Stilprüfung 76 Dateien, 0 Verstöße) · **Runde 6 komplett bereit: ja** · **Runde 5 komplett bereit: ja**
 
 ## Runde 7 – Fertig
 - **Schritt 0 (Branch-Angleichung) — bereit: ja (`fbf8aec`):** `origin/main` und `origin/agent/welt` sauber in `agent/regeln` gemergt, `--import`, `--quit-after 5`, `pruefe.gd` und `pruefe_stil.gd` grün und gepusht.
@@ -8,18 +8,36 @@
   - `spiel/daten/karten/nordland12.json`: 12 zusammenhängende Gebiete aus `nordland.json` (`alt, aue, marsch, west, huegel, hafen, see, kohle, stadt, becken, hoch, bucht`), `R = 50`, 4 `wasserstellen` im Hochgebirge, identischer Start (`alt`, `akw`, `muehl`, `saege`) für die Einführung; Preise und Bedingungen schrittweise so gestaffelt, dass ab Jahr 2 stets mindestens zwei nächste Gebiete offenstehen.
   - `spiel/regeln/vorkommen_nordland12.json`: Braun- und Steinkohle im Kohlerevier, Gas in Marschen und Hafenküste, Öl und Gas in der Nordbucht, Erdwärme im Hochgebirge.
   - `spiel/menue/neues_spiel_panel.gd` & `menue_texte_standard.json`: `Nordland` (`nordland12`) neben `Buchtal` (`buchtal2`) wählbar, lädt `res://modelle/menue/karte_nordland.png` mit automatischer Relief-Vorschau über alle Gebiete als Fallback.
-- **Abschnitt 2 (Brennstoff und Lager) — bereit: ja:**
+- **Abschnitt 2 (Brennstoff und Lager) — bereit: ja (`d00d84a`):**
   - `spiel/regeln/daten.gd`: 9 Lager-Bauwerke `lager_k`, `lager_k_m`, `lager_k_g` (Stein- oder Braunkohle), `lager_g`, `lager_g_m`, `lager_g_g` (Gas) und `lager_o`, `lager_o_m`, `lager_o_g` (Öl). Kleine Lager sind von Anfang an ohne Fähigkeit baubar; `lager_sk` schaltet `_m` und `_g` frei.
   - `spiel/regeln/rohstoffe.gd` & `regeln.gd`: vollständiger Ersatz der alten Rohstofflogik (kein unbegrenztes Nachkaufen, keine landesweite Sofort-Förderung mehr). Reichweite `60 km`, Entfernung kostet Geld (`weg_eur` in Tsd. €/Monat), keine Strecken auf der Karte.
   - Exakte Schnittstelle & Feldnamen: `Regeln.lager(s)`, `Regeln.setze_lager(s, id, werte)` (inkl. Sortenwechsel `roh` für Kohlelager), `Regeln.lager_vorschau(s, k, x, z)`, `Regeln.versorgung(s, kraftwerk_id)`, `Regeln.vorrat_verlauf(s, roh, id = "")`, `Regeln.lieferanten(s, roh)`, `Regeln.schliesse_liefervertrag(s, lieferant, roh, menge)` (`-> String`), `Regeln.kuendige_liefervertrag(s, id)` (`-> String`).
   - Voreinstellungen beim Bau: übernimmt automatisch die nächsten passenden Kraftwerke in Reichweite, `tagespreis` (plus lokale Förderung im Umkreis) und Sommerfüllung (`fuellen = {ziel: 0.9, ab: 4, bis: 10}`). Saisonpreise (Gas im Sommer ~71 €/MWh, im Winter ~125 €/MWh); fiktive Lieferanten (2–3 je Brennstoff, Kohlehafen-Bonus); Ereignisse `vorrat_knapp`, `lieferausfall` und `kraftwerk_ohne_brennstoff`.
   - Kraftwerke ohne Brennstoff stehen still (`kraftwerk_faktoren` in `netz.gd`); `reserve()` zählt fossile Kraftwerke nur, soweit Vorrat für einen Wintermonat reicht oder sicherer Direktkauf möglich ist (Altdorf ganz ohne Lager bleibt voll versorgt und voll in der Reserve). Einstandspreis-Korrektur für faire Gewinnsteuer bei Sommerfüllung (`+1.798 Tsd. €` Jahresvorteil bei 2 Gaskraftwerken, Ertrags-Invariante `0,000`).
+- **Abschnitt 3 (Offene Punkte aus Runde 6) — bereit: ja (`0ca789d`):**
+  - `spiel/regeln/parks.gd`: Windräder (`windpark`) halten mindestens eine volle Zelle Abstand zu Wohnhäusern (`g == "Wohnen"`, `r_o + 3 * ZELLE_R`, Grund `grund.zu_nah_haus|<ort>`).
+  - `spiel/regeln/stromdaten.gd`: `Regeln.netze(s)` und `_teilzustand_fuer_netz` trennen Orte ohne Umspannwerk (`tr`) zwischen verschiedenen Spannungsebenen analog zu `RegelnNetz.erreichbar(s)`.
+  - `spiel/regeln/notfall.gd` & `regeln.gd`: `Regeln.darf_abschaltvertrag(s, ort_id) -> String` ergänzt; `spiel/regeln/netzwerk.gd`: `entlastung()` liefert bei `hochspannung_anbinden` zusätzlich alle Leitungen als Liste unter `leitungen: [{a, b, v, d}]`.
+  - `spiel/regeln/daten.gd`: `tagebau`-Radius auf `6.5` (sowie `lager_k = 4.0`, `lager_g = 4.2`) an die Modelle angeglichen — `pruefe_modelle.gd` meldet **206 Modelle, 0 Fehler**.
+  - `spiel/regeln/finanzlage.gd` & `ablauf.gd`: Monatsschnitt der Spitzenstunden-Auslastung je Leitung (`line_spitze_mix`); ab 80 % erscheint das Ereignis `leitung_knapp` (`{id, a, b, belegt, platz, auslastung}`).
+- **Abschnitt 4 (Menü und Testfassung) — bereit: ja (`71c93bd`):**
+  - `spiel/menue/neues_spiel_panel.gd` & `uebergabe.gd`: Neues Spiel mit Karte (`Buchtal` / `Nordland`), Schwierigkeit und **Einführung An / Aus** (Standard: An), übergeben als `auftrag["einfuehrung"]`.
+  - `spiel/menue/optionen.gd` & `optionen_panel.gd`: Aiden-Zeilen („Aiden erklärt Neues“ + „Einführung neu starten“) fest im Reiter „Spiel“ der Optionen — sowohl im Hauptmenü als auch im Pausemenü (`spiel.begleiter_aktiv` in `user://optionen.cfg`).
+  - `spiel/regeln/protokoll.gd` (`RegelnProtokoll`, Schalter `"spielprotokoll": true` in `spiel/daten/ideen.json`): schreibt lokal nach `user://spielstaende/protokoll_<zeit>.json` (Begleiter-Schritte/-Themen + Dauer, Jahreswerte Kasse/Ausfälle/Gebautes, Spieldauer, Fehler; nichts verschickt, kein Benutzer-/Rechnername). Knopf **„Protokoll öffnen“** im Hauptmenü, Pausemenü und in den Optionen.
+  - `spiel/menue/hauptmenue.gd`: dezente Versionsnummer (`Demo 0.7`) rechts unten.
+  - `spiel/export_presets.cfg` & `.github/workflows/windows.yml`: eigenständige `Gridmaster.exe` (`embed_pck=true`, `export_console_wrapper=0`, `include_filter="*.json"`), mit zusätzlichem `windows-latest`-Prüfjob in CI, der die exportierte `Gridmaster.exe --headless --quit-after 3` ohne Godot startet.
+- **Abschnitt 5 (Texte nach `docs/TEXTE.md`) — bereit: ja:**
+  - Alle 50 Entwicklungs-Beschreibungen (`d` und `wirkung`) in `spiel/regeln/entwicklung.gd`, alle Bauwerks-Beschreibungen in `spiel/regeln/daten.gd`, Schwierigkeiten in `r2.gd`, Kreditarten in `finanz.gd`, Baufirmen in `baufirmen.gd`, Importverträge in `handel.gd` sowie Karten- und Schwierigkeitsbeschreibungen in `spiel/menue/menue_texte_standard.json` auf vollständige, natürlich lesbare Sätze umgestellt.
+  - Alle Gedankenstriche als Pausen (`—`), abgehackten Fragmente und Werbewörter (`Effizienz`, `ideal`, `Rückgrat` u. a.) entfernt; alle Zahlen und Wirkungen gegen den Code geprüft und berichtigt (u. a. `boerse` +14 Import / +7 Export / +2 MW, `hafenhandel` +6 Export / +2 MW, `wasser_m`/`wasser_g` schalten 24/48 MW frei, `geo_sk`/`psw_sk` gelten im Gebirge für Buchtal und Nordland, `vertrag` −8 % auf Lieferverträge).
 
 ## Runde 7 – Offen
-- Abschnitt 3: Offene Punkte aus Runde 6 (`windpark`-Abstand, `netze()` nach Spannung, `darf_abschaltvertrag`, `entlastung`-Liste, `tagebau`-Radius, `leitung_knapp`)
-- Abschnitt 4: Menü und Testfassung (Einführung an/aus, Aiden-Zeilen in Optionen, Spielprotokoll, Versionsnummer, Windows-Export)
-- Abschnitt 5: Texte in `entwicklung.gd`, `daten.gd` und Menü nach `docs/TEXTE.md`
-- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt), abschließender Welt-Merge & CI
+- Abschnitt 6: Balancing (beide Karten, Nordland bis Jahr 20, `planlos` ≤ 3/10 Pleiten auf Normal / 0 auf Entspannt, Lager-Rentabilität, reine Wind- und Sonnenpartie), Doku, abschließender Welt-Merge & CI
+
+## Wünsche an andere (Runde 7)
+- **An `agent/welt` (Claude Code):**
+  - `OptionenPanel` bringt ab sofort die Aiden-Zeilen (`AidenSchalter` & `AidenNochmal`) selbst im Reiter „Spiel“ mit — der Übergang `_begleiter_in_optionen()` in `spiel/ui/oberflaeche.gd` kann entfallen (sonst erscheinen die Zeilen im Pausemenü doppelt).
+  - `MenueUebergabe.hole_auftrag()` liefert bei neuem Spiel `einfuehrung: bool` — bitte beim Spielstart auf `Begleiter.schalte(auftrag.get("einfuehrung", true))` anwenden.
+  - Für das Spielprotokoll stehen `Regeln.protokoll_begleiter(art, id, monat, dauer_offen_sek)` und `Regeln.protokoll_fehler(bereich, meldung, monat)` bereit.
 
 ## Runde 6 – Fertig
 - **Abschnitt 1 (Größere Karte `buchtal2.json`, Wasserstellen, R2-Spannungen & Spielstand-Version 3) — bereit: ja (`d0defe5`):**
