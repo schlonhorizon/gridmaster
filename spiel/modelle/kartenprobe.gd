@@ -6,6 +6,7 @@ const HANDEL := [preload("res://modelle/symbole/import.svg"), preload("res://mod
 const VORSCHAU := Vector2(76, 64)
 const LEISTE := 104.0
 
+var _zeichen: Array[Texture2D] = []
 var _alter: bool = false
 var _ausschnitte: Array[Texture2D] = []
 var _vergleich: bool = false
@@ -27,6 +28,9 @@ var _pfad: String = ""
 
 func _ready() -> void:
 	var p: Dictionary = Probe.parameter()
+	if p.has("vorrat"):
+		for art: String in preload("res://modelle/symboltafel.gd").VORRAT:
+			_zeichen.append(load("res://modelle/symbole/%s.svg" % art))
 	if DisplayServer.get_name() == "headless":
 		_ende("Für die Kartenprobe wird ein Grafiktreiber benötigt.")
 		return
@@ -280,6 +284,18 @@ func _draw() -> void:
 	var y: float = groesse.y - LEISTE
 	draw_rect(Rect2(0, y, groesse.x, LEISTE), Werte.FLAECHE)
 	draw_line(Vector2(0, y), Vector2(groesse.x, y), Werte.KONTUR, Werte.STRICH)
+	if not _zeichen.is_empty():
+		for j: int in _zeichen.size():
+			var zeichen: Texture2D = _zeichen[j]
+			var ort := Vector2((j % 5 + 0.5) * groesse.x / 5, 48 if j < 5 else y - 46)
+			for k: int in 3:
+				var seite: float = [18, 32, 48][k]
+				var mitte: Vector2 = ort + Vector2((k - 1) * 55, 0)
+				draw_circle(mitte, seite * 0.59 + 3, Werte.FLAECHE)
+				draw_texture_rect(zeichen, Rect2(mitte - Vector2.ONE * seite / 2, Vector2.ONE * seite), false)
+			var pos := Vector2((j + 0.5) * groesse.x / 10, y + 50)
+			draw_texture_rect(zeichen, Rect2(pos - Vector2.ONE * 9, Vector2(18, 18)), false)
+		return
 	var breite: float = minf(groesse.x / _liste.size(), maxf(176, _abstand * _kamera.massstab()))
 	for i: int in _liste.size():
 		var art: String = _liste[i]

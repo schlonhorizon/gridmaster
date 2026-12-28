@@ -5,7 +5,8 @@ const P := preload("res://modelle/palette.gd")
 const STROM := [
 	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 ]
-const BEDIENUNG := STROM + [
+const VORRAT := ["vorrat", "lager_k", "lager_g", "lager_o", "lieferant", "liefervertrag", "tagespreis", "versorgung", "vorrat_knapp", "lieferausfall"]
+const BEDIENUNG := STROM + VORRAT + [
 	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
 	"leitung", "problem", "anfrage", "sturm", "fertig", "geld",

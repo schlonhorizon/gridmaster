@@ -77,7 +77,7 @@ const FENSTER := [
 const RAUCH := {"oel": 1, "oel_g": 2, "geo": 1, "geo_g": 3, "bio": 1, "bio_m": 1, "atom_g": 4, "kohle_g": 3, "braun_g": 5, "gas_m": 2, "gas_g": 3, "alt": 1, "gas": 1, "kohle": 2, "braun": 3, "atom": 2, "fabrik": 1, "stahl": 2, "chemie": 1}
 const LICHT := {"grenz": 1, "stahl": 1, "rz": 1, "flug": 2}
 const ROTOREN := {"windrad": 1, "windrad_m": 1, "windrad_g": 1, "seerad": 1, "seerad_g": 1, "wind_m": 3, "wind_g": 5, "off_g": 5, "wind": 2, "off": 3}
-const SYMBOLE := [
+const SYMBOLE := preload("res://modelle/symboltafel.gd").VORRAT + [
 	"import", "export", "reserve", "abgeregelt", "stadt", "industrie", "speicher", "notfall",
 	"firma_1", "firma_2", "firma_3", "firma_4",
 	"rohstoffe", "auftrag",
