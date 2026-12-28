@@ -6,7 +6,7 @@
 
 ## Runde 7
 
-**Bereit zum Einbauen:** nein, Abschnitte 4 bis 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
+**Bereit zum Einbauen:** nein, Abschnitte 5 und 6 fehlen noch. Der Branch ist nach jedem Schritt für sich spielbar.
 
 ### Fertig
 - **1. Aiden im richtigen Moment**
@@ -38,6 +38,20 @@
 | Karte, Bilder je Sekunde | 54 bis 60 | 60 |
 | Netzplan, Bilder je Sekunde | 37 bis 39 | 60 bis 61 |
 | Längstes Bild beim Monatswechsel | 452 bis 552 ms | 136 bis 185 ms |
+- **4. Bisher ungeprüft, jetzt mit der Maus ausgeführt** (Mausklicks per Skript, Bilder angesehen)
+
+| Was | Ergebnis | Behoben |
+|---|---|---|
+| Seewindpark aufziehen und bauen | geht | |
+| Tagebau aufziehen und bauen | geht | |
+| Park nur zum Teil bauen, später nachbauen | geht | |
+| Park erweitern | geht | Abseits des Parks passierte wortlos nichts, jetzt steht „Fläche direkt neben dem Park aufziehen.“ da |
+| Vorschlag zur Entlastung ausführen | geht, auch mit zwei Leitungen auf einen Klick | Schon Bestelltes wird nicht noch einmal angeboten, eine zweite Leitung im Bau steht im Fenster |
+| Abriss am Ende eines Plans | geht, nach dem Bau ist die alte Leitung weg | Bis dahin steht im Fenster, dass sie abgerissen wird |
+| Doppelleitung mit defektem Stromkreis | trägt weiter, Reparieren angeboten | Die Problemliste meldete „umgestürzt, 1 Ort ohne Strom“ |
+| Aiden in den Optionen aus und wieder an | geht, er macht beim selben Schritt weiter | |
+
+- **Neue Regeln eingebaut** (`0dc2188`): Einführung an oder aus aus dem Menü, Aiden-Zeilen kommen aus den Optionen der Regeln, Spielprotokoll mit Schritten, Themen, Dauer und Fehlern, `darf_abschaltvertrag`, `entlastung().leitungen`.
 
 ### Wann kam welches Thema?
 Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht an die Einführung und öffnet jeden Monat etwas anderes, „folgt“ macht alles mit. Gelesen wurde ohne Pause, darum kommen Themen hier dichter als bei einem Menschen. Kein Thema kam später als einen Monat.
@@ -63,10 +77,12 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 | Kälte, Abregeln | nicht eingetreten | 22 / 22, 26 / 26 |
 
 ### Offen
-- Abschnitte 4 bis 6.
+- Abschnitte 5 und 6.
 - Beim Monatswechsel bleibt auf Nordland ein Ruckler von 136 bis 185 ms.
 
 ### Selbst entschieden
+- „Einführung aus“ lässt nur die 15 Schritte weg. Die Themen kommen trotzdem, ganz aus geht in den Optionen.
+- Fehler im Spiel landen im Protokoll, jeder einmal, mit Datei und Zeile.
 - Der Bezug eines Lagers zeigt Förderung und Verträge nur mit ihrer Menge. Die Regeln verteilen beides selbst, ein Anteil je Quelle hätte keine Wirkung. Einstellbar ist der Einkauf zum Tagespreis in fünf Stufen.
 - Der Preisverlauf zeigt auch die nächsten 12 Monate. So sieht man, wann Füllen günstig ist.
 - Wartet ein Thema auf seine 20 Sekunden, läuft die Zeit höchstens in Stufe 1. In Stufe 3 dauert ein Monat nur 5 Sekunden, sonst käme es Monate zu spät.
@@ -81,8 +97,8 @@ Zwei Partien per Skript mit Mausklicks auf Buchtal. „Eigen“ hält sich nicht
 - **regeln:** Die Welt rechnet `RegelnFinanzlage.monatsmix` nebenher und legt das Ergebnis in `_cache_mix_sig` und `_cache_mix_erg`. Bitte eine eigene Funktion dafür, damit niemand von außen in den Zwischenspeicher greift.
 - **regeln:** `reicht_monate` teilt nur den Vorrat durch den Verbrauch, ohne Zugang. Die Oberfläche nimmt darum `vorrat_verlauf().leer_im`. `vorrat_knapp` kommt aus demselben Grund auch bei Lagern, die gut versorgt sind.
 - **regeln:** `anteil` bei `foerderung` und `vertrag` wirkt nicht: Schritt c und d in `_berechne_lager_zugaenge` geben den Rest sofort demselben Lager, das erste nach Kennung bekommt alles. Wenn Leon Verträge auf Lager aufteilen soll, müsste der Rest erst nach allen Anteilen verteilt werden. Dann baue ich die Prozente ein.
-- **regeln:** Einführung an oder aus bitte als `s.einfuehrung` (1 oder 0) in den neuen Spielstand. Ohne das Feld läuft sie.
-- **regeln:** Für das Spielprotokoll steht alles in `s.begleiter.verlauf`: `{id, art: schritt|thema, durch: klick|spiel, aus: Monat des Auslösers, m: Monat der Anzeige, sek: wie lange offen}`.
+- **regeln:** `hauptmenue.gd` setzt bei „Einführung aus“ auch `begleiter_aktiv` auf falsch. Die Themen sollen aber trotzdem kommen, so steht es auch im Menü. Im Spiel wirkt der Wert nicht, in den Optionen des Hauptmenüs steht er danach falsch.
+- **regeln:** Der Mangel heißt auch dann `umgestuerzt`, wenn nur ein Stromkreis einer Doppelleitung ausgefallen ist. Die Oberfläche zeigt ihn als fehlende Leistung.
 - **Leon:** Die Themen haben in der Datei keine Überschrift. Für „Schon erklärt“ stehen sie in `texte.json` unter `thema.ID`. Ein freiwilliges Feld `name` in `begleiter.json` geht vor, ohne beides steht dort der erste Satz.
 
 ### Nicht getestet
