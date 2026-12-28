@@ -36,3 +36,15 @@ Alle verwendeten Fremdaufnahmen stehen auf der jeweiligen verlinkten Quellseite 
 | [warnung.ogg](./warnung.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_wood_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `gong_02.ogg` | CC0 |
 | [notfall.ogg](./notfall.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_metal_hit_02.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx) · `gong_02.ogg` | CC0 |
 | [geld.ogg](./geld.ogg) | [Kenney](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) · `chips-stack-2.ogg`<br>[Kenney](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) · `click2.wav` | CC0 |
+
+## Kraftwerke
+
+| Datei | Herkunft und Ausgangsmaterial | Lizenz |
+|---|---|---|
+| [gas.ogg](./gas.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_02.ogg`<br>[Eigensynthese](./gas.ogg) · Luftströmung<br>[Eigensynthese](./gas.ogg) · Motor | CC0 |
+| [kohle.ogg](./kohle.ogg) | [YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_01.ogg`<br>[Eigensynthese](./kohle.ogg) · Luftströmung | CC0 |
+| [kernkraft.ogg](./kernkraft.ogg) | [rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_04.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_01.ogg`<br>[Eigensynthese](./kernkraft.ogg) · Motor<br>[Eigensynthese](./kernkraft.ogg) · Luftströmung | CC0 |
+| [bio.ogg](./bio.ogg) | [YCbCr](https://opengameart.org/content/generator-loop) · `loop_generator_1.mp3`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_machine_03.ogg`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_03.ogg` | CC0 |
+| [wind.ogg](./wind.ogg) | [Eigensynthese](./wind.ogg) · Luftströmung<br>[Eigensynthese](./wind.ogg) · Motor | Eigenproduktion |
+| [wasser.ogg](./wasser.ogg) | [Thimras](https://opengameart.org/content/park-ambiences) · `park_ambience_river.wav`<br>[rubberduck](https://opengameart.org/content/100-cc0-sfx-2) · `sfx100v2_loop_water_02.ogg`<br>[Eigensynthese](./wasser.ogg) · Motor | CC0 |
+| [trafo.ogg](./trafo.ogg) | [Eigensynthese](./trafo.ogg) · Transformator mit Netzfrequenz und Obertönen<br>[Eigensynthese](./trafo.ogg) · Luftströmung | Eigenproduktion |
