@@ -74,31 +74,50 @@ const HOECHSTENS := 9
 static func _quellen(z: Array) -> void:
 	var j := Spiel.strom_jetzt()
 	var orte: Array = Spiel.strom_orte().quellen
+	z.append(["", "Spalten", [Texte.t("begriff.jetzt"), Texte.t("begriff.moeglich"), Texte.t("begriff.installiert")]])
 	if orte.size() <= HOECHSTENS:
 		for o: Dictionary in orte:
 			var w := Spiel.ort(o.id)
 			var src: String = Spiel.art(w).src
-			z.append([w.n, "Reihe", Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, o.mw)), Texte.mw_rund(o.hoechst)]), Werte.QUELLE.get(src, Werte.LEISE), Werte.TEXT, src])
+			z.append([w.n, "Spalten", _drei(o.mw, o.moeglich, o.hoechst), Werte.QUELLE.get(src, Werte.LEISE), Werte.TEXT, src])
+			if float(o.abgeregelt) > 0.05:
+				z.append([abgeregelt(o.abgeregelt, o.grund), "Klein", Werte.WARN])
 	else:
 		var je := {}
 		for o: Dictionary in orte:
 			var src: String = Spiel.art(Spiel.ort(o.id)).src
 			if not je.has(src):
-				je[src] = [0.0, 0.0, 0]
+				je[src] = [0.0, 0.0, 0, 0.0, 0.0, ""]
 			je[src][0] += maxf(0.0, o.mw)
 			je[src][1] += float(o.hoechst)
 			je[src][2] += 1
+			je[src][3] += float(o.moeglich)
+			je[src][4] += float(o.abgeregelt)
+			if o.grund:
+				je[src][5] = o.grund
 		for src: String in Werte.FOLGE:
 			if je.has(src):
-				z.append([Texte.t("begriff.mal", [je[src][2], Texte.t("quelle." + src)]), "Reihe", Texte.t("begriff.von_mw", [Texte.zahl(je[src][0]), Texte.mw_rund(je[src][1])]), Werte.QUELLE[src], Werte.TEXT, src])
+				z.append([Texte.t("begriff.mal", [je[src][2], Texte.t("quelle." + src)]), "Spalten", _drei(je[src][0], je[src][3], je[src][1]), Werte.QUELLE[src], Werte.TEXT, src])
+				if je[src][4] > 0.05:
+					z.append([abgeregelt(je[src][4], je[src][5]), "Klein", Werte.WARN])
 	if float(Spiel.strom.netz.import_max) > 0.0:
-		z.append([marke("import"), "Reihe", Texte.t("begriff.von_mw", [Texte.zahl(j.import), Texte.mw_rund(Spiel.strom.netz.import_max)]), Werte.QUELLE.imp])
+		z.append([Texte.t("begriff.import"), "Spalten", _drei(j.import, Spiel.strom.netz.import_max, Spiel.strom.netz.import_max), Werte.QUELLE.imp])
+	z.append(["", "Strich"])
 	if float(j.abgeregelt) > 0.05:
 		z.append([marke("abgeregelt"), "Reihe", Texte.mw(j.abgeregelt), Werte.STROM])
 	if float(j.nicht_an) > 0.0:
 		z.append([Texte.t("begriff.nicht_an"), "Reihe", Texte.mw(j.nicht_an), Werte.WARN, Werte.WARN])
 	if float(j.fehlt) > 0.0:
 		z.append([Texte.t("begriff.fehlt"), "Reihe", Texte.mw(j.fehlt), Werte.OHNE, Werte.ROT])
+
+
+static func _drei(mw: float, moeglich: float, hoechst: float) -> Array:
+	return [Texte.zahl(maxf(0.0, mw)), Texte.zahl(moeglich), Texte.mw_rund(hoechst)]
+
+
+## „4 MW abgeregelt, Leitung voll“
+static func abgeregelt(mw: float, grund: String) -> String:
+	return Texte.t("begriff.weg_" + (grund if grund in ["leitung", "schaden"] else "ueberschuss"), [Texte.mw(mw)])
 
 
 static func _abnehmer(z: Array) -> void:

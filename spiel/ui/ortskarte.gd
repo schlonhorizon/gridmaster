@@ -166,7 +166,7 @@ func _abreissen(was: Dictionary) -> void:
 
 
 ## Ein Text, der mit der Uhr laeuft.
-func _laufend(l: Label, f: Callable) -> void:
+static func laufend(l: Label, f: Callable) -> void:
 	l.text = f.call()
 	var u := Timer.new()
 	u.wait_time = 0.2
@@ -238,7 +238,7 @@ func _linie(l: Dictionary) -> void:
 	if not reihe.is_empty():
 		_kurven([{name = "", werte = reihe, ton = Werte.LEISE, art = "flaeche"}])
 	var satz := _satz("")
-	_laufend(satz, func() -> String:
+	laufend(satz, func() -> String:
 		var x := Spiel.leitung(id)
 		return Texte.t("ort.von", [Texte.zahl(absf(Spiel.fluss(x))), Texte.mw_rund(Spiel.kapazitaet(x))]) if not x.is_empty() else "")
 	if Spiel.kommt_weg(id):

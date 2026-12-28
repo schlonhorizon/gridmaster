@@ -265,6 +265,9 @@ func frische_auf() -> void:
 
 
 func _beschreibe() -> void:
+	## Windparks gibt es in Staenden mit den alten Regeln noch nicht.
+	if _letzt is String and _groessen(_letzt).is_empty():
+		_letzt = alle()[0] if not alle().is_empty() else 0
 	var e: Variant = _letzt
 	_name = titel(e)
 	_preis_ton = Werte.TEXT

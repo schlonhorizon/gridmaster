@@ -244,6 +244,11 @@ static func zeile_ort(w: Dictionary) -> Array:
 	if t.t == "g":
 		if not Spiel.d.gen.has(w.id):
 			return [Texte.t("tipp.ohne"), Werte.WARN]
+		if str(t.src) in ["wind", "solar", "wasser", "bat", "psw"]:
+			var m := Spiel.moeglich(w.id)
+			if float(m.abgeregelt) > 0.05:
+				return [Begriffe.abgeregelt(m.abgeregelt, m.grund), Werte.WARN]
+			return [Texte.t("tipp.liefert_moeglich", [Texte.mw(maxf(0.0, Spiel.leistung(w.id))), Texte.mw(m.moeglich)])]
 		return [Texte.t("tipp.liefert", [Texte.mw(Spiel.leistung(w.id)), Texte.mw(w.get("mw", t.get("mw", 0.0)))])]
 	if t.t == "r":
 		return [LeisteBauen.rohstoffzeile(w.k, w)]

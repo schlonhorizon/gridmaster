@@ -6,6 +6,7 @@ extends Control
 ## Inhalt ist ein Text, eine Liste von Zeilen oder eine Funktion, die eins davon liefert. Zeilen:
 ##   [Text, Variante, Farbe]             Text, mit [begriff:Wort] darin ueberfahrbar
 ##   [links, "Reihe", rechts, Farbfeld, Farbe rechts, Art]   Name und Zahl
+##   [links, "Spalten", [a, b, c], Farbfeld, Farbe rechts, Art]   Name und drei Zahlen, fuer den Kopf ohne Farbfeld
 ##   ["", "Strich"]                      feine Linie
 ##   ["", "Lage", [hat, braucht, quellen]]   zwei Balken
 
@@ -174,6 +175,8 @@ class Blatt:
 				return Lagebild.neu(z[2][0], z[2][1], z[2][2])
 			"Reihe":
 				return Reihe.neu(z)
+			"Spalten":
+				return Spalten.neu(z)
 			"Strich":
 				var s := Stil.strich()
 				var m := MarginContainer.new()
@@ -239,6 +242,32 @@ class Ring:
 		draw_arc(m, 6.5, 0, TAU, 32, Color(Werte.KONTUR, 0.6), 2.5, true)
 		if voll > 0.0:
 			draw_arc(m, 6.5, -PI * 0.5, -PI * 0.5 + TAU * voll, 32, Werte.TEXT, 2.5, true)
+
+
+## Name links, rechts drei Zahlen untereinander ausgerichtet
+class Spalten:
+	extends Control
+	const BREIT := 420.0
+	const RECHTS: Array[float] = [232.0, 346.0, 420.0]
+	var _z: Array
+
+	static func neu(z: Array) -> Spalten:
+		var s := Spalten.new()
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s._z = z
+		s.custom_minimum_size = Vector2(BREIT, Reihe.HOCH)
+		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		return s
+
+	func _draw() -> void:
+		var kopf: bool = str(_z[0]).is_empty()
+		var x := 0.0
+		if _z.size() > 3 and (_z[3] as Color).a > 0.0:
+			Streifen.stueck(self, Rect2(0, 5, 11, 11), _z[5] if _z.size() > 5 else "", _z[3])
+			x = 18.0
+		Stil.schreibe(self, Stil.kuerze(_z[0], RECHTS[0] - 48.0 - x, Werte.KLEIN), Vector2(x, 15), Werte.KLEIN, Werte.MITTEL, Werte.LEISE)
+		for i in 3:
+			Stil.schreibe(self, str(_z[2][i]), Vector2(RECHTS[i], 15), Werte.KLEIN, Werte.MITTEL if kopf else Werte.FETT, Werte.LEISE if kopf else _z[4] if i == 0 and _z.size() > 4 else Werte.TEXT, 1.0)
 
 
 ## Name links, Zahl rechts, wahlweise ein Farbfeld davor. Der Name darf ein Begriff sein: [reserve:Reserve]

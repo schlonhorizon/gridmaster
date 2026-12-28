@@ -28,21 +28,23 @@ func baue() -> void:
 	var z: Array = []
 	for g: Dictionary in _gruppen(alle):
 		var mw := 0.0
+		var jetzt := 0.0
 		var geld := 0.0
 		var stufe := 3
 		for w: Dictionary in g.orte:
-			mw += _mw(w)
+			mw += _hoechst(w)
+			jetzt += _jetzt(w)
 			geld += float(Spiel.ertrag(w).get("ausgaben", 0.0))
 			if not Spiel.art(w).get("priv", 0):
 				stufe = mini(stufe, Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert))
 		z.append(gruppenkopf(g, Texte.t("lw.n_kraftwerk_1" if g.orte.size() == 1 else "lw.n_kraftwerk_n", [g.orte.size()]),
-			[null, Texte.mw_rund(mw), null, Texte.geld(geld), null, [Texte.t("ort.zustand_%d" % stufe), ZUSTAND[stufe]] if r2 and stufe < 2 else null], alle.size() > VIELE))
+			[null, Texte.mw_rund(jetzt), Texte.mw_rund(mw), null, Texte.geld(geld), null, [Texte.t("ort.zustand_%d" % stufe), ZUSTAND[stufe]] if r2 and stufe < 2 else null], alle.size() > VIELE))
 		for w: Dictionary in g.orte:
 			z.append(_reihe(w, r2))
-	var kopfzeile: Array = [[Texte.t("brett.werk"), 2.7], [Texte.t("brett.leistung"), 1.0, true], [Texte.t("lw.genutzt"), 1.7], [Texte.t("lw.kosten_monat"), 1.35, true], [Texte.t("lw.je_mwh_kopf"), 1.0, true]]
+	var kopfzeile: Array = [[Texte.t("brett.werk"), 2.7], [Texte.t("begriff.jetzt"), 0.9, true], [Texte.t("begriff.installiert"), 1.05, true], [Texte.t("lw.genutzt"), 1.5], [Texte.t("lw.kosten_monat"), 1.35, true], [Texte.t("lw.je_mwh_kopf"), 1.0, true]]
 	if r2:
 		kopfzeile.append([Texte.t("ort.zustand"), 1.2, true])
-	liste(sp[0], ["feld", "art", "eigen", "zustand"], kopfzeile, z, 1)
+	liste(sp[0], ["feld", "art", "eigen", "zustand"], kopfzeile, z, 2)
 	_werk(sp[1], Spiel.ort(merk.wahl))
 
 
@@ -70,8 +72,8 @@ func _reihe(w: Dictionary, r2: bool) -> Dictionary:
 		stand = [Texte.t("brett.ohne"), Werte.WARN]
 	elif bat:
 		stand = [Texte.t("lw.speichert"), Werte.LEISE]
-	var zellen: Array = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw_rund(_mw(w)), stand, Texte.geld(n), Texte.t("ort.euro", [roundi(k)]) if k > 0.0 else "–"]
-	var sortier: Array = [null, _mw(w), last, n, k]
+	var zellen: Array = [{bild = Modellbilder.bild(Groessen.form(w)), text = w.n}, Texte.mw(_jetzt(w)) if Spiel.d.gen.has(w.id) else "–", Texte.mw_rund(_hoechst(w)), stand, Texte.geld(n), Texte.t("ort.euro", [roundi(k)]) if k > 0.0 else "–"]
+	var sortier: Array = [null, _jetzt(w), _hoechst(w), last, n, k]
 	if r2:
 		var st := Ortsfenster.zustand_stufe(Spiel.R.zustand(Spiel.s, w).wert)
 		var fremd: bool = Spiel.art(w).get("priv", 0)
@@ -84,6 +86,15 @@ func _reihe(w: Dictionary, r2: bool) -> Dictionary:
 
 static func _mw(w: Dictionary) -> float:
 	return float(w.get("mw", Spiel.art(w).get("mw", 0.0)))
+
+
+## Hoechstleistung an diesem Standort. Das Typenschild steht rechts neben der Bauart.
+static func _hoechst(w: Dictionary) -> float:
+	return float(Spiel.moeglich(w.id).hoechst) if Spiel.d.gen.has(w.id) else _mw(w)
+
+
+static func _jetzt(w: Dictionary) -> float:
+	return maxf(0.0, Spiel.leistung(w.id)) if Spiel.d.gen.has(w.id) else 0.0
 
 
 func _werk(v: VBoxContainer, w: Dictionary) -> void:
@@ -100,6 +111,13 @@ func _werk(v: VBoxContainer, w: Dictionary) -> void:
 			v.add_child(Stil.text(Texte.t("ort.defekt"), "Fett", Werte.ROT))
 		else:
 			v.add_child(Stil.text(Texte.t("ort.ohne_leitung" if Spiel.leitungen_von(w.id).is_empty() else "ort.leitung_im_bau"), "Fett", Werte.WARN))
+	if Spiel.d.gen.has(w.id):
+		var m := Spiel.moeglich(w.id)
+		zeile(v, "begriff.jetzt", Texte.mw(maxf(0.0, Spiel.leistung(w.id))))
+		zeile(v, "begriff.moeglich", Texte.mw(m.moeglich))
+		zeile(v, "begriff.installiert", Texte.mw_rund(m.hoechst))
+		if float(m.abgeregelt) > 0.05:
+			v.add_child(Stil.text(Begriffe.abgeregelt(m.abgeregelt, m.grund), "Fett", Werte.WARN))
 	zeile(v, "lw.strom_monat", Texte.tausend(float(e.get("mwh_monat", 0.0))))
 	for x: Array in [["brennstoff", "lw.brennstoff"], ["co2", "lw.co2"], ["ppa", "brett.fremd"], ["unterhalt", "lw.unterhalt"]]:
 		if float(e.get(x[0], 0.0)) > 0.5:

@@ -1034,7 +1034,7 @@ func moeglich(id: String) -> Dictionary:
 	if q.is_empty():
 		return {moeglich = mw, hoechst = hoechstleistung(ort(id)), abgeregelt = 0.0, grund = ""}
 	var weg := zur_zeit(q.abgeregelt)
-	return {moeglich = maxf(mw, zur_zeit(q.moeglich)), hoechst = maxf(float(q.hoechst), mw), abgeregelt = weg if weg > Strombild.NICHTS else 0.0, grund = q.grund}
+	return {moeglich = maxf(mw, zur_zeit(q.moeglich)), hoechst = maxf(maxf(float(q.hoechst), hoechstleistung(ort(id))), mw), abgeregelt = weg if weg > Strombild.NICHTS else 0.0, grund = "schaden" if (strom.schaden.werke as Array).has(id) else q.grund}
 
 
 ## So viel liefert ein Kraftwerk hier hoechstens. Ein guter Standort bringt mehr als das Typenschild.

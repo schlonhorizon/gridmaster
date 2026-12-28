@@ -510,9 +510,19 @@ func _erzeuger(w: Dictionary, t: Dictionary) -> void:
 	if speicher:
 		reihen.append({art = "", name = Texte.t("ort.laedt_wort"), werte = rein, farbe = Werte.INDUSTRIE})
 	_tageskurve(reihen, [{wert = hoechst, text = Texte.t("kurve.hoechstens", [Texte.mw(hoechst)]), farbe = Werte.TEXT, strich = true}])
+	## Bei Wind, Sonne, Wasser und Speichern haengt es vom Wetter oder vom Ladestand ab, was gerade geht.
+	var wechselt := speicher or src in ["wind", "solar", "wasser"]
 	_zeile("ort.speichert_jetzt" if speicher else "ort.erzeugt_jetzt", func() -> String:
 		var v := Spiel.leistung(id)
-		return Texte.t("ort.laedt", [Texte.mw(-v)]) if v < -0.05 else Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, v)), Texte.mw_rund(hoechst)]))
+		return Texte.t("ort.laedt", [Texte.mw(-v)]) if v < -0.05 else Texte.mw(maxf(0.0, v)) if wechselt else Texte.t("begriff.von_mw", [Texte.zahl(maxf(0.0, v)), Texte.mw_rund(hoechst)]))
+	if wechselt:
+		_zeile("begriff.moeglich", func() -> String: return Texte.mw(Spiel.moeglich(id).moeglich))
+		_zeile("begriff.installiert", Texte.mw_rund(hoechst))
+		var weg := _satz("", "Fett", Werte.WARN)
+		Ortskarte.laufend(weg, func() -> String:
+			var m := Spiel.moeglich(id)
+			weg.visible = float(m.abgeregelt) > 0.05
+			return Begriffe.abgeregelt(m.abgeregelt, m.grund))
 	var x: Dictionary = Spiel.R.ortsdaten(Spiel.s, id)
 	if speicher:
 		_zeile("ort.geladen", func() -> String: return Texte.t("ort.geladen_wert", [roundi(Spiel.jetzt("soc") * 100.0), Texte.tausend(t.mwh)]))
