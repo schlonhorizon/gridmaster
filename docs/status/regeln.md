@@ -26,9 +26,14 @@
   - Notvorrat `fuellen.not` (Standard `25 %`, bis `0 %` einstellbar): bleibt im normalen Winter geschützt (Kraftwerk kauft Rest direkt), wird in einer Gaskrise oder bei Lieferausfall freigegeben.
   - `lager().direkt_aufschlag_tsd` weist den tatsächlichen Direktkauf-Aufschlag der zugeordneten Kraftwerke aus; `lager_vorschau()` rechnet mit Winterbedarf, realistischer Jahresersparnis `spart_jahr` und `0.0` bei fehlenden Kraftwerken in Reichweite.
   - Alte Prüfung `R7.2 Reserve mit und ohne Vorrat` ersetzt + 5 neue Prüfungen `R9.5.1`–`R9.5.5`: **160 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
+- **Abschnitt 6 (Lieferverträge) — bereit: ja:**
+  - `spiel/regeln/rohstoffe.gd`: Laufzeiten 1 / 3 / 5 Jahre (Rabatt `3 %` / `5 %`), automatische Verlängerung (`verlaengern`, Standard `true`) zum dann gültigen Preis (`liefervertrag_verlaengert`), Hinweis `liefervertrag_bald` exakt 2 Monate vor Ablauf mit altem & neuem Preis.
+  - Kündigung (`kuendige_liefervertrag`) bucht `kuendigungskosten` (= 3 Monatsgebühren) ab.
+  - Vertrag ohne Lager beliefert Kraftwerke direkt (`gedeckt_aus_vertrag`), spart den Direktaufschlag und zählt voll in `krisenreserve()`, ohne je die normale `reserve()` zu verändern.
+  - `lieferanten().vertrag` weist Überbestellung (`zu_viel_mwh`, `zu_viel_kosten`) aus; `vertrag_vorschau()` empfiehlt mit `menge_rat` den ruhigen Monat (25.-Perzentil der letzten 12 Monate aus `roh_verbrauch_hist`) und rechnet `{kosten_jahr, tagespreis_jahr, krise_jahr, gebuehr_monat, menge_rat}` über 12 Monate gegen die realen Kraftwerke & Lager durch (4 % Genauigkeit gegen echte 12-Monats-Partie).
+  - 7 neue Prüfungen `R9.6.1`–`R9.6.7`: **167 OK, 0 Fehler** (`Verlauf 77` & `231` = `0.000000`).
 
 ## Runde 9 – Offen
-- Abschnitt 6: Lieferverträge (Verlängerung, `liefervertrag_bald`, Kündigungskosten, Vertrag ohne Lager, `vertrag_vorschau`, `menge_rat`) + Prüfungen
 - Abschnitt 7: Quellen `moeglich`/`abgeregelt`/`abregeln_grund` & sinnvoller Batterie-Einsatz über Spitzenstunden
 - Abschnitt 2: Strenge Küstenregel & Einrasten für `kohlehafen`
 - Abschnitt 10: Doppeltes Jahr im Protokoll beheben, Versionsnummer `Demo 0.8`, Balancing auf beiden Karten & finaler Welt-Merge

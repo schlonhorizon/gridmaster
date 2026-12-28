@@ -447,6 +447,53 @@ static func _laufzeit_rabatt(jahre: int) -> float:
 	return 1.0
 
 
+static func _aktueller_lieferanten_preis(s: Dictionary, lid: String, roh: String, jahre: int = 1) -> float:
+	var r2: bool = RegelnR2.ist_r2(s)
+	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
+	var hat_vt_skill: bool = r2 and RegelnDaten.hat_faehigkeit(s, "vertrag")
+	var basis_p: float = marktpreis(s, roh)
+	var jahre_eff: int = jahre if LAUFZEIT_RABATT.has(jahre) else 1
+	for vorl: Dictionary in LIEFERANTEN_KATALOG.get(roh, []):
+		if String(vorl["id"]) == lid:
+			var braucht_hafen: bool = bool(vorl.get("hafen", false))
+			var p_fak: float = float(vorl["preis_fak"])
+			if roh == "steinkohle" and hat_hafen and not braucht_hafen:
+				p_fak *= 0.90
+			if hat_vt_skill:
+				p_fak *= 0.92
+			var angebot_p: float = RegelnLand.runde_stellen(basis_p * p_fak, 1)
+			return RegelnLand.runde_stellen(angebot_p * _laufzeit_rabatt(jahre_eff), 1)
+	return RegelnLand.runde_stellen(basis_p * _laufzeit_rabatt(jahre_eff), 1)
+
+
+static func _ruhiger_monat_verbrauch(s: Dictionary, roh: String) -> float:
+	# Empfohlene Vertragsmenge: Verbrauch eines ruhigen Monats der letzten 12 (25.-Perzentil),
+	# statt Spitzen- oder Vormonat. So fallen moeglichst wenig 15-%-Gebuehren fuer ungenutzte Mengen an.
+	var hist_map: Dictionary = s.get("roh_verbrauch_hist", {})
+	var raw_h: Array = hist_map.get(roh, []) if hist_map.has(roh) and hist_map[roh] is Array else []
+	var werte: Array[float] = []
+	for v_v: Variant in raw_h:
+		var fv: float = float(v_v)
+		if fv > 1.0:
+			werte.append(fv)
+	var roh_rat: float = 0.0
+	if werte.size() >= 3:
+		werte.sort()
+		var idx: int = int(floor(float(werte.size() - 1) * 0.25))
+		roh_rat = werte[idx]
+	else:
+		var sites: Dictionary = s.get("sites", {})
+		for sid: String in sites:
+			var o: Dictionary = sites[sid]
+			if String(o.get("st", "")) == "ok" and kraftwerk_roh(o) == roh:
+				roh_rat += _kraftwerk_bedarf_schaetzung(s, o, false) * 0.78
+	if roh_rat <= 1.0:
+		return 0.0
+	if roh_rat >= 500.0:
+		return RegelnLand.js_round(roh_rat / 100.0) * 100.0
+	return RegelnLand.js_round(roh_rat / 10.0) * 10.0
+
+
 static func lieferanten(s: Dictionary, roh: String) -> Array:
 	var erg: Array = []
 	if not LIEFERANTEN_KATALOG.has(roh):
@@ -456,6 +503,17 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 	var hat_vt_skill: bool = r2 and RegelnDaten.hat_faehigkeit(s, "vertrag")
 	var basis_p: float = marktpreis(s, roh)
 	var sm: int = int(s.get("m", 0))
+	var hat_akt_vt: bool = false
+	for v_chk: Variant in s.get("liefervertraege", []):
+		if v_chk is Dictionary and String((v_chk as Dictionary).get("roh", "")) == roh and int((v_chk as Dictionary).get("rest_monate", 0)) > 0:
+			hat_akt_vt = true
+			break
+	var vt_rest_map: Dictionary = {}
+	if r2 and hat_akt_vt:
+		var d_vt: Dictionary = RegelnFinanzlage.monatsmix(s)
+		var sim_vt: Dictionary = _simuliere_monat(s, d_vt, false, [])
+		vt_rest_map = sim_vt.get("vertrag_rest", {})
+
 	for vorl: Dictionary in LIEFERANTEN_KATALOG[roh]:
 		var lid: String = String(vorl["id"])
 		var braucht_hafen: bool = bool(vorl.get("hafen", false))
@@ -486,16 +544,22 @@ static func lieferanten(s: Dictionary, roh: String) -> Array:
 		var vt_out: Variant = null
 		if vt_raw is Dictionary:
 			var vd: Dictionary = vt_raw
+			var vid_a: String = String(vd["id"])
 			var rest_m: int = int(vd["rest_monate"])
+			var p_akt: float = float(vd["preis"])
+			var ungenutzt: float = maxf(0.0, float(vt_rest_map.get(vid_a, 0.0)))
+			var ungenutzt_kosten: float = ungenutzt * p_akt * 0.15 * 0.001
 			vt_out = {
-				"id": String(vd["id"]),
+				"id": vid_a,
 				"roh": String(vd["roh"]),
 				"menge": float(vd["menge"]),
-				"preis": float(vd["preis"]),
+				"preis": p_akt,
 				"rest_monate": rest_m,
 				"ende_monat": int(vd.get("ende_monat", sm + rest_m)),
 				"jahre": int(vd.get("jahre", 1)),
 				"verlaengern": bool(vd.get("verlaengern", true)),
+				"zu_viel_mwh": RegelnLand.runde_stellen(ungenutzt, 1),
+				"zu_viel_kosten": RegelnLand.runde_stellen(ungenutzt_kosten, 1),
 			}
 		erg.append({
 			"id": lid,
@@ -589,26 +653,164 @@ static func kuendigungskosten(s: Dictionary, id: String) -> float:
 
 static func vertrag_vorschau(s: Dictionary, lieferant: String, roh: String, menge: float, jahre: int = 1) -> Dictionary:
 	var jahre_eff: int = jahre if LAUFZEIT_RABATT.has(jahre) else 1
-	var preis_vt: float = marktpreis(s, roh) * _laufzeit_rabatt(jahre_eff)
-	for l_d: Dictionary in lieferanten(s, roh):
-		if String(l_d["id"]) == lieferant:
-			for lz: Dictionary in l_d.get("laufzeiten", []):
-				if int(lz["jahre"]) == jahre_eff:
-					preis_vt = float(lz["preis"])
-					break
-			break
+	var preis_vt: float = _aktueller_lieferanten_preis(s, lieferant, roh, jahre_eff)
 	var m_eff: float = maxf(0.0, menge)
 	var geb_mon: float = m_eff * preis_vt * 0.15 * 0.001
-	var basis_p: float = marktpreis(s, roh)
-	var kosten_j: float = m_eff * 12.0 * preis_vt * 0.001
-	var tag_j: float = m_eff * 12.0 * basis_p * 0.001
-	var krise_j: float = tag_j * (1.45 if roh == "gas" else 1.25)
+	var menge_rat: float = _ruhiger_monat_verbrauch(s, roh)
+
+	var sm: int = int(s.get("m", 0))
+	var km_akt: int = kalender_monat(sm)
+	var hat_hafen: bool = hafen_kapazitaet(s) > 0.0
+	var aufschlag: float = _direkt_aufschlag_fuer(s)
+	var kap_roh: float = lager_kapazitaet(s, roh)
+	var hat_lager: bool = kap_roh > 0.1
+	var stand_start: float = 0.0
+	var not_sum: float = 0.0
+	var sites: Dictionary = s.get("sites", {})
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) == "ok" and ist_lager(String(o["k"])) and lager_roh(o) == roh:
+			var kl: float = float(RegelnDaten.ARTEN[o["k"]]["kap"])
+			stand_start += clampf(float(o.get("stand", 0.0)), 0.0, kl)
+			var fl: Dictionary = o.get("fuellen", {"ziel": 0.9, "ab": 4, "bis": 10, "not": 0.25})
+			not_sum += kl * clampf(float(fl.get("not", 0.25)), 0.0, 1.0)
+
+	# Aktuellen realen Monatsverbrauch dieses Brennstoffs ermitteln (inkl. alt-Anteil fuer Direktaufschlag)
+	var d_akt: Dictionary = RegelnFinanzlage.monatsmix(s) if RegelnR2.ist_r2(s) else RegelnBilanz._heute_gecached(s)
+	var verb_akt: float = 0.0
+	var verb_alt_akt: float = 0.0
+	for sid: String in sites:
+		var o: Dictionary = sites[sid]
+		if String(o.get("st", "")) == "ok" and kraftwerk_roh(o) == roh:
+			var v_o: float = _kraftwerk_bedarf_aus_d(s, o, d_akt)
+			verb_akt += v_o
+			if String(o["k"]) == "alt":
+				verb_alt_akt += v_o
+	if verb_akt <= 1.0:
+		for sid: String in sites:
+			var o: Dictionary = sites[sid]
+			if String(o.get("st", "")) == "ok" and kraftwerk_roh(o) == roh:
+				var v_s: float = _kraftwerk_bedarf_schaetzung(s, o, false)
+				verb_akt += v_s
+				if String(o["k"]) == "alt":
+					verb_alt_akt += v_s
+
+	var alt_anteil: float = clampf(verb_alt_akt / maxf(1.0, verb_akt), 0.0, 1.0) if verb_akt > 1.0 else 0.0
+	var saison_akt: float = 1.0 + 0.22 * cos(float(km_akt - 1) * PI / 6.0)
+	var basis_verb: float = (verb_akt / maxf(0.5, saison_akt)) if verb_akt > 1.0 else m_eff
+	# Effektive Direktaufschlag-Quote (alt zahlt keinen Aufschlag)
+	var eff_auf: float = aufschlag * (1.0 - alt_anteil)
+
+	# Krisen-Zielpreis wie in RegelnAblauf (5 Monate Krise, z.B. Gas 185 EUR/MWh)
+	var kris_basis: float = marktpreis(s, roh)
+	match roh:
+		"gas":
+			kris_basis = maxf(kris_basis, 185.0)
+		"steinkohle":
+			kris_basis = maxf(kris_basis, 84.0)
+		"oel":
+			kris_basis = maxf(kris_basis, 175.0)
+		_:
+			pass
+
+	var kosten_j: float = 0.0
+	var tag_j: float = 0.0
+	var krise_j: float = 0.0
+
+	var stand_vt: float = stand_start
+	var stand_tp: float = stand_start
+	var stand_kr: float = stand_start
+
+	# 12 Monate vorwaerts vergleichen: (A) mit Vertrag, (B) zum Tagespreis ohne Vertrag, (C) 5-Monats-Krise ohne Vertrag
+	for step: int in range(12):
+		var m_sim: int = sm + step
+		var km_s: int = kalender_monat(m_sim)
+		var saison_l: float = 1.0 + 0.22 * cos(float(km_s - 1) * PI / 6.0)
+		var verb_m: float = basis_verb * saison_l
+		var p_tag: float = tagespreis(s, roh, m_sim, hat_hafen)
+		var ist_sommer: bool = ist_im_fuellfenster(km_s, 4, 10)
+		var ist_krise_monat: bool = step < 5
+		var p_kr: float = p_tag
+		if ist_krise_monat:
+			var sf_k: float = minf(saison_preis_faktor(m_sim, roh), 1.05) if roh == "gas" else saison_preis_faktor(m_sim, roh)
+			p_kr = kris_basis * sf_k * (0.85 if (hat_hafen and roh == "steinkohle") else 1.0)
+
+		# (A) Mit Vertrag (Menge m_eff zum Festpreis preis_vt, 15 % auf ungenutzte Menge)
+		var abg_vt: float = 0.0
+		var kauf_tag_vt: float = 0.0
+		if hat_lager:
+			var platz_vt: float = maxf(0.0, kap_roh + verb_m - stand_vt)
+			var in_lager_vt: float = minf(m_eff, platz_vt)
+			var vt_rest_a: float = m_eff - in_lager_vt
+			var sperre_a: float = minf(stand_vt, not_sum)
+			var abgebbar_a: float = maxf(0.0, stand_vt + in_lager_vt - sperre_a)
+			var aus_lager_a: float = minf(verb_m, abgebbar_a)
+			var verb_rest_a: float = maxf(0.0, verb_m - aus_lager_a)
+			var direkt_vt_a: float = minf(verb_rest_a, vt_rest_a)
+			abg_vt = in_lager_vt + direkt_vt_a
+			var rest_dir_a: float = maxf(0.0, verb_rest_a - direkt_vt_a)
+			stand_vt = clampf(stand_vt + in_lager_vt - aus_lager_a, 0.0, kap_roh)
+			# Im Sommer fuellt das Lager Rest bis Ziel zum Tagespreis
+			if ist_sommer:
+				var ziel_vt: float = kap_roh * 0.90
+				var rest_f: int = _rest_monate_im_fenster(km_s, 4, 10)
+				var aufb_a: float = maxf(0.0, ziel_vt - stand_vt) / float(maxi(1, rest_f))
+				stand_vt = clampf(stand_vt + aufb_a, 0.0, kap_roh)
+				kauf_tag_vt += aufb_a * p_tag * 0.001
+			kauf_tag_vt += rest_dir_a * p_tag * (1.0 + eff_auf) * 0.001
+		else:
+			abg_vt = minf(m_eff, verb_m)
+			var rest_dir_b: float = maxf(0.0, verb_m - abg_vt)
+			kauf_tag_vt += rest_dir_b * p_tag * (1.0 + eff_auf) * 0.001
+		var ungen_a: float = maxf(0.0, m_eff - abg_vt)
+		kosten_j += (abg_vt + ungen_a * 0.15) * preis_vt * 0.001 + kauf_tag_vt
+
+		# (B) Ohne Vertrag zum Tagespreis
+		if hat_lager:
+			var sperre_b: float = minf(stand_tp, not_sum)
+			var kauf_b: float = 0.0
+			if ist_sommer:
+				var rest_fb: int = _rest_monate_im_fenster(km_s, 4, 10)
+				var aufb_b: float = maxf(0.0, kap_roh * 0.90 - stand_tp) / float(maxi(1, rest_fb))
+				kauf_b = minf(aufb_b + verb_m, maxf(0.0, kap_roh + verb_m - stand_tp))
+			var abgebbar_b: float = maxf(0.0, stand_tp + kauf_b - sperre_b)
+			var aus_lager_b: float = minf(verb_m, abgebbar_b)
+			var rest_dir_tp: float = maxf(0.0, verb_m - aus_lager_b)
+			stand_tp = clampf(stand_tp + kauf_b - aus_lager_b, 0.0, kap_roh)
+			tag_j += (kauf_b * p_tag + rest_dir_tp * p_tag * (1.0 + eff_auf)) * 0.001
+		else:
+			tag_j += verb_m * p_tag * (1.0 + eff_auf) * 0.001
+
+		# (C) Ohne Vertrag mit 5-Monats-Krise
+		if hat_lager:
+			var sperre_c: float = 0.0 if ist_krise_monat else minf(stand_kr, not_sum)
+			var kauf_c: float = 0.0
+			if ist_sommer:
+				var rest_fc: int = _rest_monate_im_fenster(km_s, 4, 10)
+				var aufb_c: float = maxf(0.0, kap_roh * 0.90 - stand_kr) / float(maxi(1, rest_fc))
+				kauf_c = minf(aufb_c + verb_m, maxf(0.0, kap_roh + verb_m - stand_kr))
+				if ist_krise_monat:
+					kauf_c *= 0.50
+			var abgebbar_c: float = maxf(0.0, stand_kr + kauf_c - sperre_c)
+			var aus_lager_c: float = minf(verb_m, abgebbar_c)
+			var rest_dir_kr: float = maxf(0.0, verb_m - aus_lager_c)
+			stand_kr = clampf(stand_kr + kauf_c - aus_lager_c, 0.0, kap_roh)
+			krise_j += (kauf_c * p_kr + rest_dir_kr * p_kr * (1.0 + eff_auf)) * 0.001
+		else:
+			krise_j += verb_m * p_kr * (1.0 + eff_auf) * 0.001
+
+	# Bestandsveraenderung am Jahresende bewerten (sonst verfaelscht ein volleres Endlager den Kostenvergleich)
+	var p_ende: float = tagespreis(s, roh, sm + 11, hat_hafen)
+	kosten_j -= (stand_vt - stand_start) * p_ende * 0.001
+	tag_j -= (stand_tp - stand_start) * p_ende * 0.001
+	krise_j -= (stand_kr - stand_start) * p_ende * 0.001
+
 	return {
-		"kosten_jahr": RegelnLand.runde_stellen(kosten_j, 1),
-		"tagespreis_jahr": RegelnLand.runde_stellen(tag_j, 1),
-		"krise_jahr": RegelnLand.runde_stellen(krise_j, 1),
+		"kosten_jahr": RegelnLand.runde_stellen(maxf(0.0, kosten_j), 1),
+		"tagespreis_jahr": RegelnLand.runde_stellen(maxf(0.0, tag_j), 1),
+		"krise_jahr": RegelnLand.runde_stellen(maxf(0.0, krise_j), 1),
 		"gebuehr_monat": RegelnLand.runde_stellen(geb_mon, 1),
-		"menge_rat": RegelnLand.runde_stellen(m_eff, 0),
+		"menge_rat": RegelnLand.runde_stellen(menge_rat, 0),
 	}
 
 
@@ -617,6 +819,7 @@ static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
 		return "grund.nur_regelwerk2"
 	if not s.has("liefervertraege") or not (s["liefervertraege"] is Array):
 		return "grund.unbekannter_vertrag"
+	var kosten: float = kuendigungskosten(s, id)
 	var neu: Array = []
 	var gefunden: bool = false
 	for v_v: Variant in s["liefervertraege"]:
@@ -630,6 +833,8 @@ static func kuendige_liefervertrag(s: Dictionary, id: String) -> String:
 	if not gefunden:
 		return "grund.unbekannter_vertrag"
 	s["liefervertraege"] = neu
+	if kosten > 0.0:
+		s["cash"] = float(s.get("cash", 0.0)) - kosten
 	return ""
 
 
@@ -968,6 +1173,7 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 		"tages_einkauf_je_roh": tages_einkauf_je_roh,
 		"vertrag_einkauf_je_roh": vertrag_einkauf_je_roh,
 		"vertrag_rest": vertrag_rest,
+		"vertrag_start": vertrag_start,
 		"vertrag_info": vertrag_info,
 	}
 
@@ -1420,14 +1626,49 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		abgang_je_lager[lid] = abg
 		ziele_details_je_lager[lid] = z_det
 
-	# 2. Direktkauf fuer Kraftwerke ohne Lager (Tagespreis + Aufschlag)
+	# 1b. Freie Vertragsmenge beliefert passende Kraftwerke direkt (auch ohne Lager, spart Direktaufschlag)
+	var vertrag_rest_sim: Dictionary = (zugaenge["vertrag_rest"] as Dictionary).duplicate()
+	var vertrag_start_sim: Dictionary = zugaenge.get("vertrag_start", {})
+	var vertrag_info_sim: Dictionary = zugaenge["vertrag_info"]
+	var vertrag_eink: Dictionary = (zugaenge["vertrag_einkauf_je_roh"] as Dictionary).duplicate()
+	var gedeckt_aus_vertrag: Dictionary = {}
+	var kw_fuer_vt: Array[String] = kw_ids_fossil.duplicate()
+	# Kraftwerke mit Direktaufschlag zuerst (alt zum Schluss), damit der Vertrag moeglichst viel Aufschlag spart
+	kw_fuer_vt.sort_custom(func(a: String, b: String) -> bool:
+		var a_alt: int = 1 if String(sites[a]["k"]) == "alt" else 0
+		var b_alt: int = 1 if String(sites[b]["k"]) == "alt" else 0
+		if a_alt != b_alt:
+			return a_alt < b_alt
+		return a < b
+	)
+	for vid_d: String in vertrag_rest_sim:
+		var v_rest: float = float(vertrag_rest_sim[vid_d])
+		if v_rest <= 0.01:
+			continue
+		var v_roh: String = String((vertrag_info_sim[vid_d] as Dictionary)["roh"])
+		for kw_id: String in kw_fuer_vt:
+			if v_rest <= 0.01:
+				break
+			if kraftwerk_roh(sites[kw_id]) != v_roh:
+				continue
+			var offen_v: float = maxf(0.0, float(verbrauch_kw[kw_id]) - float(gedeckt_aus_lager.get(kw_id, 0.0)) - float(gedeckt_aus_vertrag.get(kw_id, 0.0)))
+			if offen_v <= 0.01:
+				continue
+			var gib_v: float = minf(offen_v, v_rest)
+			gedeckt_aus_vertrag[kw_id] = float(gedeckt_aus_vertrag.get(kw_id, 0.0)) + gib_v
+			v_rest -= gib_v
+			vertrag_eink[v_roh] = float(vertrag_eink[v_roh]) + gib_v
+		vertrag_rest_sim[vid_d] = v_rest
+
+	# 2. Direktkauf fuer verbleibenden Bedarf (Tagespreis + Aufschlag)
 	var direkt_kw: Dictionary = {}
 	var direkt_einkauf_je_roh: Dictionary = {"braunkohle": 0.0, "steinkohle": 0.0, "gas": 0.0, "oel": 0.0}
 	var direkt_kosten_tsd: float = 0.0
 	for kw_id: String in kw_ids_fossil:
 		var verb: float = float(verbrauch_kw[kw_id])
 		var aus_lg: float = float(gedeckt_aus_lager.get(kw_id, 0.0))
-		var rest: float = maxf(0.0, verb - aus_lg)
+		var aus_vt: float = float(gedeckt_aus_vertrag.get(kw_id, 0.0))
+		var rest: float = maxf(0.0, verb - aus_lg - aus_vt)
 		direkt_kw[kw_id] = rest
 		if rest > 0.01:
 			var kw: Dictionary = sites[kw_id]
@@ -1484,7 +1725,16 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		var p_mix: float = ((stand_alt * p_alt + (eink_l + vt_l) * 1000.0) / ges_mwh) if ges_mwh > 0.1 else p_alt
 		einstand_neu[lid] = p_mix
 		lager_verbrauch_einstand_tsd += float(abgang_je_lager.get(lid, 0.0)) * p_mix * 0.001
-	var vertrag_kauf_tsd: float = float(zugaenge["vertrag_kosten_fix_tsd"])
+	# Vertragskosten nach Lager- UND Direktbelieferung berechnen (100 % abgenommen + 15 % auf ungenutzte Menge)
+	var vertrag_kauf_tsd: float = 0.0
+	for vid_c: String in vertrag_start_sim:
+		var m_start_c: float = float(vertrag_start_sim[vid_c])
+		if m_start_c <= 0.01:
+			continue
+		var m_rest_c: float = float(vertrag_rest_sim.get(vid_c, 0.0))
+		var m_gen_c: float = maxf(0.0, m_start_c - m_rest_c)
+		var p_vt_c: float = float((vertrag_info_sim[vid_c] as Dictionary)["preis"])
+		vertrag_kauf_tsd += (m_gen_c + m_rest_c * 0.15) * p_vt_c * 0.001
 	var echte_brenn_ausgaben_tsd: float = lager_kauf_tsd + vertrag_kauf_tsd + direkt_kosten_tsd
 	# Anpassung gegenueber d["fuels"] (in d["fuels"] wurden d_fuel_kw_tsd gebucht)
 	var ersparnis_tsd: float = d_fuel_kw_tsd - echte_brenn_ausgaben_tsd
@@ -1525,6 +1775,9 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		if not s.has("roh_hist") or not (s["roh_hist"] is Dictionary):
 			s["roh_hist"] = {}
 		var rh: Dictionary = s["roh_hist"]
+		if not s.has("roh_verbrauch_hist") or not (s["roh_verbrauch_hist"] is Dictionary):
+			s["roh_verbrauch_hist"] = {}
+		var rvh: Dictionary = s["roh_verbrauch_hist"]
 		for r: String in LISTE:
 			if not rh.has(r) or not (rh[r] is Array):
 				rh[r] = []
@@ -1532,6 +1785,12 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 			arr_r.append(RegelnLand.runde_stellen(float(vorrat_sum[r]), 1))
 			if arr_r.size() > 12:
 				rh[r] = arr_r.slice(arr_r.size() - 12)
+			if not rvh.has(r) or not (rvh[r] is Array):
+				rvh[r] = []
+			var arr_v: Array = rvh[r]
+			arr_v.append(RegelnLand.runde_stellen(float(verbrauch_je_roh[r]), 1))
+			if arr_v.size() > 12:
+				rvh[r] = arr_v.slice(arr_v.size() - 12)
 
 		# Ereignis fuer Kraftwerke ohne ausreichenden Brennstoff
 		var kw_fak: Dictionary = kraftwerk_faktoren(s)
@@ -1555,7 +1814,6 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 
 	var foerd_ges_map: Dictionary = zugaenge["foerd_ges"]
 	var tages_eink: Dictionary = zugaenge["tages_einkauf_je_roh"]
-	var vertrag_eink: Dictionary = zugaenge["vertrag_einkauf_je_roh"]
 	var details: Dictionary = {}
 	for r: String in LISTE:
 		var verb_r: float = float(verbrauch_je_roh[r])
@@ -1587,6 +1845,8 @@ static func _simuliere_monat(s: Dictionary, d: Dictionary, buchen: bool, ev: Arr
 		"ziele_details_je_lager": ziele_details_je_lager,
 		"verbrauch_kw": verbrauch_kw,
 		"gedeckt_aus_lager": gedeckt_aus_lager,
+		"gedeckt_aus_vertrag": gedeckt_aus_vertrag,
+		"vertrag_rest": vertrag_rest_sim,
 		"direkt_kw": direkt_kw,
 		"lager_je_kw": lager_je_kw,
 	}
@@ -1600,7 +1860,9 @@ static func monat_fortschreiben(s: Dictionary, ev: Array) -> void:
 	# Vertraege und Ausfaelle um 1 Monat fortschreiben, neue Ausfaelle pruefen.
 	if not RegelnR2.ist_r2(s):
 		return
-	# 1. Liefervertraege
+	var sm_now: int = int(s.get("m", 0))
+	var hat_hafen_now: bool = hafen_kapazitaet(s) > 0.0
+	# 1. Liefervertraege (Hinweis 2 Monate vorher + automatische Verlaengerung zum aktuellen Preis)
 	if s.has("liefervertraege") and s["liefervertraege"] is Array:
 		var neu_vt: Array = []
 		for v_v: Variant in s["liefervertraege"]:
@@ -1609,10 +1871,54 @@ static func monat_fortschreiben(s: Dictionary, ev: Array) -> void:
 			var vd: Dictionary = v_v
 			var r_n: int = int(vd.get("rest_monate", 0)) - 1
 			vd["rest_monate"] = r_n
+			var lid_v: String = String(vd.get("lieferant", ""))
+			var roh_v: String = String(vd.get("roh", ""))
+			var jahre_v: int = int(vd.get("jahre", 1))
+			var verl_v: bool = bool(vd.get("verlaengern", true))
+			var p_alt: float = float(vd.get("preis", 0.0))
+			var p_neu: float = _aktueller_lieferanten_preis(s, lid_v, roh_v, jahre_v)
+			if r_n == 2:
+				ev.append({
+					"t": "liefervertrag_bald",
+					"id": String(vd.get("id", "")),
+					"lieferant": lid_v,
+					"name": String(vd.get("name", lid_v)),
+					"roh": roh_v,
+					"preis_alt": p_alt,
+					"preis_neu": p_neu,
+					"verlaengern": verl_v,
+					"ende_monat": int(vd.get("ende_monat", sm_now + r_n)),
+				})
 			if r_n > 0:
 				neu_vt.append(vd)
 			else:
-				ev.append({"t": "liefervertrag_ende", "id": String(vd.get("id", "")), "lieferant": String(vd.get("lieferant", "")), "roh": String(vd.get("roh", ""))})
+				var l_info: Dictionary = _lieferant_eintrag(lid_v)
+				var hafen_ok: bool = (not bool(l_info.get("hafen", false))) or hat_hafen_now
+				if verl_v and hafen_ok:
+					var mon_neu: int = maxi(1, jahre_v) * 12
+					vd["preis"] = p_neu
+					vd["rest_monate"] = mon_neu
+					vd["ende_monat"] = sm_now + mon_neu
+					neu_vt.append(vd)
+					ev.append({
+						"t": "liefervertrag_verlaengert",
+						"id": String(vd.get("id", "")),
+						"lieferant": lid_v,
+						"name": String(vd.get("name", lid_v)),
+						"roh": roh_v,
+						"preis_alt": p_alt,
+						"preis_neu": p_neu,
+						"jahre": jahre_v,
+						"ende_monat": sm_now + mon_neu,
+					})
+				else:
+					ev.append({
+						"t": "liefervertrag_ende",
+						"id": String(vd.get("id", "")),
+						"lieferant": lid_v,
+						"name": String(vd.get("name", lid_v)),
+						"roh": roh_v,
+					})
 		s["liefervertraege"] = neu_vt
 
 	# 2. Bestehende Ausfaelle herunterzaehlen
@@ -1941,8 +2247,9 @@ static func versorgung(s: Dictionary, kraftwerk_id: String) -> Dictionary:
 	var bedarf_schaetz: float = _kraftwerk_bedarf_schaetzung(s, o, false)
 	var bedarf: float = maxf(verbrauch_ist, bedarf_schaetz) if kw_fak < 0.99 else verbrauch_ist
 	var aus_lager: float = float((sim["gedeckt_aus_lager"] as Dictionary).get(kraftwerk_id, 0.0))
+	var aus_vertrag: float = float((sim.get("gedeckt_aus_vertrag", {}) as Dictionary).get(kraftwerk_id, 0.0))
 	var direkt: float = float((sim["direkt_kw"] as Dictionary).get(kraftwerk_id, 0.0))
-	var gedeckt: float = aus_lager + direkt
+	var gedeckt: float = aus_lager + aus_vertrag + direkt
 	if verbrauch_ist < 0.1 and kw_fak > 0.0:
 		# Kraftwerk steht nur aus Lastgruenden still, waere aber versorgt
 		bedarf = bedarf_schaetz
