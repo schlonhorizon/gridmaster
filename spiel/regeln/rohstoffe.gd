@@ -1178,11 +1178,9 @@ static func _berechne_lager_zugaenge(s: Dictionary, lager_ids: Array[String], bu
 	}
 
 
-static func _direkt_grenze_normal_fuer(s: Dictionary, roh: String) -> float:
-	var basis: float = float(DIREKT_GRENZE_NORMAL.get(roh, 14000.0))
-	if String(s.get("schwierigkeit", "normal")) == "entspannt":
-		return basis * 1.8
-	return basis
+# Ohne Krise keine Obergrenze beim Direktkauf, sonst faellt die Reserve grosser Netze bei leerem Lager.
+static func _direkt_grenze_normal_fuer(_s: Dictionary, _roh: String) -> float:
+	return 1.0e9
 
 
 static func _direkt_grenze_krise_fuer(s: Dictionary, roh: String) -> float:
