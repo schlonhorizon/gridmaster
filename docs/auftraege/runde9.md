@@ -179,6 +179,6 @@ Abnahme am 28.12.2026 auf `d52314b`: alle Prüfungen grün, Leons gemeldete Punk
 
 `DIREKT_GRENZE_NORMAL` begrenzt Gas auch in normalen Zeiten auf 14.000 MWh im Monat. In Leons großem Netz (32.000 MWh im Monat) fällt die Reserve bei leerem Lager deshalb weiter von +26,7 auf −6,5 MW, und die Gaskrise steht mit +14,6 MW besser da als der Normalfall. In einer Partie ohne Vertrag stand die Reserve nach einer Gaskrise drei Monate auf −14 MW.
 
-**Lösung:** In normalen Zeiten gibt es keine Obergrenze, nur in einer Gaskrise oder bei einem Lieferausfall. `runde9/grenze.patch`, eine Zeile. Damit bleibt die Reserve gleich, alle 180 Prüfungen sind grün, die Kasse ändert sich über 30 Monate um 4 Tsd. €. Die Demo für Leons Freunde ist schon so gebaut.
+**Lösung:** In normalen Zeiten gibt es keine Obergrenze, nur in einer Gaskrise oder bei einem Lieferausfall. Mit Leons Zustimmung am 29.12.2026 auf `agent/regeln` eingebaut (`b79df36`). `agent/welt` übernimmt es beim nächsten Zusammenführen. Damit bleibt die Reserve gleich, alle 180 Prüfungen sind grün, die Kasse ändert sich über 30 Monate um 4 Tsd. €. Die Demo für Leons Freunde ist schon so gebaut.
 
 **Noch ergänzen:** Prüfung mit einem großen Netz (Verbrauch über 14.000 MWh): Reserve mit vollem, leerem und ohne Lager gleich, `krisenreserve` nie höher als die normale Reserve. Danach das Balancing kurz gegenprüfen.
