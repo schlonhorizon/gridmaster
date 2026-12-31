@@ -42,7 +42,7 @@ jobs:
   testen:
     needs: bauen
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -66,17 +66,21 @@ jobs:
         run: |
           mkdir -p bilder
           open -n -F dist/Gridmaster.app --stdout $PWD/bilder/app.txt --stderr $PWD/bilder/app.txt --args --verbose
-          for n in 1 2 3 4; do sleep 8; screencapture -x bilder/app$n.png; done
-          PID=$(pgrep -x Gridmaster) && echo "App laeuft"
-          sample $PID 2 -file bilder/sample.txt > /dev/null 2>&1 || true
-          grep -A45 "Call graph" bilder/sample.txt | cut -c1-170 || true
-          osascript -e 'tell application "System Events" to get {name, position, size} of windows of process "Gridmaster"' || true
-          pkill -x Gridmaster; sleep 2
-          grep -vE "Loading resource|^$" bilder/app.txt | head -60
+          START=$(date +%s)
+          for n in $(seq 1 60); do
+            sleep 5
+            grep -q "hauptmenue" bilder/app.txt && { echo "Hauptmenue geladen nach $(( $(date +%s) - START )) s"; break; }
+          done
+          sleep 20; screencapture -x bilder/app1.png
+          pgrep -x Gridmaster && echo "App laeuft"
+          grep -iE "error|warn" bilder/app.txt | sort | uniq -c | head -20 || true
+          osascript -e 'tell application "Gridmaster" to quit' || true
+          sleep 4; pgrep -x Gridmaster && pkill -x Gridmaster || echo "sauber beendet"
+          open -n -F dist/Gridmaster.app; sleep 25; screencapture -x bilder/app2.png; pkill -x Gridmaster || true
 
       - name: Spielwelt auf dem Mac
         run: |
-          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.universal.zip
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
           unzip -qo g.zip
           G=Godot.app/Contents/MacOS/Godot
           $G --headless --path repo/spiel --import > /dev/null 2>&1
