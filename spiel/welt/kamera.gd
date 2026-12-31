@@ -41,6 +41,7 @@ var _zieht := false
 var _griff := Vector2.ZERO
 var _tasten := {}
 var _plan_roh := 0.0
+static var _letzte_geste := ""
 
 
 func _ready() -> void:
@@ -165,7 +166,13 @@ func zoome(stufen: float, maus: Vector2) -> void:
 
 
 ## Trackpad: zwei Finger schieben wie das Mausrad, zusammen- und auseinanderziehen zoomt. 0 = keine Geste.
+## Godot 4.8 liefert jede Geste zweimal im selben Bild, deshalb zaehlt die zweite gleiche nicht.
 static func geste(e: InputEvent) -> float:
+	var wie := "%d %s" % [Engine.get_process_frames(), e]
+	if wie == _letzte_geste:
+		_letzte_geste = ""
+		return 0.0
+	_letzte_geste = wie
 	if e is InputEventPanGesture:
 		return (e as InputEventPanGesture).delta.y
 	if e is InputEventMagnifyGesture:
