@@ -125,6 +125,21 @@ func _tu(befehl: String) -> void:
 				await _bilder(2)
 		"tempo":
 			Spiel.tempo = int(z.call(1))
+		"geste":
+			## Trackpad: geste <x> <y> <Schieben> [Zoomfaktor]
+			var g: InputEventGesture
+			if w.size() > 4:
+				var m := InputEventMagnifyGesture.new()
+				m.factor = z.call(4)
+				g = m
+			else:
+				var s := InputEventPanGesture.new()
+				s.delta = Vector2(0.0, z.call(3))
+				g = s
+			g.position = Vector2(z.call(1), z.call(2))
+			Input.parse_input_event(g)
+			await _bilder(2)
+			print("> Weite %.1f" % start.kamera.ziel_weite)
 		"zeig":
 			_zeige(Vector2(z.call(1), z.call(2)))
 			await _bilder(2)

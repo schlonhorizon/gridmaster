@@ -48,7 +48,7 @@ static func standard() -> Dictionary:
 			"ssao": true,
 		},
 		"oberflaeche": {
-			"ui_skala": 100,
+			"ui_skala": 130 if OS.has_feature("macos") else 100,
 			"animationen": true,
 			"kamera_tempo": 1.0,
 			"rand_scrollen": true,
@@ -139,6 +139,25 @@ static func _wende_steuerung_an() -> void:
 		InputMap.action_add_event(aktion, ev)
 
 
+# Der Vollbildwechsel laeuft auf dem Mac als Animation. Nur umschalten, wenn sich etwas aendert.
+static func _setze_fenster_mac(modus: String, aufloesung: String) -> void:
+	var ist: DisplayServer.WindowMode = DisplayServer.window_get_mode()
+	var soll: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_WINDOWED
+	if modus == "vollbild":
+		soll = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	elif modus == "randlos":
+		soll = DisplayServer.WINDOW_MODE_FULLSCREEN
+	if soll != DisplayServer.WINDOW_MODE_WINDOWED:
+		if ist != soll:
+			DisplayServer.window_set_mode(soll)
+		return
+	if ist == DisplayServer.WINDOW_MODE_FULLSCREEN or ist == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(soll)
+	var teile: PackedStringArray = aufloesung.split("x")
+	if teile.size() == 2 and int(teile[0]) >= 640 and int(teile[1]) >= 480:
+		DisplayServer.window_set_size(Vector2i(int(teile[0]), int(teile[1])))
+
+
 static func wende_an(fenster: Window = null) -> void:
 	var d: Dictionary = hole()
 	stelle_tonbusse_sicher()
@@ -160,7 +179,9 @@ static func wende_an(fenster: Window = null) -> void:
 		var mon: int = clampi(int(bild["monitor"]), 0, maxi(0, DisplayServer.get_screen_count() - 1))
 		DisplayServer.window_set_current_screen(mon)
 		var modus: String = String(bild["modus"])
-		if modus == "vollbild":
+		if OS.has_feature("macos"):
+			_setze_fenster_mac(modus, String(bild["aufloesung"]))
+		elif modus == "vollbild":
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		elif modus == "randlos":

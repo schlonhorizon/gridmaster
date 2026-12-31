@@ -1,0 +1,75 @@
+name: Mac-Version
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/mac
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot 4.8 laden
+        id: godot
+        run: echo "bin=$(bash tools/godot-holen.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Export-Vorlage fuer den Mac laden
+        run: |
+          TPL_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$TPL_DIR"
+          curl -fsSL -o /tmp/t.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          unzip -qo -j /tmp/t.tpz templates/macos.zip templates/version.txt -d "$TPL_DIR"
+
+      - name: Exportieren
+        run: |
+          mkdir -p export
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --import
+          "${{ steps.godot.outputs.bin }}" --headless --path spiel --export-release "macOS" ../export/Gridmaster.zip
+          test -s export/Gridmaster.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gridmaster-Mac
+          path: export/Gridmaster.zip
+          if-no-files-found: error
+
+  testen:
+    needs: bauen
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gridmaster-Mac
+          path: dist
+
+      - name: Signatur pruefen
+        run: |
+          sw_vers; uname -m
+          cd dist && ditto -x -k Gridmaster.zip . && codesign --verify --deep --strict --verbose=2 Gridmaster.app
+          lipo -archs Gridmaster.app/Contents/MacOS/Gridmaster
+
+      - name: Start ohne Bild
+        run: dist/Gridmaster.app/Contents/MacOS/Gridmaster --headless --quit-after 5
+
+      - name: Start mit Bild und ein neues Spiel
+        run: |
+          brew install cliclick || true
+          mkdir -p bilder
+          dist/Gridmaster.app/Contents/MacOS/Gridmaster > bilder/log.txt 2>&1 &
+          PID=$!
+          sleep 25
+          screencapture -x bilder/1.png || true
+          kill -0 $PID && echo "laeuft"
+          system_profiler SPDisplaysDataType | head -30
+          cat bilder/log.txt
+          kill $PID || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bilder-Mac
+          path: bilder

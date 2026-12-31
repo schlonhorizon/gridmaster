@@ -229,6 +229,8 @@ func _gui_input(e: InputEvent) -> void:
 						_schalte(bed.triff_ort(b.global_position))
 					_druck = Vector2.INF
 					_zieht = false
+	elif e is InputEventGesture:
+		bed.kamera.zoome(Spielkamera.geste(e), get_global_mouse_position())
 	elif e is InputEventMouseMotion:
 		var p := (e as InputEventMouseMotion).global_position
 		if _druck == Vector2.INF:

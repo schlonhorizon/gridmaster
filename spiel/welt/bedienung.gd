@@ -411,6 +411,11 @@ func _unhandled_input(e: InputEvent) -> void:
 					zurueck.emit()
 				else:
 					_rechts(b.position)
+	elif e is InputEventGesture:
+		var stufen := Spielkamera.geste(e)
+		if stufen != 0.0:
+			rad_zu.emit()
+			kamera.zoome(stufen, (e as InputEventGesture).position)
 	elif e is InputEventMouseMotion and _druck != Vector2.INF:
 		var p := (e as InputEventMouseMotion).position
 		if _zieht:

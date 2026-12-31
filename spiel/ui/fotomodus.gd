@@ -108,6 +108,8 @@ func _gui_input(e: InputEvent) -> void:
 					k.ziehe_an(b.global_position)
 				else:
 					k.lass_los()
+	elif e is InputEventGesture:
+		k.zoome(Spielkamera.geste(e), get_global_mouse_position())
 	elif e is InputEventMouseMotion:
 		var m := e as InputEventMouseMotion
 		if _knopf == MOUSE_BUTTON_LEFT:

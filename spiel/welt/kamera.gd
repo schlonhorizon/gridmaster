@@ -164,6 +164,15 @@ func zoome(stufen: float, maus: Vector2) -> void:
 	ziel = _klemme(bezug + (ziel - bezug) * k)
 
 
+## Trackpad: zwei Finger schieben wie das Mausrad, zusammen- und auseinanderziehen zoomt. 0 = keine Geste.
+static func geste(e: InputEvent) -> float:
+	if e is InputEventPanGesture:
+		return (e as InputEventPanGesture).delta.y
+	if e is InputEventMagnifyGesture:
+		return -log(maxf((e as InputEventMagnifyGesture).factor, 0.05)) / log(1.14)
+	return 0.0
+
+
 func ziehe_an(maus: Vector2) -> void:
 	_zieht = true
 	_griff = _ebene(maus)
