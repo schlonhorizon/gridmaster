@@ -65,14 +65,14 @@ jobs:
       - name: Fertige App mit Bild
         run: |
           mkdir -p bilder
-          dist/Gridmaster.app/Contents/MacOS/Gridmaster > bilder/app.txt 2>&1 &
-          PID=$!
-          sleep 20
-          screencapture -x bilder/app1.png
-          sleep 5
-          kill -0 $PID && echo "App laeuft"
-          cat bilder/app.txt
-          kill $PID || true
+          open -n -F dist/Gridmaster.app --stdout $PWD/bilder/app.txt --stderr $PWD/bilder/app.txt --args --verbose
+          for n in 1 2 3 4; do sleep 8; screencapture -x bilder/app$n.png; done
+          PID=$(pgrep -x Gridmaster) && echo "App laeuft"
+          sample $PID 2 -file bilder/sample.txt > /dev/null 2>&1 || true
+          grep -A45 "Call graph" bilder/sample.txt | cut -c1-170 || true
+          osascript -e 'tell application "System Events" to get {name, position, size} of windows of process "Gridmaster"' || true
+          pkill -x Gridmaster; sleep 2
+          grep -vE "Loading resource|^$" bilder/app.txt | head -60
 
       - name: Spielwelt auf dem Mac
         run: |
